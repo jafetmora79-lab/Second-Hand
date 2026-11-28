@@ -324,7 +324,8 @@ def flat_image(name, size, base, spread, highlight=None):
     """A small pixel-art texture: `base` with blotchy variation, and optionally a soft highlight (a glass's reflection) at
     `highlight` = (x, y, radius) in texture fractions."""
     import random
-    rnd = random.Random(hash(name) & 0xffff)
+    import zlib
+    rnd = random.Random(zlib.crc32(name.encode()))                          ## the same texture every run
     out = []
     blot = {}
     for j in range(size):
