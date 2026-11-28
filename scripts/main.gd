@@ -2018,6 +2018,7 @@ func _heard_check(id: String, cat: String, line_id: String) -> void:
 	var k := id + "/" + cat
 	if line_id != "" and _last_said.get(k, "") == line_id and DialogueManager.lines_of(id, cat).size() > 1:
 		repeats += 1
+		print("dialogue: %s said %s twice running on day %d" % [id, line_id, day])
 	_last_said[k] = line_id
 
 ## The same for the moments that are optional (an aside, a request): "" if nothing fits.

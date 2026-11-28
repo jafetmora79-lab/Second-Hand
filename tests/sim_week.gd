@@ -1,8 +1,8 @@
 extends SceneTree
 ## Plays the winter headless, fast-forwarded, with two bot players, over several seeds (21 days by default: three weekly rents and the
 ## town's verdict; --days=30 or 60 carries on past it, as a player can):
-##  - cautious: finds every clue, offers low, argues with what it found, keeps out the masked man and anyone who robbed or cheated the
-##    shop, hits the alarm;
+##  - cautious: finds every clue, offers low, argues with what it found, keeps out the masked man, anyone who robbed the shop, and
+##    anyone whose copies outnumber their good pieces, hits the alarm;
 ##  - average: finds about half the clues, offers the middle of the estimate, chats now and then, lets everyone in, hands over the cash.
 ## After every day it checks the books: money = start + earned - spent - rent paid, every shelf piece is a live node on a shelf,
 ## nothing is left on the mat. At the end it checks the dialogue: nobody ever lost for words (no fallback lines), no line said twice
@@ -75,7 +75,7 @@ func run_week(sd: int, pol: String) -> String:
 			g.visitor["bot"] = true
 			var id: String = g.visitor["id"]
 			var r: Dictionary = g.rep.get(id, {})
-			var keep_out: bool = pol == "cautious" and (id == "robber" or int(r.get("robbed", 0)) > 0 or int(r.get("fakes", 0)) >= 2)
+			var keep_out: bool = pol == "cautious" and (id == "robber" or int(r.get("robbed", 0)) > 0 or int(r.get("fakes", 0)) >= 2 and int(r.get("fakes", 0)) * 2 > int(r.get("bought_from_them", 0)))
 			if keep_out:
 				g.turn_away()
 			else:
