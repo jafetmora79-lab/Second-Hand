@@ -14,9 +14,13 @@ Camera (from tools/source_models/camera_meshy.glb):
     assembly takes their place on the same axis: a mounting flange on the lens board, the barrel, a flat engraved-ring face exactly
     the size of the ring artwork (the variant's engraving is laid on it by scripts/marks.gd), the inner barrel and recessed glass.
 All the new parts are textured from the model's own atlas (its brass, its dark metal, its glass), except the dial's face.
+Music box (from tools/source_models/music_box_parts_split.glb, what tools/split_items.py makes): its drum, the part that turns
+  while it plays, was three overlapping copies of a cylinder with a fin along its top and needles out of one end; it's one clean
+  pinned cylinder on the same axis now. The old drum's leftovers in the box (a sheet behind it, collars through it), the needle-
+  thin shards across the mechanism, a slanted sheet over the back rim, a plate across the back and a stray triangle go.
 Monitor (from tools/source_models/monitor_meshy.glb): the glass behind the game's own screen is painted the dark of a picture tube's
   edge, so the corner where the bezel's opening is squarer than the screen's outline no longer shows Meshy's light grey glass.
-Writes assets/items/compass_parts.glb + .json, assets/items/camera.glb and assets/shop/monitor.glb, and prints the lens centre for
+Writes assets/items/compass_parts.glb + .json, music_box_parts.glb + .json, assets/items/camera.glb and assets/shop/monitor.glb, and prints the lens centre for
 items.gd's "at" and the engraving's width for its "w".
 Run:  blender -b -P tools/repair_antiques.py
 """
@@ -634,6 +638,169 @@ def monitor():
     print("monitor written")
 
 
+# ---- the music box ----------------------------------------------------------------------------------------------------------------
+
+def thin_unheld(o, bmf, f):
+    """A shard: a needle-thin triangle whose long edge isn't shared with a real face (a proper face beside it, or the other half
+    of a thin strip lying in the same plane): Meshy's stray triangles stretched across empty space."""
+    m = o.matrix_world
+    def thin(g):
+        vs = [m @ v.co for v in g.verts]
+        es = [(vs[i] - vs[(i + 1) % len(vs)]).length for i in range(len(vs))]
+        L = max(es)
+        area = g.calc_area() * (m.to_scale().x ** 2)
+        return L > 0.03 and (2 * area / L if L > 0 else 0) < L / 14
+    if len(f.verts) != 3 or not thin(f):
+        return False
+    le = max(f.edges, key=lambda e: e.calc_length())
+    for g in le.link_faces:
+        if g is f:
+            continue
+        if (not thin(g) and g.calc_area() > 0.0004) or g.normal.dot(f.normal) > 0.98:
+            return False
+    return True
+
+
+def drum_image(obj, size_u=64, size_v=32):
+    """The drum's brass with its pins: the old drum's own colour, blotchy, with rows of dark pin dots and a pale glint on each."""
+    import random
+    img = None
+    for mt in obj.data.materials:
+        if mt and mt.use_nodes:
+            for nd in mt.node_tree.nodes:
+                if nd.type == "TEX_IMAGE" and nd.image:
+                    img = nd.image
+    w, h = img.size
+    pix = list(img.pixels)
+    uvl = obj.data.uv_layers.active.data
+    cols = []
+    for f in obj.data.polygons:
+        for i in f.loop_indices:
+            u, v = uvl[i].uv
+            x, y = min(w - 1, max(0, int(u * w))), min(h - 1, max(0, int(v * h)))
+            k = (y * w + x) * 4
+            cols.append(pix[k:k + 3])
+    cols.sort(key=lambda c: sum(c))
+    mid = cols[len(cols) * 3 // 5]
+    rnd = random.Random(5)
+    out = []
+    pins = set()
+    for row in range(2, size_v - 1, 3):                                       ## a pin every few pixels, staggered like a tune
+        for col in range(rnd.randrange(3), size_u, rnd.choice((3, 4, 5, 6))):
+            pins.add((col, row))
+    for j in range(size_v):
+        for i in range(size_u):
+            k = 1.0 + rnd.uniform(-0.06, 0.06)
+            c = [min(1.0, ch * k) for ch in mid]
+            if (i, j) in pins:
+                c = [ch * 0.45 for ch in mid]
+            elif (i - 1, j) in pins:
+                c = [min(1.0, ch * 1.35) for ch in mid]
+            out.extend(c + [1.0])
+    im = bpy.data.images.new("music_box_drum", size_u, size_v, alpha=False)
+    im.pixels = out
+    im.pack()
+    return im
+
+
+def music_box():
+    """The music box (assets/items/music_box_parts.glb, from tools/source_models/music_box_parts_split.glb). Meshy's drum, the part
+    that turns while it plays, was three overlapping copies of a cylinder with a thin fin along its top and two needles out of one
+    end: spinning, the fin and needles swept round and the copies flickered. It's one clean cylinder now on the same axis, with its
+    own pinned brass. And the shards (needle-thin triangles stretched across the empty space round the mechanism) go."""
+    load(os.path.join(SRC, "music_box_parts_split.glb"))
+    body = bpy.data.objects["Body"]
+    drum = bpy.data.objects["Drum"]
+    bpy.data.objects["Lid"].hide_set(True)                                   ## (so looking down for loose pieces sees past it)
+    with open(os.path.join(SRC, "music_box_parts_split.json")) as f:
+        data = json.load(f)
+    pg = data["Drum"]["pivot"]
+    axis_c = Vector((pg[0], -pg[2], pg[1]))                                  ## Godot -> Blender: the drum's spin axis runs along X here
+    dv = [world(drum, v.co) for v in drum.data.vertices]
+    x0, x1 = min(v.x for v in dv), max(v.x for v in dv)
+    zs = sorted(abs(v.z - axis_c.z) for v in dv)
+    R = zs[int(len(zs) * 0.9)]                                               ## the cylinder's radius (the fin and needles stick out further)
+    drum.data.materials.append(pixel_material("MusicBoxDrum", drum_image(drum), 0.5))
+    DM = len(drum.data.materials) - 1
+    print("music box drum: x %.3f..%.3f, radius %.4f, old faces removed %d" % (x0, x1, R, delete_faces(drum, lambda pts, c: True)))
+    N = 20
+    ring = lambda x: [Vector((x, axis_c.y + math.cos(2 * math.pi * k / N) * R, axis_c.z + math.sin(2 * math.pi * k / N) * R)) for k in range(N)]
+    a, b = ring(x0), ring(x1)
+    bd = Builder(drum)
+    L = x1 - x0
+    for k in range(N):
+        k2 = (k + 1) % N
+        out = Vector((0, math.cos(2 * math.pi * (k + 0.5) / N), math.sin(2 * math.pi * (k + 0.5) / N)))
+        u0, u1 = k / N, (k + 1) / N
+        def uvf(q, u0=u0, u1=u1, k=k):
+            ang = (math.atan2(q.z - axis_c.z, q.y - axis_c.y) / (2 * math.pi)) % 1.0
+            u = u1 if (abs(ang - u1) < 1e-3 or (u1 == 1.0 and ang < 1e-3)) else (u0 if abs(ang - u0) < 1e-3 else ang)
+            return Vector((u, (q.x - x0) / L))
+        bd.face([a[k], a[k2], b[k2], b[k]], None, outward=out, mat=DM, uvf=uvf)
+    bd.face(a[::-1], None, outward=Vector((-1, 0, 0)), mat=DM, uvf=lambda q: Vector((0.02, 0.5)))
+    bd.face(b, None, outward=Vector((1, 0, 0)), mat=DM, uvf=lambda q: Vector((0.02, 0.5)))
+    bd.done()
+    # the shards round the mechanism (between the drum's frame posts and the comb, below the rim)
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    m = body.matrix_world
+    gone = []
+    for f in bm.faces:
+        c = m @ f.calc_center_median()
+        vw = [m @ v.co for v in f.verts]
+        nx = abs((m.to_3x3() @ f.normal).normalized().x)
+        inside = all(x0 + 0.004 < v.x < x1 - 0.004 and math.hypot(v.y - axis_c.y, v.z - axis_c.z) < R * 1.12 for v in vw)   ## (the old drum's collars too)
+        across = nx > 0.8 and x0 + 0.01 < c.x < x1 - 0.005 and abs(c.y - axis_c.y) < R and abs(c.z - axis_c.z) < 2.2 * R
+        if inside or across:
+            gone.append(f)                                                   ## inside the drum, or a plate across it: it turns through them
+            continue
+        near_end = abs(c.x - x1) < 0.025 and abs(c.y - axis_c.y) < 0.1                ## (a needle down past the drum's right end)
+        if (near_end or (-0.225 < c.x < 0.2 and -0.22 < c.y < 0.17 and -0.2 < c.z < -0.03)) and thin_unheld(body, bm, f):
+            gone.append(f)
+            continue
+        vs = [m @ v.co for v in f.verts]                                     ## what's left of the old drum in the box: an upright sheet
+        nz = (m.to_3x3() @ f.normal).normalized().z                          ## from the drum's end, along it, right beside its axis
+        if abs(nz) < 0.35 and min(v.x for v in vs) < x0 + 0.01 and max(v.x for v in vs) - min(v.x for v in vs) > 0.05 and                 all(abs(v.y - axis_c.y) < 0.12 and abs(v.z - axis_c.z) < 2.0 * R for v in vs):
+            gone.append(f)
+    bmesh.ops.delete(bm, geom=gone, context="FACES")
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    bm.to_mesh(body.data)
+    bm.free()
+    print("music box: shards round the mechanism, and the old drum's leftover sheet, removed: %d" % len(gone))
+    # three loose pieces found by looking straight down through them: the slanted sheet over the back rim between the hinges, a thin
+    # plate stretched across the back of the inside, and a lone stray triangle by the left wall. Each goes only if it's a small piece.
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get()
+    probes = [(0.0, 0.194, "the sheet over the back rim"), (0.277, 0.105, "a plate across the back"), (-0.38, 0.131, "a stray triangle")]
+    pieces = islands(body)
+    loose = set()
+    for x, y, what in probes:
+        hit, loc, nrm, idx, ob, mx = bpy.context.scene.ray_cast(dg, Vector((x, y, 2.0)), Vector((0, 0, -1)))
+        if not hit or ob != body:
+            print("music box: nothing to remove at", what)
+            continue
+        vid = body.data.polygons[idx].vertices[0]
+        for isl in pieces:
+            if vid in isl and len(isl) <= 30:
+                loose |= isl
+                print("music box: removing %s (%d vertices)" % (what, len(isl)))
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    bm.verts.ensure_lookup_table()
+    gone = [f for f in bm.faces if all(v.index in loose for v in f.verts)]
+    bmesh.ops.delete(bm, geom=gone, context="FACES")
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    bm.to_mesh(body.data)
+    bm.free()
+    bpy.data.objects["Lid"].hide_set(False)
+    bpy.ops.object.select_all(action="SELECT")
+    bpy.ops.export_scene.gltf(filepath=os.path.join(ITEMS, "music_box_parts.glb"), export_format="GLB", use_selection=True)
+    with open(os.path.join(ITEMS, "music_box_parts.json"), "w") as f:
+        json.dump(data, f, indent=1)
+    print("music box written")
+
+
 compass()
 camera()
 monitor()
+music_box()

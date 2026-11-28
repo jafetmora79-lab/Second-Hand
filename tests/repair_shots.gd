@@ -87,4 +87,23 @@ func run() -> void:
 			await snap("compass%d_dial" % v)
 			await turn(Quaternion(Vector3.RIGHT, PI + 0.99), 0.26)     ## its underside, where the maker engraved (or didn't)
 			await snap("compass%d_mark" % v)
+	if only == "" or only == "music_box":
+		for v in variants:
+			await show("music_box", v)
+			await hinge(0.0)                                    ## open
+			var down := Quaternion(Vector3.RIGHT, 0.75)        ## looking down in, its lid standing open beyond
+			await turn(down, 0.36)
+			await snap("music%d_open" % v)
+			if v == 0 or v == 3:
+				var lv: Living = g._living()
+				lv.wind()
+				g.zoom = 0.3
+				for k in 4:
+					await wait(0.45)
+					g.state = "inspect"
+					await snap("music%d_playing%d" % [v, k])
+				await turn(down, 0.2)
+				await snap("music%d_drum_close" % v)
+				await turn(Quaternion(Vector3.RIGHT, 0.45) * Quaternion(Vector3.UP, PI - 0.8), 0.3)
+				await snap("music%d_drum_side" % v)
 	quit()
