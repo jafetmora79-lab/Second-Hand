@@ -1,6 +1,6 @@
 extends SceneTree
-## Phase 3 on screen: asking at the door, the seller's choices with "Say something...", the three lines, and the ledger's pages.
-## Run windowed; shots go to tools/shots/story_*.png.
+## The people on screen: the porch line at the door, a seller's greeting (in pages if it's long), the numbered things you can say,
+## your line and their answer, the haggle card's arguments, and the ledger's pages. Run windowed; shots go to tools/shots/story_*.png.
 func _initialize() -> void:
 	call_deferred("run")
 func wait_state(g: Node, want: String, t: float) -> void:
@@ -20,6 +20,8 @@ func run() -> void:
 	root.add_child(g)
 	await wait_state(g, "at_door", 30.0)
 	g.skip_tutorial()
+	g.set_process_unhandled_input(false)
+	g.ui.set_process_input(false)                        ## the desktop's own keys mustn't reach the test window
 	await wait(1.0)
 	await snap("door")
 	g.ask_door()
@@ -29,12 +31,26 @@ func run() -> void:
 	await wait_state(g, "talk", 12.0)
 	await wait(2.0)
 	await snap("seller")
-	g.ui.show_talk_choices()
-	await wait(0.6)
-	await snap("talk_choices")
-	g.talk("friendly")
+	g.ui.advance()
+	await wait(0.4)
+	g.ui.advance()
 	await wait(2.0)
-	await snap("talked")
+	await snap("seller_page2")
+	var ch: Array = g.talk_choices()
+	if not ch.is_empty():
+		g.talk(ch[0]["slot"])
+		await wait(1.5)
+		await snap("you_said")
+		g.ui.advance()
+		g.ui.advance()
+		await wait(2.5)
+		await snap("their_answer")
+	g.start_haggle()
+	await wait(0.8)
+	await snap("haggle_tactics")
+	g.use_tactic("history")
+	await wait(2.5)
+	await snap("tactic_answer")
 	g.ui.toggle_ledger()
 	await wait(0.5)
 	await snap("ledger_customers")

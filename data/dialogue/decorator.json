@@ -1,0 +1,1284 @@
+{
+ "npc": "decorator",
+ "style": {
+  "voice": "quick, warm"
+ },
+ "tactics": {
+  "maker": {
+   "raise": 0.06,
+   "trust": 1,
+   "patience": 0
+  },
+  "story": {
+   "raise": 0.12,
+   "trust": 2,
+   "patience": 1
+  },
+  "rival": {
+   "raise": 0.06,
+   "trust": -1,
+   "patience": -1
+  }
+ },
+ "lines": [
+  {
+   "id": "porch.first",
+   "cat": "porch",
+   "text": "A young woman in a red coat and a cream knit hat, stamping her feet and grinning at the camera.",
+   "when": {
+    "visits": [
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "id": "porch.back",
+   "cat": "porch",
+   "text": "Jo from the lodge, waving at the camera with a whole arm.",
+   "when": {
+    "visits": [
+     1,
+     99
+    ]
+   },
+   "repeat": true,
+   "cooldown": 4
+  },
+  {
+   "id": "porch.list",
+   "cat": "porch",
+   "text": "Jo, reading a long list off the back of an envelope, lips moving.",
+   "when": {
+    "stage": [
+     0,
+     1
+    ]
+   },
+   "repeat": true,
+   "cooldown": 5
+  },
+  {
+   "id": "porch.storm",
+   "cat": "porch",
+   "text": "Jo, scarf over her face, hopping from foot to foot in the storm.",
+   "when": {
+    "weather": [
+     "storm"
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "porch.festival",
+   "cat": "porch",
+   "text": "Jo with a basket of pine garlands, a ribbon in her hat.",
+   "when": {
+    "events": [
+     "winter_festival"
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "porch.guests",
+   "cat": "porch",
+   "text": "Jo, and behind her two guests from the lodge peering in your window.",
+   "when": {
+    "flags": [
+     "recommends"
+    ]
+   },
+   "priority": 2
+  },
+  {
+   "id": "porch.burned",
+   "cat": "porch",
+   "text": "Jo, not waving this time.",
+   "when": {
+    "flags": [
+     "burned"
+    ]
+   },
+   "priority": 2
+  },
+  {
+   "id": "porch.snow",
+   "cat": "porch",
+   "text": "Jo, catching snow on her mitten and showing it to the camera.",
+   "when": {
+    "weather": [
+     "snow"
+    ],
+    "visits": [
+     1,
+     99
+    ]
+   },
+   "repeat": true,
+   "cooldown": 5
+  },
+  {
+   "id": "door_answer.1",
+   "cat": "door_answer",
+   "text": "\"Jo, from the lodge! Let me in, it's freezing.\""
+  },
+  {
+   "id": "door_answer.2",
+   "cat": "door_answer",
+   "text": "\"It's Jo! I'm buying, I promise!\"",
+   "when": {
+    "visits": [
+     1,
+     99
+    ]
+   }
+  },
+  {
+   "id": "door_answer.3",
+   "cat": "door_answer",
+   "text": "\"Jo! I've got news AND money!\"",
+   "when": {
+    "stage": [
+     1,
+     3
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "door_reject.1",
+   "cat": "door_reject",
+   "text": "Oh! Okay! Busy day? Next time!"
+  },
+  {
+   "id": "door_reject.2",
+   "cat": "door_reject",
+   "text": "Fine, fine. I'll try the hardware store. They've got a lamp shaped like a fish.",
+   "when": {
+    "visits": [
+     2,
+     99
+    ]
+   }
+  },
+  {
+   "id": "door_reject.3",
+   "cat": "door_reject",
+   "text": "Twice now. I'm starting to take it personally.",
+   "when": {
+    "prev": [
+     "turned_away"
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "greet.first",
+   "cat": "greet",
+   "text": "Hi! Jo, from the lodge. We're reopening for the season and I need pieces with a bit of character.",
+   "when": {
+    "visits": [
+     1,
+     1
+    ]
+   },
+   "priority": 3
+  },
+  {
+   "id": "greet.second",
+   "cat": "greet",
+   "text": "Me again! The lobby's coming together. Got anything for the bedrooms?",
+   "when": {
+    "visits": [
+     2,
+     2
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "greet.sold",
+   "cat": "greet",
+   "text": "The {prev_item} you sold me? It's on the mantel and everybody touches it. Good sign.",
+   "when": {
+    "prev": [
+     "sold"
+    ]
+   },
+   "priority": 2
+  },
+  {
+   "id": "greet.refused",
+   "cat": "greet",
+   "text": "You're open! I knocked last time. I may have knocked a lot.",
+   "when": {
+    "prev": [
+     "turned_away"
+    ]
+   },
+   "priority": 2
+  },
+  {
+   "id": "greet.walked",
+   "cat": "greet",
+   "text": "Okay, I've had a think and I'm ready to haggle properly this time. Probably.",
+   "when": {
+    "prev": [
+     "walked"
+    ]
+   },
+   "priority": 2
+  },
+  {
+   "id": "greet.guests",
+   "cat": "greet",
+   "text": "Guests keep asking about our antiques. I send them your way.",
+   "when": {
+    "stage": [
+     1,
+     3
+    ],
+    "not_flags": [
+     "burned"
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "greet.festival",
+   "cat": "greet",
+   "text": "The festival's nearly here and the display's half empty. Help me.",
+   "when": {
+    "stage": [
+     2,
+     2
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "greet.recommends",
+   "cat": "greet",
+   "text": "The lodge is full and half of it came from your shelves. I tell everyone. EVERYONE.",
+   "when": {
+    "flags": [
+     "recommends"
+    ]
+   },
+   "priority": 2
+  },
+  {
+   "id": "greet.burned",
+   "cat": "greet",
+   "text": "Okay. Before anything. One of the guests said that piece was a copy. Was it?",
+   "when": {
+    "flags": [
+     "burned"
+    ],
+    "not_flags": [
+     "burned_said"
+    ]
+   },
+   "do": {
+    "flag": "burned_said"
+   },
+   "priority": 3
+  },
+  {
+   "id": "greet.after_burned",
+   "cat": "greet",
+   "text": "Hi. Let's just be careful this time, yeah?",
+   "when": {
+    "flags": [
+     "burned_said"
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "greet.plain1",
+   "cat": "greet",
+   "text": "Hi hi hi. I've got twenty minutes and a budget. Mostly twenty minutes.",
+   "when": {
+    "visits": [
+     2,
+     99
+    ]
+   },
+   "repeat": true,
+   "cooldown": 4
+  },
+  {
+   "id": "greet.plain2",
+   "cat": "greet",
+   "text": "Morning! What've you got that would look good next to a fireplace?",
+   "when": {
+    "visits": [
+     2,
+     99
+    ]
+   },
+   "repeat": true,
+   "cooldown": 4
+  },
+  {
+   "id": "greet.storm",
+   "cat": "greet",
+   "text": "I walked! In THAT! I deserve a bargain.",
+   "when": {
+    "weather": [
+     "storm"
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "greet.open",
+   "cat": "greet",
+   "text": "We're OPEN! Fourteen guests! One of them is a baron. Or he says he is.",
+   "when": {
+    "events": [
+     "lodge_open"
+    ],
+    "not_flags": [
+     "opened_told"
+    ]
+   },
+   "do": {
+    "flag": "opened_told"
+   },
+   "priority": 2
+  },
+  {
+   "id": "greet.dark",
+   "cat": "greet",
+   "text": "We had guests during the power cut and I told ghost stories. Two of them checked out. Worth it.",
+   "when": {
+    "happened": [
+     "power_outage"
+    ],
+    "not_flags": [
+     "ghost_told"
+    ]
+   },
+   "do": {
+    "flag": "ghost_told"
+   },
+   "priority": 1
+  },
+  {
+   "id": "browse.1",
+   "cat": "browse",
+   "text": "What have you got?",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "browse.2",
+   "cat": "browse",
+   "text": "Show me something cosy. Or old. Old and cosy.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "browse.3",
+   "cat": "browse",
+   "text": "Anything for the lobby? It needs a centrepiece. Or ten.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "browse.4",
+   "cat": "browse",
+   "text": "Ooh. Okay. Show me what you'd put in your own house.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "browse.5",
+   "cat": "browse",
+   "text": "Something for the festival display? Wood, ideally. Carved, ideally. Bear-shaped, ideally.",
+   "when": {
+    "stage": [
+     2,
+     2
+    ]
+   }
+  },
+  {
+   "id": "browse.6",
+   "cat": "browse",
+   "text": "Show me, but tell me honestly what it is this time.",
+   "when": {
+    "flags": [
+     "burned_said"
+    ]
+   }
+  },
+  {
+   "id": "empty.1",
+   "cat": "empty",
+   "text": "Nothing quite right for the lodge today.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "empty.2",
+   "cat": "empty",
+   "text": "Oh, nothing homey? That's okay! I'll be back. I'm always back.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "empty.3",
+   "cat": "empty",
+   "text": "Nothing for me. Get some lamps! Everyone needs lamps.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "empty.4",
+   "cat": "empty",
+   "text": "Bare shelves. The storm, huh? Everybody's hibernating.",
+   "when": {
+    "happened": [
+     "snowstorm"
+    ]
+   }
+  },
+  {
+   "id": "empty.5",
+   "cat": "empty",
+   "text": "No folk art? The festival's coming! Find me a carving. Please.",
+   "when": {
+    "stage": [
+     2,
+     2
+    ]
+   }
+  },
+  {
+   "id": "more.1",
+   "cat": "more",
+   "text": "Ooh. What else have you got?",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "offer.1",
+   "cat": "offer",
+   "text": "I'll give you {price} for the {item}.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "offer.2",
+   "cat": "offer",
+   "text": "Oh, I love it. {price}?",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "offer.3",
+   "cat": "offer",
+   "text": "The guests would go mad for this {item}. {price}!",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "offer.4",
+   "cat": "offer",
+   "text": "This is perfect for the reading room. {price}.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "offer.5",
+   "cat": "offer",
+   "text": "Okay, I shouldn't, but... {price}.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "offer.6",
+   "cat": "offer",
+   "text": "For the festival display? {price}, easy.",
+   "when": {
+    "stage": [
+     2,
+     2
+    ],
+    "wants": true
+   }
+  },
+  {
+   "id": "offer.7",
+   "cat": "offer",
+   "text": "{price}. Is it real? Tell me it's real.",
+   "when": {
+    "flags": [
+     "burned_said"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "offer.8",
+   "cat": "offer",
+   "text": "{price}. Mates' rates. We're mates, right?",
+   "when": {
+    "flags": [
+     "recommends"
+    ]
+   }
+  },
+  {
+   "id": "offer.9",
+   "cat": "offer",
+   "text": "That {item} has a face. Things with faces sell rooms. {price}.",
+   "repeat": true,
+   "cooldown": 4
+  },
+  {
+   "id": "offer.10",
+   "cat": "offer",
+   "text": "{price}! Don't tell my manager. I'm the manager.",
+   "when": {
+    "visits": [
+     3,
+     99
+    ]
+   }
+  },
+  {
+   "id": "push_up.1",
+   "cat": "push_up",
+   "text": "Hm. I could go to {price}.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "push_up.2",
+   "cat": "push_up",
+   "text": "Ugh. Okay. {price}. You're good at this.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "push_up.3",
+   "cat": "push_up",
+   "text": "Fine! {price}! I'll take it out of the coffee budget.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "push_up.4",
+   "cat": "push_up",
+   "text": "{price}, because I already know where it's going.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "push_up.5",
+   "cat": "push_up",
+   "text": "Oh you're tough today. {price}.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "push_up.6",
+   "cat": "push_up",
+   "text": "{price}. For the festival. For the bears.",
+   "when": {
+    "stage": [
+     2,
+     2
+    ]
+   }
+  },
+  {
+   "id": "push_last.1",
+   "cat": "push_last",
+   "text": "All right. {price}, and not a cent more.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "push_last.2",
+   "cat": "push_last",
+   "text": "{price}. That's it. That's all the lodge has.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "push_last.3",
+   "cat": "push_last",
+   "text": "{price}. Really. I'll have to sell a chair.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "push_last.4",
+   "cat": "push_last",
+   "text": "{price}, and I'm making a face about it.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "push_walk.1",
+   "cat": "push_walk",
+   "text": "Then I'll look elsewhere.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "push_walk.2",
+   "cat": "push_walk",
+   "text": "Too rich for the lodge! Bye for now!",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "push_walk.3",
+   "cat": "push_walk",
+   "text": "Okay, no. I like you, but no.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "push_walk.4",
+   "cat": "push_walk",
+   "text": "I'll find a cheaper bear. Somewhere. Probably.",
+   "when": {
+    "stage": [
+     2,
+     2
+    ]
+   }
+  },
+  {
+   "id": "sold.1",
+   "cat": "sold",
+   "text": "A pleasure doing business.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "sold.2",
+   "cat": "sold",
+   "text": "Yes! It's going right by the fire.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "sold.3",
+   "cat": "sold",
+   "text": "Wrap it up! No, don't, I'll carry it like a baby.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "sold.4",
+   "cat": "sold",
+   "text": "The guests are going to love this. I'm going to love this.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "sold.5",
+   "cat": "sold",
+   "text": "The festival display is DONE. You've saved me. Come see it.",
+   "when": {
+    "stage": [
+     2,
+     2
+    ],
+    "wants": true
+   }
+  },
+  {
+   "id": "sold.6",
+   "cat": "sold",
+   "text": "Thank you! Come up to the lodge sometime. Half of it's yours anyway.",
+   "when": {
+    "flags": [
+     "recommends"
+    ]
+   }
+  },
+  {
+   "id": "decline.1",
+   "cat": "decline",
+   "text": "Suit yourself.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "decline.2",
+   "cat": "decline",
+   "text": "Not for sale? Then why's it so pretty?",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "decline.3",
+   "cat": "decline",
+   "text": "Fair. I'd keep it too.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "spot_fake.1",
+   "cat": "spot_fake",
+   "text": "Hm, this looks newer than you said. No thanks.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "spot_fake.2",
+   "cat": "spot_fake",
+   "text": "Wait, this {item}... the paint's too bright. A copy?",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "spot_fake.3",
+   "cat": "spot_fake",
+   "text": "My gran had the real one. This isn't it.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "spot_fake.4",
+   "cat": "spot_fake",
+   "text": "Uh-uh. Not after last time.",
+   "when": {
+    "flags": [
+     "burned"
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "request.lobby",
+   "cat": "request",
+   "text": "Keep an eye out for a big lantern for the lobby. I'll pay a quarter over.",
+   "when": {
+    "stage": [
+     0,
+     0
+    ],
+    "visits": [
+     2,
+     99
+    ]
+   },
+   "do": {
+    "stage": 1,
+    "request": {
+     "kind": "lantern",
+     "bonus": 0.25,
+     "days": 7
+    },
+    "note": true
+   },
+   "priority": 1
+  },
+  {
+   "id": "request.festival",
+   "cat": "request",
+   "text": "Special request! The festival display needs a carved bear. A real one. I'll pay a lot.",
+   "when": {
+    "stage": [
+     0,
+     1
+    ],
+    "day": [
+     14,
+     999
+    ],
+    "not_happened": [
+     "winter_festival"
+    ]
+   },
+   "do": {
+    "stage": 2,
+    "request": {
+     "kind": "carved_bear",
+     "bonus": 0.4,
+     "days": 6
+    },
+    "note": true
+   },
+   "priority": 2
+  },
+  {
+   "id": "request.festival2",
+   "cat": "request",
+   "text": "Or a decoy duck! For the pond scene. Don't ask about the pond scene.",
+   "when": {
+    "stage": [
+     2,
+     2
+    ]
+   },
+   "do": {
+    "request": {
+     "kind": "duck_decoy",
+     "bonus": 0.3,
+     "days": 5
+    }
+   },
+   "priority": 1
+  },
+  {
+   "id": "request.recommends",
+   "cat": "request",
+   "text": "I've told every guest about you. Expect strangers with money. You're welcome.",
+   "when": {
+    "stage": [
+     1,
+     2
+    ],
+    "min": {
+     "sold_to_them": 3
+    },
+    "trust": [
+     55,
+     100
+    ],
+    "not_flags": [
+     "burned"
+    ],
+    "day": [
+     15,
+     999
+    ]
+   },
+   "do": {
+    "stage": 3,
+    "flag": "recommends",
+    "trust": 3,
+    "standing": 3,
+    "note": true
+   },
+   "priority": 3
+  },
+  {
+   "id": "request.reminder",
+   "cat": "request",
+   "text": "Still looking for my thing? You're a star.",
+   "when": {
+    "min": {
+     "active_requests": 1
+    }
+   },
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "request.burned",
+   "cat": "request",
+   "text": "I was going to ask you to find something for the festival. Maybe I'll do it myself.",
+   "when": {
+    "flags": [
+     "burned"
+    ]
+   },
+   "do": {
+    "stage": 3
+   },
+   "priority": 2
+  },
+  {
+   "id": "tactic_maker.1",
+   "cat": "tactic_maker",
+   "text": "A real maker's mark! I can put that on a little card! {price}.",
+   "when": {
+    "found": [
+     "mark"
+    ]
+   }
+  },
+  {
+   "id": "tactic_maker.2",
+   "cat": "tactic_maker",
+   "text": "Ooh, signed. Guests love signed. {price}.",
+   "when": {
+    "found": [
+     "mark"
+    ]
+   }
+  },
+  {
+   "id": "tactic_maker.3",
+   "cat": "tactic_maker",
+   "text": "Okay, a mark. Fine. {price}. I don't really know what that means but okay.",
+   "when": {
+    "found": [
+     "mark"
+    ]
+   }
+  },
+  {
+   "id": "tactic_story.1",
+   "cat": "tactic_story",
+   "text": "Oh, I can tell that story at dinner! {price}!"
+  },
+  {
+   "id": "tactic_story.2",
+   "cat": "tactic_story",
+   "text": "Stop, I'm going to cry. {price}."
+  },
+  {
+   "id": "tactic_story.3",
+   "cat": "tactic_story",
+   "text": "That's so good. The guests will eat that up. {price}."
+  },
+  {
+   "id": "tactic_rival.1",
+   "cat": "tactic_rival",
+   "text": "Pell? Ugh. He'd stick it in a drawer with a label. {price}, and it gets a fireplace."
+  },
+  {
+   "id": "tactic_rival.2",
+   "cat": "tactic_rival",
+   "text": "Don't play me off against people! ... {price}. Fine."
+  },
+  {
+   "id": "tactic_rival.3",
+   "cat": "tactic_rival",
+   "text": "Miss Vale wants it? Then it MUST be good. {price}."
+  },
+  {
+   "id": "aside.estate",
+   "cat": "aside",
+   "text": "I went to the Harlan sale. Bought a moose head. Nobody stopped me.",
+   "when": {
+    "events": [
+     "estate_sale"
+    ]
+   }
+  },
+  {
+   "id": "aside.prep",
+   "cat": "aside",
+   "text": "Fourteen rooms to fill before the guests come. I dream about armchairs.",
+   "when": {
+    "events": [
+     "lodge_prep"
+    ]
+   }
+  },
+  {
+   "id": "aside.storm",
+   "cat": "aside",
+   "text": "We're snowed in up there! Well, not right now. Right now I'm here. But mostly.",
+   "when": {
+    "events": [
+     "snowstorm"
+    ]
+   }
+  },
+  {
+   "id": "aside.pass",
+   "cat": "aside",
+   "text": "With the pass shut, guests can't leave. Great for business. Terrible for the guests.",
+   "when": {
+    "events": [
+     "pass_closed"
+    ]
+   }
+  },
+  {
+   "id": "aside.lindgren",
+   "cat": "aside",
+   "text": "The Lindgrens are moving! They gave me their piano. I don't play. Nobody plays. It's beautiful.",
+   "when": {
+    "events": [
+     "family_moving"
+    ]
+   }
+  },
+  {
+   "id": "aside.mine",
+   "cat": "aside",
+   "text": "Mine's reopening! The bosses are staying at the lodge. They tip in coins. Lots of coins.",
+   "when": {
+    "happened": [
+     "mine_reopening"
+    ]
+   }
+  },
+  {
+   "id": "aside.drifter",
+   "cat": "aside",
+   "text": "I hired that quiet stranger to split wood. He's very good at it. He's very good at not talking.",
+   "when": {
+    "others": {
+     "drifter": {
+      "flags": [
+       "employed"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "aside.toby",
+   "cat": "aside",
+   "text": "Toby helped me carry chairs. He told me the whole history of sleds. The WHOLE history.",
+   "when": {
+    "others": {
+     "kid": {
+      "visits": 1
+     }
+    }
+   }
+  },
+  {
+   "id": "aside.festival",
+   "cat": "aside",
+   "text": "The festival! Lanterns everywhere, mulled wine, and Mr. Pell judging ice sculptures with a magnifying glass.",
+   "when": {
+    "events": [
+     "winter_festival"
+    ]
+   }
+  },
+  {
+   "id": "aside.snow",
+   "cat": "aside",
+   "text": "More snow! The guests are going to love it. I'm going to need more blankets.",
+   "when": {
+    "weather": [
+     "snow"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 7
+  },
+  {
+   "id": "them.lodge",
+   "cat": "them",
+   "text": "My aunt's. She left it to me and I said yes before I'd seen the roof. The roof is a whole story.",
+   "player": "How did you end up running the lodge?",
+   "do": {
+    "trust": 1,
+    "note": true
+   }
+  },
+  {
+   "id": "them.style",
+   "cat": "them",
+   "text": "Cosy. Warm. Like your grandmother's house if your grandmother had taste and fourteen bedrooms.",
+   "when": {
+    "visits": [
+     1,
+     99
+    ]
+   },
+   "player": "What look are you going for?"
+  },
+  {
+   "id": "them.guests",
+   "cat": "them",
+   "text": "A baron, maybe. Two schoolteachers. A man who only eats toast. A honeymoon couple who never come out.",
+   "when": {
+    "happened": [
+     "lodge_open"
+    ]
+   },
+   "player": "Who's staying at the lodge?",
+   "do": {
+    "trust": 1
+   }
+  },
+  {
+   "id": "them.news",
+   "cat": "them",
+   "text": "Okay, news: the Lindgrens are leaving, the mine's hiring, and Miss Vale had a shouting match with the post office.",
+   "when": {
+    "day": [
+     12,
+     999
+    ]
+   },
+   "player": "Any news from town?",
+   "do": {
+    "trust": 1
+   }
+  },
+  {
+   "id": "them.pell",
+   "cat": "them",
+   "text": "Mr. Pell has taken rooms with us. He sends his eggs back if they're not exactly four minutes. I time them now.",
+   "when": {
+    "others": {
+     "collector_b": {
+      "visits": 1
+     }
+    },
+    "happened": [
+     "lodge_open"
+    ]
+   },
+   "player": "How's Mr. Pell as a guest?"
+  },
+  {
+   "id": "them.burned",
+   "cat": "them",
+   "text": "I'm not angry. I'm embarrassed. A guest knew more than me in my own lobby. Just... be straight with me.",
+   "when": {
+    "flags": [
+     "burned"
+    ]
+   },
+   "player": "About that copy...",
+   "do": {
+    "trust": 2
+   }
+  },
+  {
+   "id": "them.recommends",
+   "cat": "them",
+   "text": "Best decision I made this winter was walking into this shop. Second best was the moose.",
+   "when": {
+    "flags": [
+     "recommends"
+    ]
+   },
+   "player": "How's the lodge doing?",
+   "do": {
+    "trust": 1
+   }
+  },
+  {
+   "id": "them.before",
+   "cat": "them",
+   "text": "I sold hats in Seattle. Then I inherited a lodge. Life is very silly.",
+   "when": {
+    "visits": [
+     2,
+     99
+    ]
+   },
+   "player": "What did you do before the lodge?"
+  },
+  {
+   "id": "them.festival",
+   "cat": "them",
+   "text": "We're doing the whole lobby as a winter forest. Carvings, lanterns, the lot. Bears are essential.",
+   "when": {
+    "stage": [
+     2,
+     2
+    ]
+   },
+   "player": "What are you planning for the festival?"
+  },
+  {
+   "id": "them.amos",
+   "cat": "them",
+   "text": "Old Amos fixed our sleigh runners for free and then wouldn't take a coffee. Who doesn't take a coffee?",
+   "when": {
+    "others": {
+     "trapper": {
+      "visits": 1
+     }
+    }
+   },
+   "player": "Do you know Old Amos?"
+  },
+  {
+   "id": "farewell.1",
+   "cat": "farewell",
+   "text": "Bye! Get some lamps!",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "farewell.2",
+   "cat": "farewell",
+   "text": "Okay, next time! Save me something cosy!",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "farewell.3",
+   "cat": "farewell",
+   "text": "Bye bye! Come up to the lodge for a cocoa sometime!",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "farewell.4",
+   "cat": "farewell",
+   "text": "See you! Don't freeze!",
+   "when": {
+    "weather": [
+     "snow",
+     "storm"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "porch.extra1",
+   "cat": "porch",
+   "text": "Jo, waving with a mitten.",
+   "when": {
+    "visits": [
+     1,
+     99
+    ]
+   },
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "porch.extra2",
+   "cat": "porch",
+   "text": "Jo, humming something and rocking on her heels.",
+   "when": {
+    "visits": [
+     1,
+     99
+    ]
+   },
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "porch.extra3",
+   "cat": "porch",
+   "text": "Jo, peering past the camera into the shop.",
+   "when": {
+    "visits": [
+     1,
+     99
+    ]
+   },
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "them.toys",
+   "cat": "them",
+   "text": "We've turned the old boot room into a games room for the guests' kids. Bring me toys! Old ones. Tin ones. Ones that go.",
+   "when": {
+    "happened": [
+     "lodge_open"
+    ]
+   },
+   "player": "Anything new at the lodge?",
+   "do": {
+    "note": true
+   },
+   "priority": 1
+  }
+ ]
+}

@@ -1,0 +1,1265 @@
+{
+ "npc": "trapper",
+ "style": {
+  "voice": "plain, dry",
+  "fake_chance": 0.18
+ },
+ "tactics": {
+  "damage": {
+   "cut": 0.1,
+   "trust": 0,
+   "patience": 0
+  },
+  "history": {
+   "cut": 0.0,
+   "trust": 1,
+   "patience": 1
+  },
+  "margin": {
+   "cut": 0.08,
+   "trust": 1,
+   "patience": 0
+  }
+ },
+ "lines": [
+  {
+   "id": "porch.first",
+   "cat": "porch",
+   "text": "An old man in a fur hat, stamping snow off his boots. Something wrapped in sacking under his arm.",
+   "when": {
+    "visits": [
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "id": "porch.back",
+   "cat": "porch",
+   "text": "Old Amos, beard white with frost, a bundle under his arm. He nods at the camera.",
+   "when": {
+    "visits": [
+     1,
+     99
+    ]
+   },
+   "repeat": true,
+   "cooldown": 4
+  },
+  {
+   "id": "porch.storm",
+   "cat": "porch",
+   "text": "Amos, bent into the wind, one mitten holding his hat on.",
+   "when": {
+    "weather": [
+     "storm"
+    ],
+    "visits": [
+     1,
+     99
+    ]
+   },
+   "priority": 1,
+   "repeat": true,
+   "cooldown": 5
+  },
+  {
+   "id": "porch.timber",
+   "cat": "porch",
+   "text": "Amos, a coil of rope over one shoulder and sawdust on his coat.",
+   "when": {
+    "stage": [
+     1,
+     2
+    ],
+    "visits": [
+     1,
+     99
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "porch.lowballed",
+   "cat": "porch",
+   "text": "Amos. He looks at the door a long moment before he rings.",
+   "when": {
+    "prev": [
+     "lowball"
+    ]
+   },
+   "priority": 2
+  },
+  {
+   "id": "porch.friend",
+   "cat": "porch",
+   "text": "Amos, grinning through his beard. He holds up a sack and gives it a shake.",
+   "when": {
+    "rel": [
+     "friend"
+    ],
+    "visits": [
+     2,
+     99
+    ]
+   },
+   "priority": 1,
+   "repeat": true,
+   "cooldown": 5
+  },
+  {
+   "id": "porch.snowshoes",
+   "cat": "porch",
+   "text": "Amos, a pair of snowshoes strapped to his back as well as a bundle under his arm.",
+   "when": {
+    "week": [
+     2,
+     9
+    ]
+   }
+  },
+  {
+   "id": "porch.cold",
+   "cat": "porch",
+   "text": "Amos, blowing on his fingers, his breath steaming in the porch light.",
+   "when": {
+    "weather": [
+     "snow",
+     "clear"
+    ],
+    "visits": [
+     1,
+     99
+    ]
+   },
+   "repeat": true,
+   "cooldown": 6
+  },
+  {
+   "id": "door_reject.1",
+   "cat": "door_reject",
+   "text": "Right. I'll try again another day."
+  },
+  {
+   "id": "door_reject.2",
+   "cat": "door_reject",
+   "text": "Fair enough. Door's locked, I can read.",
+   "when": {
+    "visits": [
+     2,
+     99
+    ]
+   }
+  },
+  {
+   "id": "door_reject.3",
+   "cat": "door_reject",
+   "text": "Long walk for a locked door. Never mind.",
+   "when": {
+    "prev": [
+     "turned_away"
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "greet.first",
+   "cat": "greet",
+   "text": "Morning. Name's Amos. Found this in my late brother's cabin. Thought you might know what it's worth.",
+   "when": {
+    "visits": [
+     1,
+     1
+    ]
+   },
+   "priority": 3,
+   "anim": "talk"
+  },
+  {
+   "id": "greet.second",
+   "cat": "greet",
+   "text": "Me again. Nearly froze my fingers off getting here.",
+   "when": {
+    "visits": [
+     2,
+     2
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "greet.fair",
+   "cat": "greet",
+   "text": "Figured I'd come to you first. You treated me right last time.",
+   "when": {
+    "prev": [
+     "bought"
+    ],
+    "visits": [
+     2,
+     99
+    ],
+    "min": {
+     "fair_deals": 1
+    }
+   },
+   "priority": 2
+  },
+  {
+   "id": "greet.lowball",
+   "cat": "greet",
+   "text": "Before we start: I'm not giving it away this time.",
+   "when": {
+    "prev": [
+     "lowball"
+    ]
+   },
+   "priority": 2
+  },
+  {
+   "id": "greet.refused",
+   "cat": "greet",
+   "text": "Door works today, then. Good.",
+   "when": {
+    "prev": [
+     "turned_away"
+    ]
+   },
+   "priority": 2
+  },
+  {
+   "id": "greet.walked",
+   "cat": "greet",
+   "text": "Thought about your offer the whole walk home. Still no. But here's something else.",
+   "when": {
+    "prev": [
+     "walked"
+    ]
+   },
+   "priority": 2
+  },
+  {
+   "id": "greet.fake",
+   "cat": "greet",
+   "text": "After that last business I checked this one over myself. Can't tell a thing, mind you.",
+   "when": {
+    "prev": [
+     "fake_exposed"
+    ]
+   },
+   "priority": 2
+  },
+  {
+   "id": "greet.storm",
+   "cat": "greet",
+   "text": "Wind nearly took me off the road twice. Had to come though. Need the money.",
+   "when": {
+    "weather": [
+     "storm"
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "greet.roof",
+   "cat": "greet",
+   "text": "Up on the roof since dawn. Came down long enough to sell you this.",
+   "when": {
+    "stage": [
+     1,
+     1
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "greet.shed",
+   "cat": "greet",
+   "text": "Another one from the shed. Ned never threw anything away. Not a bent nail.",
+   "when": {
+    "stage": [
+     2,
+     2
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "greet.best",
+   "cat": "greet",
+   "text": "Saved this one for you. Didn't show it to anybody else.",
+   "when": {
+    "flags": [
+     "recommends"
+    ]
+   },
+   "priority": 2
+  },
+  {
+   "id": "greet.cool",
+   "cat": "greet",
+   "text": "Morning. Let's keep it short.",
+   "when": {
+    "flags": [
+     "cool"
+    ]
+   },
+   "priority": 2
+  },
+  {
+   "id": "greet.plain1",
+   "cat": "greet",
+   "text": "Morning. Cold enough to freeze the whiskers off a bobcat.",
+   "when": {
+    "visits": [
+     2,
+     99
+    ]
+   },
+   "repeat": true,
+   "cooldown": 5
+  },
+  {
+   "id": "greet.plain2",
+   "cat": "greet",
+   "text": "Brought you something. Don't ask me what it is, that's your job.",
+   "when": {
+    "visits": [
+     2,
+     99
+    ]
+   },
+   "repeat": true,
+   "cooldown": 5
+  },
+  {
+   "id": "greet.late",
+   "cat": "greet",
+   "text": "Still at it. One more box and I'll see the back wall of that shed.",
+   "when": {
+    "stage": [
+     3,
+     3
+    ],
+    "day": [
+     16,
+     999
+    ]
+   },
+   "repeat": true,
+   "cooldown": 6
+  },
+  {
+   "id": "ask.1",
+   "cat": "ask",
+   "text": "I'd want {price} for this {item}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "ask.2",
+   "cat": "ask",
+   "text": "Thought {price} for the {item}. That sound about right to you?",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "ask.3",
+   "cat": "ask",
+   "text": "{price} would buy me a good stack of timber. That's what I'm after for this {item}.",
+   "when": {
+    "stage": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "ask.4",
+   "cat": "ask",
+   "text": "Ned would've wanted {price} for the {item}. Ned wanted a lot of things.",
+   "repeat": true,
+   "cooldown": 4
+  },
+  {
+   "id": "ask.5",
+   "cat": "ask",
+   "text": "For you, {price}. I'm not much of a haggler.",
+   "when": {
+    "rel": [
+     "warm",
+     "friend"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "aside.storm",
+   "cat": "aside",
+   "text": "Barometer in Ned's cabin dropped like a stone last night. Should've listened.",
+   "when": {
+    "events": [
+     "snowstorm"
+    ]
+   }
+  },
+  {
+   "id": "aside.snow",
+   "cat": "aside",
+   "text": "Snow's soft today. Good for tracks, bad for knees.",
+   "when": {
+    "weather": [
+     "snow"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 7
+  },
+  {
+   "id": "aside.clear",
+   "cat": "aside",
+   "text": "Clear sky. That means a cold night. Mountain's honest like that.",
+   "when": {
+    "weather": [
+     "clear"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 7
+  },
+  {
+   "id": "aside.pass",
+   "cat": "aside",
+   "text": "Pass is shut. Nothing in or out. Suits me, I wasn't going anywhere.",
+   "when": {
+    "events": [
+     "pass_closed"
+    ]
+   }
+  },
+  {
+   "id": "aside.estate",
+   "cat": "aside",
+   "text": "Half the valley went down to that sale at the old railway station. Ned bought from Harlan, back when.",
+   "when": {
+    "events": [
+     "estate_sale"
+    ]
+   }
+  },
+  {
+   "id": "aside.cabin",
+   "cat": "aside",
+   "text": "Somebody broke into the old Sorensen cabin up the north road. Took the stove door, of all things.",
+   "when": {
+    "happened": [
+     "abandoned_cabin"
+    ]
+   }
+  },
+  {
+   "id": "aside.outage",
+   "cat": "aside",
+   "text": "Lights went out all down the valley last night. Didn't notice. Never had any.",
+   "when": {
+    "events": [
+     "power_outage"
+    ]
+   }
+  },
+  {
+   "id": "aside.mine",
+   "cat": "aside",
+   "text": "Copper Creek's taking men on again. Fifty years on and that mine still won't lie down.",
+   "when": {
+    "happened": [
+     "mine_reopening"
+    ]
+   }
+  },
+  {
+   "id": "aside.festival",
+   "cat": "aside",
+   "text": "Festival on the green. I'll be the one by the chestnuts, keeping warm.",
+   "when": {
+    "events": [
+     "winter_festival"
+    ]
+   }
+  },
+  {
+   "id": "aside.jo",
+   "cat": "aside",
+   "text": "Jo up at the lodge sent a boy round asking about my roof. Word gets about.",
+   "when": {
+    "others": {
+     "decorator": {
+      "visits": 1
+     }
+    },
+    "stage": [
+     1,
+     3
+    ]
+   }
+  },
+  {
+   "id": "them.cabin",
+   "cat": "them",
+   "text": "Drafty. Ned built it in thirty-one and never fixed a thing after. More holes in that roof than a fishing net.",
+   "when": {
+    "stage": [
+     0,
+     0
+    ]
+   },
+   "player": "What's your brother's cabin like?",
+   "do": {
+    "flag": "told_cabin",
+    "trust": 1,
+    "note": true
+   }
+  },
+  {
+   "id": "them.winter",
+   "cat": "them",
+   "text": "Wood's stacked, traps are oiled. Winter can come when it likes. It usually does.",
+   "when": {
+    "stage": [
+     0,
+     0
+    ]
+   },
+   "player": "Ready for the winter up there?",
+   "do": {
+    "trust": 1
+   }
+  },
+  {
+   "id": "them.brother",
+   "cat": "them",
+   "text": "Ned? Trapped this mountain forty years. Talked to his mule more than to me. Good man, mind.",
+   "when": {
+    "stage": [
+     0,
+     3
+    ]
+   },
+   "player": "Tell me about your brother.",
+   "do": {
+    "flag": "told_ned",
+    "trust": 2,
+    "note": true
+   }
+  },
+  {
+   "id": "them.roof",
+   "cat": "them",
+   "text": "Started on the roof. Need timber, and timber needs money. Everything I get from you goes on nails.",
+   "when": {
+    "stage": [
+     0,
+     0
+    ],
+    "day": [
+     8,
+     999
+    ],
+    "visits": [
+     2,
+     99
+    ]
+   },
+   "player": "How's the cabin coming along?",
+   "do": {
+    "stage": 1,
+    "flag": "roof",
+    "note": true
+   },
+   "priority": 2
+  },
+  {
+   "id": "them.roof2",
+   "cat": "them",
+   "text": "Roof's holding up. Still got half the shed to clear. Might have something else for you next week.",
+   "when": {
+    "stage": [
+     1,
+     1
+    ],
+    "day": [
+     10,
+     999
+    ]
+   },
+   "player": "Is the roof holding?",
+   "do": {
+    "stage": 2,
+    "flag": "shed",
+    "note": true
+   },
+   "priority": 2
+  },
+  {
+   "id": "them.roof_wait",
+   "cat": "them",
+   "text": "Got the ridge beam up. Waiting on shingles from the mill. Waiting's most of building, turns out.",
+   "when": {
+    "stage": [
+     1,
+     1
+    ],
+    "day": [
+     8,
+     9
+    ]
+   },
+   "player": "How's the roof?"
+  },
+  {
+   "id": "them.shed",
+   "cat": "them",
+   "text": "Boxes of it. Traps, tins, a gramophone horn, three left boots. I bring you the ones that look like money.",
+   "when": {
+    "stage": [
+     2,
+     2
+    ]
+   },
+   "player": "What's in the old shed?",
+   "do": {
+    "note": true
+   }
+  },
+  {
+   "id": "them.best",
+   "cat": "them",
+   "text": "Figured I'd come to you first. You've been square with me. I tell folk the same when they ask.",
+   "when": {
+    "stage": [
+     2,
+     2
+    ],
+    "day": [
+     15,
+     999
+    ],
+    "min": {
+     "fair_deals": 2
+    },
+    "max": {
+     "lowballs": 0
+    }
+   },
+   "player": "You've been bringing me a lot lately.",
+   "do": {
+    "stage": 3,
+    "flag": "recommends",
+    "trust": 3,
+    "standing": 2,
+    "note": true
+   },
+   "priority": 3
+  },
+  {
+   "id": "them.cool",
+   "cat": "them",
+   "text": "I come here because it's close. That's about the size of it.",
+   "when": {
+    "stage": [
+     2,
+     2
+    ],
+    "day": [
+     15,
+     999
+    ],
+    "min": {
+     "lowballs": 2
+    }
+   },
+   "player": "Glad you keep coming back.",
+   "do": {
+    "stage": 3,
+    "flag": "cool"
+   },
+   "priority": 3
+  },
+  {
+   "id": "them.snowshoes",
+   "cat": "them",
+   "text": "Don't suppose you're buying old snowshoes? I've got enough to outfit an army.",
+   "when": {
+    "visits": [
+     2,
+     99
+    ]
+   },
+   "player": "Anything else turning up?"
+  },
+  {
+   "id": "them.mule",
+   "cat": "them",
+   "text": "Mule's called Judge. Ned named him. Said he had the same look as the circuit judge. He wasn't wrong.",
+   "when": {
+    "flags": [
+     "told_ned"
+    ]
+   },
+   "player": "Did your brother keep animals?"
+  },
+  {
+   "id": "them.toby",
+   "cat": "them",
+   "text": "The Henderson boy follows me round asking if I've found gold. Told him I found a sock. He looked disappointed in me.",
+   "when": {
+    "others": {
+     "kid": {
+      "visits": 1
+     }
+    }
+   },
+   "player": "Seen Toby about?"
+  },
+  {
+   "id": "them.holt",
+   "cat": "them",
+   "text": "Margaret Holt used to send Ned a pie at Christmas. He'd eat it in one sitting and blame the mule.",
+   "when": {
+    "others": {
+     "widow": {
+      "visits": 1
+     }
+    }
+   },
+   "player": "Do you know Mrs. Holt?"
+  },
+  {
+   "id": "them.late",
+   "cat": "them",
+   "text": "Roof's done, shed's nearly empty. Might get a dog. Somebody to talk to that isn't a mule.",
+   "when": {
+    "stage": [
+     3,
+     3
+    ]
+   },
+   "player": "What'll you do when the cabin's cleared?",
+   "repeat": true,
+   "cooldown": 6
+  },
+  {
+   "id": "them.mountain",
+   "cat": "them",
+   "text": "You learn to read it. Where the snow's soft, where the wind turns. Mountain tells you most things if you shut up long enough.",
+   "when": {
+    "visits": [
+     2,
+     99
+    ]
+   },
+   "player": "How long have you lived up the mountain?",
+   "repeat": true,
+   "cooldown": 7
+  },
+  {
+   "id": "item.curios",
+   "cat": "item",
+   "text": "Ned kept it on the windowsill. Said it caught the light. He wasn't a man for pretty things, so it must have mattered.",
+   "when": {
+    "cat": [
+     "curios"
+    ]
+   },
+   "player": "Where did this {item} come from?"
+  },
+  {
+   "id": "item.watches",
+   "cat": "item",
+   "text": "Found it in his good coat. Never saw him wear the coat. Or the watch.",
+   "when": {
+    "cat": [
+     "watches"
+    ]
+   },
+   "player": "Was this {item} your brother's?"
+  },
+  {
+   "id": "item.instruments",
+   "cat": "item",
+   "text": "My brother bought it off a railway man. Couldn't tell you much more than that.",
+   "when": {
+    "cat": [
+     "instruments"
+    ]
+   },
+   "player": "Do you know who made this {item}?"
+  },
+  {
+   "id": "item.instruments2",
+   "cat": "item",
+   "text": "Ned swore by it. Said it got him off the ridge in the fog of thirty-eight. Could be true. Could be Ned.",
+   "when": {
+    "cat": [
+     "instruments"
+    ]
+   },
+   "player": "Did he use this {item}?"
+  },
+  {
+   "id": "item.folk",
+   "cat": "item",
+   "text": "Old Harlan carved things in the winters. Ned traded him furs for some. Don't know if this is one.",
+   "when": {
+    "cat": [
+     "folk art"
+    ]
+   },
+   "player": "Who carved this {item}?",
+   "do": {
+    "note": true
+   }
+  },
+  {
+   "id": "item.household",
+   "cat": "item",
+   "text": "Used it every day, I'd guess. Ned didn't own anything for show.",
+   "when": {
+    "cat": [
+     "household"
+    ]
+   },
+   "player": "Did your brother use this {item}?"
+  },
+  {
+   "id": "item.toys",
+   "cat": "item",
+   "text": "No idea. Ned never had children. Maybe it was ours, when we were boys. I don't remember it.",
+   "when": {
+    "cat": [
+     "toys"
+    ]
+   },
+   "player": "Why would a trapper keep a {item}?"
+  },
+  {
+   "id": "item.shed",
+   "cat": "item",
+   "text": "Out of the shed, under a tarp, under a canoe. It's had a quiet few years.",
+   "when": {
+    "stage": [
+     2,
+     3
+    ]
+   },
+   "player": "Where was this {item} hiding?"
+  },
+  {
+   "id": "item.floor",
+   "cat": "item",
+   "text": "Under the floorboards, if you'll believe it. Ned didn't trust banks. Didn't trust floorboards much either, apparently.",
+   "when": {
+    "stage": [
+     1,
+     3
+    ]
+   },
+   "player": "Where did you find this {item}?"
+  },
+  {
+   "id": "item.generic",
+   "cat": "item",
+   "text": "Cabin, same as the rest. I'd tell you more if I knew it.",
+   "player": "What can you tell me about this {item}?",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "item.mark",
+   "cat": "item",
+   "text": "Mark on the bottom? Didn't look. My eyes aren't what they were.",
+   "when": {
+    "found": [
+     "mark"
+    ]
+   },
+   "player": "Did you see the mark on the {item}?"
+  },
+  {
+   "id": "item.damage",
+   "cat": "item",
+   "text": "That? Ned dropped half of what he owned. Mostly on purpose.",
+   "when": {
+    "found": [
+     "damage"
+    ]
+   },
+   "player": "Did you know about the damage on this {item}?"
+  },
+  {
+   "id": "price.timber",
+   "cat": "price",
+   "text": "{price} would buy me enough nails and timber to finish the shed.",
+   "when": {
+    "stage": [
+     1,
+     2
+    ]
+   },
+   "player": "Why {price}?"
+  },
+  {
+   "id": "price.guess",
+   "cat": "price",
+   "text": "Honestly? I guessed. You tell me if I'm off.",
+   "player": "How did you settle on {price}?",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "price.supplies",
+   "cat": "price",
+   "text": "Flour, lamp oil, cartridges. Winter's a list. {price} crosses most of it off.",
+   "when": {
+    "stage": [
+     0,
+     0
+    ]
+   },
+   "player": "What's the money for?"
+  },
+  {
+   "id": "price.fair",
+   "cat": "price",
+   "text": "You've been straight with me, so I'm being straight with you. {price}.",
+   "when": {
+    "rel": [
+     "warm",
+     "friend"
+    ]
+   },
+   "player": "Is {price} your best?"
+  },
+  {
+   "id": "counter.1",
+   "cat": "counter",
+   "text": "Can't go that low. How about {price}?",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "counter.2",
+   "cat": "counter",
+   "text": "That price won't even buy me enough nails to fix the roof. {price}.",
+   "when": {
+    "stage": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "counter.3",
+   "cat": "counter",
+   "text": "Meet me a bit closer. {price}.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "counter.4",
+   "cat": "counter",
+   "text": "Ned would turn in his grave. Quietly, he was a quiet man. {price}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "counter.5",
+   "cat": "counter",
+   "text": "I'll come down some. {price}, and you've had the best of me.",
+   "when": {
+    "patience": [
+     0,
+     1
+    ]
+   }
+  },
+  {
+   "id": "counter.6",
+   "cat": "counter",
+   "text": "You're a hard man to sell to. {price}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "counter.7",
+   "cat": "counter",
+   "text": "Split the difference with an old man. {price}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "final.1",
+   "cat": "final",
+   "text": "That's as low as I go: {price}.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "final.2",
+   "cat": "final",
+   "text": "{price}. Any lower and I'd rather keep it for kindling.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "final.3",
+   "cat": "final",
+   "text": "{price}, and that's the bottom of the barrel.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "insult.1",
+   "cat": "insult",
+   "text": "Ha! That's an insult, and you know it.",
+   "repeat": true,
+   "cooldown": 2,
+   "anim": "talk"
+  },
+  {
+   "id": "insult.2",
+   "cat": "insult",
+   "text": "I've been offered more for a dead muskrat.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "insult.3",
+   "cat": "insult",
+   "text": "You're having me on. Try again.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "tactic_damage.1",
+   "cat": "tactic_damage",
+   "text": "Hm. Didn't see that. Fair's fair. {price}.",
+   "when": {
+    "found": [
+     "damage"
+    ]
+   }
+  },
+  {
+   "id": "tactic_damage.2",
+   "cat": "tactic_damage",
+   "text": "You've got a sharp eye. Knock it down to {price}, then.",
+   "when": {
+    "found": [
+     "damage"
+    ]
+   }
+  },
+  {
+   "id": "tactic_history.1",
+   "cat": "tactic_history",
+   "text": "Only what I told you. Ned kept it, now I've got it. That's the whole family tree."
+  },
+  {
+   "id": "tactic_history.2",
+   "cat": "tactic_history",
+   "text": "Story's simple. Ned bought things he liked and never sold any. I'm doing the selling for him."
+  },
+  {
+   "id": "tactic_margin.1",
+   "cat": "tactic_margin",
+   "text": "Fair enough. You've got a business to run too. {price}."
+  },
+  {
+   "id": "tactic_margin.2",
+   "cat": "tactic_margin",
+   "text": "I know you've got to eat as well. {price} and we're both fed."
+  },
+  {
+   "id": "accept.1",
+   "cat": "accept",
+   "text": "Deal. Buy yourself something warm with the change.",
+   "repeat": true,
+   "cooldown": 3,
+   "anim": "talk"
+  },
+  {
+   "id": "accept.2",
+   "cat": "accept",
+   "text": "Done. That's a good few nails, that is.",
+   "when": {
+    "stage": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "accept.3",
+   "cat": "accept",
+   "text": "Pleasure. I'll be back when the shed coughs up something else.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "accept.4",
+   "cat": "accept",
+   "text": "Good. Ned would've haggled you down to your boots. I'm not Ned.",
+   "repeat": true,
+   "cooldown": 4
+  },
+  {
+   "id": "accept.5",
+   "cat": "accept",
+   "text": "Square deal. I'll tell folk so.",
+   "when": {
+    "rel": [
+     "warm",
+     "friend"
+    ]
+   }
+  },
+  {
+   "id": "accept.6",
+   "cat": "accept",
+   "text": "Right. Back up the hill before the light goes.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "leave.1",
+   "cat": "leave",
+   "text": "Forget it. I'll keep it.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "leave.2",
+   "cat": "leave",
+   "text": "Then it goes back on Ned's shelf. He won't mind.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "leave.3",
+   "cat": "leave",
+   "text": "We're too far apart. Another day, maybe.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "leave.4",
+   "cat": "leave",
+   "text": "That's me done. Long walk home, longer with this under my arm.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "decline.1",
+   "cat": "decline",
+   "text": "Fair enough. You know your trade.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "decline.2",
+   "cat": "decline",
+   "text": "No? Well, it's been a nice walk anyway. It hasn't.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "fake.1",
+   "cat": "fake",
+   "text": "Well, I'll be. He must have been fooled too.",
+   "repeat": true,
+   "cooldown": 5
+  },
+  {
+   "id": "fake.2",
+   "cat": "fake",
+   "text": "Ned bought a fake? He'd be mortified. I'm a bit tickled, honestly.",
+   "when": {
+    "visits": [
+     2,
+     99
+    ]
+   }
+  },
+  {
+   "id": "fake.3",
+   "cat": "fake",
+   "text": "Didn't know, and I'd not have brought it if I did. You believe that?",
+   "when": {
+    "rel": [
+     "neutral",
+     "warm",
+     "friend"
+    ]
+   }
+  },
+  {
+   "id": "fake.4",
+   "cat": "fake",
+   "text": "Huh. Good eye. I'll take it home and use it for a doorstop.",
+   "repeat": true,
+   "cooldown": 5
+  },
+  {
+   "id": "fake.5",
+   "cat": "fake",
+   "text": "Another one? Ned, you old fool. Somebody saw you coming.",
+   "when": {
+    "min": {
+     "fake_exposed": 1
+    }
+   },
+   "priority": 1
+  },
+  {
+   "id": "porch.extra1",
+   "cat": "porch",
+   "text": "Old Amos, pipe in his teeth, looking up at the clouds.",
+   "when": {
+    "visits": [
+     1,
+     99
+    ]
+   },
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "porch.extra2",
+   "cat": "porch",
+   "text": "Old Amos, knocking snow off his hat against the post.",
+   "when": {
+    "visits": [
+     1,
+     99
+    ]
+   },
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "porch.extra3",
+   "cat": "porch",
+   "text": "Old Amos, a sack over one shoulder, patient as a fence post.",
+   "when": {
+    "visits": [
+     1,
+     99
+    ]
+   },
+   "repeat": true,
+   "cooldown": 2
+  }
+ ]
+}

@@ -1,0 +1,1244 @@
+{
+ "npc": "kid",
+ "style": {
+  "voice": "fast, excited",
+  "fake_chance": 0.14
+ },
+ "tactics": {
+  "damage": {
+   "cut": 0.08,
+   "trust": -1,
+   "patience": -1
+  },
+  "history": {
+   "cut": 0.0,
+   "trust": 1,
+   "patience": 1
+  },
+  "margin": {
+   "cut": 0.04,
+   "trust": -1,
+   "patience": 0
+  }
+ },
+ "lines": [
+  {
+   "id": "porch.first",
+   "cat": "porch",
+   "text": "A boy of about ten in a red cap and mittens, bouncing on the step.",
+   "when": {
+    "visits": [
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "id": "porch.back",
+   "cat": "porch",
+   "text": "Toby, bouncing. He waves at the camera with both mittens.",
+   "when": {
+    "visits": [
+     1,
+     99
+    ]
+   },
+   "repeat": true,
+   "cooldown": 4
+  },
+  {
+   "id": "porch.sled",
+   "cat": "porch",
+   "text": "Toby, with a brand-new sled on a rope behind him. He keeps looking back at it.",
+   "when": {
+    "flags": [
+     "sled"
+    ]
+   },
+   "priority": 2
+  },
+  {
+   "id": "porch.storm",
+   "cat": "porch",
+   "text": "Toby, nearly hidden in a snowdrift, grinning like the storm is a present.",
+   "when": {
+    "weather": [
+     "storm"
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "porch.loupe",
+   "cat": "porch",
+   "text": "Toby, squinting at something through a magnifying glass that's far too big for him.",
+   "when": {
+    "min": {
+     "taught_marks": 1
+    }
+   },
+   "priority": 1
+  },
+  {
+   "id": "porch.sack",
+   "cat": "porch",
+   "text": "Toby, dragging a flour sack that clinks.",
+   "when": {
+    "stage": [
+     1,
+     3
+    ]
+   },
+   "repeat": true,
+   "cooldown": 5
+  },
+  {
+   "id": "porch.sulk",
+   "cat": "porch",
+   "text": "Toby, kicking the step. Not bouncing.",
+   "when": {
+    "flags": [
+     "fooled"
+    ]
+   },
+   "priority": 2
+  },
+  {
+   "id": "porch.snow",
+   "cat": "porch",
+   "text": "Toby, catching snowflakes on his tongue while he waits.",
+   "when": {
+    "weather": [
+     "snow"
+    ],
+    "visits": [
+     1,
+     99
+    ]
+   },
+   "repeat": true,
+   "cooldown": 5
+  },
+  {
+   "id": "door_reject.1",
+   "cat": "door_reject",
+   "text": "Aww. Okay. Tomorrow?"
+  },
+  {
+   "id": "door_reject.2",
+   "cat": "door_reject",
+   "text": "I'll come back when you're not busy!",
+   "when": {
+    "visits": [
+     2,
+     99
+    ]
+   }
+  },
+  {
+   "id": "door_reject.3",
+   "cat": "door_reject",
+   "text": "You never let me in anymore.",
+   "when": {
+    "prev": [
+     "turned_away"
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "greet.first",
+   "cat": "greet",
+   "text": "Hi! I'm Toby. I found this in my grandpa's attic. Is it worth something? Is it?",
+   "when": {
+    "visits": [
+     1,
+     1
+    ]
+   },
+   "priority": 3
+  },
+  {
+   "id": "greet.second",
+   "cat": "greet",
+   "text": "It's me again! I found more stuff. Grandpa says I can sell it if I stop asking.",
+   "when": {
+    "visits": [
+     2,
+     2
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "greet.fair",
+   "cat": "greet",
+   "text": "You gave me a good price last time! I counted it four times.",
+   "when": {
+    "prev": [
+     "bought"
+    ],
+    "min": {
+     "fair_deals": 1
+    }
+   },
+   "priority": 2
+  },
+  {
+   "id": "greet.lowball",
+   "cat": "greet",
+   "text": "My grandpa said you tried to cheat me last time. Did you? He says you did.",
+   "when": {
+    "prev": [
+     "lowball"
+    ]
+   },
+   "priority": 2
+  },
+  {
+   "id": "greet.walked",
+   "cat": "greet",
+   "text": "I brought it back. Maybe you changed your mind? People do that.",
+   "when": {
+    "prev": [
+     "walked",
+     "declined"
+    ]
+   },
+   "priority": 2
+  },
+  {
+   "id": "greet.refused",
+   "cat": "greet",
+   "text": "You didn't open the door last time. I waited ages. Like, five minutes.",
+   "when": {
+    "prev": [
+     "turned_away"
+    ]
+   },
+   "priority": 2
+  },
+  {
+   "id": "greet.tommy",
+   "cat": "greet",
+   "text": "Tommy Briggs says he's a better trader than me. He's not. Look what I've got.",
+   "when": {
+    "stage": [
+     1,
+     1
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "greet.sled",
+   "cat": "greet",
+   "text": "I GOT IT! The sled! Red runners! I went down Miller's Hill eleven times!",
+   "when": {
+    "flags": [
+     "sled"
+    ],
+    "not_flags": [
+     "sled_told"
+    ]
+   },
+   "do": {
+    "flag": "sled_told",
+    "trust": 2
+   },
+   "priority": 4
+  },
+  {
+   "id": "greet.after_sled",
+   "cat": "greet",
+   "text": "Hi! The sled's outside. Don't let anyone take it. I'll be quick.",
+   "when": {
+    "flags": [
+     "sled_told"
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "greet.find",
+   "cat": "greet",
+   "text": "I checked the mark first this time! Like you showed me! Look!",
+   "when": {
+    "flags": [
+     "find"
+    ]
+   },
+   "priority": 2
+  },
+  {
+   "id": "greet.fooled",
+   "cat": "greet",
+   "text": "Tommy tricked me. I'm not talking about it.",
+   "when": {
+    "flags": [
+     "fooled"
+    ]
+   },
+   "priority": 2
+  },
+  {
+   "id": "greet.plain1",
+   "cat": "greet",
+   "text": "Hi! It's cold! I ran the whole way! Do you want to see?",
+   "when": {
+    "visits": [
+     2,
+     99
+    ]
+   },
+   "repeat": true,
+   "cooldown": 4
+  },
+  {
+   "id": "greet.plain2",
+   "cat": "greet",
+   "text": "Okay okay okay. Don't laugh. I think this one's really old.",
+   "when": {
+    "visits": [
+     2,
+     99
+    ]
+   },
+   "repeat": true,
+   "cooldown": 4
+  },
+  {
+   "id": "greet.storm",
+   "cat": "greet",
+   "text": "My mom doesn't know I'm out. Don't tell her. The snow's up to here!",
+   "when": {
+    "weather": [
+     "storm"
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "greet.festival",
+   "cat": "greet",
+   "text": "There's a snow sculpture contest at the festival! I'm doing a bear. It looks like a potato.",
+   "when": {
+    "events": [
+     "winter_festival"
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "ask.1",
+   "cat": "ask",
+   "text": "I'd want {price} for this {item}! Is that a lot? It sounds like a lot.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "ask.2",
+   "cat": "ask",
+   "text": "Grandpa said ask {price} for the {item} and don't take less. I might take less.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "ask.3",
+   "cat": "ask",
+   "text": "{price}! That's what Tommy got for his, and his was worse.",
+   "when": {
+    "stage": [
+     1,
+     3
+    ]
+   },
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "ask.4",
+   "cat": "ask",
+   "text": "Um. {price}? I need it for the sled.",
+   "when": {
+    "not_flags": [
+     "sled"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "ask.5",
+   "cat": "ask",
+   "text": "{price}. I'm saving for a magnifying glass now. A proper one.",
+   "when": {
+    "flags": [
+     "sled"
+    ]
+   }
+  },
+  {
+   "id": "aside.estate",
+   "cat": "aside",
+   "text": "There's a sale at the old railway station with a stuffed moose. A whole moose! I didn't buy it.",
+   "when": {
+    "events": [
+     "estate_sale"
+    ]
+   }
+  },
+  {
+   "id": "aside.storm",
+   "cat": "aside",
+   "text": "No school! The teacher couldn't get down the hill. Best storm ever.",
+   "when": {
+    "events": [
+     "snowstorm"
+    ]
+   }
+  },
+  {
+   "id": "aside.pass",
+   "cat": "aside",
+   "text": "No trains means no comics. The new ones are stuck in Cedar Falls. It's a tragedy.",
+   "when": {
+    "events": [
+     "pass_closed"
+    ]
+   }
+  },
+  {
+   "id": "aside.dark",
+   "cat": "aside",
+   "text": "We had candles last night! Mom made shadow puppets. I did a wolf. It was scary.",
+   "when": {
+    "events": [
+     "power_outage"
+    ]
+   }
+  },
+  {
+   "id": "aside.cabin",
+   "cat": "aside",
+   "text": "Someone broke into the old Peterson cabin. Tommy says it was a bear. Bears don't take radios.",
+   "when": {
+    "events": [
+     "abandoned_cabin"
+    ]
+   }
+  },
+  {
+   "id": "aside.lodge",
+   "cat": "aside",
+   "text": "The lodge has a moose head now! Jo says I can visit it.",
+   "when": {
+    "happened": [
+     "lodge_open"
+    ]
+   }
+  },
+  {
+   "id": "aside.festival",
+   "cat": "aside",
+   "text": "Are you going to the festival? There's a sled race! I'll win if I have a sled.",
+   "when": {
+    "events": [
+     "winter_festival"
+    ]
+   }
+  },
+  {
+   "id": "aside.widow",
+   "cat": "aside",
+   "text": "I carried Mrs. Holt's shopping. She gave me a toffee. It was older than me.",
+   "when": {
+    "others": {
+     "widow": {
+      "visits": 1
+     }
+    }
+   }
+  },
+  {
+   "id": "aside.amos",
+   "cat": "aside",
+   "text": "Old Amos showed me a real wolf track. He says he's not scared of anything. Except Mrs. Holt.",
+   "when": {
+    "others": {
+     "trapper": {
+      "visits": 1
+     }
+    }
+   }
+  },
+  {
+   "id": "aside.mine",
+   "cat": "aside",
+   "text": "My uncle's going to work at the mine. He says he'll bring me back a rock. I hope it's gold.",
+   "when": {
+    "happened": [
+     "mine_reopening"
+    ]
+   }
+  },
+  {
+   "id": "them.sled",
+   "cat": "them",
+   "text": "A Flexible Flyer at the hardware store! Red runners! It's ninety dollars. I've got eleven.",
+   "when": {
+    "not_flags": [
+     "sled"
+    ]
+   },
+   "player": "What are you saving for?",
+   "do": {
+    "flag": "saving",
+    "note": true
+   }
+  },
+  {
+   "id": "them.grandpa",
+   "cat": "them",
+   "text": "He's got a whole attic. He says most of it is junk but junk is just treasure nobody's looked at.",
+   "when": {
+    "visits": [
+     1,
+     99
+    ]
+   },
+   "player": "Does your grandpa mind you selling this?"
+  },
+  {
+   "id": "them.tommy",
+   "cat": "them",
+   "text": "Tommy Briggs. He trades too. He says he got twenty dollars for a spoon. A SPOON. I bet it was a fancy spoon.",
+   "when": {
+    "stage": [
+     0,
+     0
+    ],
+    "day": [
+     8,
+     999
+    ],
+    "visits": [
+     2,
+     99
+    ]
+   },
+   "player": "Are you the only kid trading around here?",
+   "do": {
+    "stage": 1,
+    "flag": "tommy",
+    "note": true
+   },
+   "priority": 2
+  },
+  {
+   "id": "them.marks",
+   "cat": "them",
+   "text": "Wait, what's a maker's mark? Like a signature? On a spoon? Show me!",
+   "when": {
+    "stage": [
+     1,
+     3
+    ],
+    "max": {
+     "taught_marks": 0
+    }
+   },
+   "player": "Do you know how to check a maker's mark?",
+   "do": {
+    "trust": 1
+   }
+  },
+  {
+   "id": "them.marks_learning",
+   "cat": "them",
+   "text": "I've been looking at the bottoms of everything at home. Mom thinks I'm being weird. I found a mark on the gravy boat!",
+   "when": {
+    "min": {
+     "taught_marks": 1
+    }
+   },
+   "player": "Still checking for marks?",
+   "do": {
+    "trust": 1
+   }
+  },
+  {
+   "id": "them.sled_bought",
+   "cat": "them",
+   "text": "Ninety dollars! I counted it at the counter and the man counted it again and it was right both times!",
+   "when": {
+    "flags": [
+     "sled"
+    ],
+    "stage": [
+     0,
+     1
+    ]
+   },
+   "player": "So, did you get the sled?",
+   "do": {
+    "stage": 2,
+    "trust": 2,
+    "note": true
+   },
+   "priority": 3
+  },
+  {
+   "id": "them.sled_wait",
+   "cat": "them",
+   "text": "Not yet. I'm getting closer though. Like, a quarter. A bit more than a quarter.",
+   "when": {
+    "not_flags": [
+     "sled"
+    ],
+    "min": {
+     "paid_total": 20
+    }
+   },
+   "player": "How's the sled fund?"
+  },
+  {
+   "id": "them.find",
+   "cat": "them",
+   "text": "I traded Tommy my marbles for a pocket thing with a mark on it. I looked it up. It's REAL. Tommy's going to be so mad.",
+   "when": {
+    "stage": [
+     2,
+     2
+    ],
+    "day": [
+     15,
+     999
+    ],
+    "min": {
+     "taught_marks": 1
+    }
+   },
+   "player": "Found anything good lately?",
+   "do": {
+    "stage": 3,
+    "flag": "find",
+    "trust": 3,
+    "standing": 1,
+    "note": true
+   },
+   "priority": 3
+  },
+  {
+   "id": "them.fooled",
+   "cat": "them",
+   "text": "I traded Tommy my whole sled fund for a 'real' bear. Grandpa says it's from a shop. Tommy says no backsies.",
+   "when": {
+    "stage": [
+     1,
+     2
+    ],
+    "day": [
+     15,
+     999
+    ],
+    "max": {
+     "taught_marks": 0
+    }
+   },
+   "player": "Found anything good lately?",
+   "do": {
+    "stage": 3,
+    "flag": "fooled",
+    "note": true
+   },
+   "priority": 3
+  },
+  {
+   "id": "them.grown",
+   "cat": "them",
+   "text": "When I grow up I'm going to have a shop like this. Bigger. With a bell that plays a song.",
+   "when": {
+    "visits": [
+     3,
+     99
+    ]
+   },
+   "player": "What do you want to be when you grow up?",
+   "do": {
+    "trust": 1
+   }
+  },
+  {
+   "id": "them.mom",
+   "cat": "them",
+   "text": "She works at the post office. She knows everyone's business. That's what she says, anyway.",
+   "when": {
+    "visits": [
+     2,
+     99
+    ]
+   },
+   "player": "What do your parents do?"
+  },
+  {
+   "id": "them.school",
+   "cat": "them",
+   "text": "School's okay. Arithmetic is easy now because I count my money every night.",
+   "when": {
+    "visits": [
+     2,
+     99
+    ]
+   },
+   "player": "How's school?"
+  },
+  {
+   "id": "them.after_find",
+   "cat": "them",
+   "text": "Tommy's mad at me. It's great. He asked me to look at HIS stuff. I charged him a nickel.",
+   "when": {
+    "flags": [
+     "find"
+    ]
+   },
+   "player": "How's Tommy taking it?",
+   "do": {
+    "trust": 1
+   }
+  },
+  {
+   "id": "them.after_fooled",
+   "cat": "them",
+   "text": "Grandpa says everyone gets fooled once. He got fooled by a mule. I don't know what that means.",
+   "when": {
+    "flags": [
+     "fooled"
+    ]
+   },
+   "player": "Are you all right?",
+   "do": {
+    "trust": 1
+   }
+  },
+  {
+   "id": "them.jo",
+   "cat": "them",
+   "text": "Jo at the lodge gave me a quarter for helping carry chairs. She talks even faster than me.",
+   "when": {
+    "others": {
+     "decorator": {
+      "visits": 1
+     }
+    }
+   },
+   "player": "Do you know Jo from the lodge?"
+  },
+  {
+   "id": "item.curios",
+   "cat": "item",
+   "text": "It was on the top shelf. I had to stand on a chair on a box. Don't tell my mom.",
+   "when": {
+    "cat": [
+     "curios"
+    ]
+   },
+   "player": "Where'd you find this {item}?"
+  },
+  {
+   "id": "item.watches",
+   "cat": "item",
+   "text": "Grandpa says it was his dad's. He says it never kept time. Maybe it just needs winding?",
+   "when": {
+    "cat": [
+     "watches"
+    ]
+   },
+   "player": "Whose was this {item}?"
+  },
+  {
+   "id": "item.instruments",
+   "cat": "item",
+   "text": "It points north. Or it used to. Now it points at the stove.",
+   "when": {
+    "cat": [
+     "instruments"
+    ]
+   },
+   "player": "Does this {item} work?"
+  },
+  {
+   "id": "item.folk",
+   "cat": "item",
+   "text": "Somebody carved it! With a knife! I'm not allowed knives yet.",
+   "when": {
+    "cat": [
+     "folk art"
+    ]
+   },
+   "player": "Do you know who made this {item}?"
+  },
+  {
+   "id": "item.household",
+   "cat": "item",
+   "text": "It was in the shed with the spiders. I was very brave.",
+   "when": {
+    "cat": [
+     "household"
+    ]
+   },
+   "player": "Where'd you find this {item}?"
+  },
+  {
+   "id": "item.toys",
+   "cat": "item",
+   "text": "It was my dad's when he was little! He says I can sell it if I promise not to cry.",
+   "when": {
+    "cat": [
+     "toys"
+    ]
+   },
+   "player": "Are you sure you want to sell this {item}?"
+  },
+  {
+   "id": "item.tommy",
+   "cat": "item",
+   "text": "I traded Tommy for it. He said it's real. Is it real? He crossed his heart.",
+   "when": {
+    "stage": [
+     1,
+     3
+    ]
+   },
+   "player": "Where'd this {item} come from?",
+   "do": {
+    "note": true
+   }
+  },
+  {
+   "id": "item.mark",
+   "cat": "item",
+   "text": "Where? Show me the mark! I want to learn!",
+   "when": {
+    "not_found": [
+     "mark"
+    ]
+   },
+   "player": "Want me to check the maker's mark?"
+  },
+  {
+   "id": "item.mark_found",
+   "cat": "item",
+   "text": "That's a mark? Like a signature? Cool! So it's real?",
+   "when": {
+    "found": [
+     "mark"
+    ]
+   },
+   "player": "See this? That's the maker's mark.",
+   "do": {
+    "trust": 1
+   }
+  },
+  {
+   "id": "item.damage",
+   "cat": "item",
+   "text": "That was already there! I swear! Okay, maybe I dropped it once.",
+   "when": {
+    "found": [
+     "damage"
+    ]
+   },
+   "player": "There's damage on this {item}."
+  },
+  {
+   "id": "item.clean",
+   "cat": "item",
+   "text": "I cleaned it with spit. Mom says that's disgusting. Is it worth more now?",
+   "player": "Did you clean this {item}?"
+  },
+  {
+   "id": "item.generic",
+   "cat": "item",
+   "text": "I don't know much about it. But it's old. Old is good, right?",
+   "player": "What do you know about this {item}?",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "price.sled",
+   "cat": "price",
+   "text": "That's how much the sled costs divided by... I don't know. It's a good number.",
+   "when": {
+    "not_flags": [
+     "sled"
+    ]
+   },
+   "player": "How did you come up with {price}?"
+  },
+  {
+   "id": "price.grandpa",
+   "cat": "price",
+   "text": "Grandpa said start high, because grown-ups always go lower. Is that true?",
+   "player": "{price} seems high.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "price.tommy",
+   "cat": "price",
+   "text": "Tommy says always ask more than you want. So I asked more than I want.",
+   "when": {
+    "stage": [
+     1,
+     3
+    ]
+   },
+   "player": "Why {price}?"
+  },
+  {
+   "id": "price.honest",
+   "cat": "price",
+   "text": "Honestly? I just said a number. What's it really worth?",
+   "when": {
+    "min": {
+     "fair_deals": 1
+    }
+   },
+   "player": "Is {price} fair?",
+   "do": {
+    "trust": 1
+   }
+  },
+  {
+   "id": "counter.1",
+   "cat": "counter",
+   "text": "{price}? Please? I'm saving for something.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "counter.2",
+   "cat": "counter",
+   "text": "How about {price}? That's like a deal.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "counter.3",
+   "cat": "counter",
+   "text": "Um. {price}? Is that how this works?",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "counter.4",
+   "cat": "counter",
+   "text": "{price}! Final answer! No wait. {price}. Yeah.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "counter.5",
+   "cat": "counter",
+   "text": "Grandpa's going to ask. {price}?",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "counter.6",
+   "cat": "counter",
+   "text": "{price}. Tommy would've given me more. Probably.",
+   "when": {
+    "stage": [
+     1,
+     3
+    ]
+   }
+  },
+  {
+   "id": "counter.7",
+   "cat": "counter",
+   "text": "Okay, {price}, because you're nice.",
+   "when": {
+    "rel": [
+     "warm",
+     "friend"
+    ]
+   }
+  },
+  {
+   "id": "final.1",
+   "cat": "final",
+   "text": "{price}, okay? I can't go lower or my grandpa'll be mad.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "final.2",
+   "cat": "final",
+   "text": "{price}. That's the lowest. I counted.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "final.3",
+   "cat": "final",
+   "text": "{price}! Last chance! That's what Tommy says.",
+   "when": {
+    "stage": [
+     1,
+     3
+    ]
+   }
+  },
+  {
+   "id": "insult.1",
+   "cat": "insult",
+   "text": "What? That's not fair!",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "insult.2",
+   "cat": "insult",
+   "text": "Hey! I'm not dumb, you know.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "insult.3",
+   "cat": "insult",
+   "text": "That's not even enough for a soda.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "tactic_damage.1",
+   "cat": "tactic_damage",
+   "text": "Aw, man. I didn't see that. {price}?",
+   "when": {
+    "found": [
+     "damage"
+    ]
+   }
+  },
+  {
+   "id": "tactic_damage.2",
+   "cat": "tactic_damage",
+   "text": "That's just a little bit broken. {price}, then. Okay.",
+   "when": {
+    "found": [
+     "damage"
+    ]
+   }
+  },
+  {
+   "id": "tactic_history.1",
+   "cat": "tactic_history",
+   "text": "It's from Grandpa's attic. He says it came over on a boat. Or a train. Something with a chimney."
+  },
+  {
+   "id": "tactic_history.2",
+   "cat": "tactic_history",
+   "text": "My great-grandma had it. She was really strict and had a mustache. Not a big one."
+  },
+  {
+   "id": "tactic_margin.1",
+   "cat": "tactic_margin",
+   "text": "Oh. You have to sell it again? I didn't think of that. {price}?"
+  },
+  {
+   "id": "tactic_margin.2",
+   "cat": "tactic_margin",
+   "text": "So you need to make money too. Okay. That's fair. {price}."
+  },
+  {
+   "id": "accept.1",
+   "cat": "accept",
+   "text": "Yes! Thanks a million!",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "accept.2",
+   "cat": "accept",
+   "text": "Deal! Wait till Tommy hears.",
+   "when": {
+    "stage": [
+     1,
+     3
+    ]
+   }
+  },
+  {
+   "id": "accept.3",
+   "cat": "accept",
+   "text": "That's sled money! Thanks!",
+   "when": {
+    "not_flags": [
+     "sled"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "accept.4",
+   "cat": "accept",
+   "text": "Thanks! You're my favourite shop. You're the only shop, but still.",
+   "when": {
+    "rel": [
+     "warm",
+     "friend"
+    ]
+   }
+  },
+  {
+   "id": "accept.5",
+   "cat": "accept",
+   "text": "Yes! I'm going to count it outside.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "accept.6",
+   "cat": "accept",
+   "text": "Okay! Shake on it. Your hand's cold.",
+   "repeat": true,
+   "cooldown": 4
+  },
+  {
+   "id": "leave.1",
+   "cat": "leave",
+   "text": "Fine. I'll try someone else.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "leave.2",
+   "cat": "leave",
+   "text": "Grandpa said you'd be like this.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "leave.3",
+   "cat": "leave",
+   "text": "Okay. Bye. I'm keeping it then.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "leave.4",
+   "cat": "leave",
+   "text": "I'm telling Tommy you're mean.",
+   "when": {
+    "stage": [
+     1,
+     3
+    ]
+   }
+  },
+  {
+   "id": "decline.1",
+   "cat": "decline",
+   "text": "Oh. Okay. Bye then.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "decline.2",
+   "cat": "decline",
+   "text": "Nobody wants anything good anymore.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "fake.1",
+   "cat": "fake",
+   "text": "What?! Tommy said it was real!",
+   "when": {
+    "stage": [
+     1,
+     3
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "fake.2",
+   "cat": "fake",
+   "text": "It's fake? How do you know? Show me how you know.",
+   "do": {
+    "trust": 1
+   },
+   "repeat": true,
+   "cooldown": 4
+  },
+  {
+   "id": "fake.3",
+   "cat": "fake",
+   "text": "Aw. I thought I'd found treasure.",
+   "repeat": true,
+   "cooldown": 4
+  },
+  {
+   "id": "fake.4",
+   "cat": "fake",
+   "text": "Not again. I'm checking the marks from now on. Every single one.",
+   "when": {
+    "min": {
+     "fake_exposed": 1
+    }
+   },
+   "priority": 1
+  },
+  {
+   "id": "fake.5",
+   "cat": "fake",
+   "text": "Grandpa's going to laugh at me. He laughs at me a lot.",
+   "repeat": true,
+   "cooldown": 5
+  },
+  {
+   "id": "porch.extra1",
+   "cat": "porch",
+   "text": "Toby, pressing his nose to your window.",
+   "when": {
+    "visits": [
+     1,
+     99
+    ]
+   },
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "porch.extra2",
+   "cat": "porch",
+   "text": "Toby, jumping up and down to keep warm.",
+   "when": {
+    "visits": [
+     1,
+     99
+    ]
+   },
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "porch.extra3",
+   "cat": "porch",
+   "text": "Toby, talking to himself about something very important.",
+   "when": {
+    "visits": [
+     1,
+     99
+    ]
+   },
+   "repeat": true,
+   "cooldown": 2
+  }
+ ]
+}

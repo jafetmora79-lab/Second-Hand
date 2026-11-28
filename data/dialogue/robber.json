@@ -1,0 +1,393 @@
+{
+ "npc": "robber",
+ "style": {
+  "voice": "hoarse, jumpy"
+ },
+ "tactics": {},
+ "lines": [
+  {
+   "id": "porch.1",
+   "cat": "porch",
+   "text": "A man with his face covered. Hands in his pockets. He doesn't look at the camera.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "porch.2",
+   "cat": "porch",
+   "text": "Someone in a dark scarf pulled up to the eyes, shoulders hunched.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "porch.3",
+   "cat": "porch",
+   "text": "A big man, hood up, scarf over his face. He keeps checking the lane.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "porch.storm",
+   "cat": "porch",
+   "text": "A figure in the storm, face wrapped. Everyone's face is wrapped today. Almost everyone's.",
+   "when": {
+    "weather": [
+     "storm"
+    ]
+   },
+   "priority": 1,
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "porch.back",
+   "cat": "porch",
+   "text": "That green coat. That scarf. You've seen them before.",
+   "when": {
+    "min": {
+     "robbed": 1
+    }
+   },
+   "priority": 2,
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "porch.festival",
+   "cat": "porch",
+   "text": "Someone in a festival mask. Not a festive one.",
+   "when": {
+    "events": [
+     "winter_festival"
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "porch.dark",
+   "cat": "porch",
+   "text": "A shape on the step in the half dark, very still.",
+   "when": {
+    "happened": [
+     "power_outage"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 6
+  },
+  {
+   "id": "porch.snow",
+   "cat": "porch",
+   "text": "A man with his face covered, snow on his shoulders. He's been standing a while.",
+   "when": {
+    "weather": [
+     "snow"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "door_answer.1",
+   "cat": "door_answer",
+   "text": "\"Open up. I've got something to sell.\" He doesn't say what.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "door_answer.2",
+   "cat": "door_answer",
+   "text": "\"Delivery.\" There's no parcel.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "door_answer.3",
+   "cat": "door_answer",
+   "text": "\"It's cold. Just let me in a minute.\" His voice is muffled. He doesn't say who he is.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "door_answer.4",
+   "cat": "door_answer",
+   "text": "\"Selling. Antiques. Old ones.\" He doesn't seem sure.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "door_answer.back",
+   "cat": "door_answer",
+   "text": "\"Open the door.\" Nothing else.",
+   "when": {
+    "min": {
+     "robbed": 1
+    }
+   },
+   "priority": 1,
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "door_answer.pass",
+   "cat": "door_answer",
+   "text": "\"Trains aren't running. Need to sell something.\" He doesn't hold anything up.",
+   "when": {
+    "events": [
+     "pass_closed"
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "door_reject.1",
+   "cat": "door_reject",
+   "text": "\"Fine. Your loss.\" He trudges off up the lane.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "door_reject.2",
+   "cat": "door_reject",
+   "text": "He kicks the step once and walks off.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "door_reject.3",
+   "cat": "door_reject",
+   "text": "\"Smart.\" He goes.",
+   "when": {
+    "min": {
+     "robbed": 1
+    }
+   },
+   "priority": 1,
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "demand.1",
+   "cat": "demand",
+   "text": "Hands where I can see them. Open the till.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "demand.2",
+   "cat": "demand",
+   "text": "Nice and quiet now. All the cash, in the bag.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "demand.3",
+   "cat": "demand",
+   "text": "Don't. Move. Just the money and nobody gets hurt.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "demand.4",
+   "cat": "demand",
+   "text": "Till. Now. I'm not asking twice.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "demand.5",
+   "cat": "demand",
+   "text": "Easy. Easy. I just want the cash.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "demand.storm",
+   "cat": "demand",
+   "text": "Nobody's coming in this weather. Just you and me. The till.",
+   "when": {
+    "weather": [
+     "storm"
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "demand.dark",
+   "cat": "demand",
+   "text": "Nobody saw me come in. Keep it that way. Cash.",
+   "when": {
+    "events": [
+     "power_outage"
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "demand.festival",
+   "cat": "demand",
+   "text": "Whole town's on the green. Nobody's listening. Open it.",
+   "when": {
+    "events": [
+     "winter_festival"
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "demand.pass",
+   "cat": "demand",
+   "text": "Pass is shut and I need out of this valley. Your money's my ticket.",
+   "when": {
+    "events": [
+     "pass_closed"
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "repeat_demand.1",
+   "cat": "repeat_demand",
+   "text": "Remember me? Same as last time. Don't make it hard.",
+   "when": {
+    "min": {
+     "robbed": 1
+    }
+   },
+   "priority": 2,
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "repeat_demand.alarm",
+   "cat": "repeat_demand",
+   "text": "And keep your hand away from that button under the counter. I know it's there.",
+   "when": {
+    "flags": [
+     "alarm"
+    ]
+   },
+   "priority": 3,
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "repeat_demand.paid",
+   "cat": "repeat_demand",
+   "text": "You were sensible last time. Be sensible again.",
+   "when": {
+    "flags": [
+     "paid"
+    ]
+   },
+   "priority": 3,
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "flee.1",
+   "cat": "flee",
+   "text": "He bolts for the door as the alarm screams.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "flee.2",
+   "cat": "flee",
+   "text": "The alarm howls. He swears and runs.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "flee.3",
+   "cat": "flee",
+   "text": "He jumps at the noise like a cat and is gone.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "flee.4",
+   "cat": "flee",
+   "text": "\"You'll regret that!\" He doesn't stay to explain how.",
+   "do": {
+    "flag": "alarm"
+   },
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "flee.back",
+   "cat": "flee",
+   "text": "\"Again?!\" He's out the door before it finishes the first wail.",
+   "when": {
+    "flags": [
+     "alarm"
+    ]
+   },
+   "priority": 1,
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "grab.1",
+   "cat": "grab",
+   "text": "He snatches something off a shelf on his way out!",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "grab.2",
+   "cat": "grab",
+   "text": "He sweeps something off the shelf into his coat as he runs!",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "grab.3",
+   "cat": "grab",
+   "text": "On his way past he grabs the nearest thing worth grabbing!",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "paid.1",
+   "cat": "paid",
+   "text": "He stuffs {price} in his coat and is gone.",
+   "do": {
+    "flag": "paid"
+   },
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "paid.2",
+   "cat": "paid",
+   "text": "He counts it with shaking hands. {price}. Then he's gone.",
+   "do": {
+    "flag": "paid"
+   },
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "paid.3",
+   "cat": "paid",
+   "text": "\"Pleasure.\" {price}, gone into the dark.",
+   "do": {
+    "flag": "paid"
+   },
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "paid.4",
+   "cat": "paid",
+   "text": "He takes {price} and backs out, never turning his back.",
+   "do": {
+    "flag": "paid"
+   },
+   "repeat": true,
+   "cooldown": 2
+  }
+ ]
+}

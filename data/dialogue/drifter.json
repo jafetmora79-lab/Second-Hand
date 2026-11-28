@@ -1,0 +1,1311 @@
+{
+ "npc": "drifter",
+ "style": {
+  "voice": "quiet, clipped",
+  "fake_chance": 0.55
+ },
+ "tactics": {
+  "damage": {
+   "cut": 0.07,
+   "trust": 0,
+   "patience": -1
+  },
+  "history": {
+   "cut": 0.0,
+   "trust": -1,
+   "patience": -1
+  },
+  "margin": {
+   "cut": 0.06,
+   "trust": 1,
+   "patience": 0
+  }
+ },
+ "lines": [
+  {
+   "id": "porch.first",
+   "cat": "porch",
+   "text": "A man in a long coat, hat low. He hasn't looked at the camera once.",
+   "when": {
+    "visits": [
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "id": "porch.back",
+   "cat": "porch",
+   "text": "The stranger again. Coat collar up, hands in his pockets.",
+   "when": {
+    "visits": [
+     1,
+     99
+    ]
+   },
+   "repeat": true,
+   "cooldown": 4
+  },
+  {
+   "id": "porch.stranded",
+   "cat": "porch",
+   "text": "The stranger, unshaven now. The same coat. He looks like he slept in it.",
+   "when": {
+    "stage": [
+     1,
+     2
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "porch.storm",
+   "cat": "porch",
+   "text": "The stranger, standing in the storm like it isn't there.",
+   "when": {
+    "weather": [
+     "storm"
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "porch.employed",
+   "cat": "porch",
+   "text": "The stranger, in a lodge work jacket. He nods at the camera.",
+   "when": {
+    "flags": [
+     "employed"
+    ]
+   },
+   "priority": 2
+  },
+  {
+   "id": "porch.desperate",
+   "cat": "porch",
+   "text": "The stranger. He keeps glancing up and down the street.",
+   "when": {
+    "flags": [
+     "desperate"
+    ]
+   },
+   "priority": 2
+  },
+  {
+   "id": "porch.robbed",
+   "cat": "porch",
+   "text": "The stranger. You know that coat. You know those hands.",
+   "when": {
+    "min": {
+     "robbed": 1
+    }
+   },
+   "priority": 3
+  },
+  {
+   "id": "porch.snow",
+   "cat": "porch",
+   "text": "The stranger, snow on his hat brim, perfectly still.",
+   "when": {
+    "weather": [
+     "snow"
+    ],
+    "visits": [
+     1,
+     99
+    ]
+   },
+   "repeat": true,
+   "cooldown": 5
+  },
+  {
+   "id": "door_reject.1",
+   "cat": "door_reject",
+   "text": "Suit yourself."
+  },
+  {
+   "id": "door_reject.2",
+   "cat": "door_reject",
+   "text": "Figured.",
+   "when": {
+    "visits": [
+     2,
+     99
+    ]
+   }
+  },
+  {
+   "id": "door_reject.3",
+   "cat": "door_reject",
+   "text": "Everybody in this town has a locked door for me.",
+   "when": {
+    "prev": [
+     "turned_away"
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "greet.first",
+   "cat": "greet",
+   "text": "Got something you might want. Won't take long.",
+   "when": {
+    "visits": [
+     1,
+     1
+    ]
+   },
+   "priority": 3
+  },
+  {
+   "id": "greet.second",
+   "cat": "greet",
+   "text": "Me again. Don't look so worried.",
+   "when": {
+    "visits": [
+     2,
+     2
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "greet.fair",
+   "cat": "greet",
+   "text": "You were straight with me last time. Not many are.",
+   "when": {
+    "prev": [
+     "bought"
+    ],
+    "min": {
+     "fair_deals": 1
+    }
+   },
+   "priority": 2
+  },
+  {
+   "id": "greet.lowball",
+   "cat": "greet",
+   "text": "Last time you tried to take me. I remember faces.",
+   "when": {
+    "prev": [
+     "lowball"
+    ]
+   },
+   "priority": 2
+  },
+  {
+   "id": "greet.walked",
+   "cat": "greet",
+   "text": "Let's not waste each other's time like last time.",
+   "when": {
+    "prev": [
+     "walked",
+     "declined"
+    ]
+   },
+   "priority": 2
+  },
+  {
+   "id": "greet.refused",
+   "cat": "greet",
+   "text": "Open today. Lucky me.",
+   "when": {
+    "prev": [
+     "turned_away"
+    ]
+   },
+   "priority": 2
+  },
+  {
+   "id": "greet.stranded",
+   "cat": "greet",
+   "text": "Pass is shut. I'm stuck here same as everybody. Need cash.",
+   "when": {
+    "stage": [
+     1,
+     1
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "greet.work",
+   "cat": "greet",
+   "text": "Still no work. Still need money. Here.",
+   "when": {
+    "stage": [
+     2,
+     2
+    ],
+    "not_flags": [
+     "employed",
+     "desperate"
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "greet.employed",
+   "cat": "greet",
+   "text": "Got the job. Selling this because I don't need it anymore. Fair price, that's all.",
+   "when": {
+    "flags": [
+     "employed"
+    ]
+   },
+   "priority": 2
+  },
+  {
+   "id": "greet.desperate",
+   "cat": "greet",
+   "text": "Look. I need this sale. Don't make it hard.",
+   "when": {
+    "flags": [
+     "desperate"
+    ]
+   },
+   "priority": 2
+  },
+  {
+   "id": "greet.plain1",
+   "cat": "greet",
+   "text": "Morning.",
+   "when": {
+    "visits": [
+     2,
+     99
+    ]
+   },
+   "repeat": true,
+   "cooldown": 4
+  },
+  {
+   "id": "greet.plain2",
+   "cat": "greet",
+   "text": "Quiet in here. I like that.",
+   "when": {
+    "visits": [
+     2,
+     99
+    ]
+   },
+   "repeat": true,
+   "cooldown": 4
+  },
+  {
+   "id": "greet.storm",
+   "cat": "greet",
+   "text": "Wind's bad. Mind if I stand by the door a minute?",
+   "when": {
+    "weather": [
+     "storm"
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "greet.robbed",
+   "cat": "greet",
+   "text": "I know. I know. I'm not here for that.",
+   "when": {
+    "min": {
+     "robbed": 1
+    }
+   },
+   "priority": 3
+  },
+  {
+   "id": "greet.festival",
+   "cat": "greet",
+   "text": "Whole town's at the festival. You and me, the only two working.",
+   "when": {
+    "events": [
+     "winter_festival"
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "ask.1",
+   "cat": "ask",
+   "text": "I'd want {price} for this {item}.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "ask.2",
+   "cat": "ask",
+   "text": "{price}. Cash.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "ask.3",
+   "cat": "ask",
+   "text": "{price} for the {item}. Don't ask where it's from.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "ask.4",
+   "cat": "ask",
+   "text": "{price}. That's a train ticket, if the trains ever run again.",
+   "when": {
+    "stage": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "ask.5",
+   "cat": "ask",
+   "text": "{price}. Fair. I'm done with unfair.",
+   "when": {
+    "flags": [
+     "employed"
+    ]
+   }
+  },
+  {
+   "id": "aside.estate",
+   "cat": "aside",
+   "text": "Estate sale down by the tracks. Lot of people with money and not much sense.",
+   "when": {
+    "events": [
+     "estate_sale"
+    ]
+   }
+  },
+  {
+   "id": "aside.storm",
+   "cat": "aside",
+   "text": "Slept in the church porch last night. Pastor didn't mind. Pastor didn't know.",
+   "when": {
+    "events": [
+     "snowstorm"
+    ]
+   }
+  },
+  {
+   "id": "aside.pass",
+   "cat": "aside",
+   "text": "Pass is shut. Nobody in, nobody out. Makes people nervous. Makes them look at strangers.",
+   "when": {
+    "events": [
+     "pass_closed"
+    ]
+   }
+  },
+  {
+   "id": "aside.cabin",
+   "cat": "aside",
+   "text": "Somebody broke into a cabin up north. People look at me when they say it. I was here.",
+   "when": {
+    "events": [
+     "abandoned_cabin"
+    ]
+   },
+   "do": {
+    "trust": 1
+   }
+  },
+  {
+   "id": "aside.lodge",
+   "cat": "aside",
+   "text": "Lodge is hiring for the season. Woman there talks like a train. Might be worth asking.",
+   "when": {
+    "events": [
+     "lodge_prep"
+    ]
+   }
+  },
+  {
+   "id": "aside.mine",
+   "cat": "aside",
+   "text": "Mine's taking men on. Hard work. Honest. I could do worse.",
+   "when": {
+    "events": [
+     "mine_reopening"
+    ]
+   }
+  },
+  {
+   "id": "aside.dark",
+   "cat": "aside",
+   "text": "Lights went out all over town last night. Funny how loud the dark is.",
+   "when": {
+    "events": [
+     "power_outage"
+    ]
+   }
+  },
+  {
+   "id": "aside.robber",
+   "cat": "aside",
+   "text": "Heard there's a fella in a mask working this street. Lock your door at closing.",
+   "when": {
+    "town_min": {
+     "robberies": 1
+    }
+   }
+  },
+  {
+   "id": "aside.amos",
+   "cat": "aside",
+   "text": "Old trapper let me sleep in his shed. Didn't say a word. Just left a lamp.",
+   "when": {
+    "others": {
+     "trapper": {
+      "story_stage": 2
+     }
+    },
+    "stage": [
+     1,
+     3
+    ]
+   }
+  },
+  {
+   "id": "aside.snow",
+   "cat": "aside",
+   "text": "Snow covers tracks. Good and bad.",
+   "when": {
+    "weather": [
+     "snow"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 7
+  },
+  {
+   "id": "them.from",
+   "cat": "them",
+   "text": "South. West. Places. Does it matter?",
+   "when": {
+    "stage": [
+     0,
+     0
+    ]
+   },
+   "player": "Where are you from?",
+   "do": {
+    "trust": -1
+   }
+  },
+  {
+   "id": "them.passing",
+   "cat": "them",
+   "text": "Passing through. Was supposed to be a week. Then the snow came.",
+   "when": {
+    "stage": [
+     0,
+     0
+    ],
+    "visits": [
+     1,
+     99
+    ]
+   },
+   "player": "What brings you to Pinecrest?"
+  },
+  {
+   "id": "them.stranded",
+   "cat": "them",
+   "text": "Was going to catch the train Tuesday. Pass shut Monday night. I've got four dollars and a coat.",
+   "when": {
+    "stage": [
+     0,
+     0
+    ],
+    "happened": [
+     "pass_closed"
+    ],
+    "visits": [
+     2,
+     99
+    ]
+   },
+   "player": "Why are you still in town?",
+   "do": {
+    "stage": 1,
+    "flag": "stranded",
+    "note": true
+   },
+   "priority": 2
+  },
+  {
+   "id": "them.work",
+   "cat": "them",
+   "text": "Looking for work. Anything. Nobody hires a man they don't know.",
+   "when": {
+    "stage": [
+     1,
+     1
+    ],
+    "day": [
+     11,
+     999
+    ]
+   },
+   "player": "What are you going to do?",
+   "do": {
+    "stage": 2,
+    "flag": "job_hunt",
+    "note": true
+   },
+   "priority": 2
+  },
+  {
+   "id": "them.employed",
+   "cat": "them",
+   "text": "Lodge took me on. Splitting wood, hauling. Thought you'd want to know. Someone in this town treated me fair first.",
+   "when": {
+    "stage": [
+     2,
+     2
+    ],
+    "day": [
+     15,
+     999
+    ],
+    "trust": [
+     55,
+     100
+    ]
+   },
+   "player": "Any luck finding work?",
+   "do": {
+    "stage": 3,
+    "flag": "employed",
+    "trust": 3,
+    "standing": 1,
+    "note": true
+   },
+   "priority": 3
+  },
+  {
+   "id": "them.desperate",
+   "cat": "them",
+   "text": "No. No luck. No work. No money. Don't ask me again.",
+   "when": {
+    "stage": [
+     2,
+     2
+    ],
+    "day": [
+     15,
+     999
+    ],
+    "trust": [
+     0,
+     44
+    ]
+   },
+   "player": "Any luck finding work?",
+   "do": {
+    "stage": 3,
+    "flag": "desperate",
+    "note": true
+   },
+   "priority": 3
+  },
+  {
+   "id": "them.work_wait",
+   "cat": "them",
+   "text": "Asked at the store. The church. The garage. Same face every time.",
+   "when": {
+    "stage": [
+     2,
+     2
+    ],
+    "day": [
+     1,
+     14
+    ]
+   },
+   "player": "Any luck finding work?"
+  },
+  {
+   "id": "them.name",
+   "cat": "them",
+   "text": "Names are for people who are staying.",
+   "when": {
+    "stage": [
+     0,
+     2
+    ],
+    "not_flags": [
+     "employed"
+    ]
+   },
+   "player": "What's your name?"
+  },
+  {
+   "id": "them.name2",
+   "cat": "them",
+   "text": "Cal. Since I'm staying. Don't wear it out.",
+   "when": {
+    "flags": [
+     "employed"
+    ]
+   },
+   "player": "What's your name?",
+   "do": {
+    "trust": 2,
+    "note": true
+   },
+   "priority": 1
+  },
+  {
+   "id": "them.past",
+   "cat": "them",
+   "text": "Did some things I'm not proud of. Doing better now. Mostly.",
+   "when": {
+    "trust": [
+     50,
+     100
+    ],
+    "visits": [
+     3,
+     99
+    ]
+   },
+   "player": "What did you do before?",
+   "do": {
+    "trust": 1
+   }
+  },
+  {
+   "id": "them.robber",
+   "cat": "them",
+   "text": "That wasn't me. Wasn't. Some days I wish I'd had the nerve. Most days I'm glad I didn't.",
+   "when": {
+    "town_min": {
+     "robberies": 1
+    },
+    "max": {
+     "robbed": 0
+    },
+    "trust": [
+     45,
+     100
+    ]
+   },
+   "player": "There's been a robber on this street."
+  },
+  {
+   "id": "them.amos",
+   "cat": "them",
+   "text": "The old trapper. He doesn't ask questions. That's the nicest thing anyone's done for me.",
+   "when": {
+    "others": {
+     "trapper": {
+      "visits": 1
+     }
+    },
+    "stage": [
+     1,
+     3
+    ]
+   },
+   "player": "Know Old Amos?"
+  },
+  {
+   "id": "them.employed2",
+   "cat": "them",
+   "text": "Lodge is fine. Jo talks a lot. I nod. We get along.",
+   "when": {
+    "flags": [
+     "employed"
+    ]
+   },
+   "player": "How's the job?",
+   "do": {
+    "trust": 1
+   }
+  },
+  {
+   "id": "them.desperate2",
+   "cat": "them",
+   "text": "Leave it.",
+   "when": {
+    "flags": [
+     "desperate"
+    ]
+   },
+   "player": "How are you holding up?",
+   "repeat": true,
+   "cooldown": 4
+  },
+  {
+   "id": "them.why",
+   "cat": "them",
+   "text": "Because you don't look at me like the others do. Or you do, but you open the door anyway.",
+   "when": {
+    "trust": [
+     60,
+     100
+    ]
+   },
+   "player": "Why do you keep coming here?",
+   "do": {
+    "trust": 1
+   }
+  },
+  {
+   "id": "item.curios",
+   "cat": "item",
+   "text": "Won it in a card game in Butte. The other fella cheated worse than me.",
+   "when": {
+    "cat": [
+     "curios"
+    ]
+   },
+   "player": "Where'd you get this {item}?"
+  },
+  {
+   "id": "item.watches",
+   "cat": "item",
+   "text": "Mine. Was. Doesn't matter now.",
+   "when": {
+    "cat": [
+     "watches"
+    ]
+   },
+   "player": "Whose was this {item}?"
+  },
+  {
+   "id": "item.instruments",
+   "cat": "item",
+   "text": "Kept me alive in the Bitterroots. Pointing south's no good to me now.",
+   "when": {
+    "cat": [
+     "instruments"
+    ]
+   },
+   "player": "Does this {item} work?"
+  },
+  {
+   "id": "item.folk",
+   "cat": "item",
+   "text": "Some old man carved it. Gave it to me for splitting his wood.",
+   "when": {
+    "cat": [
+     "folk art"
+    ]
+   },
+   "player": "Where'd you get this {item}?"
+  },
+  {
+   "id": "item.household",
+   "cat": "item",
+   "text": "Found it. Don't ask where.",
+   "when": {
+    "cat": [
+     "household"
+    ]
+   },
+   "player": "Where'd this {item} come from?",
+   "do": {
+    "trust": -1
+   }
+  },
+  {
+   "id": "item.toys",
+   "cat": "item",
+   "text": "Had a kid once. Well. Have one. She's in Denver. Doesn't know me.",
+   "when": {
+    "cat": [
+     "toys"
+    ]
+   },
+   "player": "A {item}? Not what I expected from you.",
+   "do": {
+    "trust": 1,
+    "note": true
+   }
+  },
+  {
+   "id": "item.mark",
+   "cat": "item",
+   "text": "Go ahead. I don't know what you're looking for, but go ahead.",
+   "when": {
+    "not_found": [
+     "mark"
+    ]
+   },
+   "player": "Mind if I check the maker's mark?"
+  },
+  {
+   "id": "item.mark_found",
+   "cat": "item",
+   "text": "Means something to you, I guess.",
+   "when": {
+    "found": [
+     "mark"
+    ]
+   },
+   "player": "There's a maker's mark on this {item}."
+  },
+  {
+   "id": "item.damage",
+   "cat": "item",
+   "text": "It's been places. So've I.",
+   "when": {
+    "found": [
+     "damage"
+    ]
+   },
+   "player": "This {item} is damaged."
+  },
+  {
+   "id": "item.cabin",
+   "cat": "item",
+   "text": "No. Not from any cabin. I know what people are saying.",
+   "when": {
+    "happened": [
+     "abandoned_cabin"
+    ]
+   },
+   "player": "This {item} isn't from that cabin up north?"
+  },
+  {
+   "id": "item.generic",
+   "cat": "item",
+   "text": "Had it a while. That's all I know.",
+   "player": "What can you tell me about this {item}?",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "item.stolen",
+   "cat": "item",
+   "text": "If it was stolen I'd be selling it in Butte, not to the only shop in a town with one road.",
+   "player": "Is this {item} stolen?",
+   "do": {
+    "trust": -1
+   }
+  },
+  {
+   "id": "price.need",
+   "cat": "price",
+   "text": "It's what I need. That's how I price things now.",
+   "player": "How did you arrive at {price}?",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "price.room",
+   "cat": "price",
+   "text": "Maybe. Make an offer. I'll tell you.",
+   "player": "Is there room in {price}?"
+  },
+  {
+   "id": "price.ticket",
+   "cat": "price",
+   "text": "Train ticket and a meal. When the trains run.",
+   "when": {
+    "stage": [
+     1,
+     2
+    ]
+   },
+   "player": "Why {price}?"
+  },
+  {
+   "id": "price.fair",
+   "cat": "price",
+   "text": "It's fair. I checked with the man at the lodge.",
+   "when": {
+    "flags": [
+     "employed"
+    ]
+   },
+   "player": "{price} seems high."
+  },
+  {
+   "id": "counter.1",
+   "cat": "counter",
+   "text": "{price}. That's what I need.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "counter.2",
+   "cat": "counter",
+   "text": "{price}. Don't push it.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "counter.3",
+   "cat": "counter",
+   "text": "Fine. {price}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "counter.4",
+   "cat": "counter",
+   "text": "{price}. My patience is short today.",
+   "when": {
+    "patience": [
+     0,
+     1
+    ]
+   }
+  },
+  {
+   "id": "counter.5",
+   "cat": "counter",
+   "text": "{price}. And that's me being friendly.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "counter.6",
+   "cat": "counter",
+   "text": "{price}. I've been worse places for less.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "counter.7",
+   "cat": "counter",
+   "text": "{price}. Because it's you.",
+   "when": {
+    "rel": [
+     "warm",
+     "friend"
+    ]
+   }
+  },
+  {
+   "id": "final.1",
+   "cat": "final",
+   "text": "{price}. Not a cent less.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "final.2",
+   "cat": "final",
+   "text": "{price}, or I walk.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "final.3",
+   "cat": "final",
+   "text": "{price}. Don't make me ask twice.",
+   "when": {
+    "flags": [
+     "desperate"
+    ]
+   }
+  },
+  {
+   "id": "insult.1",
+   "cat": "insult",
+   "text": "Funny.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "insult.2",
+   "cat": "insult",
+   "text": "You think I'm desperate enough for that?",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "insult.3",
+   "cat": "insult",
+   "text": "I've had better offers at gunpoint.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "tactic_damage.1",
+   "cat": "tactic_damage",
+   "text": "Yeah. I see it. {price}.",
+   "when": {
+    "found": [
+     "damage"
+    ]
+   }
+  },
+  {
+   "id": "tactic_damage.2",
+   "cat": "tactic_damage",
+   "text": "Didn't notice. Doesn't matter. {price}.",
+   "when": {
+    "found": [
+     "damage"
+    ]
+   }
+  },
+  {
+   "id": "tactic_history.1",
+   "cat": "tactic_history",
+   "text": "History's my business. The price is yours."
+  },
+  {
+   "id": "tactic_history.2",
+   "cat": "tactic_history",
+   "text": "It's got a story. Not one I'm telling."
+  },
+  {
+   "id": "tactic_margin.1",
+   "cat": "tactic_margin",
+   "text": "Everybody's got to eat. {price}."
+  },
+  {
+   "id": "tactic_margin.2",
+   "cat": "tactic_margin",
+   "text": "Fair point. You sell it, you eat. {price}."
+  },
+  {
+   "id": "accept.1",
+   "cat": "accept",
+   "text": "Pleasure doing business.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "accept.2",
+   "cat": "accept",
+   "text": "Done.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "accept.3",
+   "cat": "accept",
+   "text": "Thanks. Means more than you'd think.",
+   "when": {
+    "stage": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "id": "accept.4",
+   "cat": "accept",
+   "text": "Good. You're all right.",
+   "when": {
+    "rel": [
+     "warm",
+     "friend"
+    ]
+   }
+  },
+  {
+   "id": "accept.5",
+   "cat": "accept",
+   "text": "Done. I'll be at the lodge if anyone's looking. Nobody's looking.",
+   "when": {
+    "flags": [
+     "employed"
+    ]
+   }
+  },
+  {
+   "id": "accept.6",
+   "cat": "accept",
+   "text": "Fine. Take it.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "leave.1",
+   "cat": "leave",
+   "text": "Shame.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "leave.2",
+   "cat": "leave",
+   "text": "Somebody else'll want it.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "leave.3",
+   "cat": "leave",
+   "text": "Remember you said no.",
+   "when": {
+    "flags": [
+     "desperate"
+    ]
+   }
+  },
+  {
+   "id": "leave.4",
+   "cat": "leave",
+   "text": "Fine. Doesn't matter.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "decline.1",
+   "cat": "decline",
+   "text": "Your call.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "decline.2",
+   "cat": "decline",
+   "text": "Right. Course not.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "fake.1",
+   "cat": "fake",
+   "text": "Huh. Guess I got taken too.",
+   "repeat": true,
+   "cooldown": 4
+  },
+  {
+   "id": "fake.2",
+   "cat": "fake",
+   "text": "Wasn't trying to cheat you. Believe what you want.",
+   "priority": 1
+  },
+  {
+   "id": "fake.3",
+   "cat": "fake",
+   "text": "Man who sold me that's in Butte. Lucky for him.",
+   "repeat": true,
+   "cooldown": 5
+  },
+  {
+   "id": "fake.4",
+   "cat": "fake",
+   "text": "Again? I'm out of luck in this town.",
+   "when": {
+    "min": {
+     "fake_exposed": 1
+    }
+   }
+  },
+  {
+   "id": "fake.5",
+   "cat": "fake",
+   "text": "Fine. Keep your money. I'll keep my junk.",
+   "repeat": true,
+   "cooldown": 5
+  },
+  {
+   "id": "door_answer.robbing",
+   "cat": "door_answer",
+   "text": "\"Can we talk inside?\" He doesn't take his hands out of his pockets.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "door_answer.robbing2",
+   "cat": "door_answer",
+   "text": "\"It's me. Open up.\" He won't look at the camera.",
+   "when": {
+    "visits": [
+     1,
+     99
+    ]
+   },
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "demand.1",
+   "cat": "demand",
+   "text": "I'm sorry about this. Open the till.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "demand.2",
+   "cat": "demand",
+   "text": "Don't make me do something stupid. The money.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "demand.desperate",
+   "cat": "demand",
+   "text": "You could've helped. Nobody helped. The till.",
+   "when": {
+    "flags": [
+     "desperate"
+    ]
+   },
+   "priority": 2
+  },
+  {
+   "id": "flee.1",
+   "cat": "flee",
+   "text": "He flinches at the alarm and runs, coat flapping.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "grab.1",
+   "cat": "grab",
+   "text": "He grabs something off a shelf on his way out, not even looking what!",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "paid.1",
+   "cat": "paid",
+   "text": "He takes {price} without looking at you, and goes.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "porch.extra1",
+   "cat": "porch",
+   "text": "The stranger, leaning on the post, hands in his pockets.",
+   "when": {
+    "visits": [
+     1,
+     99
+    ]
+   },
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "porch.extra2",
+   "cat": "porch",
+   "text": "The stranger, studying the lane one way, then the other.",
+   "when": {
+    "visits": [
+     1,
+     99
+    ]
+   },
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "porch.extra3",
+   "cat": "porch",
+   "text": "The stranger, collar up, waiting.",
+   "when": {
+    "visits": [
+     1,
+     99
+    ]
+   },
+   "repeat": true,
+   "cooldown": 2
+  }
+ ]
+}

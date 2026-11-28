@@ -1,0 +1,1245 @@
+{
+ "npc": "collector",
+ "style": {
+  "voice": "precise, proud",
+  "fake_chance": 0.3
+ },
+ "tactics": {
+  "damage": {
+   "cut": 0.04,
+   "trust": -2,
+   "patience": -1
+  },
+  "history": {
+   "cut": 0.0,
+   "trust": 2,
+   "patience": 1
+  },
+  "margin": {
+   "cut": 0.07,
+   "trust": 0,
+   "patience": 0
+  }
+ },
+ "lines": [
+  {
+   "id": "porch.first",
+   "cat": "porch",
+   "text": "A woman in a camel coat and a red hat, checking her wristwatch. A parcel in brown paper under her arm.",
+   "when": {
+    "visits": [
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "id": "porch.back",
+   "cat": "porch",
+   "text": "Miss Vale. Checking her watch. Impatient.",
+   "when": {
+    "visits": [
+     1,
+     99
+    ]
+   },
+   "repeat": true,
+   "cooldown": 4
+  },
+  {
+   "id": "porch.notebook",
+   "cat": "porch",
+   "text": "Miss Vale, reading from a little notebook while she waits. She underlines something twice.",
+   "when": {
+    "stage": [
+     1,
+     2
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "porch.storm",
+   "cat": "porch",
+   "text": "Miss Vale, hat held on with both hands, glaring at the snow as if it had insulted her.",
+   "when": {
+    "weather": [
+     "storm"
+    ],
+    "visits": [
+     1,
+     99
+    ]
+   },
+   "priority": 1,
+   "repeat": true,
+   "cooldown": 5
+  },
+  {
+   "id": "porch.rival",
+   "cat": "porch",
+   "text": "Miss Vale. She doesn't look at the camera. She knows it's there.",
+   "when": {
+    "flags": [
+     "rival"
+    ]
+   },
+   "priority": 2
+  },
+  {
+   "id": "porch.contact",
+   "cat": "porch",
+   "text": "Miss Vale, almost smiling. She taps the parcel, then the door.",
+   "when": {
+    "flags": [
+     "contact"
+    ]
+   },
+   "priority": 2
+  },
+  {
+   "id": "porch.magnifier",
+   "cat": "porch",
+   "text": "Miss Vale, peering at something through a jeweller's loupe on the step.",
+   "when": {
+    "visits": [
+     2,
+     99
+    ]
+   },
+   "repeat": true,
+   "cooldown": 6
+  },
+  {
+   "id": "porch.cold",
+   "cat": "porch",
+   "text": "Miss Vale, stamping her neat boots on the step.",
+   "when": {
+    "weather": [
+     "snow",
+     "clear"
+    ],
+    "visits": [
+     1,
+     99
+    ]
+   },
+   "repeat": true,
+   "cooldown": 6
+  },
+  {
+   "id": "door_reject.1",
+   "cat": "door_reject",
+   "text": "I shall remember that."
+  },
+  {
+   "id": "door_reject.2",
+   "cat": "door_reject",
+   "text": "How very provincial.",
+   "when": {
+    "visits": [
+     2,
+     99
+    ]
+   }
+  },
+  {
+   "id": "door_reject.3",
+   "cat": "door_reject",
+   "text": "Twice now. I'm told the city dealers open their doors.",
+   "when": {
+    "prev": [
+     "turned_away"
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "greet.first",
+   "cat": "greet",
+   "text": "Miss Vale. I collect. I have something rather unusual, and I trust you know your antiques.",
+   "when": {
+    "visits": [
+     1,
+     1
+    ]
+   },
+   "priority": 3
+  },
+  {
+   "id": "greet.second",
+   "cat": "greet",
+   "text": "I trust you've learned a little more about antiques since our last meeting.",
+   "when": {
+    "visits": [
+     2,
+     2
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "greet.after_fake",
+   "cat": "greet",
+   "text": "Before you say anything, I checked this one myself.",
+   "when": {
+    "prev": [
+     "fake_exposed"
+    ]
+   },
+   "priority": 2
+  },
+  {
+   "id": "greet.fair",
+   "cat": "greet",
+   "text": "You handled our last transaction rather professionally. I appreciate that.",
+   "when": {
+    "prev": [
+     "bought"
+    ],
+    "min": {
+     "fair_deals": 1
+    }
+   },
+   "priority": 2
+  },
+  {
+   "id": "greet.lowball",
+   "cat": "greet",
+   "text": "I hope you've reconsidered how you value things. I certainly have.",
+   "when": {
+    "prev": [
+     "lowball"
+    ]
+   },
+   "priority": 2
+  },
+  {
+   "id": "greet.walked",
+   "cat": "greet",
+   "text": "Let's see if we can manage a civilised price this time.",
+   "when": {
+    "prev": [
+     "walked",
+     "declined"
+    ]
+   },
+   "priority": 2
+  },
+  {
+   "id": "greet.refused",
+   "cat": "greet",
+   "text": "Ah. Open today. How fortunate for us both.",
+   "when": {
+    "prev": [
+     "turned_away"
+    ]
+   },
+   "priority": 2
+  },
+  {
+   "id": "greet.estate",
+   "cat": "greet",
+   "text": "I've just come from the estate sale. The Harlan pieces went for a song. Some of them should have.",
+   "when": {
+    "events": [
+     "estate_sale"
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "greet.questions",
+   "cat": "greet",
+   "text": "I've been looking into the Harlan estate. Some of those pieces are rather questionable.",
+   "when": {
+    "stage": [
+     1,
+     1
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "greet.worried",
+   "cat": "greet",
+   "text": "Someone in this valley is passing reproductions off as originals. I mean to find out who.",
+   "when": {
+    "stage": [
+     2,
+     2
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "greet.contact",
+   "cat": "greet",
+   "text": "I owe you an apology. Your eye is better than I expected. Shall we?",
+   "when": {
+    "flags": [
+     "contact"
+    ]
+   },
+   "priority": 2
+  },
+  {
+   "id": "greet.rival",
+   "cat": "greet",
+   "text": "I'll be brief. I assume you'll try to rob me, and I'll decline.",
+   "when": {
+    "flags": [
+     "rival"
+    ]
+   },
+   "priority": 2
+  },
+  {
+   "id": "greet.plain1",
+   "cat": "greet",
+   "text": "Good morning. I won't keep you long, I have three other calls to make.",
+   "when": {
+    "visits": [
+     2,
+     99
+    ]
+   },
+   "repeat": true,
+   "cooldown": 5
+  },
+  {
+   "id": "greet.plain2",
+   "cat": "greet",
+   "text": "I've brought you something genuinely interesting. Do try to recognise it.",
+   "when": {
+    "visits": [
+     2,
+     99
+    ]
+   },
+   "repeat": true,
+   "cooldown": 5
+  },
+  {
+   "id": "greet.storm",
+   "cat": "greet",
+   "text": "Don't comment on the snow on my coat. Just look at this.",
+   "when": {
+    "weather": [
+     "storm"
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "ask.1",
+   "cat": "ask",
+   "text": "I'd want {price} for this {item}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "ask.2",
+   "cat": "ask",
+   "text": "{price} for the {item}. And before you object, I've done my research.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "ask.3",
+   "cat": "ask",
+   "text": "The {item} is {price}. A city dealer would ask double.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "ask.4",
+   "cat": "ask",
+   "text": "{price}. I'm only selling to make room for better pieces.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "ask.5",
+   "cat": "ask",
+   "text": "For you, {price}. That's a courtesy, not a habit.",
+   "when": {
+    "flags": [
+     "contact"
+    ]
+   }
+  },
+  {
+   "id": "aside.estate",
+   "cat": "aside",
+   "text": "An estate sale down by the old railway station. The owner had quite a collection.",
+   "when": {
+    "events": [
+     "estate_sale"
+    ]
+   }
+  },
+  {
+   "id": "aside.estate_after",
+   "cat": "aside",
+   "text": "Half of what went at that estate sale is sitting in parlours all over the valley now. Some of it shouldn't be.",
+   "when": {
+    "happened": [
+     "estate_sale"
+    ],
+    "not_events": [
+     "estate_sale"
+    ]
+   }
+  },
+  {
+   "id": "aside.rumors",
+   "cat": "aside",
+   "text": "I hear someone's been caught with copies. I can't say I'm surprised. Standards in this valley.",
+   "when": {
+    "events": [
+     "fake_rumors"
+    ]
+   }
+  },
+  {
+   "id": "aside.pass",
+   "cat": "aside",
+   "text": "With the pass closed I can't get anything to my dealer in the city. Hence my visit.",
+   "when": {
+    "events": [
+     "pass_closed"
+    ]
+   }
+  },
+  {
+   "id": "aside.storm",
+   "cat": "aside",
+   "text": "My housekeeper refused to walk me here. I've let her go home. She thinks for good. I haven't decided.",
+   "when": {
+    "events": [
+     "snowstorm"
+    ]
+   }
+  },
+  {
+   "id": "aside.lodge",
+   "cat": "aside",
+   "text": "Jo's lodge is buying anything with a varnish. She has charm, I'll give her that. Not taste.",
+   "when": {
+    "happened": [
+     "lodge_prep"
+    ],
+    "others": {
+     "decorator": {
+      "visits": 1
+     }
+    }
+   }
+  },
+  {
+   "id": "aside.pell",
+   "cat": "aside",
+   "text": "If Mr. Pell has been in, don't believe a word about his catalogue. He's been 'nearly finished' since 1949.",
+   "when": {
+    "others": {
+     "collector_b": {
+      "visits": 1
+     }
+    }
+   }
+  },
+  {
+   "id": "aside.festival",
+   "cat": "aside",
+   "text": "The festival. Mulled wine and accordions. I'll be at home with a good reference book.",
+   "when": {
+    "events": [
+     "winter_festival"
+    ]
+   }
+  },
+  {
+   "id": "aside.mine",
+   "cat": "aside",
+   "text": "The mine reopening will bring money into the valley. And with money, people who think they understand antiques.",
+   "when": {
+    "happened": [
+     "mine_reopening"
+    ]
+   }
+  },
+  {
+   "id": "aside.snow",
+   "cat": "aside",
+   "text": "Snow again. One begins to understand why the Harlans drank.",
+   "when": {
+    "weather": [
+     "snow"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 7
+  },
+  {
+   "id": "them.collecting",
+   "cat": "them",
+   "text": "Twenty years. Porcelain, then clocks, now the valley's own makers. Most people here can't tell a hallmark from a thumbprint.",
+   "when": {
+    "stage": [
+     0,
+     3
+    ]
+   },
+   "player": "How long have you been collecting?",
+   "do": {
+    "trust": 1,
+    "note": true
+   }
+  },
+  {
+   "id": "them.test",
+   "cat": "them",
+   "text": "Tell me what you'd look at first on a piece like this. No, don't. Show me. I'm curious what you notice.",
+   "when": {
+    "stage": [
+     0,
+     0
+    ],
+    "visits": [
+     1,
+     3
+    ]
+   },
+   "player": "What do you collect, exactly?",
+   "do": {
+    "flag": "tested"
+   }
+  },
+  {
+   "id": "them.harlan",
+   "cat": "them",
+   "text": "Eli Harlan carved the best folk pieces this valley ever made. His nephew sold the lot in a week after he died. Indecent.",
+   "when": {
+    "stage": [
+     0,
+     1
+    ]
+   },
+   "player": "What's the story with the Harlan estate?",
+   "do": {
+    "flag": "harlan",
+    "note": true
+   }
+  },
+  {
+   "id": "them.inconsistent",
+   "cat": "them",
+   "text": "Two of my Harlan bears have the same chip in the same ear. Harlan never carved the same bear twice. Somebody has.",
+   "when": {
+    "stage": [
+     0,
+     0
+    ],
+    "day": [
+     7,
+     999
+    ],
+    "visits": [
+     2,
+     99
+    ]
+   },
+   "player": "Find anything good at the estate sale?",
+   "do": {
+    "stage": 1,
+    "flag": "doubts",
+    "note": true
+   },
+   "priority": 2
+  },
+  {
+   "id": "them.concern",
+   "cat": "them",
+   "text": "If copies are going round, they're going round through someone. I've a list. You're not on it. Yet.",
+   "when": {
+    "stage": [
+     1,
+     1
+    ],
+    "town_min": {
+     "fakes_exposed": 1
+    }
+   },
+   "player": "You seem worried.",
+   "do": {
+    "stage": 2,
+    "flag": "worried",
+    "note": true
+   },
+   "priority": 2
+  },
+  {
+   "id": "them.concern_wait",
+   "cat": "them",
+   "text": "I'm comparing marks. It's slow, careful work. Unlike most of what passes for expertise here.",
+   "when": {
+    "stage": [
+     1,
+     1
+    ],
+    "town_max": {
+     "fakes_exposed": 0
+    }
+   },
+   "player": "How's your research going?"
+  },
+  {
+   "id": "them.contact",
+   "cat": "them",
+   "text": "Perhaps I was mistaken. That does not happen often. Here: the real Harlan pieces went to auction in forty-nine. Anything since is suspect. Use it.",
+   "when": {
+    "stage": [
+     2,
+     2
+    ],
+    "day": [
+     14,
+     999
+    ],
+    "min": {
+     "fake_exposed": 1
+    },
+    "trust": [
+     55,
+     100
+    ]
+   },
+   "player": "Have you found who's behind the copies?",
+   "do": {
+    "stage": 3,
+    "flag": "contact",
+    "trust": 3,
+    "standing": 2,
+    "note": true
+   },
+   "priority": 3
+  },
+  {
+   "id": "them.rival",
+   "cat": "them",
+   "text": "I've found you more interesting as a competitor than a dealer. Good day.",
+   "when": {
+    "stage": [
+     2,
+     2
+    ],
+    "day": [
+     14,
+     999
+    ],
+    "trust": [
+     0,
+     39
+    ]
+   },
+   "player": "Have you found who's behind the copies?",
+   "do": {
+    "stage": 3,
+    "flag": "rival"
+   },
+   "priority": 3
+  },
+  {
+   "id": "them.lead",
+   "cat": "them",
+   "text": "I heard something rather interesting about the Harlan collection. A crate never made it to the auction. If it surfaces, it'll surface here.",
+   "when": {
+    "flags": [
+     "contact"
+    ]
+   },
+   "player": "Any leads for me?",
+   "do": {
+    "note": true
+   }
+  },
+  {
+   "id": "them.lead2",
+   "cat": "them",
+   "text": "Mr. Pell will pay over the odds for a genuine Hall and Sons compass. Don't tell him I told you.",
+   "when": {
+    "flags": [
+     "contact"
+    ],
+    "others": {
+     "collector_b": {
+      "visits": 1
+     }
+    }
+   },
+   "player": "Anyone buying what you can't use?",
+   "do": {
+    "note": true
+   }
+  },
+  {
+   "id": "them.family",
+   "cat": "them",
+   "text": "My father was a jeweller in Spokane. I learned to look before I learned to read. Hence my impatience with people who don't.",
+   "when": {
+    "visits": [
+     2,
+     99
+    ]
+   },
+   "player": "Where did you learn all this?",
+   "do": {
+    "trust": 1
+   }
+  },
+  {
+   "id": "them.city",
+   "cat": "them",
+   "text": "I tried the city. Too many dealers, too little honesty. Here there's only too little honesty.",
+   "when": {
+    "visits": [
+     3,
+     99
+    ]
+   },
+   "player": "Why stay in Pinecrest?"
+  },
+  {
+   "id": "them.amos",
+   "cat": "them",
+   "text": "Mr. Amos brings things in like he's found them in the snow. Which he has. One of them was a Lindqvist. He used it for buttons.",
+   "when": {
+    "others": {
+     "trapper": {
+      "visits": 1
+     }
+    }
+   },
+   "player": "Do you know Old Amos?"
+  },
+  {
+   "id": "them.rival2",
+   "cat": "them",
+   "text": "We have nothing further to discuss beyond the price.",
+   "when": {
+    "flags": [
+     "rival"
+    ]
+   },
+   "player": "How have you been?",
+   "repeat": true,
+   "cooldown": 4
+  },
+  {
+   "id": "them.mistake",
+   "cat": "them",
+   "text": "Everyone buys a copy once. I bought mine in 1947. I still have it, to remind me.",
+   "when": {
+    "min": {
+     "fake_exposed": 1
+    }
+   },
+   "player": "Ever been fooled yourself?",
+   "do": {
+    "trust": 2
+   }
+  },
+  {
+   "id": "item.curios",
+   "cat": "item",
+   "text": "A parlour piece. The family that owned it had money and very little else to do with it.",
+   "when": {
+    "cat": [
+     "curios"
+    ]
+   },
+   "player": "Where did you acquire this {item}?"
+  },
+  {
+   "id": "item.watches",
+   "cat": "item",
+   "text": "An estate sale down by the old railway station. It belonged to a railway conductor, or so the card said.",
+   "when": {
+    "cat": [
+     "watches"
+    ]
+   },
+   "player": "Where did you acquire this {item}?"
+  },
+  {
+   "id": "item.instruments",
+   "cat": "item",
+   "text": "From a surveyor's widow. She had no idea. I didn't enlighten her. Don't look at me like that.",
+   "when": {
+    "cat": [
+     "instruments"
+    ]
+   },
+   "player": "Where's this {item} from?"
+  },
+  {
+   "id": "item.folk",
+   "cat": "item",
+   "text": "From the Harlan estate. I believe it's his work. I'd welcome your opinion. I'd be surprised by it.",
+   "when": {
+    "cat": [
+     "folk art"
+    ]
+   },
+   "player": "Is this {item} Harlan's?",
+   "do": {
+    "note": true
+   }
+  },
+  {
+   "id": "item.household",
+   "cat": "item",
+   "text": "A house clearance in Cedar Falls. The rest was junk. This was not.",
+   "when": {
+    "cat": [
+     "household"
+    ]
+   },
+   "player": "Where did you find this {item}?"
+  },
+  {
+   "id": "item.toys",
+   "cat": "item",
+   "text": "I don't collect toys. I collect what toys become, after sixty years. This one's nearly there.",
+   "when": {
+    "cat": [
+     "toys"
+    ]
+   },
+   "player": "I didn't think you collected toys."
+  },
+  {
+   "id": "item.mark",
+   "cat": "item",
+   "text": "Naturally. Though I doubt you'll find anything I haven't already noticed.",
+   "when": {
+    "not_found": [
+     "mark"
+    ]
+   },
+   "player": "May I examine the maker's mark?"
+  },
+  {
+   "id": "item.mark_found",
+   "cat": "item",
+   "text": "You found it. Good. Most people turn it over and look at the price sticker.",
+   "when": {
+    "found": [
+     "mark"
+    ]
+   },
+   "player": "I see the mark on this {item}.",
+   "do": {
+    "trust": 1
+   }
+  },
+  {
+   "id": "item.damage",
+   "cat": "item",
+   "text": "A minor scratch hardly makes it worthless.",
+   "when": {
+    "found": [
+     "damage"
+    ]
+   },
+   "player": "You know about the damage on this {item}?",
+   "do": {
+    "trust": -1
+   }
+  },
+  {
+   "id": "item.receipt",
+   "cat": "item",
+   "text": "I have the original receipt at home. Somewhere. I'm not in the habit of carrying paperwork to snowdrifts.",
+   "player": "Any papers for this {item}?"
+  },
+  {
+   "id": "item.generic",
+   "cat": "item",
+   "text": "Good provenance. Respectable owners. It's all in my notebook, if you need to see it.",
+   "player": "What do you know about this {item}?",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "item.estate",
+   "cat": "item",
+   "text": "From the estate sale, yes. Before you ask: no, I'm not certain about all of them. This one I am.",
+   "when": {
+    "happened": [
+     "estate_sale"
+    ]
+   },
+   "player": "Did this {item} come from the estate sale?"
+  },
+  {
+   "id": "price.research",
+   "cat": "price",
+   "text": "I was thinking {price}. And before you object, I've done my research.",
+   "player": "How did you arrive at {price}?",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "price.city",
+   "cat": "price",
+   "text": "It would fetch half again in Spokane. I'm giving you the benefit of the snow.",
+   "player": "{price} seems high."
+  },
+  {
+   "id": "price.contact",
+   "cat": "price",
+   "text": "{price}. I'm leaving you room. Don't make me regret it.",
+   "when": {
+    "flags": [
+     "contact"
+    ]
+   },
+   "player": "Is there room in {price}?"
+  },
+  {
+   "id": "price.rival",
+   "cat": "price",
+   "text": "{price}, because you'll try to take it from me for nothing otherwise.",
+   "when": {
+    "flags": [
+     "rival"
+    ]
+   },
+   "player": "Why {price}?"
+  },
+  {
+   "id": "counter.1",
+   "cat": "counter",
+   "text": "Please. {price}, and that's generous.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "counter.2",
+   "cat": "counter",
+   "text": "I have spent twenty years collecting. I think I know what I'm looking at. {price}.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "counter.3",
+   "cat": "counter",
+   "text": "I'll accept {price}. Grudgingly.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "counter.4",
+   "cat": "counter",
+   "text": "{price}. Don't push your luck with me.",
+   "when": {
+    "patience": [
+     0,
+     1
+    ]
+   }
+  },
+  {
+   "id": "counter.5",
+   "cat": "counter",
+   "text": "You're testing me. {price}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "counter.6",
+   "cat": "counter",
+   "text": "Let's both be adults. {price}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "counter.7",
+   "cat": "counter",
+   "text": "{price}. I'm told I'm too generous. By nobody, but still.",
+   "when": {
+    "rel": [
+     "warm",
+     "friend"
+    ]
+   }
+  },
+  {
+   "id": "final.1",
+   "cat": "final",
+   "text": "I won't entertain anything under {price}.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "final.2",
+   "cat": "final",
+   "text": "{price}. My last word, and I rarely give those out.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "final.3",
+   "cat": "final",
+   "text": "{price}, or I take it to someone who appreciates it.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "insult.1",
+   "cat": "insult",
+   "text": "You must be joking.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "insult.2",
+   "cat": "insult",
+   "text": "I'll pretend I didn't hear that.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "insult.3",
+   "cat": "insult",
+   "text": "Is that what you offer people who don't know better? I do.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "tactic_damage.1",
+   "cat": "tactic_damage",
+   "text": "A minor scratch hardly makes it worthless. {price}.",
+   "when": {
+    "found": [
+     "damage"
+    ]
+   }
+  },
+  {
+   "id": "tactic_damage.2",
+   "cat": "tactic_damage",
+   "text": "You'd find fault with the Mona Lisa. Fine. {price}, and I'm offended.",
+   "when": {
+    "found": [
+     "damage"
+    ]
+   }
+  },
+  {
+   "id": "tactic_history.1",
+   "cat": "tactic_history",
+   "text": "It belonged to a railway conductor. I have the original receipt at home. Not that a receipt proves anything, as you'd know."
+  },
+  {
+   "id": "tactic_history.2",
+   "cat": "tactic_history",
+   "text": "A family of some standing. Three owners, all of them careful. More than I can say for most of this valley."
+  },
+  {
+   "id": "tactic_margin.1",
+   "cat": "tactic_margin",
+   "text": "You have a point. I suppose {price} would be acceptable."
+  },
+  {
+   "id": "tactic_margin.2",
+   "cat": "tactic_margin",
+   "text": "Everyone has to eat, even dealers. {price}."
+  },
+  {
+   "id": "accept.1",
+   "cat": "accept",
+   "text": "Fine. You drive a hard bargain.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "accept.2",
+   "cat": "accept",
+   "text": "Agreed. Take care of it. Better care than the last owner.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "accept.3",
+   "cat": "accept",
+   "text": "Done. You handled that rather professionally.",
+   "when": {
+    "rel": [
+     "warm",
+     "friend"
+    ]
+   }
+  },
+  {
+   "id": "accept.4",
+   "cat": "accept",
+   "text": "Very well. I'll be checking what you sell it for.",
+   "repeat": true,
+   "cooldown": 4
+  },
+  {
+   "id": "accept.5",
+   "cat": "accept",
+   "text": "Agreed. Don't tell anyone what I took for it.",
+   "repeat": true,
+   "cooldown": 4
+  },
+  {
+   "id": "accept.6",
+   "cat": "accept",
+   "text": "Fine. Business is business.",
+   "when": {
+    "flags": [
+     "rival"
+    ]
+   }
+  },
+  {
+   "id": "leave.1",
+   "cat": "leave",
+   "text": "I'll take it to the city.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "leave.2",
+   "cat": "leave",
+   "text": "Then we've both wasted a morning.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "leave.3",
+   "cat": "leave",
+   "text": "Good day. I know my way out.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "leave.4",
+   "cat": "leave",
+   "text": "I won't be insulted twice in one morning.",
+   "when": {
+    "min": {
+     "lowballs": 1
+    }
+   }
+  },
+  {
+   "id": "decline.1",
+   "cat": "decline",
+   "text": "Your loss. Truly.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "decline.2",
+   "cat": "decline",
+   "text": "Not interested? In this? Remarkable.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "fake.1",
+   "cat": "fake",
+   "text": "Let me see that mark. Good heavens.",
+   "repeat": true,
+   "cooldown": 5
+  },
+  {
+   "id": "fake.2",
+   "cat": "fake",
+   "text": "Perhaps I was mistaken. That does not happen often.",
+   "when": {
+    "min": {
+     "fake_exposed": 0
+    }
+   },
+   "priority": 1
+  },
+  {
+   "id": "fake.3",
+   "cat": "fake",
+   "text": "That's not possible. I checked. I... checked.",
+   "when": {
+    "visits": [
+     2,
+     99
+    ]
+   }
+  },
+  {
+   "id": "fake.4",
+   "cat": "fake",
+   "text": "Again. Someone is very good, or I'm getting very careless. I prefer the first.",
+   "when": {
+    "min": {
+     "fake_exposed": 1
+    }
+   },
+   "priority": 1
+  },
+  {
+   "id": "fake.5",
+   "cat": "fake",
+   "text": "I paid good money for that at the estate sale. I'd like a word with that nephew.",
+   "when": {
+    "happened": [
+     "estate_sale"
+    ]
+   }
+  },
+  {
+   "id": "porch.extra1",
+   "cat": "porch",
+   "text": "Miss Vale, tapping one neat boot.",
+   "when": {
+    "visits": [
+     1,
+     99
+    ]
+   },
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "porch.extra2",
+   "cat": "porch",
+   "text": "Miss Vale, straightening her hat in the reflection of your window.",
+   "when": {
+    "visits": [
+     1,
+     99
+    ]
+   },
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "porch.extra3",
+   "cat": "porch",
+   "text": "Miss Vale, parcel under her arm, looking at your sign as if grading it.",
+   "when": {
+    "visits": [
+     1,
+     99
+    ]
+   },
+   "repeat": true,
+   "cooldown": 2
+  }
+ ]
+}

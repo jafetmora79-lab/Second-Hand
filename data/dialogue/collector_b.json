@@ -1,0 +1,1269 @@
+{
+ "npc": "collector_b",
+ "style": {
+  "voice": "formal, exact"
+ },
+ "tactics": {
+  "maker": {
+   "raise": 0.12,
+   "trust": 1,
+   "patience": 0
+  },
+  "story": {
+   "raise": 0.04,
+   "trust": 1,
+   "patience": 0
+  },
+  "rival": {
+   "raise": 0.08,
+   "trust": -2,
+   "patience": -1
+  }
+ },
+ "lines": [
+  {
+   "id": "porch.first",
+   "cat": "porch",
+   "text": "A tall man in a green overcoat, a leather notebook under his arm.",
+   "when": {
+    "visits": [
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "id": "porch.back",
+   "cat": "porch",
+   "text": "Mr. Pell, writing in his notebook, the pencil very sharp.",
+   "when": {
+    "visits": [
+     1,
+     99
+    ]
+   },
+   "repeat": true,
+   "cooldown": 4
+  },
+  {
+   "id": "porch.request",
+   "cat": "porch",
+   "text": "Mr. Pell, looking expectantly at your window.",
+   "when": {
+    "min": {
+     "active_requests": 1
+    }
+   },
+   "priority": 1
+  },
+  {
+   "id": "porch.wary",
+   "cat": "porch",
+   "text": "Mr. Pell, polishing a jeweller's loupe of his own.",
+   "when": {
+    "flags": [
+     "wary"
+    ]
+   },
+   "priority": 2
+  },
+  {
+   "id": "porch.storm",
+   "cat": "porch",
+   "text": "Mr. Pell, entirely unbothered by the storm, buttoned to the chin.",
+   "when": {
+    "weather": [
+     "storm"
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "porch.patron",
+   "cat": "porch",
+   "text": "Mr. Pell, with a well-dressed stranger he seems to be showing round.",
+   "when": {
+    "flags": [
+     "patron"
+    ]
+   },
+   "priority": 2
+  },
+  {
+   "id": "porch.snow",
+   "cat": "porch",
+   "text": "Mr. Pell, brushing snow from his notebook with a handkerchief.",
+   "when": {
+    "weather": [
+     "snow"
+    ],
+    "visits": [
+     1,
+     99
+    ]
+   },
+   "repeat": true,
+   "cooldown": 5
+  },
+  {
+   "id": "porch.festival",
+   "cat": "porch",
+   "text": "Mr. Pell, a festival rosette pinned crooked on his lapel. Someone else pinned it.",
+   "when": {
+    "events": [
+     "winter_festival"
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "door_answer.1",
+   "cat": "door_answer",
+   "text": "\"Pell. I'm buying, not selling.\""
+  },
+  {
+   "id": "door_answer.2",
+   "cat": "door_answer",
+   "text": "\"Mr. Pell. For the catalogue.\"",
+   "when": {
+    "visits": [
+     1,
+     99
+    ]
+   }
+  },
+  {
+   "id": "door_answer.3",
+   "cat": "door_answer",
+   "text": "\"Pell. I believe you may have something I asked for.\"",
+   "when": {
+    "stage": [
+     1,
+     2
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "door_reject.1",
+   "cat": "door_reject",
+   "text": "Noted."
+  },
+  {
+   "id": "door_reject.2",
+   "cat": "door_reject",
+   "text": "I'll call again. Perhaps.",
+   "when": {
+    "visits": [
+     2,
+     99
+    ]
+   }
+  },
+  {
+   "id": "door_reject.3",
+   "cat": "door_reject",
+   "text": "There are other dealers in Cedar Falls.",
+   "when": {
+    "prev": [
+     "turned_away"
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "greet.first",
+   "cat": "greet",
+   "text": "Mr. Pell. I'm cataloguing the collections of this valley: instruments and timepieces.",
+   "when": {
+    "visits": [
+     1,
+     1
+    ]
+   },
+   "priority": 3
+  },
+  {
+   "id": "greet.second",
+   "cat": "greet",
+   "text": "Good day. Your shelves are more interesting than I expected. Let's see if that continues.",
+   "when": {
+    "visits": [
+     2,
+     2
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "greet.sold",
+   "cat": "greet",
+   "text": "The last piece you sold me has its own page now. Page forty.",
+   "when": {
+    "prev": [
+     "sold"
+    ]
+   },
+   "priority": 2
+  },
+  {
+   "id": "greet.refused",
+   "cat": "greet",
+   "text": "Open, I see. Let us make up for lost time.",
+   "when": {
+    "prev": [
+     "turned_away"
+    ]
+   },
+   "priority": 2
+  },
+  {
+   "id": "greet.walked",
+   "cat": "greet",
+   "text": "You held out for more last time. I respect that. Within limits.",
+   "when": {
+    "prev": [
+     "walked"
+    ]
+   },
+   "priority": 2
+  },
+  {
+   "id": "greet.wary",
+   "cat": "greet",
+   "text": "Good day. I'll be examining everything myself today, if you don't mind.",
+   "when": {
+    "flags": [
+     "wary"
+    ]
+   },
+   "priority": 3
+  },
+  {
+   "id": "greet.request",
+   "cat": "greet",
+   "text": "Have you found what I asked for? No? Then show me what you have.",
+   "when": {
+    "stage": [
+     1,
+     2
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "greet.patron",
+   "cat": "greet",
+   "text": "I've mentioned your shop at the Spokane society. You may get letters. Answer them promptly.",
+   "when": {
+    "flags": [
+     "patron"
+    ]
+   },
+   "priority": 2
+  },
+  {
+   "id": "greet.harlan",
+   "cat": "greet",
+   "text": "Have you come across any Harlan pieces? Real ones, I mean.",
+   "when": {
+    "happened": [
+     "estate_sale"
+    ]
+   }
+  },
+  {
+   "id": "greet.plain1",
+   "cat": "greet",
+   "text": "Good day. I have an hour.",
+   "when": {
+    "visits": [
+     2,
+     99
+    ]
+   },
+   "repeat": true,
+   "cooldown": 4
+  },
+  {
+   "id": "greet.plain2",
+   "cat": "greet",
+   "text": "Let's see what the week has brought you.",
+   "when": {
+    "visits": [
+     2,
+     99
+    ]
+   },
+   "repeat": true,
+   "cooldown": 4
+  },
+  {
+   "id": "greet.storm",
+   "cat": "greet",
+   "text": "A little snow never stopped a good catalogue.",
+   "when": {
+    "weather": [
+     "storm"
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "greet.lodge",
+   "cat": "greet",
+   "text": "I've taken rooms at the lodge for the season. The coffee is abominable. The decor came from you, I'm told.",
+   "when": {
+    "happened": [
+     "lodge_open"
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "greet.rumors",
+   "cat": "greet",
+   "text": "I hear there are copies going round the valley. I trust none have found their way onto your shelves.",
+   "when": {
+    "events": [
+     "fake_rumors"
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "greet.festival",
+   "cat": "greet",
+   "text": "I've been made a judge at the festival. Something about carved ice. I've no idea why.",
+   "when": {
+    "events": [
+     "winter_festival"
+    ]
+   },
+   "priority": 1
+  },
+  {
+   "id": "browse.1",
+   "cat": "browse",
+   "text": "What have you got?",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "browse.2",
+   "cat": "browse",
+   "text": "Show me your instruments and your timepieces. Nothing else interests me.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "browse.3",
+   "cat": "browse",
+   "text": "Let's see what you've found for me.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "browse.4",
+   "cat": "browse",
+   "text": "Your best piece first, please. Time is the one thing I collect that I can't buy.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "browse.5",
+   "cat": "browse",
+   "text": "I'll look at each one carefully. Don't hover.",
+   "when": {
+    "flags": [
+     "wary"
+    ]
+   }
+  },
+  {
+   "id": "browse.6",
+   "cat": "browse",
+   "text": "And is the piece I asked about among them?",
+   "when": {
+    "stage": [
+     1,
+     2
+    ],
+    "wants": true
+   }
+  },
+  {
+   "id": "empty.1",
+   "cat": "empty",
+   "text": "Nothing for my catalogue today, I'm afraid.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "empty.2",
+   "cat": "empty",
+   "text": "No instruments, no timepieces. A shame.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "empty.3",
+   "cat": "empty",
+   "text": "Nothing. Do keep an eye out. A pocket watch would interest me.",
+   "when": {
+    "stage": [
+     0,
+     1
+    ]
+   }
+  },
+  {
+   "id": "empty.4",
+   "cat": "empty",
+   "text": "Nothing again. I'll call next week.",
+   "when": {
+    "visits": [
+     3,
+     99
+    ]
+   }
+  },
+  {
+   "id": "empty.5",
+   "cat": "empty",
+   "text": "Quiet shelves. The storm, I expect.",
+   "when": {
+    "happened": [
+     "snowstorm"
+    ]
+   }
+  },
+  {
+   "id": "more.1",
+   "cat": "more",
+   "text": "Good. What else have you got?",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "offer.1",
+   "cat": "offer",
+   "text": "I'll give you {price} for the {item}.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "offer.2",
+   "cat": "offer",
+   "text": "A decent example. {price}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "offer.3",
+   "cat": "offer",
+   "text": "Hm. Not bad. {price} for the {item}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "offer.4",
+   "cat": "offer",
+   "text": "{price}. That's a fair price in this valley, if not in Spokane.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "offer.5",
+   "cat": "offer",
+   "text": "Now this fills a gap. {price}.",
+   "when": {
+    "wants": true
+   },
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "offer.6",
+   "cat": "offer",
+   "text": "I've been looking for one like this. {price}, and I'm being generous.",
+   "when": {
+    "stage": [
+     1,
+     2
+    ]
+   },
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "offer.7",
+   "cat": "offer",
+   "text": "I've examined it. It's genuine. {price}.",
+   "when": {
+    "flags": [
+     "wary"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "offer.8",
+   "cat": "offer",
+   "text": "{price}. For a dealer whose word I trust.",
+   "when": {
+    "flags": [
+     "patron"
+    ]
+   }
+  },
+  {
+   "id": "offer.9",
+   "cat": "offer",
+   "text": "The {item}. Yes. {price}, and I'll take it today.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "offer.10",
+   "cat": "offer",
+   "text": "{price}. I've paid more for less, but I'd rather not make a habit of it.",
+   "repeat": true,
+   "cooldown": 4
+  },
+  {
+   "id": "push_up.1",
+   "cat": "push_up",
+   "text": "Hm. I could go to {price}.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "push_up.2",
+   "cat": "push_up",
+   "text": "You drive a harder bargain than you look. {price}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "push_up.3",
+   "cat": "push_up",
+   "text": "Very well. {price}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "push_up.4",
+   "cat": "push_up",
+   "text": "{price}. The catalogue has a budget, you understand.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "push_up.5",
+   "cat": "push_up",
+   "text": "{price}. I'll note your persistence.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "push_up.6",
+   "cat": "push_up",
+   "text": "Because it fills a gap: {price}.",
+   "when": {
+    "wants": true
+   }
+  },
+  {
+   "id": "push_last.1",
+   "cat": "push_last",
+   "text": "All right. {price}, and not a cent more.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "push_last.2",
+   "cat": "push_last",
+   "text": "{price}. That is my final figure.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "push_last.3",
+   "cat": "push_last",
+   "text": "{price}. Push again and I'll take my custom elsewhere.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "push_last.4",
+   "cat": "push_last",
+   "text": "{price}. I don't haggle twice.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "push_walk.1",
+   "cat": "push_walk",
+   "text": "Then I'll look elsewhere.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "push_walk.2",
+   "cat": "push_walk",
+   "text": "I'm afraid we're too far apart. Good day.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "push_walk.3",
+   "cat": "push_walk",
+   "text": "No. I know what it's worth, and so do you.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "push_walk.4",
+   "cat": "push_walk",
+   "text": "Greed is unbecoming in a dealer. Good day.",
+   "when": {
+    "visits": [
+     2,
+     99
+    ]
+   }
+  },
+  {
+   "id": "sold.1",
+   "cat": "sold",
+   "text": "A pleasure doing business.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "sold.2",
+   "cat": "sold",
+   "text": "Excellent. Page forty-one.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "sold.3",
+   "cat": "sold",
+   "text": "Good. Wrap it in something, would you? The snow.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "sold.4",
+   "cat": "sold",
+   "text": "Done. You may have a future in this, you know.",
+   "when": {
+    "visits": [
+     2,
+     99
+    ]
+   }
+  },
+  {
+   "id": "sold.5",
+   "cat": "sold",
+   "text": "Splendid. That completes the request. I'm obliged.",
+   "when": {
+    "stage": [
+     1,
+     2
+    ],
+    "wants": true
+   }
+  },
+  {
+   "id": "sold.6",
+   "cat": "sold",
+   "text": "Thank you. My catalogue is better for your shop.",
+   "when": {
+    "flags": [
+     "patron"
+    ]
+   }
+  },
+  {
+   "id": "decline.1",
+   "cat": "decline",
+   "text": "Suit yourself.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "decline.2",
+   "cat": "decline",
+   "text": "As you wish. I'll remember the price.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "decline.3",
+   "cat": "decline",
+   "text": "Not for sale? Then why is it on a shelf?",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "spot_fake.1",
+   "cat": "spot_fake",
+   "text": "This is a reproduction. I'm surprised at you.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "spot_fake.2",
+   "cat": "spot_fake",
+   "text": "The {item}... the mark is wrong. A copy. Did you know?",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "spot_fake.3",
+   "cat": "spot_fake",
+   "text": "A reproduction. I'll be checking everything you show me from now on.",
+   "when": {
+    "not_flags": [
+     "wary"
+    ]
+   },
+   "do": {
+    "flag": "wary",
+    "trust": -5
+   },
+   "priority": 1
+  },
+  {
+   "id": "spot_fake.4",
+   "cat": "spot_fake",
+   "text": "Another copy. I'm keeping a list, you understand.",
+   "when": {
+    "flags": [
+     "wary"
+    ]
+   },
+   "do": {
+    "trust": -3
+   },
+   "priority": 1
+  },
+  {
+   "id": "request.watch",
+   "cat": "request",
+   "text": "I'm after a pocket watch, a railway one if possible. Find me one and I'll pay a third over.",
+   "when": {
+    "stage": [
+     0,
+     0
+    ],
+    "visits": [
+     2,
+     99
+    ]
+   },
+   "do": {
+    "stage": 1,
+    "request": {
+     "kind": "pocket_watch",
+     "bonus": 0.33,
+     "days": 7
+    },
+    "note": true
+   },
+   "priority": 2
+  },
+  {
+   "id": "request.compass",
+   "cat": "request",
+   "text": "A commission, if you'll take it: a surveyor's compass, brass. Bring me a good one and I'll pay well over the odds.",
+   "when": {
+    "stage": [
+     1,
+     1
+    ],
+    "min": {
+     "completed_requests": 1
+    }
+   },
+   "do": {
+    "stage": 2,
+    "request": {
+     "kind": "compass",
+     "bonus": 0.4,
+     "days": 8
+    },
+    "note": true
+   },
+   "priority": 2
+  },
+  {
+   "id": "request.camera",
+   "cat": "request",
+   "text": "I find myself in need of a folding camera. For the catalogue's photographs. A good one.",
+   "when": {
+    "stage": [
+     1,
+     1
+    ],
+    "day": [
+     10,
+     999
+    ],
+    "max": {
+     "completed_requests": 0
+    }
+   },
+   "do": {
+    "stage": 2,
+    "request": {
+     "kind": "camera",
+     "bonus": 0.3,
+     "days": 7
+    },
+    "note": true
+   },
+   "priority": 1
+  },
+  {
+   "id": "request.patron",
+   "cat": "request",
+   "text": "I've done well by this shop. I'll be telling the Spokane society. Expect visitors with deep pockets and short patience.",
+   "when": {
+    "stage": [
+     2,
+     2
+    ],
+    "min": {
+     "completed_requests": 1
+    },
+    "trust": [
+     55,
+     100
+    ],
+    "day": [
+     14,
+     999
+    ]
+   },
+   "do": {
+    "stage": 3,
+    "flag": "patron",
+    "trust": 3,
+    "standing": 3,
+    "note": true
+   },
+   "priority": 3
+  },
+  {
+   "id": "request.reminder",
+   "cat": "request",
+   "text": "The piece I asked about: still looking? Good. Keep looking.",
+   "when": {
+    "min": {
+     "active_requests": 1
+    }
+   },
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "request.wary",
+   "cat": "request",
+   "text": "I had meant to ask you to find something for me. I've thought better of it.",
+   "when": {
+    "flags": [
+     "wary"
+    ],
+    "stage": [
+     1,
+     2
+    ]
+   },
+   "do": {
+    "stage": 3
+   },
+   "priority": 2
+  },
+  {
+   "id": "tactic_maker.1",
+   "cat": "tactic_maker",
+   "text": "You've read the mark. Good. Then you know I can't argue. {price}.",
+   "when": {
+    "found": [
+     "mark"
+    ]
+   }
+  },
+  {
+   "id": "tactic_maker.2",
+   "cat": "tactic_maker",
+   "text": "Ah, you noticed. Few do. {price}.",
+   "when": {
+    "found": [
+     "mark"
+    ]
+   }
+  },
+  {
+   "id": "tactic_maker.3",
+   "cat": "tactic_maker",
+   "text": "Yes, I saw the mark too. I'd hoped you hadn't. {price}.",
+   "when": {
+    "found": [
+     "mark"
+    ]
+   }
+  },
+  {
+   "id": "tactic_story.1",
+   "cat": "tactic_story",
+   "text": "A good provenance is worth something. A little. {price}."
+  },
+  {
+   "id": "tactic_story.2",
+   "cat": "tactic_story",
+   "text": "Stories are free. But I like that one. {price}."
+  },
+  {
+   "id": "tactic_story.3",
+   "cat": "tactic_story",
+   "text": "I'll put that in the catalogue entry. {price}."
+  },
+  {
+   "id": "tactic_rival.1",
+   "cat": "tactic_rival",
+   "text": "Miss Vale? She'd pay that and then not know what she owned. {price}, and don't do that again."
+  },
+  {
+   "id": "tactic_rival.2",
+   "cat": "tactic_rival",
+   "text": "Playing me against the lodge? Crude. Effective, but crude. {price}."
+  },
+  {
+   "id": "tactic_rival.3",
+   "cat": "tactic_rival",
+   "text": "Then sell it to them. ... {price}. Fine."
+  },
+  {
+   "id": "aside.estate",
+   "cat": "aside",
+   "text": "The Harlan sale: I bought three pieces. Two are genuine. I'm still deciding about the third.",
+   "when": {
+    "events": [
+     "estate_sale"
+    ]
+   }
+  },
+  {
+   "id": "aside.pass",
+   "cat": "aside",
+   "text": "The pass being closed suits me. No dealers from the city. Just you and me.",
+   "when": {
+    "events": [
+     "pass_closed"
+    ]
+   }
+  },
+  {
+   "id": "aside.storm",
+   "cat": "aside",
+   "text": "I spent the storm cataloguing by lamplight. Very productive. Very cold.",
+   "when": {
+    "happened": [
+     "snowstorm"
+    ],
+    "not_events": [
+     "snowstorm"
+    ]
+   }
+  },
+  {
+   "id": "aside.vale",
+   "cat": "aside",
+   "text": "Miss Vale and I correspond. Badly. She thinks I'm a pedant. I think she's right, but it hardly matters.",
+   "when": {
+    "others": {
+     "collector": {
+      "visits": 1
+     }
+    }
+   }
+  },
+  {
+   "id": "aside.mine",
+   "cat": "aside",
+   "text": "The mine reopening will bring men with wages and no taste. Your margins will improve.",
+   "when": {
+    "happened": [
+     "mine_reopening"
+    ]
+   }
+  },
+  {
+   "id": "aside.cabin",
+   "cat": "aside",
+   "text": "The cabin up north: they took a theodolite. If it surfaces, I'd like to see it before the sheriff does.",
+   "when": {
+    "events": [
+     "abandoned_cabin"
+    ]
+   }
+  },
+  {
+   "id": "aside.dark",
+   "cat": "aside",
+   "text": "The outage stopped every clock in my rooms. I spent the morning setting them. Most rewarding.",
+   "when": {
+    "happened": [
+     "power_outage"
+    ]
+   }
+  },
+  {
+   "id": "aside.lodge",
+   "cat": "aside",
+   "text": "The lodge is open. My rooms look out on your street. I watch who comes and goes.",
+   "when": {
+    "events": [
+     "lodge_open"
+    ]
+   }
+  },
+  {
+   "id": "aside.rumors",
+   "cat": "aside",
+   "text": "Copies in the valley. Someone has talent. Misdirected, but talent.",
+   "when": {
+    "events": [
+     "fake_rumors"
+    ]
+   }
+  },
+  {
+   "id": "aside.snow",
+   "cat": "aside",
+   "text": "Snow is good for business. People stay in and clear their attics.",
+   "when": {
+    "weather": [
+     "snow"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 7
+  },
+  {
+   "id": "them.catalogue",
+   "cat": "them",
+   "text": "Every instrument and timepiece made or used in this valley since eighteen-sixty. Two hundred and twelve entries so far.",
+   "player": "What's the catalogue for?",
+   "do": {
+    "trust": 1,
+    "note": true
+   }
+  },
+  {
+   "id": "them.why",
+   "cat": "them",
+   "text": "Someone has to remember what things were for. Everyone else only wants to know what they're worth.",
+   "when": {
+    "visits": [
+     2,
+     99
+    ]
+   },
+   "player": "Why catalogue all this?",
+   "do": {
+    "trust": 1
+   }
+  },
+  {
+   "id": "them.spokane",
+   "cat": "them",
+   "text": "Spokane. A house full of clocks, all slightly wrong. My late wife insisted.",
+   "when": {
+    "visits": [
+     2,
+     99
+    ]
+   },
+   "player": "Where are you from?",
+   "do": {
+    "note": true
+   }
+  },
+  {
+   "id": "them.vale",
+   "cat": "them",
+   "text": "She has a good eye and a poor temper. I have the opposite. We'd make one excellent dealer.",
+   "when": {
+    "others": {
+     "collector": {
+      "visits": 1
+     }
+    }
+   },
+   "player": "Do you know Miss Vale?"
+  },
+  {
+   "id": "them.request",
+   "cat": "them",
+   "text": "The thing I asked you to find. Have you forgotten? I haven't.",
+   "when": {
+    "min": {
+     "active_requests": 1
+    }
+   },
+   "player": "Anything you're looking for?"
+  },
+  {
+   "id": "them.fake",
+   "cat": "them",
+   "text": "Copies offend me less than dealers who sell them knowingly. I hope you're only the first kind.",
+   "when": {
+    "flags": [
+     "wary"
+    ]
+   },
+   "player": "About that copy...",
+   "do": {
+    "trust": 1
+   }
+  },
+  {
+   "id": "them.patron",
+   "cat": "them",
+   "text": "The society meets in March. Your name will come up. Favourably.",
+   "when": {
+    "flags": [
+     "patron"
+    ]
+   },
+   "player": "How's the catalogue coming?",
+   "do": {
+    "trust": 1
+   }
+  },
+  {
+   "id": "them.lodge",
+   "cat": "them",
+   "text": "Jo has good energy and no restraint. The lobby has eleven clocks. None of them agree.",
+   "when": {
+    "others": {
+     "decorator": {
+      "visits": 1
+     }
+    }
+   },
+   "player": "Have you seen the lodge?"
+  },
+  {
+   "id": "them.hobby",
+   "cat": "them",
+   "text": "A hobby? It is a discipline.",
+   "when": {
+    "visits": [
+     3,
+     99
+    ]
+   },
+   "player": "Is this a hobby for you?"
+  },
+  {
+   "id": "them.nearly",
+   "cat": "them",
+   "text": "The catalogue is nearly complete. You've been a great help.",
+   "when": {
+    "min": {
+     "completed_requests": 1
+    },
+    "day": [
+     14,
+     999
+    ]
+   },
+   "player": "How's the catalogue coming?",
+   "do": {
+    "trust": 1
+   }
+  },
+  {
+   "id": "farewell.1",
+   "cat": "farewell",
+   "text": "Good day.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "farewell.2",
+   "cat": "farewell",
+   "text": "Another time. Do keep my interests in mind.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "farewell.3",
+   "cat": "farewell",
+   "text": "I'll call again next week. Punctually.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "farewell.4",
+   "cat": "farewell",
+   "text": "Good day. Mind the step, it's icy. I nearly went over.",
+   "when": {
+    "weather": [
+     "snow",
+     "storm"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "porch.extra1",
+   "cat": "porch",
+   "text": "Mr. Pell, consulting his pocket watch.",
+   "when": {
+    "visits": [
+     1,
+     99
+    ]
+   },
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "porch.extra2",
+   "cat": "porch",
+   "text": "Mr. Pell, reading the notice in your window, lips pursed.",
+   "when": {
+    "visits": [
+     1,
+     99
+    ]
+   },
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "porch.extra3",
+   "cat": "porch",
+   "text": "Mr. Pell, perfectly upright, waiting to be let in.",
+   "when": {
+    "visits": [
+     1,
+     99
+    ]
+   },
+   "repeat": true,
+   "cooldown": 2
+  }
+ ]
+}

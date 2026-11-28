@@ -1,59 +1,35 @@
 extends RefCounted
 class_name People
-## The townsfolk who come through the door. Each has a look, a temperament that drives how they haggle, and their own lines.
+## The townsfolk who come through the door. Each has a look and a temperament that drives how they haggle; what they say lives in
+## data/dialogue/<id>.json (scripts/dialogue/dialogue_manager.gd).
 ## - belief: how much they think their things are worth, against the truth (under 1: they undervalue it, over 1: they think it is treasure).
 ## - floor: the lowest share of their own belief they will take.  - patience: how many counter-offers they sit through.
 ## Meshy characters replace the stand-ins when assets/people/<id>.glb exists.
 
 const FOLK := {
 	"trapper": {"name": "Old Amos", "coat": Color(0.38, 0.27, 0.18), "hat": Color(0.45, 0.36, 0.25), "skin": Color(0.86, 0.68, 0.55), "height": 1.72,
-		"belief": 0.8, "floor": 0.7, "patience": 4,
-		"hello": ["Morning. Found this in my brother's shed. He won't be needing it now.", "Cleared out the old cabin. Thought you might want this.", "This one's been in the family. Times are lean, though."],
-		"accept": "Deal. Buy yourself something warm with the change.", "counter": "Can't go that low. How about %s?", "leave": "Forget it. I'll keep it.", "insult": "Ha! That's an insult, and you know it."},
+		"belief": 0.8, "floor": 0.7, "patience": 4},
 	"collector": {"name": "Miss Vale", "coat": Color(0.66, 0.52, 0.36), "hat": Color(0.62, 0.12, 0.12), "skin": Color(0.9, 0.74, 0.62), "height": 1.68,
-		"belief": 1.35, "floor": 0.88, "patience": 2,
-		"hello": ["I know exactly what this is worth, so let's not waste each other's time.", "A rare piece. I'm only selling to make room for better ones."],
-		"accept": "Fine. You drive a hard bargain.", "counter": "Please. %s, and that's generous.", "leave": "I'll take it to the city.", "insult": "You must be joking."},
+		"belief": 1.35, "floor": 0.88, "patience": 2},
 	"widow": {"name": "Mrs. Holt", "coat": Color(0.3, 0.32, 0.4), "hat": Color(0.2, 0.2, 0.25), "skin": Color(0.88, 0.72, 0.62), "height": 1.6,
-		"belief": 0.7, "floor": 0.6, "patience": 5,
-		"hello": ["My husband kept this on his desk for forty years. I don't know what it's worth, dear.", "The house is too big now. I'm letting things go."],
-		"accept": "Thank you, dear. He'd be glad it went somewhere it's wanted.", "counter": "Oh... could you do %s?", "leave": "I think I'll hold on to it a while longer.", "insult": "Oh. I see."},
+		"belief": 0.7, "floor": 0.6, "patience": 5},
 	"kid": {"name": "Toby", "coat": Color(0.2, 0.42, 0.55), "hat": Color(0.85, 0.55, 0.15), "skin": Color(0.92, 0.76, 0.64), "height": 1.4,
-		"belief": 1.1, "floor": 0.5, "patience": 3,
-		"hello": ["My grandpa said this is worth a fortune! Is it?", "Found it in the attic. Mom says I can sell it."],
-		"accept": "Yes! Wait till I tell everyone!", "counter": "Hmm... %s?", "leave": "Aw. Never mind.", "insult": "That's not even enough for a sled!"},
+		"belief": 1.1, "floor": 0.5, "patience": 3},
 	"drifter": {"name": "A stranger", "coat": Color(0.18, 0.18, 0.2), "hat": Color(0.12, 0.12, 0.14), "skin": Color(0.8, 0.64, 0.52), "height": 1.82,
-		"belief": 1.25, "floor": 0.45, "patience": 2,
-		"hello": ["Got something. No questions, all right? Cash.", "Genuine article. Real old. You want it or not?"],
-		"accept": "Pleasure.", "counter": "%s. Last offer.", "leave": "Your loss.", "insult": "Funny guy."},
+		"belief": 1.25, "floor": 0.45, "patience": 2},
 }
 
 ## People who come to take, not to trade. They ring like anyone else; let them in and they go for the till.
 const ROBBERS := {
-	"robber": {"name": "A man in a balaclava", "coat": Color(0.2, 0.28, 0.2), "hat": Color(0.08, 0.08, 0.08), "skin": Color(0.8, 0.64, 0.52), "height": 1.85,
-		"demand": ["Hands where I can see them. Open the till.", "Nice and quiet now. All the cash, in the bag."],
-		"flee": "He bolts for the door as the alarm screams.", "grab": "He snatches something off the shelf on his way out!"},
+	"robber": {"name": "A man in a balaclava", "coat": Color(0.2, 0.28, 0.2), "hat": Color(0.08, 0.08, 0.08), "skin": Color(0.8, 0.64, 0.52), "height": 1.85},
 }
 
-## Lines a customer's face says at the door, on the porch camera, before you decide to buzz them in.
-const DOOR_LOOK := {
-	"trapper": "Stamping snow off his boots, a bundle under his arm.",
-	"collector": "Checking her watch. Impatient.",
-	"widow": "Holding something wrapped in a cloth, carefully.",
-	"kid": "Hopping from foot to foot in the cold.",
-	"drifter": "Collar up. Keeps glancing up the street.",
-	"robber": "Face covered. Hands in his pockets. Doesn't look at the camera.",
-	"collector_b": "Tweed coat, a leather notebook. Peering in at the window.",
-	"decorator": "Rubbing her hands, a list in her pocket.",
-}
-
+## People who come to buy: what they collect, how well they pay, and how sharp their eye is for a copy.
 const BUYERS := {
 	"collector_b": {"name": "Mr. Pell, a collector", "coat": Color(0.25, 0.3, 0.26), "hat": Color(0.3, 0.22, 0.15), "skin": Color(0.84, 0.7, 0.6), "height": 1.75,
-		"want": ["instruments", "watches"], "pays": 1.35, "patience": 3, "eye": 1.0,
-		"hello": "Good day. I collect fine instruments and timepieces. Anything on your shelves?", "fake": "This is a reproduction. I'm surprised at you."},
+		"want": ["instruments", "watches"], "pays": 1.35, "patience": 3, "eye": 1.0},
 	"decorator": {"name": "Jo, from the lodge", "coat": Color(0.55, 0.25, 0.28), "hat": Color(0.9, 0.86, 0.78), "skin": Color(0.9, 0.75, 0.64), "height": 1.66,
-		"want": ["household", "curios", "folk art"], "pays": 1.25, "patience": 3, "eye": 0.6,
-		"hello": "We're doing up the lodge for the season. Something with character?", "fake": "Hm, this looks newer than you said. No thanks."},
+		"want": ["household", "curios", "folk art"], "pays": 1.25, "patience": 3, "eye": 0.6},
 }
 
 static func figure(info: Dictionary, id: String) -> Node3D:

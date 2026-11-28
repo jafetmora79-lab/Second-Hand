@@ -22,6 +22,14 @@ var _speech_text: RichTextLabel
 var _hop := HopText.new()                  ## letters typed in one by one, each with a little hop
 var _speech_tween: Tween
 var _speech_alpha := 1.0                   ## fades the speech box out a little after a customer has gone
+const PAGE_CHARS := 190                     ## a page of speech: what fits the box in four lines
+var _pages: Array = []                     ## [who, text] still to show after this one (Space, Enter or a click on the box turns the page)
+var _page_n := 0
+var _page_total := 1
+var _page_who := ""
+var _more: Label                           ## the little "Space" prompt while more of the line is waiting
+var _choices: VBoxContainer                ## what you could say: up to three, numbered (keys 1-3), apart from the deal's buttons
+var _tactic_row: HFlowContainer            ## the haggle's arguments
 var _fade_tween: Tween
 var _veil: ColorRect
 var cinema := false                        ## the camera is outside for the day's opening or closing shot: no HUD
@@ -81,6 +89,19 @@ func _ready() -> void:
 	_actions.alignment = BoxContainer.ALIGNMENT_END
 	_actions.add_theme_constant_override("separation", 8)
 	add_child(_actions)
+	_choices = VBoxContainer.new()                           ## just above the speech box, on its left: what you could say
+	_choices.anchor_left = 0.5
+	_choices.anchor_right = 0.5
+	_choices.anchor_top = 1.0
+	_choices.anchor_bottom = 1.0
+	_choices.offset_left = -SPEECH_W * 0.5
+	_choices.offset_right = SPEECH_W * 0.5 - 140.0
+	_choices.offset_top = SPEECH_TOP - 44.0                  ## above the caller's tag ("Been in 3 times.") on the speech box's corner
+	_choices.offset_bottom = SPEECH_TOP - 42.0
+	_choices.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_choices.alignment = BoxContainer.ALIGNMENT_END
+	_choices.add_theme_constant_override("separation", 6)
+	add_child(_choices)
 	_build_inspect()
 	_build_haggle()
 	_build_hint()
@@ -162,6 +183,14 @@ func _build_speech() -> void:
 	_speech_text.add_theme_color_override("default_color", UiStyle.CREAM)
 	_speech_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(_speech_text)
+	_more = UiStyle.text_label("SPACE  >", 13, UiStyle.AMBER)
+	_more.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_more.visible = false
+	v.add_child(_more)
+	_speech.mouse_filter = Control.MOUSE_FILTER_STOP
+	_speech.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and (e as InputEventMouseButton).pressed and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+			advance())
 
 func _card(width: float) -> PanelContainer:
 	var p := PanelContainer.new()
@@ -256,6 +285,10 @@ func _build_haggle() -> void:
 	for d2: int in [5, 25]:
 		row.add_child(_step_button("arrow_r" if d2 == 5 else "arrow_rr", d2))
 	v.add_child(row)
+	_tactic_row = HFlowContainer.new()                       ## the arguments you can make, each once
+	_tactic_row.add_theme_constant_override("h_separation", 6)
+	_tactic_row.add_theme_constant_override("v_separation", 6)
+	v.add_child(_tactic_row)
 	var present := Button.new()
 	present.text = "Present offer"
 	UiStyle.style_button(present, "go", 18)
@@ -359,6 +392,20 @@ func _build_ledger_button() -> void:
 	b.pressed.connect(toggle_ledger)
 	b.name = "LedgerButton"
 	add_child(b)
+
+func _input(event: InputEvent) -> void:
+	if not (event is InputEventKey) or not (event as InputEventKey).pressed or (event as InputEventKey).echo or _ledger != null or (_summary != null and is_instance_valid(_summary)):
+		return
+	var k := (event as InputEventKey).keycode
+	if k == KEY_SPACE or k == KEY_ENTER or k == KEY_KP_ENTER:
+		if advance():
+			get_viewport().set_input_as_handled()            ## (or a focused button would take the Space too)
+	elif k >= KEY_1 and k <= KEY_3:
+		var i := k - KEY_1
+		var buttons := _choices.get_children().filter(func(c: Node) -> bool: return c is Button and not c.is_queued_for_deletion())
+		if _choices.visible and i < buttons.size():
+			(buttons[i] as Button).pressed.emit()
+			get_viewport().set_input_as_handled()
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo and (event as InputEventKey).keycode == KEY_L:
@@ -478,7 +525,8 @@ func _fill_ledger() -> void:
 				_ledger_body.add_child(_ink("Bought %d, sold %d.   Out $%d, in $%d.   Profit on sales $%d.%s   Till $%d." % [r["bought"], r["sold"], r["spent"], r["earned"], r["profit"], robbed, r["money"]], 13, UiStyle.INK_SOFT))
 				total += int(r["profit"])
 			_ledger_body.add_child(_rule())
-			_ledger_body.add_child(_ink("Profit on sales so far: $%d.   Rent of $%d due on day %d." % [total, game.RENT, game.RENT_DAY], 18))
+			var nd: int = game.next_rent_day(game.day)
+			_ledger_body.add_child(_ink("Profit on sales so far: $%d.   Rent paid: $%d.   Rent of $%d due on day %d." % [total, game.rent_paid_total, game.rent_for(nd), nd], 18))
 
 ## A tick, a warning or a cross for a finding, drawn (the pixel font has no such symbols).
 class Mark extends Control:
@@ -508,10 +556,76 @@ class Mark extends Control:
 ## A line of speech. The box rises from below the screen with a small overshoot the first time (and gives a little bounce for each new
 ## line after that); the words are typed in letter by letter, each letter hopping as it lands.
 func say(who: String, text: String) -> void:
+	var pages: Array = []
+	for p: String in paginate(text):
+		pages.append([who, p])
+	say_pages(pages)
+
+## Several pages of speech, perhaps from different people ([who, text] each): the first now, the rest as the player turns the page.
+func say_pages(pages: Array) -> void:
+	_pages = pages.duplicate()
+	_page_total = 0
+	for pg: Array in pages:
+		_page_total += 1
+	_page_n = 0
+	_next_page()
+
+## Splits a line into pages that fit the box, at line breaks where it can, then at the ends of sentences.
+static func paginate(text: String) -> Array:
+	var out: Array = []
+	var cur := ""
+	for para: String in text.split("\n"):
+		var bits: Array = [para]
+		if para.length() > PAGE_CHARS:                       ## one long paragraph: break it between sentences
+			bits = []
+			var sent := ""
+			for w: String in para.split(" "):
+				sent += ("" if sent == "" else " ") + w
+				if (w.ends_with(".") or w.ends_with("?") or w.ends_with("!") or w.ends_with(".\"") or w.ends_with("?\"") or w.ends_with("!\"")) and sent.length() > PAGE_CHARS * 0.5:
+					bits.append(sent)
+					sent = ""
+			if sent != "":
+				bits.append(sent)
+		for b: String in bits:
+			if cur != "" and cur.length() + b.length() + 1 > PAGE_CHARS:
+				out.append(cur)
+				cur = ""
+			cur += ("" if cur == "" else "\n") + b
+	if cur != "" or out.is_empty():
+		out.append(cur)
+	return out
+
+## Space, Enter or a click on the box: finish typing the line, or turn to its next page. True if it did either.
+func advance() -> bool:
+	if not _speech.visible:
+		return false
+	if speaking():
+		_hop.finish()
+		return true
+	if not _pages.is_empty():
+		_next_page()
+		return true
+	return false
+
+## True while there's more of the line to read.
+func more_to_read() -> bool:
+	return not _pages.is_empty()
+
+func _next_page() -> void:
+	if _pages.is_empty():
+		return
+	var pg: Array = _pages.pop_front()
+	_page_n += 1
+	var who := String(pg[0])
+	var counter := ("   %d/%d" % [_page_n, _page_total]) if _page_total > 1 else ""
+	_say_now(who, String(pg[1]), counter)
+	_more.visible = not _pages.is_empty()
+
+func _say_now(who: String, text: String, counter: String = "") -> void:
 	if _fade_tween != null and _fade_tween.is_valid():
 		_fade_tween.kill()
 	_speech_alpha = 1.0
-	_speech_name.text = who.to_upper()
+	_speech_name.text = who.to_upper() + counter
 	_speech_text.text = "[hop]" + text.replace("[", "[lb]") + "[/hop]"
 	_hop.restart()
 	if _speech_tween != null and _speech_tween.is_valid():
@@ -540,6 +654,7 @@ func hide_actions() -> void:
 	_inspect.visible = false
 	_haggle.visible = false
 	_hint.visible = false
+	hide_choices()
 
 func _action(text: String, cb: Callable, kind: String = "wood") -> void:
 	var b := Button.new()
@@ -590,9 +705,8 @@ func show_seller_actions() -> void:
 		game.start_haggle())
 	if game.can_confront():                                  ## only once you've found the tell
 		_action("\"This is a copy.\"", func() -> void: game.confront(), "dark")
-	if game.can_talk():
-		_action("Say something...", func() -> void: show_talk_choices())
 	_action("Not interested", func() -> void: game.decline(), "stop")
+	show_choices()
 
 ## The restoration bench: the pieces on your shelves that want cleaning.
 func show_bench_choices(dirty: Array) -> void:
@@ -613,15 +727,29 @@ func show_restore_actions() -> void:
 
 var bench_progress := -1.0                 ## 0..1 while a piece is being cleaned, -1 otherwise
 
-## The three things you can say to a seller (once a visit).
-func show_talk_choices() -> void:
-	hide_actions()
-	for c: Array in Dialogue.CHOICES:
-		var kind: String = c[0]
-		_action(c[1], func() -> void:
-			hide_actions()
-			game.talk(kind), "paper")
-	_action("Never mind", func() -> void: show_seller_actions(), "stop")
+## What you could say to whoever is at the counter: up to three things, numbered, each once a visit. Saying nothing is always fine.
+func show_choices() -> void:
+	hide_choices()
+	var n := 0
+	for e: Dictionary in game.talk_choices():
+		n += 1
+		var slot := String(e["slot"])
+		var b := Button.new()
+		b.text = "%d   %s" % [n, String(e["player_say"])]
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		b.clip_text = true
+		b.custom_minimum_size = Vector2(0, 34)
+		b.focus_mode = Control.FOCUS_NONE                    ## Space turns the speech page, never presses a choice
+		UiStyle.style_button(b, "paper", 13)
+		b.pressed.connect(func() -> void: game.talk(slot))
+		_choices.add_child(b)
+	_choices.visible = n > 0
+
+func hide_choices() -> void:
+	for c in _choices.get_children():
+		c.queue_free()
+	_choices.visible = false
 
 ## A buyer is here: show them one of the pieces they collect (what you paid is beside each), or nothing.
 func show_present_choices(choices: Array) -> void:
@@ -633,13 +761,18 @@ func show_present_choices(choices: Array) -> void:
 			game.present(st))
 	_action("Nothing for you today", func() -> void:
 		hide_actions()
-		game._leave("Suit yourself."), "stop")
+		game.sell_decline(), "stop")
+	show_choices()
 
 func show_buyer_actions(price: int) -> void:
 	hide_actions()
+	for t: Array in game.tactics():                          ## the arguments for a better price, each once
+		var kind := String(t[0])
+		_action(String(t[1]), func() -> void: game.use_tactic(kind), "paper")
 	_action("Sell for $%d" % price, func() -> void: game.sell_accept(), "go")
 	_action("Ask for more", func() -> void: game.sell_push())
-	_action("Not for sale", func() -> void: game._leave("Suit yourself."), "stop")
+	_action("Not for sale", func() -> void: game.sell_decline(), "stop")
+	show_choices()
 
 func show_inspect(item: Dictionary) -> void:
 	for c in _actions.get_children():
@@ -707,6 +840,18 @@ func show_haggle(item: Dictionary, ask: int, patience: int) -> void:
 	_neg_line.text = "Asking $%d      Your estimate $%d - $%d" % [ask, int(est.x), int(est.y)]
 	for k in _pips.size():
 		(_pips[k] as TextureRect).texture = UiStyle.ui_tex("pip_full" if k < patience else "pip_empty")
+	for c in _tactic_row.get_children():
+		c.queue_free()
+	for t: Array in game.tactics():
+		var kind := String(t[0])
+		var b := Button.new()
+		b.text = String(t[1])
+		b.focus_mode = Control.FOCUS_NONE
+		UiStyle.style_button(b, "paper", 13)
+		b.pressed.connect(func() -> void: game.use_tactic(kind))
+		_tactic_row.add_child(b)
+	_tactic_row.visible = _tactic_row.get_child_count() > 0
+	hide_choices()                                           ## haggling: the arguments are here instead
 	_offer_max = int(maxf(ask * 1.2, 50))
 	_offer = clampi(_offer if again else roundi(minf(ask * 0.6, est.y) / 5.0) * 5, 5, _offer_max)
 	_offer_label.text = "$%d" % _offer
@@ -928,7 +1073,7 @@ func _draw() -> void:
 	var size := get_viewport_rect().size
 	var font := UiStyle.ui_font()
 	# two small plaques: the day and the rent on the left, the stock and the cash on the right
-	var rent_left: int = game.RENT_DAY - game.day
+	var rent_left: int = game.next_rent_day(game.day) - game.day
 	var rent := ("Rent due in %d days" % rent_left) if rent_left > 1 else ("Rent due tomorrow" if rent_left == 1 else "Rent due tonight")
 	var day := "DAY %d" % game.day
 	var dw := font.get_string_size(day, HORIZONTAL_ALIGNMENT_LEFT, -1, UiStyle.px(18)).x
