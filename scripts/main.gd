@@ -490,7 +490,7 @@ func talk(slot: String) -> void:
 	var answer := "\"%s\"" % String(picked["say"])
 	if visitor["type"] == "seller":
 		answer += "\nStill asking $%d." % ask              ## the price stays on screen
-	ui.say_pages([["You", "\"%s\"" % String(picked["player_say"])], [String(visitor["info"]["name"]), answer]])
+	ui.say(String(visitor["info"]["name"]), answer)       ## (no need to repeat the question: the player just read it to choose it)
 	talk_focus = true
 	if figure != null and is_instance_valid(figure):
 		People.play(figure, String(picked.get("anim", "talk")))
@@ -685,6 +685,7 @@ func _note(id: String, text: String) -> void:
 		notes.append(text)
 
 func buzz_in() -> void:
+	ui.hide_speech()                                     ## the porch camera's picture and words go as they come in
 	feed.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	screen_mat.set_shader_parameter("on", 0.0)
 	_aim_at(Vector3.ZERO)
@@ -1270,7 +1271,10 @@ func _shop_view(instant: bool = false) -> void:
 
 ## The view from behind the counter, each frame: the counter view turned by the player's look-around, or, while a customer is talking,
 ## turned to their face with a little zoom.
+var at_monitor := false                    ## the view is leaning in on the porch camera's monitor
+
 func _view(delta: float) -> void:
+	at_monitor = false
 	var base := Basis.looking_at(SHOP_LOOK - SHOP_EYE)
 	var want := Basis(Vector3.UP, look_yaw) * base * Basis(Vector3.RIGHT, look_pitch)
 	var fov := SHOP_FOV
@@ -1283,6 +1287,7 @@ func _view(delta: float) -> void:
 		want = Basis.looking_at(monitor_screen - Vector3(0, 0.045, 0) - eye)    ## a little low, so the screen sits above the speech box
 		fov = 30.0
 		rate = TALK_EASE
+		at_monitor = true
 	elif (not talk_focus or state in ["idle", "walking"]) and (restoring or (-want.z).angle_to((BENCH_SPOT - SHOP_EYE).normalized()) < BENCH_SNAP):
 		# looking at the restoration bench: lean over it
 		var to_bench := (BENCH_SPOT - SHOP_EYE).normalized()
@@ -1518,8 +1523,8 @@ func pull_lamp() -> void:
 	tw.tween_callback(func() -> void:
 		dl["on"] = not dl["on"]
 		var on: bool = dl["on"]
-		(dl["bulb"] as OmniLight3D).light_energy = 0.9 if on else 0.0
-		(shop["lamp"] as SpotLight3D).light_energy = 2.5 if on else 0.35)
+		(dl["bulb"] as OmniLight3D).light_energy = Shop.BULB_ON if on else 0.0
+		(shop["lamp"] as SpotLight3D).light_energy = Shop.LAMP_ON if on else 0.0)
 	tw.tween_property(chain, "position", rest, 0.7).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 	tw.tween_callback(func() -> void: dl["pulling"] = false)
 	var sway := create_tween()                                ## and it swings a little as it springs back

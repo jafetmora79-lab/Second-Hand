@@ -14,6 +14,8 @@ const MAT := Vector3(0.0, 1.025, -0.57)    ## the velvet mat, on the U counter's
 const LAMP_AT := Vector3(0.42, COUNTER_TOP, -0.50)
 const LAMP_YAW := -1.25                    ## the lamp faces +Z at 0; this turns it to look along -X, a little toward you
 const LAMP_SHADE := Vector3(0.35, COUNTER_TOP + 0.23, -0.50)     ## under the shade: where its light comes from
+const LAMP_ON := 4.0                       ## the lamp's light on the mat (pulled off: none at all)
+const BULB_ON := 1.3                       ## the glow under its shade
 const CUSTOMER_SPOT := Vector3(0.0, 0.0, -1.45)
 const DOOR := Vector3(-2.2, 0.0, -3.9)
 const DOOR_W := 0.92                       ## the opening in the kit's doorway wall, at 3 m wide and 2.95 m tall
@@ -110,8 +112,8 @@ static func build(root: Node3D) -> Dictionary:
 	lamp.spot_angle = 50.0
 	lamp.spot_angle_attenuation = 0.5
 	lamp.spot_attenuation = 0.35                       ## a gentle falloff: the mat's far edge nearly as bright as its near one, no hot spot by the lamp
-	lamp.spot_range = 1.4
-	lamp.light_energy = 2.5
+	lamp.spot_range = 1.6
+	lamp.light_energy = LAMP_ON
 	lamp.light_color = Color(1.0, 0.94, 0.83)
 	lamp.shadow_enabled = true
 	shop.add_child(lamp)
@@ -230,9 +232,11 @@ static func _furnish(shop: Node3D) -> Dictionary:
 	var chain: Node3D = null
 	if lamp != null:
 		chain = lamp.find_child("Chain", true, false) as Node3D
+		for mi in lamp.find_children("*", "MeshInstance3D", true, false):
+			(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF    ## its own shade mustn't shadow its light
 	var bulb := OmniLight3D.new()                                ## the glow under the green shade
 	bulb.light_color = Color(1.0, 0.9, 0.7)
-	bulb.light_energy = 0.9
+	bulb.light_energy = BULB_ON
 	bulb.omni_range = 1.1
 	bulb.position = LAMP_SHADE + Vector3(0, -0.03, 0)
 	shop.add_child(bulb)

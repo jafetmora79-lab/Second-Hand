@@ -19,6 +19,8 @@ func run() -> void:
 	g.cinematics = false
 	root.add_child(g)
 	await wait_state(g, "at_door", 30.0)
+	await wait(1.5)
+	await snap("door_tip")                               ## the first tip, on screen with the porch camera
 	g.skip_tutorial()
 	g.set_process_unhandled_input(false)
 	g.ui.set_process_input(false)                        ## the desktop's own keys mustn't reach the test window

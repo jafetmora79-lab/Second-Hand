@@ -203,8 +203,7 @@ func run_week(sd: int, pol: String) -> String:
 		heard += (r.get("heard", {}) as Dictionary).size()
 		var flags: Array = (r.get("story_flags", {}) as Dictionary).keys()
 		stories.append("%s %d%s" % [npc, int(r.get("story_stage", 0)), (" " + "/".join(flags)) if not flags.is_empty() else ""])
-	line += "
-      %d different lines heard; stories: %s" % [heard, ", ".join(stories)]
+	line += "\n      %d different lines heard; stories: %s" % [heard, ", ".join(stories)]
 	g.queue_free()
 	await frames(3)
 	return line

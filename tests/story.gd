@@ -183,10 +183,15 @@ func run() -> void:
 		await frames(1)
 	g.ui.toggle_ledger()
 	# --- the speech box: long lines turn into pages
-	var pages: Array = ShopUi.paginate("A. ".repeat(150))
-	check(pages.size() >= 2, "a long line is split into pages")
-	for p: String in pages:
-		check(p.length() <= ShopUi.PAGE_CHARS + 4, "a page fits the box (%d letters)" % p.length())
+	var rest := "\"Morning. Name's Amos. Found this in my late brother's cabin. Thought you might know what it's worth.\"\n\"Snow's soft today. Good for tracks, bad for knees.\"\n\"I'd want $230 for this music box.\""
+	var n := 0
+	while rest != "" and n < 10:
+		var cut: Array = g.ui._fit(rest)
+		check(g.ui._fits(cut[0]), "a page fits the box: %s" % cut[0])
+		check(not String(cut[0]).begins_with("Good for"), "pages break between remarks, not mid-remark")
+		rest = cut[1]
+		n += 1
+	check(n >= 2 and n <= 3, "a long greeting takes two or three pages (%d)" % n)
 	check(g.fallbacks == 0, "nobody was lost for words (%d fallbacks)" % g.fallbacks)
 	print("RESULT: story, %d failures" % fails)
 	quit(1 if fails > 0 else 0)

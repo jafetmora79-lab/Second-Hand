@@ -21,8 +21,8 @@ var _speech_name: Label
 var _speech_text: RichTextLabel
 var _hop := HopText.new()                  ## letters typed in one by one, each with a little hop
 var _speech_tween: Tween
+var _door_shown := 1.0                    ## the porch camera's words fade out when you look away from the monitor
 var _speech_alpha := 1.0                   ## fades the speech box out a little after a customer has gone
-const PAGE_CHARS := 190                     ## a page of speech: what fits the box in four lines
 var _pages: Array = []                     ## [who, text] still to show after this one (Space, Enter or a click on the box turns the page)
 var _page_n := 0
 var _page_total := 1
@@ -95,12 +95,12 @@ func _ready() -> void:
 	_choices.anchor_top = 1.0
 	_choices.anchor_bottom = 1.0
 	_choices.offset_left = -SPEECH_W * 0.5
-	_choices.offset_right = SPEECH_W * 0.5 - 140.0
+	_choices.offset_right = SPEECH_W * 0.5 - 250.0
 	_choices.offset_top = SPEECH_TOP - 44.0                  ## above the caller's tag ("Been in 3 times.") on the speech box's corner
 	_choices.offset_bottom = SPEECH_TOP - 42.0
 	_choices.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_choices.alignment = BoxContainer.ALIGNMENT_END
-	_choices.add_theme_constant_override("separation", 6)
+	_choices.add_theme_constant_override("separation", 3)
 	add_child(_choices)
 	_build_inspect()
 	_build_haggle()
@@ -350,24 +350,24 @@ func _build_hint() -> void:
 
 func _build_tip() -> void:
 	_tip = PanelContainer.new()
-	_tip.add_theme_stylebox_override("panel", UiStyle.parchment_box(14.0))
+	_tip.add_theme_stylebox_override("panel", UiStyle.parchment_box(9.0))
 	_tip.anchor_left = 0.5
 	_tip.anchor_right = 0.5
-	_tip.offset_left = -600
-	_tip.offset_right = -60
-	_tip.offset_top = 76
+	_tip.offset_left = -560
+	_tip.offset_right = -240
+	_tip.offset_top = 70
 	_tip.visible = false
 	add_child(_tip)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 12)
 	_tip.add_child(h)
-	_tip_text = _ink("", 18)
-	_tip_text.custom_minimum_size = Vector2(400, 0)
+	_tip_text = _ink("", 13)
+	_tip_text.custom_minimum_size = Vector2(230, 0)
 	_tip_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(_tip_text)
 	var skip := Button.new()
 	skip.text = "Skip tips"
-	UiStyle.style_button(skip, "paper", 13)
+	UiStyle.style_button(skip, "paper", 11)
 	skip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	skip.pressed.connect(func() -> void: game.skip_tutorial())
 	h.add_child(skip)
@@ -556,10 +556,7 @@ class Mark extends Control:
 ## A line of speech. The box rises from below the screen with a small overshoot the first time (and gives a little bounce for each new
 ## line after that); the words are typed in letter by letter, each letter hopping as it lands.
 func say(who: String, text: String) -> void:
-	var pages: Array = []
-	for p: String in paginate(text):
-		pages.append([who, p])
-	say_pages(pages)
+	say_pages([[who, text]])                                 ## cut into pages as it's shown, measured against the box
 
 ## Several pages of speech, perhaps from different people ([who, text] each): the first now, the rest as the player turns the page.
 func say_pages(pages: Array) -> void:
@@ -569,31 +566,6 @@ func say_pages(pages: Array) -> void:
 		_page_total += 1
 	_page_n = 0
 	_next_page()
-
-## Splits a line into pages that fit the box, at line breaks where it can, then at the ends of sentences.
-static func paginate(text: String) -> Array:
-	var out: Array = []
-	var cur := ""
-	for para: String in text.split("\n"):
-		var bits: Array = [para]
-		if para.length() > PAGE_CHARS:                       ## one long paragraph: break it between sentences
-			bits = []
-			var sent := ""
-			for w: String in para.split(" "):
-				sent += ("" if sent == "" else " ") + w
-				if (w.ends_with(".") or w.ends_with("?") or w.ends_with("!") or w.ends_with(".\"") or w.ends_with("?\"") or w.ends_with("!\"")) and sent.length() > PAGE_CHARS * 0.5:
-					bits.append(sent)
-					sent = ""
-			if sent != "":
-				bits.append(sent)
-		for b: String in bits:
-			if cur != "" and cur.length() + b.length() + 1 > PAGE_CHARS:
-				out.append(cur)
-				cur = ""
-			cur += ("" if cur == "" else "\n") + b
-	if cur != "" or out.is_empty():
-		out.append(cur)
-	return out
 
 ## Space, Enter or a click on the box: finish typing the line, or turn to its next page. True if it did either.
 func advance() -> bool:
@@ -607,6 +579,40 @@ func advance() -> bool:
 		return true
 	return false
 
+const PAGE_LINES := 3                       ## lines of speech a page holds
+
+## Splits `text` into [what fits the speech box in PAGE_LINES lines, the rest], measured with the real font at the box's real width.
+## It breaks at the end of a sentence when there's one far enough in, otherwise between words.
+func _fit(text: String) -> Array:
+	var paras := text.split("\n")
+	var took := 0
+	while took < paras.size() and _fits("\n".join(paras.slice(0, took + 1))):
+		took += 1
+	if took > 0:                                              ## whole remarks, as many as fit
+		return ["\n".join(paras.slice(0, took)), "\n".join(paras.slice(took))]
+	# one remark too long for a page: as many words as fit, ending a sentence if one ends in its second half
+	var words := paras[0].split(" ")
+	var n := 1
+	while n < words.size() and _fits(" ".join(words.slice(0, n + 1))):
+		n += 1
+	var best := n
+	for k in range(n, maxi(1, n / 2), -1):
+		var wd: String = words[k - 1]
+		if wd.ends_with(".") or wd.ends_with("?") or wd.ends_with("!") or wd.ends_with(".\"") or wd.ends_with("?\"") or wd.ends_with("!\""):
+			best = k
+			break
+	var rest := " ".join(words.slice(best))
+	if paras.size() > 1:
+		rest += "\n" + "\n".join(paras.slice(1))
+	return [" ".join(words.slice(0, best)), rest.strip_edges()]
+
+func _fits(t: String) -> bool:
+	var font := UiStyle.ui_font()
+	var fs := UiStyle.px(18)
+	var box_w := _speech.size.x if _speech.size.x > 300.0 else SPEECH_W      ## the box's own width (the label's is its minimum until laid out)
+	var w := box_w - _portrait.custom_minimum_size.x - 14.0 - 64.0           ## less the portrait, the gap, the margins and a little to spare
+	return font.get_multiline_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, w, fs).y <= font.get_height(fs) * PAGE_LINES + 2.0
+
 ## True while there's more of the line to read.
 func more_to_read() -> bool:
 	return not _pages.is_empty()
@@ -615,11 +621,18 @@ func _next_page() -> void:
 	if _pages.is_empty():
 		return
 	var pg: Array = _pages.pop_front()
+	var cut := _fit(String(pg[1]))
+	if cut[1] != "":
+		_pages.push_front([pg[0], cut[1]])                ## the rest of it on the next page
+		_page_total += 1
+		pg = [pg[0], cut[0]]
 	_page_n += 1
 	var who := String(pg[0])
 	var counter := ("   %d/%d" % [_page_n, _page_total]) if _page_total > 1 else ""
+	if not _pages.is_empty():
+		counter += "   SPACE >"
 	_say_now(who, String(pg[1]), counter)
-	_more.visible = not _pages.is_empty()
+	_more.visible = false
 
 func _say_now(who: String, text: String, counter: String = "") -> void:
 	if _fade_tween != null and _fade_tween.is_valid():
@@ -739,17 +752,30 @@ func show_choices() -> void:
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		b.clip_text = true
-		b.custom_minimum_size = Vector2(0, 34)
+		b.custom_minimum_size = Vector2(0, 26)
 		b.focus_mode = Control.FOCUS_NONE                    ## Space turns the speech page, never presses a choice
-		UiStyle.style_button(b, "paper", 13)
+		UiStyle.style_button(b, "paper", 11)
 		b.pressed.connect(func() -> void: game.talk(slot))
 		_choices.add_child(b)
 	_choices.visible = n > 0
+	_choices_wanted = n > 0
+
+var _choices_wanted := false                ## there are things to say: shown once the line on screen has been read
+
+## Hides the speech box at once (a caller walks in from the porch: what the camera saw is no longer news).
+func hide_speech() -> void:
+	if _fade_tween != null and _fade_tween.is_valid():
+		_fade_tween.kill()
+	_speech.visible = false
+	_tag_text = ""
+	_pages.clear()
+	_more.visible = false
 
 func hide_choices() -> void:
 	for c in _choices.get_children():
 		c.queue_free()
 	_choices.visible = false
+	_choices_wanted = false
 
 ## A buyer is here: show them one of the pieces they collect (what you paid is beside each), or nothing.
 func show_present_choices(choices: Array) -> void:
@@ -931,7 +957,10 @@ func _fold_notes(delta: float) -> void:
 	_inspect.offset_left = -NOTES_W - 24.0 + shift
 	_inspect.offset_right = -24.0 + shift
 	_inspect.modulate.a = 1.0 - 0.35 * _fold
-	_speech.modulate.a = _speech_alpha * (1.0 - 0.65 * _fold)
+	var door_k := 1.0 if game.state != "at_door" or game.at_monitor else 0.0
+	_door_shown = move_toward(_door_shown, door_k, delta * 6.0)
+	_speech.modulate.a = _speech_alpha * (1.0 - 0.65 * _fold) * _door_shown
+	_choices.visible = _choices_wanted and not speaking() and _pages.is_empty()
 	_hint.modulate.a = 1.0 - 0.5 * _fold
 
 func _process(delta: float) -> void:
