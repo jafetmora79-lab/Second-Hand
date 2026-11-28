@@ -12,7 +12,8 @@ const DIR := "res://assets/textures/antiques/%s.png"
 static var _mats := {}         ## one material per texture
 
 ## Lays the texture `tex` (a path under assets/textures/antiques, no extension) on the surface at `pos`, facing out along `n`,
-## `width` metres across. fit "lens": a lens ring, sized to the lens it sits on (measured from the geometry). Returns the mesh.
+## `width` metres across. fit "lens": an engraved lens ring, laid on the lens's flat ring face as a ring of its own (see _lens_ring).
+## Returns the mesh.
 static func patch(root: Node3D, tris: PackedVector3Array, pos: Vector3, n: Vector3, tex: String, width: float, fit: String = "") -> MeshInstance3D:
 	var path := DIR % tex
 	if not ResourceLoader.exists(path):
@@ -22,7 +23,7 @@ static func patch(root: Node3D, tris: PackedVector3Array, pos: Vector3, n: Vecto
 	var aspect := float(t.get_height()) / float(t.get_width())
 	var fr := Models._frame(n)
 	if fit == "lens":
-		width = _lens_width(tris, pos, n, fr)
+		return _lens_ring(root, tris, pos, n, fr, path, t, width)
 	var w := width
 	var h := width * aspect
 	var near := _near(tris, pos, maxf(w, h) * 0.8 + 0.01)
@@ -107,20 +108,58 @@ static func _near(tris: PackedVector3Array, p: Vector3, r: float) -> PackedVecto
 			out.append(tris[i + 2])
 	return out
 
-## A lens ring's width: walk out from the lens centre until the surface drops away behind the lens front (its rim), all round.
-static func _lens_width(tris: PackedVector3Array, pos: Vector3, n: Vector3, fr: Basis) -> float:
-	var near := _near(tris, pos, 0.08)
-	var front := pos.dot(n)
-	var edge := 0.0
-	var k := 0
-	for a in 8:
-		var dir := fr.x * cos(TAU * a / 8.0) + fr.y * sin(TAU * a / 8.0)
-		var r := 0.004
-		while r < 0.07:
-			var hit := Models._ray(near, pos + dir * r + n * 0.04, -n)
-			if hit == Vector3.INF or front - hit.dot(n) > 0.006:
-				break
-			r += 0.002
-		edge += r
-		k += 1
-	return clampf(edge / float(k) * 2.0, 0.02, 0.12)
+## The engraving on a camera's lens ring: the artwork (a ring, its hole 64% of its width, the ring filling 98.4% of the picture) on a
+## flat ring mesh cut just inside the artwork's own edges, so the edges are the mesh's clean circles, not the artwork's pixel steps.
+## It sits a hair in front of the lens's ring face (found by a ray halfway across the ring), centred on the lens at `pos`.
+const LENS_IN := 0.66                   ## the mesh's inner and outer radius, as fractions of the artwork's half-width
+const LENS_OUT := 0.975
+static func _lens_ring(root: Node3D, tris: PackedVector3Array, pos: Vector3, n: Vector3, fr: Basis, path: String, t: Texture2D, width: float) -> MeshInstance3D:
+	var half := width * 0.5
+	var mid_r := half * (LENS_IN + LENS_OUT) * 0.5
+	var near := _near(tris, pos, width)
+	var depth := -INF
+	for a in 8:                                                 ## the ring face's depth: the front-most surface halfway across it
+		var probe := pos + (fr.x * cos(TAU * a / 8.0) + fr.y * sin(TAU * a / 8.0)) * mid_r
+		var hit := Models._ray(near, probe + n * 0.04, -n)
+		if hit != Vector3.INF:
+			depth = maxf(depth, (hit - pos).dot(n))
+	if depth == -INF:
+		depth = 0.0
+	var centre := pos + n * (depth + LIFT)
+	var verts := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var norms := PackedVector3Array()
+	var cols := PackedColorArray()
+	var idx := PackedInt32Array()
+	var seg := 64
+	for k in seg + 1:
+		var ang := TAU * float(k) / seg
+		var d := fr.x * cos(ang) + fr.y * sin(ang)
+		for r: float in [LENS_IN, LENS_OUT]:
+			verts.append(centre + d * half * r)
+			uvs.append(Vector2(0.5 + cos(ang) * r * 0.5, 0.5 - sin(ang) * r * 0.5))
+			norms.append(n)
+			cols.append(Color.WHITE)
+	for k in seg:
+		var a := k * 2
+		var tri := [a, a + 1, a + 2, a + 1, a + 3, a + 2]
+		if not _faces_out(verts[a], verts[a + 1], verts[a + 2], n):
+			tri = [a, a + 2, a + 1, a + 1, a + 2, a + 3]
+		idx.append_array(tri)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_NORMAL] = norms
+	arrays[Mesh.ARRAY_COLOR] = cols
+	arrays[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = _mat(path, t)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.set_meta("clue", true)
+	mi.name = "Mark"
+	root.add_child(mi)
+	return mi

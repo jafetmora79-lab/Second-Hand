@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ddmm4miptp2kf"
-path="res://.godot/imported/camera_0.png-835bd0a951b824683abee4f2715dd004.ctex"
+uid="uid://b5ajmt5qtfe38"
+path="res://.godot/imported/camera_Image_0.png-e11ccba85e2c770fb59887d9241e1b2e.ctex"
 metadata={
 "vram_texture": false
 }
@@ -13,8 +13,8 @@ generator_parameters={
 
 [deps]
 
-source_file="res://assets/items/camera_0.png"
-dest_files=["res://.godot/imported/camera_0.png-835bd0a951b824683abee4f2715dd004.ctex"]
+source_file="res://assets/items/camera_Image_0.png"
+dest_files=["res://.godot/imported/camera_Image_0.png-e11ccba85e2c770fb59887d9241e1b2e.ctex"]
 
 [params]
 

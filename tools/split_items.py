@@ -7,6 +7,8 @@ and closes the hole in the back of the compass lid with a brass plate textured f
 Writes assets/items/<kind>_parts.glb (Body plus the parts, each part's origin on its hinge) and <kind>_parts.json with, per part,
 the pivot and hinge axis in Godot's axes and the angle that closes it. The originals stay as they are.
 Run:  blender -b -P tools/split_items.py
+The compass is then repaired by tools/repair_antiques.py (new dial and lid): after re-running this for the compass, copy its
+compass_parts.glb and .json to tools/source_models/compass_parts_split.* and run that too.
 """
 import bpy, bmesh, json, math, os
 from mathutils import Vector, Matrix

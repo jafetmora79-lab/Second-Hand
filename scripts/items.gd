@@ -47,7 +47,7 @@ const KINDS := {
 	"camera": {
 		"name": "Folding camera", "cat": "instruments", "base": 160, "fake_value": 15,
 		"clues": [
-			{"id": "lens", "from": "front", "at": Vector2(0.075, -0.32), "pos": Vector3(0, 0.0, 0.09), "text": "The lens ring reads \"Tessar 1:4.5\": a good lens.", "mult": 1.4, "label": "TESSAR 1:4.5", "ink": "engraved", "tex": "camera/tessar_145", "w": 0.095, "face": "front"},
+			{"id": "lens", "from": "front", "at": Vector2(-0.0008, -0.2588), "pos": Vector3(0, 0.0, 0.09), "text": "The lens ring reads \"Tessar 1:4.5\": a good lens.", "mult": 1.4, "label": "TESSAR 1:4.5", "ink": "engraved", "tex": "camera/tessar_145", "w": 0.0806, "fit": "lens", "face": "front"},
 			{"id": "bellows", "from": "right", "at": Vector2(0.4, 0.05), "pos": Vector3(0.04, 0.0, 0.04), "text": "Pinholes in the bellows: light leaks.", "mult": 0.7, "damage": true, "part": "pinholes"},
 		],
 	},
@@ -185,10 +185,13 @@ const COPIES := {
 }
 
 ## One object as it comes through the door: a kind, which version (0 real, 1-4 copies), which of its clues apply, and so what it is really worth.
-static func make(kind: String, rng: RandomNumberGenerator, fake_chance: float = 0.2) -> Dictionary:
+static func make(kind: String, rng: RandomNumberGenerator, fake_chance: float = 0.2, force_variant: int = -1) -> Dictionary:
 	var k: Dictionary = KINDS[kind]
 	var fake := rng.randf() < fake_chance
 	var variant := 0 if not fake else 1 + rng.randi() % 4
+	if force_variant >= 0:                               ## tests: this exact piece (0 the real one, 1-4 the copies)
+		fake = force_variant > 0
+		variant = force_variant
 	var copy: Dictionary = COPIES[kind][variant - 1] if fake else {}
 	var clues: Array = []
 	for c0: Dictionary in k["clues"]:

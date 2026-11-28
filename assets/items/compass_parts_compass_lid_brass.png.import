@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://clyb0t7v4bkf3"
-path="res://.godot/imported/monitor_0.png-5556a262edd30ca3d9039e976af5e9e0.ctex"
+uid="uid://crsnojupa83yr"
+path="res://.godot/imported/compass_parts_compass_lid_brass.png-5a70f0e7e5ddb02a85b2de0b340e6038.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "62f6b5907d23b1eada6ca8a01fc09c7f"
+"md5": "4569b5bf93b5d97eaef68923f4d45d24"
 }
 
 [deps]
 
-source_file="res://assets/shop/monitor_0.png"
-dest_files=["res://.godot/imported/monitor_0.png-5556a262edd30ca3d9039e976af5e9e0.ctex"]
+source_file="res://assets/items/compass_parts_compass_lid_brass.png"
+dest_files=["res://.godot/imported/compass_parts_compass_lid_brass.png-5a70f0e7e5ddb02a85b2de0b340e6038.ctex"]
 
 [params]
 
