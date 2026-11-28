@@ -106,4 +106,17 @@ func run() -> void:
 				await snap("music%d_drum_close" % v)
 				await turn(Quaternion(Vector3.RIGHT, 0.45) * Quaternion(Vector3.UP, PI - 0.8), 0.3)
 				await snap("music%d_drum_side" % v)
+	if only == "" or only == "dog_bank":
+		for v in variants:
+			await show("dog_bank", v)
+			await turn(Quaternion(Vector3.RIGHT, 0.2) * Quaternion(Vector3.UP, -0.6), 0.6)
+			await snap("dog%d_whole" % v)
+			await turn(Quaternion(Vector3.RIGHT, 1.0), 0.28)                                  ## its back turned up to the view, full zoom
+			await snap("dog%d_back_top" % v)
+			await turn(Quaternion(Vector3.RIGHT, 0.75) * Quaternion(Vector3.UP, PI * 0.5), 0.28)
+			await snap("dog%d_back_side" % v)
+			await turn(Quaternion(Vector3.RIGHT, 0.75) * Quaternion(Vector3.UP, -PI * 0.5), 0.28)
+			await snap("dog%d_back_side2" % v)
+			await turn(Quaternion(Vector3.RIGHT, 0.6) * Quaternion(Vector3.UP, PI), 0.28)
+			await snap("dog%d_back_rear" % v)
 	quit()

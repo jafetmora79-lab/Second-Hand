@@ -55,6 +55,7 @@ static func build(item: Dictionary) -> Node3D:
 		var model := (load(path) as PackedScene).instantiate() as Node3D
 		root.add_child(model)
 		_fit(model)
+		_hollows(model)
 		_tint(model, item.get("tint", Color.WHITE), float(item.get("gloss", -1.0)))
 		if item["kind"] == "snow_globe":
 			SnowGlobe.build(model)                               ## glass dome, a scene inside and moving snow on the Meshy base
@@ -171,9 +172,24 @@ static func _tint(model: Node3D, tint: Color, gloss: float = -1.0) -> void:
 			if mat is BaseMaterial3D:
 				var t := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
 				t.albedo_color = t.albedo_color * tint
-				if gloss >= 0.0:                                     ## plastic, resin, plating: a shine the real piece doesn't have
+				if gloss >= 0.0 and not String(mat.resource_name).begins_with("Hollow"):   ## plastic, resin, plating: a shine the real piece doesn't have
 					t.roughness = gloss
 					t.metallic_specular = 0.8
+				m.set_surface_override_material(s, t)
+
+## The inside of an opening (materials named "Hollow...", like the dog bank's coin slot, tools/repair_antiques.py) takes no shine:
+## even at full roughness a little of the lit room reflects off a surface, and on near-black that reads as a grey floor, not a hole.
+static func _hollows(model: Node3D) -> void:
+	for mi in model.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m.mesh == null:
+			continue
+		for s in m.mesh.get_surface_count():
+			var mat := m.mesh.surface_get_material(s)
+			if mat is BaseMaterial3D and String(mat.resource_name).begins_with("Hollow"):
+				var t := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
+				t.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+				t.metallic_specular = 0.0
 				m.set_surface_override_material(s, t)
 
 ## Scales and centres a Meshy model so its largest side is SIZE and it sits centred on the origin.

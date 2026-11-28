@@ -79,7 +79,7 @@ NÜRNBERG", "ink": "printed", "tex": "toy_car/brandt", "w": 0.08, "face": "botto
 		"name": "Cast-iron dog bank", "cat": "toys", "base": 125, "fake_value": 10,
 		"clues": [
 			{"id": "mark", "from": "bottom", "at": Vector2(0, 0), "pos": Vector3(0, -0.1, 0), "text": "Cast into the base: \"Halvorsen Iron, Pat. 1888\". One of the old foundry banks.", "mult": 1.7, "label": "HALVORSEN IRON\nPAT. 1888", "ink": "embossed", "tex": "dog_bank/halvorsen", "w": 0.09, "face": "bottom"},
-			{"id": "slot", "from": "top", "at": Vector2(0.15, 0.1), "pos": Vector3(0.0, 0.08, 0.0), "text": "The coin slot is worn bright and smooth: years of pennies went in here.", "mult": 1.15},
+			{"id": "slot", "from": "top", "at": Vector2(0.246, 0.003), "pos": Vector3(0.0, 0.08, 0.0), "text": "The coin slot is worn bright and smooth: years of pennies went in here.", "mult": 1.15},
 			{"id": "dent", "from": "front", "at": Vector2(0.35, -0.72), "pos": Vector3(0.03, -0.08, 0.04), "text": "The base has been dropped: a dent along its edge.", "mult": 0.8, "damage": true, "part": "dent"},
 		],
 	},

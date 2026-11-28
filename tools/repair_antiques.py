@@ -20,9 +20,12 @@ Music box (from tools/source_models/music_box_parts_split.glb, what tools/split_
   thin shards across the mechanism, a slanted sheet over the back rim, a plate across the back and a stray triangle go.
 Monitor (from tools/source_models/monitor_meshy.glb): the glass behind the game's own screen is painted the dark of a picture tube's
   edge, so the corner where the bezel's opening is squarer than the screen's outline no longer shows Meshy's light grey glass.
-Writes assets/items/compass_parts.glb + .json, music_box_parts.glb + .json, assets/items/camera.glb and assets/shop/monitor.glb, and prints the lens centre for
-items.gd's "at" and the engraving's width for its "w".
-Run:  blender -b -P tools/repair_antiques.py
+Dog bank (from tools/source_models/dog_bank_meshy.glb): Meshy painted two coin slots into the texture, one either side of the spine,
+  over shallow recesses. Both are painted out and levelled, and one real slot is cut along the spine (see dog_bank()).
+Writes assets/items/compass_parts.glb + .json, music_box_parts.glb + .json, assets/items/camera.glb, assets/items/dog_bank.glb and
+assets/shop/monitor.glb, and prints the lens centre for items.gd's "at", the engraving's width for its "w" and the slot's "at".
+Run:  blender -b -P tools/repair_antiques.py            (everything)
+      blender -b -P tools/repair_antiques.py -- dog_bank (just the named ones: compass, camera, monitor, music_box, dog_bank)
 """
 import bpy, bmesh, json, math, os
 from mathutils import Vector, Matrix
@@ -801,7 +804,419 @@ def music_box():
     print("music box written")
 
 
-compass()
-camera()
-monitor()
-music_box()
+# ---- the cast-iron dog bank ---------------------------------------------------------------------------------------------------------
+
+def dog_bank():
+    """The cast-iron dog bank (assets/items/dog_bank.glb, from tools/source_models/dog_bank_meshy.glb). Meshy painted two coin
+    slots into the texture, dark ovals with a rust rim, one either side of the spine on the sloping back: no opening in the mesh at
+    all. Their pixels are repainted with the dog's own paint mirrored in across each oval's nearer edge, meeting
+    across it along a soft, wandering edge (the cream of the spine on its inner half, the brown of the flank on its outer, with their wear), and one real slot is cut along the spine: a narrow opening with a worn iron chamfer
+    round its lip, walls going down into the dark and a floor, sewn into the surrounding surface and textured from the atlas."""
+    import numpy as np
+    from mathutils.bvhtree import BVHTree
+    from mathutils.geometry import barycentric_transform
+    from mathutils.kdtree import KDTree
+    load(os.path.join(SRC, "dog_bank_meshy.glb"))
+    o = [x for x in bpy.data.objects if x.type == "MESH"][0]
+    me = o.data
+    assert o.matrix_world == Matrix.Identity(4)                     ## (so mesh and world coordinates are the same)
+    img = [n.image for n in me.materials[0].node_tree.nodes if n.type == "TEX_IMAGE"][0]
+    w, h = img.size
+    px = np.empty(w * h * 4, dtype=np.float32)
+    img.pixels.foreach_get(px)
+    px = px.reshape(h, w, 4)
+    me.calc_loop_triangles()
+    uvl = me.uv_layers.active.data
+    verts0 = [v.co.copy() for v in me.vertices]
+    tris0 = [(tuple(t.vertices), tuple(t.loops)) for t in me.loop_triangles]
+    uv0 = [l.uv.copy() for l in uvl]
+    n0 = [Vector(cn.vector) for cn in me.corner_normals]           ## Meshy's own (custom) shading normals, per corner
+    tree = BVHTree.FromPolygons(verts0, [t[0] for t in tris0])
+
+    def uv_at(loc, ti):
+        (a, b, c), (la, lb, lc) = tris0[ti]
+        u = barycentric_transform(loc, verts0[a], verts0[b], verts0[c], uv0[la].to_3d(), uv0[lb].to_3d(), uv0[lc].to_3d())
+        return Vector((u.x, u.y))
+
+    # 1. the painted slots: every texel of the back's faces, placed in 3D; the very dark ones beside the spine are the paint
+    BOX = lambda p: -0.08 < p.x < 0.26 and abs(p.y) < 0.2 and -0.06 < p.z < 0.26
+    texels = []                                                     ## (row, col, position)
+    for (vi, li) in tris0:
+        cs = [verts0[i] for i in vi]
+        if not BOX((cs[0] + cs[1] + cs[2]) / 3):
+            continue
+        us = [uv0[i] for i in li]
+        xs = [u.x * w for u in us]
+        ys = [u.y * h for u in us]
+        x0, x1 = max(0, int(min(xs)) - 1), min(w - 1, int(max(xs)) + 1)
+        y0, y1 = max(0, int(min(ys)) - 1), min(h - 1, int(max(ys)) + 1)
+        gx, gy = np.meshgrid(np.arange(x0, x1 + 1) + 0.5, np.arange(y0, y1 + 1) + 0.5)
+        den = (ys[1] - ys[2]) * (xs[0] - xs[2]) + (xs[2] - xs[1]) * (ys[0] - ys[2])
+        if abs(den) < 1e-9:
+            continue
+        l1 = ((ys[1] - ys[2]) * (gx - xs[2]) + (xs[2] - xs[1]) * (gy - ys[2])) / den
+        l2 = ((ys[2] - ys[0]) * (gx - xs[2]) + (xs[0] - xs[2]) * (gy - ys[2])) / den
+        l3 = 1 - l1 - l2
+        inside = (l1 >= -0.02) & (l2 >= -0.02) & (l3 >= -0.02)
+        for r, cc, a1, a2, a3 in zip(gy[inside].astype(int), gx[inside].astype(int), l1[inside], l2[inside], l3[inside]):
+            texels.append((r, cc, cs[0] * a1 + cs[1] * a2 + cs[2] * a3))
+    MARGIN_PAINT = 0.02                                             ## past the dark oval, over its painted rust lip
+    import random
+    rnd = random.Random(11)
+    painted, ndark = 0, 0
+    ovals = []                                                      ## a test per side: is a point on that painted oval's patch?
+    oval_frames = []                                                ## (that test, the oval's outward normal, its side)
+    for sd in (1, -1):
+        dark = [p for r, cc, p in texels if px[r, cc, :3].mean() < 0.13 and 0.04 < p.y * sd < 0.17 and -0.03 < p.x < 0.22 and p.z < 0.22]
+        ndark += len(dark)
+        # the oval's own plane: along it (aa), across it (bb), out of it (nrm)
+        C = sum(dark, Vector()) / len(dark)
+        A = np.array([list(p - C) for p in dark])
+        vals, vecs = np.linalg.eigh(A.T @ A)
+        nrm, bb, aa = (Vector(vecs[:, k]) for k in range(3))
+        if nrm.dot(Vector((0, sd, 0.5))) < 0:
+            nrm = -nrm
+        bins = {}
+        for p in dark:
+            k = int(math.floor((p - C).dot(aa) / 0.005))
+            t = (p - C).dot(bb)
+            lo_, hi_ = bins.get(k, (t, t))
+            bins[k] = (min(lo_, t), max(hi_, t))
+        keys = sorted(bins)
+        s_lo, s_hi = keys[0] * 0.005 - MARGIN_PAINT, (keys[-1] + 1) * 0.005 + MARGIN_PAINT
+        def edges(sv):
+            k = int(math.floor(sv / 0.005))
+            near = [kk for kk in keys if abs(kk - k) <= 1] or [min(keys, key=lambda kk: abs(kk - k))]
+            return min(bins[kk][0] for kk in near) - MARGIN_PAINT, max(bins[kk][1] for kk in near) + MARGIN_PAINT
+        def colour_at(q):
+            loc, n_, ti, dist = tree.find_nearest(q)
+            u = uv_at(loc, ti)
+            return px[min(h - 1, max(0, int(u.y * h))), min(w - 1, max(0, int(u.x * w))), :3].copy()
+        lattice = {}
+        def noise(sv, t):                                           ## smooth value noise, blobs about a centimetre across
+            fs, ft = sv / 0.011, t / 0.011
+            i, j = int(math.floor(fs)), int(math.floor(ft))
+            fx, fy = fs - i, ft - j
+            def at(a_, b_):
+                if (a_, b_) not in lattice:
+                    lattice[(a_, b_)] = rnd.uniform(-1, 1)
+                return lattice[(a_, b_)]
+            sx, sy = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
+            top = at(i, j) * (1 - sx) + at(i + 1, j) * sx
+            bot = at(i, j + 1) * (1 - sx) + at(i + 1, j + 1) * sx
+            return top * (1 - sy) + bot * sy
+        def on_oval(p, grow=0.0, sd=sd, C=C, aa=aa, bb=bb, nrm=nrm, s_lo=s_lo, s_hi=s_hi, edges=edges):
+            if p.y * sd <= 0.0:
+                return False
+            d = p - C
+            sv = d.dot(aa)
+            if abs(d.dot(nrm)) > 0.07 or not (s_lo - grow <= sv <= s_hi + grow):
+                return False
+            e0, e1 = edges(sv)
+            return e0 - grow <= d.dot(bb) <= e1 + grow
+        ovals.append(on_oval)
+        oval_frames.append((on_oval, nrm, sd))
+        todo = []
+        for r, cc, p in texels:
+            if p.y * sd <= 0.0:
+                continue
+            d = p - C
+            sv, t = d.dot(aa), d.dot(bb)
+            if abs(d.dot(nrm)) > 0.07 or not (s_lo <= sv <= s_hi):
+                continue
+            e0, e1 = edges(sv)
+            if e0 <= t <= e1:
+                todo.append((r, cc, p, sv, t, e0, e1))
+        new_cols = []
+        for r, cc, p, sv, t, e0, e1 in todo:                        ## (read every source before any of them is painted over)
+            # the paint just past each edge, mirrored in: blended across the oval with a blotchy, uneven line between them
+            c0 = colour_at(p + bb * (2 * e0 - 2 * t))
+            c1 = colour_at(p + bb * (2 * e1 - 2 * t))
+            # one or the other, with only a narrow soft edge between them (a wide average turns grey); the edge wanders with the noise
+            f = (t - e0) / max(e1 - e0, 1e-6)
+            k = min(1.0, max(0.0, (f - (0.5 + noise(sv, t) * 0.32)) / 0.3 + 0.5))
+            k = k * k * (3 - 2 * k)
+            col = c0 * (1 - k) + c1 * k
+            # and toward each end, the paint just past that end, taking over the same way
+            de = min(sv - s_lo, s_hi - sv)
+            if de < MARGIN_PAINT * 1.6:
+                ce = colour_at(p + aa * ((2 * s_lo - 2 * sv) if sv - s_lo < s_hi - sv else (2 * s_hi - 2 * sv)))
+                k = min(1.0, max(0.0, (1.0 - de / (MARGIN_PAINT * 1.6) - (0.5 + noise(sv + 0.37, t + 0.61) * 0.35)) / 0.3 + 0.5))
+                k = k * k * (3 - 2 * k)
+                col = col * (1 - k) + ce * k
+            new_cols.append(col)
+        for (r, cc, *_), col in zip(todo, new_cols):
+            px[r, cc, :3] = col
+            painted += 1
+    img.pixels.foreach_set(px.ravel())
+    img.pack()
+    print("dog bank: painted slots: %d dark texels, %d repainted" % (ndark, painted))
+
+    # 2. the slot, along the spine
+    XA, XB = 0.035, 0.165                                           ## its length down the back (Blender x; the head is at -x)
+    HW, BEV, SINK, DEPTH = 0.0105, 0.0055, 0.0035, 0.07             ## half its width, the worn chamfer, how far the lip dips, its depth
+    MARGIN = 0.006
+
+    def surf(x, y):
+        loc, nrm, ti, d = tree.ray_cast(Vector((x, y, 2.0)), Vector((0, 0, -1)))
+        return loc, nrm
+    cl, nc = surf((XA + XB) / 2, 0.0)
+    nc = Vector((nc.x, 0.0, nc.z)).normalized()                     ## (square to the spine, so the slot is level side to side)
+    def ring(hw, xa, xb, sink=0.0, depth=0.0):
+        NL, NS = 10, 2
+        pts = []
+        for k in range(NL):
+            pts.append((xa + (xb - xa) * k / NL, -hw))
+        for k in range(NS):
+            pts.append((xb, -hw + 2 * hw * k / NS))
+        for k in range(NL):
+            pts.append((xb - (xb - xa) * k / NL, hw))
+        for k in range(NS):
+            pts.append((xa, hw - 2 * hw * k / NS))
+        out = []
+        for x, y in pts:
+            p, _ = surf(x, y)
+            out.append(p - Vector((0, 0, sink)) - nc * depth)
+        return out
+    outer = ring(HW + BEV, XA - BEV, XB + BEV)
+    inner = ring(HW, XA, XB, SINK)
+    floor_ = ring(HW, XA, XB, SINK, DEPTH)
+    RX0, RX1, RY = XA - BEV - MARGIN, XB + BEV + MARGIN, HW + BEV + MARGIN
+
+    def in_rect(x, y, pad=0.0):
+        return RX0 - pad <= x <= RX1 + pad and -RY - pad <= y <= RY + pad
+
+    def tri_hits_rect(cs):
+        if any(in_rect(c.x, c.y) for c in cs):
+            return True
+        for cx, cy in ((RX0, -RY), (RX0, RY), (RX1, -RY), (RX1, RY), ((RX0 + RX1) / 2, 0)):
+            s = []
+            for i in range(len(cs)):
+                a, b = cs[i], cs[(i + 1) % len(cs)]
+                s.append((b.x - a.x) * (cy - a.y) - (b.y - a.y) * (cx - a.x))
+            if all(v >= 0 for v in s) or all(v <= 0 for v in s):
+                return True
+        for i in range(len(cs)):                                       ## an edge crossing the rectangle
+            a, b = cs[i], cs[(i + 1) % len(cs)]
+            for t in np.linspace(0, 1, 12):
+                q = a.lerp(b, t)
+                if in_rect(q.x, q.y):
+                    return True
+        return False
+
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    uvk = bm.loops.layers.uv.active
+    fill_tag = bm.faces.layers.int.new("dog_fill")                 ## marks the sewn surface, for its shading below
+    # the import splits the mesh along its texture seams; weld them round the slot so the hole's edge is one closed loop to sew to
+    # (texture and shading are kept per corner, so nothing else changes)
+    bmesh.ops.remove_doubles(bm, verts=[v for v in bm.verts if in_rect(v.co.x, v.co.y, 0.06) or any(t(v.co) for t in ovals)], dist=1e-6)
+    # under each painted oval Meshy modelled a shallow recess: a raised lip, then a strip of thin wall faces stepping about a
+    # centimetre down to a floor. Its lit edges would still outline the old slot, so each lip corner of a wall face (any face on
+    # the patch turned well away from the oval's own surface) is lowered to that face's floor, along the oval's outward normal:
+    # lip and step are gone (lifting the floor instead leaves a raised plateau whose edge still shows)
+    bm.normal_update()
+    lifted = 0
+    for test, onrm, sd in oval_frames:
+        for rnd_ in range(3):                                       ## (a lowered corner can expose the next step of the strip)
+            rise = {}
+            for f in bm.faces:
+                f.normal_update()
+                if not test(f.calc_center_median(), 0.004) or f.normal.dot(onrm) > 0.55:
+                    continue
+                hs = {v: v.co.dot(onrm) for v in f.verts}
+                low = min(hs.values())
+                for v, hv in hs.items():
+                    if 0.002 < hv - low < 0.03:
+                        rise[v] = max(rise.get(v, 0.0), hv - low)
+            for v, r in rise.items():
+                v.co -= onrm * r
+                lifted += 1
+    print("dog bank: the recesses under the painted slots levelled: %d lip corners lowered" % lifted)
+    gone = []
+    for f in bm.faces:
+        cs = [v.co for v in f.verts]
+        c = f.calc_center_median()
+        if f.normal.z < 0.2 or not tri_hits_rect(cs):
+            continue
+        top, _ = surf(c.x, c.y)
+        if abs(top.z - c.z) < 0.03:                                    ## the top skin only (not anything inside, under it)
+            gone.append(f)
+    gone_set = set(gone)
+    rim = set()
+    for f in gone:
+        for e in f.edges:
+            if any(g not in gone_set for g in e.link_faces):
+                rim.add(e)
+    rim_verts = set(v for e in rim for v in e.verts)
+    print("dog bank: faces cut for the slot %d, edges round the hole %d" % (len(gone), len(rim)))
+    bmesh.ops.delete(bm, geom=gone, context="FACES_ONLY")
+    bmesh.ops.delete(bm, geom=[e for e in bm.edges if not e.link_faces and e not in rim], context="EDGES")
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_edges], context="VERTS")
+    hole = [e for e in bm.edges if e.is_valid and len(e.link_faces) == 1 and all(v in rim_verts for v in e.verts)]
+    deg = {}
+    for e in hole:
+        for v in e.verts:
+            deg[v] = deg.get(v, 0) + 1
+    print("dog bank: hole edges %d, vertices not on a clean loop %d" % (len(hole), sum(1 for d in deg.values() if d != 2)))
+
+    o.data.materials.append(pixel_material("SlotWorn", flat_image("dog_slot_worn", 16, (0.30, 0.26, 0.21), 0.28), 0.45))
+    WORN = len(o.data.materials) - 1
+    o.data.materials.append(pixel_material("HollowSlotWall", flat_image("dog_slot_dark", 16, (0.02, 0.018, 0.016), 0.25), 1.0))
+    DARK = len(o.data.materials) - 1                                ## the walls: iron in shadow ("Hollow": the game gives it no shine)
+    o.data.materials.append(pixel_material("HollowSlotFloor", flat_image("dog_slot_floor", 8, (0.006, 0.005, 0.005), 0.2), 1.0))
+    FLOOR = len(o.data.materials) - 1                               ## the floor: the dark inside the bank
+
+    def loop_verts(pts):
+        return [bm.verts.new(p) for p in pts]
+    vo, vi, vf = loop_verts(outer), loop_verts(inner), loop_verts(floor_)
+    n = len(vo)
+    ring_edges = [bm.edges.new((vo[k], vo[(k + 1) % n])) for k in range(n)]
+
+    def quad(a, b, c, d, mat, outward, uvf):
+        f = bm.faces.new((a, b, c, d))
+        f.material_index = mat
+        f.normal_update()
+        if f.normal.dot(outward) < 0:
+            f.normal_flip()
+        for lp in f.loops:
+            lp[uvk].uv = uvf(lp.vert.co)
+        return f
+    side = Vector((0, 1, 0))
+    along = side.cross(nc).normalized()
+    centre = (cl - nc * 0)
+    def flat_uv(q):
+        d = q - centre
+        return Vector((0.5 + d.dot(along) * 4.0, 0.5 + d.dot(side) * 4.0))
+    def wall_uv(q):
+        d = q - centre
+        return Vector((0.5 + (d.dot(along) + d.dot(side)) * 4.0, 0.5 + d.dot(nc) * 8.0))
+    for k in range(n):
+        k2 = (k + 1) % n
+        mid = (inner[k] + inner[k2]) / 2
+        quad(vo[k], vo[k2], vi[k2], vi[k], WORN, nc, flat_uv)                       ## the worn chamfer
+        inward = Vector(((centre.x - mid.x), (centre.y - mid.y), 0))
+        quad(vi[k], vi[k2], vf[k2], vf[k], DARK, inward, wall_uv)                  ## the walls, facing into the slot
+    fl = bm.faces.new(vf)
+    fl.material_index = FLOOR
+    fl.normal_update()
+    if fl.normal.dot(nc) < 0:
+        fl.normal_flip()
+    for lp in fl.loops:
+        lp[uvk].uv = flat_uv(lp.vert.co) * 0.5
+    # sew the surface back to the chamfer's outer edge
+    # (a zipper between the two loops, both walked the same way round: each step takes the shorter diagonal)
+    def flat(v):
+        d = v.co - centre
+        return Vector((d.dot(along), d.dot(side)))
+    nxt = {}
+    for e in hole:
+        a_, b_ = e.verts
+        nxt.setdefault(a_, []).append(b_)
+        nxt.setdefault(b_, []).append(a_)
+    def walk(start):
+        out, prev, cur = [start], None, start
+        while True:
+            nb = [v for v in nxt[cur] if v is not prev]
+            if not nb or nb[0] is start:
+                return out
+            prev, cur = cur, nb[0]
+            out.append(cur)
+    loops, seen = [], set()
+    for e in hole:
+        if e.verts[0] not in seen:
+            lp_ = walk(e.verts[0])
+            seen |= set(lp_)
+            loops.append(lp_)
+    # Meshy's back is two skins, the outer surface and a shell a few millimetres inside it: the cut goes through both. The outer
+    # one is sewn to the slot's lip; the inner one's opening is hidden inside the body, behind the slot's closed walls and floor.
+    loop_h = max(loops, key=lambda lp_: sum((v.co - centre).dot(nc) for v in lp_) / len(lp_))
+    print("dog bank: hole loops %s, the outer one sewn" % [len(lp_) for lp_ in loops])
+    def area(vs):
+        ps = [flat(v) for v in vs]
+        return sum(ps[i].x * ps[(i + 1) % len(ps)].y - ps[(i + 1) % len(ps)].x * ps[i].y for i in range(len(ps)))
+    if area(loop_h) < 0:
+        loop_h.reverse()
+    loop_o = list(vo)
+    if area(loop_o) < 0:
+        loop_o.reverse()
+    k0 = min(range(len(loop_h)), key=lambda k: (flat(loop_h[k]) - flat(loop_o[0])).length)
+    loop_h = loop_h[k0:] + loop_h[:k0]
+    no, nh = len(loop_o), len(loop_h)
+    i = j = 0
+    new_faces = []
+    while i < no or j < nh:
+        oi, oi2 = loop_o[i % no], loop_o[(i + 1) % no]
+        hj, hj2 = loop_h[j % nh], loop_h[(j + 1) % nh]
+        if j >= nh or (i < no and (flat(oi2) - flat(hj)).length <= (flat(oi) - flat(hj2)).length):
+            new_faces.append(bm.faces.new((oi, oi2, hj)))
+            i += 1
+        else:
+            new_faces.append(bm.faces.new((oi, hj2, hj)))
+            j += 1
+    for f in new_faces:
+        f.smooth = True                                              ## shaded like Meshy's surface round it, not as flat facets
+        f[fill_tag] = 1
+        f.normal_update()
+        if f.normal.z < 0:
+            f.normal_flip()
+        c = f.calc_center_median()
+        loc, nrm, ti, d = tree.find_nearest(c)
+        for lp in f.loops:
+            lp[uvk].uv = uv_at(lp.vert.co, ti)                       ## the paint of the surface it replaces, one source triangle per face
+    print("dog bank: surface sewn back with %d faces between the hole's edge (%d) and the slot's lip (%d)" % (len(new_faces), nh, no))
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+    # shading: the sewn surface takes Meshy's normals from where it lies (or it lights as a paler patch); the slot's own faces are flat
+    tags = me.attributes["dog_fill"].data
+    corner = [Vector(cn.vector) for cn in me.corner_normals]
+    for poly in me.polygons:
+        if poly.material_index != 0:
+            for li in poly.loop_indices:
+                corner[li] = poly.normal.copy()
+        elif tags[poly.index].value == 1:
+            for li in poly.loop_indices:
+                q = me.vertices[me.loops[li].vertex_index].co
+                loc, nrm, ti, d = tree.find_nearest(q)
+                (a, b, c), (la, lb, lc) = tris0[ti]
+                corner[li] = barycentric_transform(loc, verts0[a], verts0[b], verts0[c], n0[la], n0[lb], n0[lc]).normalized()
+    # over the old painted slots, Meshy's normals carry the crease of the recess it modelled under the paint (a thin lip): there the
+    # shading goes smooth, from the surface itself, so no outline of the old slots catches the light
+    acc = {}
+    key = lambda co: (round(co.x, 5), round(co.y, 5), round(co.z, 5))
+    for poly in me.polygons:
+        for vi in poly.vertices:
+            k = key(me.vertices[vi].co)
+            acc[k] = acc.get(k, Vector()) + poly.normal * poly.area
+    smoothed = 0
+    for poly in me.polygons:
+        if poly.material_index != 0:
+            continue
+        for li in poly.loop_indices:
+            co = me.vertices[me.loops[li].vertex_index].co
+            # fully smooth over the patch, then fading back to Meshy's own over a band round it (a hard change shows as an outline)
+            wgt = next((wv for grow, wv in ((0.0, 1.0), (0.006, 0.8), (0.012, 0.6), (0.018, 0.4), (0.024, 0.2))
+                        if any(t(co, grow) for t in ovals)), 0.0)
+            if wgt > 0.0:
+                corner[li] = corner[li].lerp(acc[key(co)].normalized(), wgt).normalized()
+                smoothed += 1
+    print("dog bank: shading smoothed over the old slots at %d corners" % smoothed)
+    me.normals_split_custom_set(corner)
+    me.attributes.remove(me.attributes["dog_fill"])
+    allv = [v.co for v in me.vertices]
+    lo = Vector((min(v.x for v in allv), min(v.y for v in allv), min(v.z for v in allv)))
+    hi = Vector((max(v.x for v in allv), max(v.y for v in allv), max(v.z for v in allv)))
+    c0, half = (lo + hi) / 2, (hi - lo) / 2
+    # items.gd aims a "top" clue at (x, z) in Godot as fractions of the half-size: Godot x = Blender x, Godot z = -Blender y
+    print("dog bank slot \"at\" from the top: Vector2(%.3f, %.3f)" % ((cl.x - c0.x) / half.x, (-cl.y - (-c0.y)) / half.y))
+    bpy.ops.object.select_all(action="SELECT")
+    bpy.ops.export_scene.gltf(filepath=os.path.join(ITEMS, "dog_bank.glb"), export_format="GLB", use_selection=True)
+    print("dog bank written")
+
+
+import sys
+_only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+for _name, _fn in (("compass", compass), ("camera", camera), ("monitor", monitor), ("music_box", music_box), ("dog_bank", dog_bank)):
+    if not _only or _name in _only:
+        _fn()

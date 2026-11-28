@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://yhmsgf7rwcy2"
-path="res://.godot/imported/dog_bank_0.png-57fad91ce6ef2acd7fe41e8ad66e937b.ctex"
+uid="uid://bbtv0j4xje685"
+path="res://.godot/imported/dog_bank_dog_slot_floor.png-a61b54a75e1673578dc82d73620eb0cc.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "b7c38fc9b1d5830ca5272fb04dc803f3"
+"md5": "4d3f047e5f9d54c9e56e60b919ffd2c4"
 }
 
 [deps]
 
-source_file="res://assets/items/dog_bank_0.png"
-dest_files=["res://.godot/imported/dog_bank_0.png-57fad91ce6ef2acd7fe41e8ad66e937b.ctex"]
+source_file="res://assets/items/dog_bank_dog_slot_floor.png"
+dest_files=["res://.godot/imported/dog_bank_dog_slot_floor.png-a61b54a75e1673578dc82d73620eb0cc.ctex"]
 
 [params]
 
