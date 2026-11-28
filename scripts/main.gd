@@ -133,11 +133,13 @@ func _ready() -> void:
 	ui = ShopUi.new()
 	ui.game = self
 	layer.add_child(ui)
+	Sound.attach(self)
 	cine_cam = Camera3D.new()
 	cine_cam.fov = 50.0
 	add_child(cine_cam)
 	if cinematics and has_save():
 		ui.veil_to(1.0, 0.0)
+		Sound.music("title", 0.0)
 		ui.show_menu(saved_day(), func() -> void:
 			load_game()
 			_open_day(), func() -> void:
@@ -166,6 +168,8 @@ func _shuffle(a: Array) -> void:
 # ---- the day -----------------------------------------------------------------------------------------------------------------------
 
 func _start_day() -> void:
+	Sound.music("shop", 4.0)                              ## the day's tune comes in as the shop opens (out of the title, on the first morning)
+	Sound.room(true)
 	day_log = {"bought": 0, "sold": 0, "spent": 0, "earned": 0, "profit": 0, "robbed": 0, "rent": 0}
 	queue.clear()
 	_story_tick()
@@ -633,7 +637,7 @@ func _at_door() -> void:
 	figure.look_at(PORCH + Vector3(0, 0, 1.0), Vector3.UP, true)
 	if not People.play(figure, "idle"):
 		People.stop(figure)
-	ui.bell()
+	Sound.play("buzzer", -2.0)                           ## the porch intercom
 	state = "at_door"
 	feed.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	screen_mat.set_shader_parameter("on", 1.0)
@@ -745,7 +749,14 @@ func _door(open: bool) -> void:
 	m.albedo_color = Color(0.1, 0.9, 0.2) if open else Color(0.9, 0.1, 0.08)
 	m.emission = m.albedo_color
 	if open:
-		ui.bell()
+		Sound.play("door_unlock", -3.0)                  ## the strike buzzes and lets go, the door swings in, the bell over it rings
+		var tw := create_tween()
+		tw.tween_interval(0.35)
+		tw.tween_callback(func() -> void: Sound.play("door_open", -2.0))
+		tw.tween_interval(0.25)
+		tw.tween_callback(ui.bell)
+	else:
+		Sound.play("door_close", -3.0)
 
 ## The porch camera: a camera over the door looking down at the step, drawn into a small picture for the UI.
 func _build_feed() -> void:
@@ -966,6 +977,8 @@ func rob_alarm() -> void:
 
 func _end_day() -> void:
 	state = "day_end"
+	Sound.music("closing", 2.5)
+	Sound.room(false)
 	var due := rent_for(day)
 	var paid := due > 0 and money >= due
 	if paid:
@@ -1048,6 +1061,9 @@ func _close_shot() -> void:
 
 func _open_day() -> void:
 	ui.veil_to(1.0, 0.0)
+	if Sound.current() == "":
+		Sound.music("title", 1.0)                         ## the first morning (or after the closing piece has ended): the title under the shot
+	Sound.room(false)
 	day_time = 0.0
 	Outside.set_time(0.0)
 	Shop.set_sign(shop.get("sign"), 0.0)
@@ -1196,6 +1212,7 @@ func _ending(books: String, due: int) -> void:
 		state = "over"
 		delete_save()
 		ending = "The Last Customer"
+		Sound.music("ending_bad", 1.5)
 		ui.show_summary("The Last Customer", "The rent was $%d and you had $%d. In the morning the landlord changes the locks, and the bell over the door rings for the last time.\n\n" % [due, money] + books + week, "Try again", _restart)
 		return
 	var keep_on := func() -> void:                       ## the winter goes on: the shop stays open, the rent keeps coming
@@ -1206,6 +1223,7 @@ func _ending(books: String, due: int) -> void:
 			ui.veil_to(1.0, 0.5).finished.connect(_open_day)
 		else:
 			_start_day()
+	Sound.music("ending_good", 1.5)
 	if standing >= STANDING_GOOD:
 		ending = "A Place in Town"
 		ui.show_summary("A Place in Town", "Three weeks, three rents paid. People stop you in the street to ask what you've found this week. Second Hand belongs to Pinecrest now.\n\n" + books + week, "Keep the shop open", keep_on)
@@ -1451,6 +1469,10 @@ func _look(dyaw: float, dpitch: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo \
+			and (event as InputEventKey).keycode == KEY_M:
+		ui.toast("Music on." if Sound.toggle_music() else "Music off. (M turns it back on.)")
+		return
+	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo \
 			and (event as InputEventKey).keycode == KEY_E and not state in ["inspect", "haggle"]:
 		pull_lamp()
 		return
@@ -1519,6 +1541,7 @@ func pull_lamp() -> void:
 		chain.set_meta("rest", chain.position)
 	var rest: Vector3 = chain.get_meta("rest")
 	var tw := create_tween()
+	Sound.play("chain", -4.0)
 	tw.tween_property(chain, "position", rest + Vector3(0, -0.06, 0), 0.09).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_callback(func() -> void:
 		dl["on"] = not dl["on"]
@@ -1722,6 +1745,7 @@ func _buy(price: int) -> void:
 		return
 	var info: Dictionary = visitor["info"]
 	money -= price
+	Sound.play("till", -3.0)
 	if visitor.get("tx", "") != "lowball":
 		visitor["tx"] = "bought"
 	_rec(visitor["id"])["bought_from_them"] = int(_rec(visitor["id"])["bought_from_them"]) + 1
@@ -1878,6 +1902,7 @@ func sell_accept() -> void:
 	var it: Dictionary = deal["item"]
 	var sold_line := _line(id, "sold")                   ## said before the request is struck off: "that completes the request"
 	money += ask
+	Sound.play("till", -3.0)
 	day_log["sold"] += 1
 	day_log["earned"] += ask
 	day_log["profit"] += ask - int(deal["paid"])

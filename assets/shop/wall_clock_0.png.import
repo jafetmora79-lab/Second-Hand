@@ -18,9 +18,9 @@ dest_files=["res://.godot/imported/wall_clock_0.png-196d84070390a3445bd440533e31
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.9
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0

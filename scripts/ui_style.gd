@@ -205,6 +205,9 @@ static func style_button(b: Button, kind: String = "wood", size: int = 18) -> vo
 		b.add_theme_color_override(c, text)
 	b.add_theme_font_size_override("font_size", px(size))
 	b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if not b.has_meta("clicks"):                                  ## a soft paper click (once, if a button is styled again)
+		b.set_meta("clicks", true)
+		b.button_down.connect(func() -> void: Sound.play("click", -6.0))
 
 # ---- vector icons, drawn on any CanvasItem (c = centre, s = size in px) ----------------------------------------------------------------
 

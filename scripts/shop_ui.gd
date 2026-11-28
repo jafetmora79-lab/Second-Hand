@@ -417,6 +417,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func toggle_ledger() -> void:
 	if cinema:
 		return
+	Sound.play("page", -4.0)
 	if _ledger != null:
 		_ledger.queue_free()
 		_ledger = null
@@ -641,6 +642,8 @@ func _say_now(who: String, text: String, counter: String = "") -> void:
 	_speech_name.text = who.to_upper() + counter
 	_speech_text.text = "[hop]" + text.replace("[", "[lb]") + "[/hop]"
 	_hop.restart()
+	_babble_said = -BABBLE_EVERY                          ## the first syllable with the first letter
+	_babble_pitch = _voice_for(who)
 	if _speech_tween != null and _speech_tween.is_valid():
 		_speech_tween.kill()
 	_speech_tween = create_tween().set_parallel(true)
@@ -883,6 +886,7 @@ func show_haggle(item: Dictionary, ask: int, patience: int) -> void:
 	_offer_label.text = "$%d" % _offer
 
 func found_clue(c: Dictionary) -> void:
+	Sound.play("found_bad" if c.get("damage", false) or c.get("fake", false) else "found", -3.0)
 	toast(("Found: " + String(c["text"])))
 
 func toast(text: String) -> void:
@@ -893,7 +897,39 @@ func cash(delta: int) -> void:
 	_cash_fx.append([delta, 1.6])
 
 func bell() -> void:
-	pass                                                  ## the door bell (sound comes later)
+	Sound.play("bell", -5.0)                              ## the brass bell on its spring over the door
+
+# ---- the babble: nonsense syllables as a line is typed, pitched for who's talking --------------------------------------------------
+
+const BABBLE_EVERY := 4                     ## a syllable every few letters as they land
+## Each caller's voice, as a pitch: Amos low and slow, Toby high, and so on.
+const VOICE_PITCH := {"trapper": 0.72, "collector": 1.22, "widow": 1.08, "kid": 1.55, "drifter": 0.82, "robber": 0.68,
+	"collector_b": 0.92, "decorator": 1.3}
+var _babble_said := 0                       ## letters of the current page already voiced
+var _babble_pitch := 0.0                    ## 0: nobody talking (narration, the shop's own notes)
+
+## Who is speaking a page: a caller's voice for their name (or the caller at the door), none for narration.
+func _voice_for(who: String) -> float:
+	if who == "":
+		return 0.0
+	for id: String in VOICE_PITCH:
+		for book: Dictionary in [People.FOLK, People.ROBBERS, People.BUYERS]:
+			if book.has(id) and who.begins_with(String(book[id]["name"]).split(",")[0]):
+				return VOICE_PITCH[id]
+	if who == "Cal":
+		return VOICE_PITCH["drifter"]
+	if game != null and not game.visitor.is_empty():
+		return VOICE_PITCH.get(String(game.visitor.get("id", "")), 1.0)
+	return 0.0
+
+func _babble() -> void:
+	if _babble_pitch <= 0.0 or not speaking():
+		return
+	var typed := int((Time.get_ticks_msec() / 1000.0 - _hop._start) * _hop.rate)
+	if typed >= _babble_said + BABBLE_EVERY:
+		_babble_said = typed
+		var at_door: bool = game != null and game.state == "at_door"
+		Sound.voice(_babble_pitch, -7.0 if at_door else 0.0)      ## through the porch speaker it's quieter
 
 func show_tip(text: String) -> void:
 	_tip_text.text = text
@@ -964,6 +1000,7 @@ func _fold_notes(delta: float) -> void:
 	_hint.modulate.a = 1.0 - 0.5 * _fold
 
 func _process(delta: float) -> void:
+	_babble()
 	# the speech box moves left, out from under the notes or negotiation card while one is open, and back when it closes
 	# and never runs under the column of buttons on the right: it slides left of them, and narrows if the screen is too small
 	var vw := get_viewport_rect().size.x
