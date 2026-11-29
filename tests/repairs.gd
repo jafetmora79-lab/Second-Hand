@@ -1,7 +1,7 @@
 extends SceneTree
 ## Phase 4: the mechanical repairs (scripts/mechanism.gd), headless, done with the real tools on the bench.
 ## For the compass, the pocket watch, the music box, the toy car, the lantern, the telephone, the camera, the snow globe,
-## the dog bank, the carved bear and the duck decoy:
+## the dog bank, the carved bear, the duck decoy and the jug:
 ##   - the model was fixed first: the compass's card cut out of its body onto its own pivot, the watch's painted back cut away with a
 ##     hinged back and a movement in its place (the hallmark carried onto the back), the box given its winding work;
 ##   - every step done with its tool at its place, in order (a step out of turn does nothing), each part moving about its true pivot:
@@ -21,6 +21,7 @@ extends SceneTree
 ##   - the dog bank: rust caked in its coin slot, brushed out with the rust brush (no other), nothing to pay;
 ##   - the carved bear: waxed with the cloth (no other), the wood deepening and taking a shine, on this carving only;
 ##   - the duck decoy: a glass eye each side of its head, each polished by itself, bright with a glint after;
+##   - the jug: its cork its own piece, drawn up out of the neck and back where it was, the neck brushed out between;
 ##   - a caller at the door mid-repair keeps what's done; so does saving the week; a half-held step starts again;
 ##   - the repair raises the price once; a music box with a worn click runs short until it's put right; the needle settles on north.
 ## Run: godot --headless -s tests/repairs.gd
@@ -633,6 +634,37 @@ func test_duck() -> void:
 	if g.restoring:
 		g.stop_restore()
 	await wait(0.8)
+func test_jug() -> void:
+	var jp: Dictionary = await buy("jug")
+	var it: Dictionary = jp["item"]
+	var m := Mechanism.of(jp["node"])
+	check(m != null and m.parts.has("cork") and ids(it) == ["case", "uncork", "neck", "cork"], "jug: its cork its own piece; four jobs")
+	var cork := m.parts["cork"] as Node3D
+	var home := cork.position
+	await frames(3)
+	check(not m._muck.get_children().any(func(c: Node) -> bool: return (c as Node3D).visible), "jug: corked, nothing shows in the neck")
+	var v0 := int(it["value"])
+	var m0: int = g.money
+	await start(jp)
+	await do_step(jp)                                        ## clean
+	await do_step(jp)                                        ## uncork
+	await wait(0.6)
+	check(not cork.visible and cork.position.y > home.y + 0.1 and m._muck.get_child(0).visible, "jug: the cork drawn up out of the neck, the muck showing")
+	g.stop_restore()
+	await wait(0.9)
+	check(not Mechanism.done(it, "uncork") and cork.visible and cork.position.distance_to(home) < 0.001, "jug: put back open, it's corked again on the shelf")
+	await start(jp)
+	await do_step(jp)
+	await do_step(jp)                                        ## brush
+	await frames(3)
+	check(not m._muck.get_children().any(func(c: Node) -> bool: return (c as Node3D).visible), "jug: the neck brushed out")
+	await do_step(jp)                                        ## cork
+	await wait(0.6)
+	check(cork.visible and cork.position.distance_to(home) < 0.001 and Mechanism.fixed(it), "jug: corked where it was")
+	check(g.money == m0 and int(it["value"]) == roundi(float(it["as_found"]) * Condition.gain(it)) and int(it["value"]) > v0, "jug: restored, worth more, nothing to buy ($%d -> $%d)" % [v0, int(it["value"])])
+	if g.restoring:
+		g.stop_restore()
+	await wait(0.8)
 func test_car_other(broken: bool, variant: int) -> void:
 	var tp: Dictionary = await buy_car(broken, variant)
 	var it: Dictionary = tp["item"]
@@ -809,6 +841,8 @@ func run() -> void:
 	await test_bear()
 	# ---------------- the duck decoy
 	await test_duck()
+	# ---------------- the jug
+	await test_jug()
 	# ---------------- back on their shelves, they stand on them (the bench's target mark is no part of a piece's size)
 	var standing := 0
 	var worst := 0.0
@@ -818,7 +852,7 @@ func run() -> void:
 		worst = maxf(worst, absf((st["node"] as Node3D).global_position.y - want))
 		standing += 1
 		bare.free()
-	check(standing >= 14 and worst < 0.02, "all %d repaired pieces stand on their shelves, none floating (off by %.0f mm at most)" % [standing, worst * 1000.0])
+	check(standing >= 15 and worst < 0.02, "all %d repaired pieces stand on their shelves, none floating (off by %.0f mm at most)" % [standing, worst * 1000.0])
 	# ---------------- saved and loaded: the repairs come back
 	g.cinematics = true
 	g.save_game()

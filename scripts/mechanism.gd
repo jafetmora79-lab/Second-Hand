@@ -1,7 +1,7 @@
 extends Node
 class_name Mechanism
 ## The working insides of the mechanical pieces, and how they are repaired on the bench (Phase 4's prototypes, then the toy car, lantern, phone, camera, snow globe,
-## dog bank, carved bear and duck decoy):
+## dog bank, carved bear, duck decoy and jug):
 ##   compass       clean the dial, clean the case, back the hinge pin out, oil the hinge, seat the pin, work the lid, test the needle
 ##   pocket_watch  open the back, brush the movement clean, oil its three pivots, wind it, close the back
 ##   music_box     clean the case, open the lid, tighten the click spring's screw, wind it and listen
@@ -18,6 +18,7 @@ class_name Mechanism
 ##   dog_bank      an old coin bank: clean the rust off it, then brush out the coin slot
 ##   carved_bear   a carving: clean it, then wax and buff the wood with the cloth
 ##   duck_decoy    a decoy: clean it, then polish each glass eye with the cloth
+##   jug           clean it, draw the cork, brush out the neck, cork it again
 ##
 ## The Meshy models weren't made to come apart, so their geometry is fixed first, every time a piece is built (Models.build, then
 ## Mechanism.attach, then Dirt.prepare):
@@ -44,8 +45,8 @@ class_name Mechanism
 ## Progress lives in the item: item["repair"] = {"done": [step ids], "dust": the movement's dust, "fixed": all done}. It survives the
 ## doorbell and saving; a step half-held when someone rings simply starts again.
 
-const PROTOTYPES := ["compass", "pocket_watch", "music_box", "toy_car", "lantern", "candlestick_phone", "camera", "snow_globe", "dog_bank", "carved_bear", "duck_decoy"]
-const FIX := {"compass": 0.14, "pocket_watch": 0.3, "music_box": 0.22, "toy_car": 0.1, "lantern": 0.18, "candlestick_phone": 0.2, "camera": 0.12, "snow_globe": 0.06, "dog_bank": 0.08, "carved_bear": 0.06, "duck_decoy": 0.05}   ## a repaired mechanism's share of the price,
+const PROTOTYPES := ["compass", "pocket_watch", "music_box", "toy_car", "lantern", "candlestick_phone", "camera", "snow_globe", "dog_bank", "carved_bear", "duck_decoy", "jug"]
+const FIX := {"compass": 0.14, "pocket_watch": 0.3, "music_box": 0.22, "toy_car": 0.1, "lantern": 0.18, "candlestick_phone": 0.2, "camera": 0.12, "snow_globe": 0.06, "dog_bank": 0.08, "carved_bear": 0.06, "duck_decoy": 0.05, "jug": 0.05}   ## a repaired mechanism's share of the price,
                                                           ## by kind (a running watch is worth far more than a freed lid), x quality
 const FIX_SPRING := 0.45                   ## ...and a toy car that didn't run at all, given a new mainspring
 const FIX_PATCH := 0.3                     ## ...and a camera whose leaking bellows are patched
@@ -102,6 +103,12 @@ const STEPS := {
 		{"id": "case", "text": "Clean the decoy", "kind": "clean", "below": 0.15},
 		{"id": "eye_l", "text": "Polish the left glass eye", "kind": "brush", "tool": "cloth", "target": "eye_l", "meter": "eye_l"},
 		{"id": "eye_r", "text": "Polish the right glass eye", "kind": "brush", "tool": "cloth", "target": "eye_r", "meter": "eye_r"},
+	],
+	"jug": [
+		{"id": "case", "text": "Clean the jug", "kind": "clean", "below": 0.15},
+		{"id": "uncork", "text": "Draw the cork", "kind": "tool", "tool": "tweezers", "target": "cork", "hold": 0.8},
+		{"id": "neck", "text": "Brush out the neck", "kind": "brush", "tool": "soft_brush", "target": "neck", "meter": "neck"},
+		{"id": "cork", "text": "Cork it again", "kind": "button", "button": "Cork it"},
 	],
 	"candlestick_phone": [
 		{"id": "case", "text": "Clean the telephone", "kind": "clean", "below": 0.15},
@@ -182,7 +189,8 @@ const FIXED_TEXT := {"compass": "repaired: the lid swings free and the needle fi
 	"candlestick_phone": "repaired: a new cord and a clean transmitter; the line is clear",
 	"dog_bank": "restored: the coin slot is clear again",
 	"carved_bear": "restored: waxed and buffed to a soft shine",
-	"duck_decoy": "restored: both glass eyes polished bright"}
+	"duck_decoy": "restored: both glass eyes polished bright",
+	"jug": "restored: the neck brushed out and corked again"}
 
 var root: Node3D
 var item: Dictionary
@@ -250,6 +258,8 @@ static func attach(item_root: Node3D, it: Dictionary) -> Mechanism:
 			m._build_bear()
 		"duck_decoy":
 			m._build_duck()
+		"jug":
+			m._build_jug()
 	m._apply_state()
 	return m
 
@@ -2664,6 +2674,102 @@ func _duck_frame() -> void:
 		((e[2] as MeshInstance3D).material_override as StandardMaterial3D).albedo_color.a = 0.8 * left
 		(e[3] as MeshInstance3D).visible = left < 0.25
 
+# ---- the stoneware jug ----------------------------------------------------------------------------------------------------------------
+
+const JUG_MOUTH := Vector3(-0.0165, 0.405, 0.0)    ## the top of the neck, under the cork, in the Meshy mesh's units
+var _cork: Node3D
+var _cork_a := 0.0                         ## the cork: 0 home .. 1 drawn out
+var _muck: Node3D
+
+## The jug's cork is a loose piece of the model: it comes out, and under it is the neck's mouth, furred with old muck.
+func _build_jug() -> void:
+	var body := root.find_child("geometry_0", true, false) as MeshInstance3D
+	if body == null:
+		return
+	var s := _rel(root, body).basis.get_scale().x
+	var arr := body.mesh.surface_get_arrays(0)
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	var pc := pieces(v, idx)
+	var roots: PackedInt32Array = pc[0]
+	var keep := PackedInt32Array()
+	var lid := PackedInt32Array()
+	for t in roots.size():
+		var b: AABB = pc[1][roots[t]]
+		var corner := [idx[t * 3], idx[t * 3 + 1], idx[t * 3 + 2]]
+		if b.position.y > 0.38 and b.size.x < 0.2:
+			lid.append_array(corner)
+		else:
+			keep.append_array(corner)
+	if lid.is_empty():
+		return
+	var mat := body.get_surface_override_material(0) if body.get_surface_override_material_count() > 0 else null
+	if mat == null:
+		mat = body.mesh.surface_get_material(0)
+	var meshes: Array = []
+	for list: PackedInt32Array in [keep, lid]:
+		var a2 := arr.duplicate()
+		a2[Mesh.ARRAY_INDEX] = list
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a2)
+		m.surface_set_material(0, mat)
+		meshes.append(m)
+	body.mesh = meshes[0]
+	for si in body.get_surface_override_material_count():
+		body.set_surface_override_material(si, null)
+	_recollide(body)
+	_cork = Node3D.new()
+	_cork.name = "Cork"
+	_cork.position = JUG_MOUTH
+	body.add_child(_cork)
+	var skin := _mesh_node("CorkSkin", meshes[1], null, _cork, Transform3D(Basis(), -JUG_MOUTH))
+	_collide("cork", skin)
+	parts["cork"] = _cork
+	# the mouth: a glazed lip, the dark of the neck, and the muck furred round inside it
+	var lip := TorusMesh.new()
+	lip.inner_radius = 0.043
+	lip.outer_radius = 0.062
+	lip.rings = 20
+	lip.ring_segments = 6
+	var ring := _mesh_node("Lip", lip, _mat(Color(0.3, 0.13, 0.05), 0.3), body, Transform3D(Basis().scaled(Vector3(1, 0.5, 1)), JUG_MOUTH + Vector3(0, 0.004, 0)))
+	var hole := _mesh_node("Neck", _cyl(0.046, 0.002, 18), _mat(Color(0.05, 0.03, 0.02), 1.0), body, Transform3D(Basis(), JUG_MOUTH + Vector3(0, 0.0045, 0)))
+	_collide("lip", ring)
+	_collide("neck", hole)
+	_muck = Node3D.new()
+	_muck.name = "Muck"
+	body.add_child(_muck)
+	var r := RandomNumberGenerator.new()
+	r.seed = 41
+	var mats := [_mat(Color(0.52, 0.47, 0.3), 1.0), _mat(Color(0.34, 0.36, 0.2), 1.0), _mat(Color(0.62, 0.55, 0.42), 1.0)]
+	for k in 46:
+		var q := Vector2.from_angle(r.randf() * TAU) * lerpf(0.008, 0.047, sqrt(r.randf()))
+		var sz := r.randf_range(0.007, 0.015)
+		var bit := _mesh_node("Fur%d" % k, _box(sz, 0.004, sz * r.randf_range(0.5, 1.0)), mats[k % 3], _muck,
+			Transform3D(Basis(Vector3.UP, r.randf() * PI), JUG_MOUTH + Vector3(q.x, 0.008 + r.randf() * 0.004, q.y)))
+		bit.set_meta("no_dirt", true)
+	for mi: MeshInstance3D in [ring, hole]:
+		mi.set_meta("no_dirt", true)
+	targets["cork"] = [_cork, Vector3(0, 0.07, 0), 0.075 * s]
+	targets["neck"] = [body, JUG_MOUTH + Vector3(0, 0.012, 0), 0.1 * s]
+	views["cork"] = Vector3(-0.25, 0.7, 0.68).normalized()
+	views["neck"] = views["cork"]
+
+func _jug_frame(delta: float) -> void:
+	if _cork == null:
+		return
+	var s := next_step(item)
+	var out := done(item, "uncork") and not done(item, "cork")
+	var want := 1.0 if out else (_hold / float(s["hold"]) * 0.5 if s.get("id", "") == "uncork" else 0.0)
+	_cork_a = move_toward(_cork_a, want, delta * 3.0)
+	_cork.position = JUG_MOUTH + Vector3(0, _cork_a * 0.16, 0)
+	_cork.visible = _cork_a < 0.99                            ## (drawn right out, set aside)
+	if _shapes.has("cork"):
+		(_shapes["cork"][0] as CollisionShape3D).disabled = not _cork.visible
+	var left := 0.0 if done(item, "neck") else float(item["repair"].get("neck", 1.0))
+	var n := _muck.get_child_count()
+	for i in n:
+		(_muck.get_child(i) as Node3D).visible = _cork_a > 0.05 and float((i * 29) % n) < left * n
+
 # ---- each frame, and the bench's steps ------------------------------------------------------------------------------------------------
 
 var _marker: MeshInstance3D
@@ -2735,6 +2841,8 @@ func _process(delta: float) -> void:
 			_bear_frame()
 		"duck_decoy":
 			_duck_frame()
+		"jug":
+			_jug_frame(delta)
 	if _lid_jiggle > 0.0:
 		_lid_jiggle = maxf(0.0, _lid_jiggle - delta)
 		var lv := root.get_node_or_null("Living") as Living
@@ -2885,6 +2993,10 @@ func press() -> void:
 	if kind == "snow_globe":
 		_press_globe(s)
 		return
+	if kind == "jug":
+		Sound.play("mech_pop", -8.0, 0.8)
+		_complete(s)
+		return
 	match String(s["id"]):
 		"lid":
 			if kind == "compass":
@@ -2949,6 +3061,8 @@ func leave_bench() -> void:
 		item["repair"]["done"].erase("felt")
 		if not done(item, "plug") and not done(item, "refit"):
 			item["repair"]["done"].erase("stopper")
+	if kind == "jug" and done(item, "uncork") and not done(item, "cork"):      ## (not left open on the shelf)
+		item["repair"]["done"].erase("uncork")
 	if kind == "candlestick_phone":
 		_listen = 0.0
 		if done(item, "mouth_off") and not done(item, "mouth_on"):

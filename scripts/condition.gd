@@ -47,7 +47,7 @@ const KINDS := {
 	"music_box": {"layers": ["dirt"], "mech": "comb", "patina": "softened edges on the lid"},
 	"carved_bear": {"layers": ["dirt"], "mech": "finish", "mech_label": "Finish", "patina": "darkened wood where hands held it"},
 	"duck_decoy": {"layers": ["dirt"], "mech": "eyes", "mech_label": "Eyes", "patina": "hunting wear on the paint"},
-	"jug": {"layers": ["dirt"], "patina": "crazing in the glaze"},
+	"jug": {"layers": ["dirt"], "mech": "neck", "mech_label": "Neck", "patina": "crazing in the glaze"},
 }
 ## What the loupe's clues say about the parts of a piece that work (mechanism), by clue id: [text when found, works].
 const MECH_CLUES := {
