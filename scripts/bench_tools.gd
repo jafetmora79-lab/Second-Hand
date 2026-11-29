@@ -2,7 +2,7 @@ extends Node3D
 class_name BenchTools
 ## The restoration bench's six hand tools, laid out on a leather roll beside the piece, and the one in your hand.
 ##
-## Each tool is a low-poly model (assets/tools, made by tools/make_workshop_tools.py; no rig, no skeleton: a few MeshInstances) whose
+## Each tool is a low-poly model (assets/handtools, made by tools/make_workshop_tools.py; no rig, no skeleton: a few MeshInstances) whose
 ## local origin is the working tip, +Y running from the tip up the handle. Every frame the game hands update() where the eye's ray through the mouse
 ## meets the piece; the tool's tip goes exactly there (hovering a hair above it until you press), its handle leaning back toward your
 ## hand, and it is never let through the piece: if the line up the handle would pass into the piece, the handle swings toward the eye
@@ -399,7 +399,7 @@ static var _skins := {}
 static func _skin(metal: bool) -> StandardMaterial3D:
 	if not _skins.has(metal):
 		var m := StandardMaterial3D.new()
-		m.albedo_texture = load("res://assets/tools/tool_atlas.png") as Texture2D
+		m.albedo_texture = load("res://assets/handtools/tool_atlas.png") as Texture2D
 		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		m.roughness = 0.42 if metal else 0.82
 		m.metallic = 0.45 if metal else 0.0
@@ -412,7 +412,7 @@ const SHAPE := {"soft_brush": [0.15, 0.009], "rust_brush": [0.13, 0.0065], "clot
 
 static func _build(kind: String) -> Node3D:
 	var r := Node3D.new()
-	var src := (load("res://assets/tools/%s.glb" % kind) as PackedScene).instantiate()
+	var src := (load("res://assets/handtools/%s.glb" % kind) as PackedScene).instantiate()
 	for found in src.find_children("*", "MeshInstance3D", true, false):
 		var mi := found as MeshInstance3D
 		var part := mi.duplicate() as MeshInstance3D

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bax133fj8dgqw"
-path="res://.godot/imported/tool_atlas.png-95d5bde8a2ff02a87157b098c7135544.ctex"
+uid="uid://cwracgd7w4jot"
+path="res://.godot/imported/tool_atlas.png-9c83b533dc8575448d422e0b556967fa.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/tools/tool_atlas.png"
-dest_files=["res://.godot/imported/tool_atlas.png-95d5bde8a2ff02a87157b098c7135544.ctex"]
+source_file="res://assets/handtools/tool_atlas.png"
+dest_files=["res://.godot/imported/tool_atlas.png-9c83b533dc8575448d422e0b556967fa.ctex"]
 
 [params]
 

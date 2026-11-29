@@ -12,9 +12,9 @@ void vertex() {
 }
 
 void fragment() {
-	float glance = pow(1.0 - abs(dot(normalize(NORMAL), normalize(VIEW))), 3.0);
+	float glance = pow(clamp(1.0 - abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0), 3.0);
 	float s = (wpos.x + wpos.z) * 0.9 + wpos.y * 1.3;
-	float streak = smoothstep(0.1, 0.0, abs(fract(s * 0.55) - 0.3)) + 0.5 * smoothstep(0.04, 0.0, abs(fract(s * 0.55) - 0.46));
+	float streak = (1.0 - smoothstep(0.0, 0.1, abs(fract(s * 0.55) - 0.3))) + 0.5 * (1.0 - smoothstep(0.0, 0.04, abs(fract(s * 0.55) - 0.46)));
 	vec2 e = min(UV, vec2(1.0) - UV);
 	float lip = 1.0 - smoothstep(0.0, 0.018, min(e.x, e.y));
 	ALBEDO = mix(tint, vec3(0.95, 0.97, 0.95), clamp(streak + lip, 0.0, 1.0));

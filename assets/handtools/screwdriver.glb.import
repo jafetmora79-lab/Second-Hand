@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://b8gh4xjs1ff4t"
-path="res://.godot/imported/rust_brush.glb-aeb79bcd2bab5dcc09e872fd085dc051.scn"
+uid="uid://cd3fx0wvjai2x"
+path="res://.godot/imported/screwdriver.glb-1a49137c2114d607f2187b40a1f29822.scn"
 
 [deps]
 
-source_file="res://assets/tools/rust_brush.glb"
-dest_files=["res://.godot/imported/rust_brush.glb-aeb79bcd2bab5dcc09e872fd085dc051.scn"]
+source_file="res://assets/handtools/screwdriver.glb"
+dest_files=["res://.godot/imported/screwdriver.glb-1a49137c2114d607f2187b40a1f29822.scn"]
 
 [params]
 

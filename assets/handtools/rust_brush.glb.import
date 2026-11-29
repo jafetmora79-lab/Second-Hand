@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://c5hlgvnv205j3"
-path="res://.godot/imported/tweezers.glb-10b67604044368a9e54e60d783f57b6c.scn"
+uid="uid://df6d5ea38ctom"
+path="res://.godot/imported/rust_brush.glb-12b1fbee525e37a0d68aac5bc778f30d.scn"
 
 [deps]
 
-source_file="res://assets/tools/tweezers.glb"
-dest_files=["res://.godot/imported/tweezers.glb-10b67604044368a9e54e60d783f57b6c.scn"]
+source_file="res://assets/handtools/rust_brush.glb"
+dest_files=["res://.godot/imported/rust_brush.glb-12b1fbee525e37a0d68aac5bc778f30d.scn"]
 
 [params]
 

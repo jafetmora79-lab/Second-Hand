@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://etrftgm44il7"
-path="res://.godot/imported/cloth.glb-6dcf02a44dd3395e1d7fcbc46cafff13.scn"
+uid="uid://chr83cm8txtte"
+path="res://.godot/imported/soft_brush.glb-03fb57960678ca3b4e6c1e2faa487619.scn"
 
 [deps]
 
-source_file="res://assets/tools/cloth.glb"
-dest_files=["res://.godot/imported/cloth.glb-6dcf02a44dd3395e1d7fcbc46cafff13.scn"]
+source_file="res://assets/handtools/soft_brush.glb"
+dest_files=["res://.godot/imported/soft_brush.glb-03fb57960678ca3b4e6c1e2faa487619.scn"]
 
 [params]
 

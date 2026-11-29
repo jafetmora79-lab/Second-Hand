@@ -1,7 +1,7 @@
 """Builds the restoration bench's six hand tools as low-poly GLBs with one shared pixel texture atlas. No external services.
 
 Run:  blender -b -P tools/make_workshop_tools.py        then reimport (godot --headless --path . --import)
-Writes assets/tools/<kind>.glb and assets/tools/tool_atlas.png.
+Writes assets/handtools/<kind>.glb and assets/handtools/tool_atlas.png.
 
 All shapes below are written in the game's own axes (scripts/bench_tools.gd): the working tip at the origin, +Y up the handle, metres
 before the game's SIZE factor. gd() turns them to Blender's Z-up, and the glTF export turns them back. The part names are the ones the
@@ -11,7 +11,7 @@ Material names: "matte" (wood, hair, cloth) and "metal"; the game gives both the
 import bpy, math, os, random
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, "assets", "tools")
+OUT = os.path.join(ROOT, "assets", "handtools")
 ARM = 0.11                     # the tweezers' joint height
 random.seed(5)
 

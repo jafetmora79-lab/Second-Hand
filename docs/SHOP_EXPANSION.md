@@ -104,7 +104,7 @@ the opening. Same camera feed and shader, with a moment of snow as it comes on.
 
 ## Visuals (5.6)
 
-- **Tools**: six GLBs in `assets/tools/` with one 128 px atlas, all made by `tools/make_workshop_tools.py`
+- **Tools**: six GLBs in `assets/handtools/` with one 128 px atlas, all made by `tools/make_workshop_tools.py`
   (`blender -b -P tools/make_workshop_tools.py`, then reimport). 240-560 triangles each. Origin at the working tip, +Y up the handle;
   the part names are the ones `scripts/bench_tools.gd` animates. The tweezers' arms pivot at the back and close when pressed.
 - **Surfaces** (`scripts/finish.gd`): aged brass, bevelled blocks, bench scratches and stains, the stitched mat, painted metal, the

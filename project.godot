@@ -21,6 +21,9 @@ general/default_playback_type.web=1
 
 [rendering]
 
+; Over this many 3D instances Godot culls on worker threads, which the web build (no threads) lacks: the whole view went blank.
+limits/spatial_indexer/threaded_cull_minimum_instances=1000000
+
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=false

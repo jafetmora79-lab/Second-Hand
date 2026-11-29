@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://dkjfcv2f0etjh"
-path="res://.godot/imported/screwdriver.glb-649e30b3fdbd062dc3050b56d91e51c9.scn"
+uid="uid://bg6uabql0jxot"
+path="res://.godot/imported/cloth.glb-35354857f0319ac35248e66246708137.scn"
 
 [deps]
 
-source_file="res://assets/tools/screwdriver.glb"
-dest_files=["res://.godot/imported/screwdriver.glb-649e30b3fdbd062dc3050b56d91e51c9.scn"]
+source_file="res://assets/handtools/cloth.glb"
+dest_files=["res://.godot/imported/cloth.glb-35354857f0319ac35248e66246708137.scn"]
 
 [params]
 

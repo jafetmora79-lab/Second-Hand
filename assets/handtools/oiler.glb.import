@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://1f8ekostvpm2"
-path="res://.godot/imported/oiler.glb-c69ca8701b60845fe3a9f03b640a7ed7.scn"
+uid="uid://dqylwmsd06440"
+path="res://.godot/imported/oiler.glb-db0f744c8c5aa69194ad0cd4d3df1525.scn"
 
 [deps]
 
-source_file="res://assets/tools/oiler.glb"
-dest_files=["res://.godot/imported/oiler.glb-c69ca8701b60845fe3a9f03b640a7ed7.scn"]
+source_file="res://assets/handtools/oiler.glb"
+dest_files=["res://.godot/imported/oiler.glb-db0f744c8c5aa69194ad0cd4d3df1525.scn"]
 
 [params]
 
