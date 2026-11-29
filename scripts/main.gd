@@ -1011,6 +1011,12 @@ func order_kit(id: String) -> bool:
 	_bench_shown = false
 	return true
 
+## What paying `price` now leaves in the till, set against the next rent.
+func rent_note(price: int) -> String:
+	var due := next_rent_day(day)
+	var when := "tonight" if due == day else "on day %d" % due
+	return "This leaves $%d; rent of $%d is due %s." % [money - price, rent_for(due), when]
+
 ## Every kit delivered at once (tests and screenshot scripts).
 func equip_all() -> void:
 	for k: Dictionary in Craft.KITS:

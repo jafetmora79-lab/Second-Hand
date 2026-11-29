@@ -867,6 +867,8 @@ func _build_supplies() -> void:
 			_:
 				line = "Available to order. Would arrive Day %d." % (game.day + int(k["days"]))
 		col.add_child(_ink(line, 13, Color(0.25, 0.45, 0.2) if state in ["delivered", "available"] else Color(0.55, 0.22, 0.12)))
+		if state == "available" and _confirming == id:          ## before you pay: what it leaves you against the rent
+			col.add_child(_ink(game.rent_note(int(k["price"])), 14, Color(0.62, 0.18, 0.13) if game.money - int(k["price"]) < game.rent_for(game.next_rent_day(game.day)) else UiStyle.INK))
 		row.add_child(col)
 		var buttons := HBoxContainer.new()
 		buttons.size_flags_vertical = Control.SIZE_SHRINK_CENTER

@@ -27,10 +27,12 @@ func run() -> void:
 	g.open_catalogue()
 	await wait(0.4)
 	await snap("2_catalogue")
+	g.money = 165                                         ## (short of the rent after ordering: the warning in red)
 	g.ui._confirming = "cleaning"
 	g.ui._redraw_supplies()
 	await wait(0.4)
 	await snap("3_confirm")
+	g.money = 500
 	g.order_kit("cleaning")
 	g.ui.close_supplies()
 	g._bench_shown = false

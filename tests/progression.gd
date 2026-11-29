@@ -74,6 +74,7 @@ func run() -> void:
 	check(g.craft.status("cleaning", g.money) == "poor" and not g.order_kit("cleaning") and g.money == 40 and g.craft.orders.is_empty(), "$40 can't order the $45 kit: nothing paid")
 	g.money = 1000
 	check(g.craft.status("mechanical", g.money) == "locked" and not g.order_kit("mechanical") and g.money == 1000, "the repair kit waits for the cleaning kit")
+	check(g.rent_note(45) == "This leaves $955; rent of $600 is due on day 7.", "the order says what it leaves against the rent (%s)" % g.rent_note(45))
 	var spent0 := int(g.day_log["spent"])
 	check(g.order_kit("cleaning") and g.money == 955 and int(g.day_log["spent"]) == spent0 + 45 and int(g.day_log["equipment"]) == 45 and g.craft.spent == 45, "ordered on day 1: paid at once, in the books")
 	check(g.craft.status("cleaning", g.money) == "transit" and g.craft.order_of("cleaning")["arrives"] == 2, "in transit, due day 2")
