@@ -1,7 +1,7 @@
 extends Node
 class_name Mechanism
 ## The working insides of the mechanical pieces, and how they are repaired on the bench (Phase 4's prototypes, then the toy car, lantern, phone, camera, snow globe,
-## dog bank and carved bear):
+## dog bank, carved bear and duck decoy):
 ##   compass       clean the dial, clean the case, back the hinge pin out, oil the hinge, seat the pin, work the lid, test the needle
 ##   pocket_watch  open the back, brush the movement clean, oil its three pivots, wind it, close the back
 ##   music_box     clean the case, open the lid, tighten the click spring's screw, wind it and listen
@@ -17,6 +17,7 @@ class_name Mechanism
 ##                 and fit a new stopper, or (a full one) brush the old stopper and refit it; press the felt down, shake it
 ##   dog_bank      an old coin bank: clean the rust off it, then brush out the coin slot
 ##   carved_bear   a carving: clean it, then wax and buff the wood with the cloth
+##   duck_decoy    a decoy: clean it, then polish each glass eye with the cloth
 ##
 ## The Meshy models weren't made to come apart, so their geometry is fixed first, every time a piece is built (Models.build, then
 ## Mechanism.attach, then Dirt.prepare):
@@ -43,8 +44,8 @@ class_name Mechanism
 ## Progress lives in the item: item["repair"] = {"done": [step ids], "dust": the movement's dust, "fixed": all done}. It survives the
 ## doorbell and saving; a step half-held when someone rings simply starts again.
 
-const PROTOTYPES := ["compass", "pocket_watch", "music_box", "toy_car", "lantern", "candlestick_phone", "camera", "snow_globe", "dog_bank", "carved_bear"]
-const FIX := {"compass": 0.14, "pocket_watch": 0.3, "music_box": 0.22, "toy_car": 0.1, "lantern": 0.18, "candlestick_phone": 0.2, "camera": 0.12, "snow_globe": 0.06, "dog_bank": 0.08, "carved_bear": 0.06}   ## a repaired mechanism's share of the price,
+const PROTOTYPES := ["compass", "pocket_watch", "music_box", "toy_car", "lantern", "candlestick_phone", "camera", "snow_globe", "dog_bank", "carved_bear", "duck_decoy"]
+const FIX := {"compass": 0.14, "pocket_watch": 0.3, "music_box": 0.22, "toy_car": 0.1, "lantern": 0.18, "candlestick_phone": 0.2, "camera": 0.12, "snow_globe": 0.06, "dog_bank": 0.08, "carved_bear": 0.06, "duck_decoy": 0.05}   ## a repaired mechanism's share of the price,
                                                           ## by kind (a running watch is worth far more than a freed lid), x quality
 const FIX_SPRING := 0.45                   ## ...and a toy car that didn't run at all, given a new mainspring
 const FIX_PATCH := 0.3                     ## ...and a camera whose leaking bellows are patched
@@ -96,6 +97,11 @@ const STEPS := {
 	"carved_bear": [
 		{"id": "case", "text": "Clean the carving", "kind": "clean", "below": 0.15},
 		{"id": "wax", "text": "Wax and buff the wood with the cloth", "kind": "brush", "tool": "cloth", "target": "flank", "meter": "wax"},
+	],
+	"duck_decoy": [
+		{"id": "case", "text": "Clean the decoy", "kind": "clean", "below": 0.15},
+		{"id": "eye_l", "text": "Polish the left glass eye", "kind": "brush", "tool": "cloth", "target": "eye_l", "meter": "eye_l"},
+		{"id": "eye_r", "text": "Polish the right glass eye", "kind": "brush", "tool": "cloth", "target": "eye_r", "meter": "eye_r"},
 	],
 	"candlestick_phone": [
 		{"id": "case", "text": "Clean the telephone", "kind": "clean", "below": 0.15},
@@ -175,7 +181,8 @@ const FIXED_TEXT := {"compass": "repaired: the lid swings free and the needle fi
 	"lantern": "repaired: a new wick and fresh oil; it burns clean",
 	"candlestick_phone": "repaired: a new cord and a clean transmitter; the line is clear",
 	"dog_bank": "restored: the coin slot is clear again",
-	"carved_bear": "restored: waxed and buffed to a soft shine"}
+	"carved_bear": "restored: waxed and buffed to a soft shine",
+	"duck_decoy": "restored: both glass eyes polished bright"}
 
 var root: Node3D
 var item: Dictionary
@@ -241,6 +248,8 @@ static func attach(item_root: Node3D, it: Dictionary) -> Mechanism:
 			m._build_bank()
 		"carved_bear":
 			m._build_bear()
+		"duck_decoy":
+			m._build_duck()
 	m._apply_state()
 	return m
 
@@ -2592,6 +2601,69 @@ func _bear_frame() -> void:
 		m.roughness = lerpf(float(w[2]), minf(WAXED_ROUGH, float(w[2])), k)
 		m.metallic_specular = lerpf(float(w[3]), minf(WAXED_SPECULAR, float(w[3])), k)
 
+# ---- the duck decoy -------------------------------------------------------------------------------------------------------------------
+
+const DUCK_EYE := Vector2(0.257, 0.287)    ## where the eyes sit on the head, in the Meshy mesh's units: height, and along (z)
+var _eyes: Array = []                      ## per eye: [meter and step id, bead's material, haze, glint]
+
+## A decoy has no works either: it has glass eyes, gone dull. A bead is set in each (the model's are only painted), under a film that
+## the cloth takes off.
+func _build_duck() -> void:
+	var body := root.find_child("geometry_0", true, false) as MeshInstance3D
+	if body == null:
+		return
+	var s := _rel(root, body).basis.get_scale().x
+	var tris := body.mesh.get_faces()
+	for side: float in [1.0, -1.0]:                           ## the duck looks along +z: its left eye is on +x
+		var key := "eye_l" if side > 0.0 else "eye_r"
+		var hit := Models._ray(tris, Vector3(side, DUCK_EYE.x, DUCK_EYE.y), Vector3(-side, 0, 0))
+		if hit == Vector3.INF:
+			continue
+		var eye := Node3D.new()
+		eye.name = key
+		var out := Vector3.ZERO                                              ## square to the head just there
+		for i in range(0, tris.size() - 2, 3):
+			if ((tris[i] + tris[i + 1] + tris[i + 2]) / 3.0).distance_to(hit) < 0.03:
+				out += (tris[i + 2] - tris[i]).cross(tris[i + 1] - tris[i])
+		if out.x * side <= 0.0:
+			out = Vector3(side, 0, 0)
+		out = out.normalized()
+		eye.transform = Transform3D(_frame(out), hit)                        ## (+y out of the head)
+		body.add_child(eye)
+		var ring := _mesh_node("Setting", _cyl(0.0138, 0.004, 16), _mat(Color(0.22, 0.14, 0.05), 0.7), eye)
+		var glass := _mat(Color(0.16, 0.07, 0.015), 0.9)
+		var dome := SphereMesh.new()
+		dome.radius = 0.0108
+		dome.height = 0.009
+		dome.radial_segments = 14
+		dome.rings = 7
+		var bead := _mesh_node("Bead", dome, glass, eye, Transform3D(Basis(), Vector3(0, 0.0022, 0)))
+		var glint := _mesh_node("Glint", _box(0.0035, 0.0012, 0.0035), _mat(Color(1, 1, 1)), eye, Transform3D(Basis(Vector3.UP, 0.6), Vector3(0.003, 0.0068, -0.003)))
+		(glint.material_override as StandardMaterial3D).shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		var film := _mat(Color(0.5, 0.45, 0.36, 0.8), 1.0)
+		film.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		var cap := SphereMesh.new()
+		cap.radius = 0.0118
+		cap.height = 0.0105
+		cap.radial_segments = 14
+		cap.rings = 7
+		var haze := _mesh_node("Film", cap, film, eye, Transform3D(Basis(), Vector3(0, 0.0024, 0)))
+		for mi: MeshInstance3D in [ring, bead, glint, haze]:
+			mi.set_meta("no_dirt", true)
+		_collide(key, bead)
+		_eyes.append([key, glass, haze, glint])
+		targets[key] = [eye, Vector3(0, 0.008, 0), 0.115 * s]          ## (room to rub round it)
+		views[key] = Vector3(side * 0.92, 0.18, 0.35).normalized()
+
+func _duck_frame() -> void:
+	for e: Array in _eyes:
+		var left := 0.0 if done(item, e[0]) else float(item["repair"].get(e[0], 1.0))
+		var glass := e[1] as StandardMaterial3D
+		glass.roughness = lerpf(0.05, 0.9, left)
+		(e[2] as MeshInstance3D).visible = left > 0.02
+		((e[2] as MeshInstance3D).material_override as StandardMaterial3D).albedo_color.a = 0.8 * left
+		(e[3] as MeshInstance3D).visible = left < 0.25
+
 # ---- each frame, and the bench's steps ------------------------------------------------------------------------------------------------
 
 var _marker: MeshInstance3D
@@ -2661,6 +2733,8 @@ func _process(delta: float) -> void:
 			_bank_frame()
 		"carved_bear":
 			_bear_frame()
+		"duck_decoy":
+			_duck_frame()
 	if _lid_jiggle > 0.0:
 		_lid_jiggle = maxf(0.0, _lid_jiggle - delta)
 		var lv := root.get_node_or_null("Living") as Living

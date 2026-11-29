@@ -13,7 +13,7 @@ Turn the shop's restoration bench into a physical antique-restoration system, in
 | 2 | Six first-person tools with pickup/idle/contact/put-down animation, on the surface, sounds, small effects | done |
 | 3 | Condition: dirt, tarnish, rust/verdigris where they fit; patina and clue marks never touched; appraisal; pay once | done |
 | 4 | Mechanical repairs, three prototypes: compass, pocket watch, music box | done |
-| 4b | Extend repairs to the other antiques (decoy, jug) | toy car, lantern, phone, camera, snow globe, dog bank and bear done; the rest **not started** |
+| 4b | Extend repairs to the other antiques (jug) | toy car, lantern, phone, camera, snow globe, dog bank, bear and decoy done; the rest **not started** |
 | 5 | Progression: tool catalogue (tools unlock operations), material costs, value by condition/authenticity/quality/damage/kind | done |
 | 6 | Integration: discoveries feed the ledger, a collection encyclopedia, NPC dialogue (doorbell interruption already works) | **not started** |
 
@@ -86,7 +86,7 @@ Godot: `C:/Users/Themo/Documents/godot43/Godot_v4.3-stable_win64_console.exe` (o
 ## Next steps, in order
 
 1. **Phase 4b**: repairs for the other antiques (suggested order:
-   decoy, then jug), one at a time, same pattern as `mechanism.gd` (fix its geometry first, steps with
+   the jug), one at a time, same pattern as `mechanism.gd` (fix its geometry first, steps with
    real tools at real pivots, a `view` per target, `FIX` worth per kind, tests in `repairs.gd`, shots in `mech_shots.gd`). Needs
    the local machine (Blender for model repairs: see `tools/repair_antiques.py`; visual checks).
 2. **Phase 6**: bench discoveries into the ledger's findings (once each), a collection encyclopedia (new script, saved with a
