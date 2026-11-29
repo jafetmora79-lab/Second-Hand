@@ -10,8 +10,8 @@ const KINDS := {
 		"name": "Music box", "cat": "curios", "base": 180, "fake_value": 15,
 		"clues": [
 			{"id": "mark", "from": "bottom", "at": Vector2(0, 0), "pos": Vector3(0, -0.075, 0), "text": "Struck into the wood underneath: \"J. Lindqvist, Oslo 1904\". A known maker.", "mult": 1.6, "label": "J.LINDQVIST\nOSLO 1904", "ink": "struck", "tex": "music_box/lindqvist_struck", "w": 0.085, "face": "bottom"},
-			{"id": "comb", "from": "top", "at": Vector2(-0.15, 0.35), "pos": Vector3(-0.021, 0.0, 0.048), "text": "The steel comb is missing two teeth: it plays, but not every note.", "mult": 0.7, "damage": true, "heard": true, "tex": "music_box/comb_gap", "w": 0.022},
-			{"id": "inlay", "from": "front", "at": Vector2(0.0, -0.35), "pos": Vector3(0.0, 0.08, 0.06), "text": "The flower inlay is real pearwood, cut by hand.", "mult": 1.15},
+			{"id": "comb", "from": "top", "at": Vector2(-0.38, 0.48), "pos": Vector3(-0.021, 0.0, 0.048), "text": "The steel comb is missing two teeth: it plays, but not every note.", "mult": 0.7, "damage": true, "heard": true, "tex": "music_box/comb_gap", "w": 0.022},
+			{"id": "inlay", "from": "front", "at": Vector2(-0.4, -0.69), "pos": Vector3(0.0, 0.08, 0.06), "text": "The flower inlay is real pearwood, cut by hand.", "mult": 1.15},
 		],
 	},
 	"pocket_watch": {
@@ -19,7 +19,7 @@ const KINDS := {
 		"clues": [
 			{"id": "hallmark", "from": "back", "at": Vector2(0.1, -0.1), "pos": Vector3(0, 0, -0.012), "text": "Hallmarks on the back of the case: sterling silver, 1911.", "mult": 1.5, "label": "925 · 1911", "ink": "struck", "tex": "pocket_watch/925_1911", "w": 0.05, "face": "back"},
 			{"id": "crystal", "from": "front", "at": Vector2(-0.05, -0.1), "pos": Vector3(0.0, 0.0, 0.016), "text": "A hairline crack across the crystal.", "mult": 0.8, "damage": true, "part": "crack"},
-			{"id": "winder", "from": "front", "at": Vector2(0.0, 0.62), "pos": Vector3(0, 0.055, 0), "text": "The winding crown turns smoothly: the movement runs.", "mult": 1.2},
+			{"id": "winder", "from": "front", "at": Vector2(0.33, 0.71), "pos": Vector3(0, 0.055, 0), "text": "The winding crown turns smoothly: the movement runs.", "mult": 1.2},
 		],
 	},
 	"carved_bear": {
@@ -137,14 +137,14 @@ const COPIES := {
 	"music_box": [
 		{"label": "LINDQVIST", "ink": "printed", "tex": "music_box/lindqvist_printed", "mark_text": "A printed paper label glued underneath, not a stamp struck into the wood: a modern copy.", "tell": {}, "tint": Color(1.1, 1.02, 0.9), "gloss": -1.0},
 		{"label": "J.LINDQUIST\nOSLO 1904", "ink": "struck", "tex": "music_box/lindquist_struck", "mark_text": "It says \"Lindquist\". The maker spelled it Lindqvist, always.", "tell": {}, "tint": Color(0.92, 0.9, 1.05), "gloss": -1.0},
-		{"label": "", "ink": "struck", "mark_text": "", "tell": {"from": "top", "at": Vector2(-0.45, -0.3), "part": "tin", "heard": true, "text": "Under the lid: a stamped tin movement, not a steel comb. A cheap new box."}, "tint": Color(1.16, 1.08, 0.95), "gloss": -1.0},
-		{"label": "", "ink": "struck", "mark_text": "", "tell": {"from": "back", "at": Vector2(0.0, 0.0), "part": "screws", "text": "Cross-head screws hold the back on. Lindqvist used slotted screws; these went in long after 1904."}, "tint": Color(0.8, 0.74, 0.72), "gloss": -1.0},
+		{"label": "", "ink": "struck", "mark_text": "", "tell": {"from": "top", "at": Vector2(-0.05, 0.48), "part": "tin", "heard": true, "text": "Under the lid: a stamped tin movement, not a steel comb. A cheap new box."}, "tint": Color(1.16, 1.08, 0.95), "gloss": -1.0},
+		{"label": "", "ink": "struck", "mark_text": "", "tell": {"from": "back", "at": Vector2(0.0, -0.68), "part": "screws", "text": "Cross-head screws hold the back on. Lindqvist used slotted screws; these went in long after 1904."}, "tint": Color(0.8, 0.74, 0.72), "gloss": -1.0},
 	],
 	"pocket_watch": [
 		{"label": "925 ???", "ink": "struck", "tex": "pocket_watch/925_qqq", "mark_text": "The hallmark stops at 925: no date, no assay mark, only a blur. And the case is light: gold-plated brass.", "tell": {}, "tint": Color(1.15, 1.05, 0.78), "gloss": 0.25},
 		{"label": "952 · 1911", "ink": "struck", "tex": "pocket_watch/952_1911", "mark_text": "The hallmark reads 952, not 925: struck by someone who didn't know silver.", "tell": {}, "tint": Color(0.95, 0.95, 1.0), "gloss": -1.0},
 		{"label": "", "ink": "struck", "mark_text": "", "tell": {"from": "front", "at": Vector2(0.18, 0.25), "part": "glue", "text": "The dial is printed paper glued behind the glass, not enamel: its edge is lifting."}, "tint": Color(1.05, 1.0, 0.92), "gloss": -1.0},
-		{"label": "", "ink": "struck", "mark_text": "", "tell": {"from": "back", "at": Vector2(-0.35, 0.3), "part": "numbers", "part_text": "31840\n77215", "tex": "pocket_watch/serials", "w": 0.05, "text": "Two serial numbers that don't match: a 1911 case with a cheap pin-lever movement put in it. A marriage."}, "tint": Color(0.86, 0.86, 0.9), "gloss": -1.0},
+		{"label": "", "ink": "struck", "mark_text": "", "tell": {"from": "back", "at": Vector2(0.4, 0.24), "part": "numbers", "part_text": "31840\n77215", "tex": "pocket_watch/serials", "w": 0.05, "text": "Two serial numbers that don't match: a 1911 case with a cheap pin-lever movement put in it. A marriage."}, "tint": Color(0.86, 0.86, 0.9), "gloss": -1.0},
 	],
 	"carved_bear": [
 		{"label": "", "ink": "carved", "mark_text": "", "tell": {"from": "right", "at": Vector2(0.0, 0.1), "part": "grooves", "text": "The knife cuts are all the same depth and spacing: machine-carved, then roughened by hand."}, "tint": Color(1.14, 1.05, 0.9), "gloss": -1.0},

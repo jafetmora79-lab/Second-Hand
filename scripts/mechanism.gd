@@ -625,7 +625,7 @@ func lid_open() -> bool:
 
 # ---- the pocket watch -----------------------------------------------------------------------------------------------------------------
 
-const WATCH_BACK := {"centre": Vector2(-0.0115, -0.0645), "r": 0.176, "z": -0.275}   ## the painted disc, in the Meshy body's own units
+const WATCH_BACK := {"centre": Vector2(0, 0), "r": 0.25, "z": -0.05}          ## where the case opens at the back, in the model's own units (tools/build_pocket_watch.py)
 var _w_back_rest := Transform3D()
 var _w_axis := Vector3.UP
 var _w_sign := 1.0
@@ -641,10 +641,6 @@ func _build_watch() -> void:
 	var cen := xb * Vector3(WATCH_BACK["centre"].x, WATCH_BACK["centre"].y, WATCH_BACK["z"])
 	var n := (xb.basis * Vector3(0, 0, -1)).normalized()                  ## the back faces out this way
 	var rr: float = WATCH_BACK["r"] * s
-	var inv := xb.affine_inverse()
-	_cut(body, func(p: Vector3, nn: Vector3) -> bool:
-		var lp := inv * p
-		return lp.z < WATCH_BACK["z"] + 0.015 and nn.dot(n) > 0.6 and Vector2(lp.x, lp.y).distance_to(WATCH_BACK["centre"]) < WATCH_BACK["r"])
 	# the back: a silver lid on a hinge at the rim, on the same side as the front cover's
 	var left := (xb.basis * Vector3.LEFT).normalized()
 	left = (left - n * left.dot(n)).normalized()
@@ -655,14 +651,14 @@ func _build_watch() -> void:
 	root.add_child(back)
 	_w_back_rest = Transform3D(Basis(), hinge_at)
 	back.transform = _w_back_rest
-	var silver := _mat(Color(0.8, 0.8, 0.82), 0.32, 0.4)
-	var disc := _mesh_node("Plate", _cyl(rr * 1.06, rr * 0.06, 28), silver, back, Transform3D(_frame(n), -left * rr * 1.04 + n * rr * 0.03))
-	var rim := TorusMesh.new()
-	rim.inner_radius = rr * 0.92
-	rim.outer_radius = rr * 1.04
-	rim.rings = 24
-	rim.ring_segments = 6
-	_mesh_node("Bead", rim, _mat(Color(0.7, 0.7, 0.72), 0.35, 0.4), back, Transform3D(_frame(n).scaled(Vector3(1, 0.35, 1)), -left * rr * 1.04 + n * rr * 0.06))
+	var silver := _mat(Color(0.62, 0.57, 0.5), 0.4, 0.4)
+	var disc := root.find_child("CaseBack", true, false) as MeshInstance3D      ## the watch's own engraved back, hung on the hinge
+	var seat := _rel(root, disc)
+	disc.get_parent().remove_child(disc)
+	disc.owner = null
+	disc.name = "Plate"
+	back.add_child(disc)
+	disc.transform = back.transform.affine_inverse() * seat
 	_mesh_node("Knuckle", _cyl(rr * 0.07, rr * 0.3, 10), silver, back, Transform3D(_frame(_w_axis), Vector3.ZERO))
 	parts["back"] = back
 	_collide("back", disc)
@@ -739,6 +735,9 @@ func _watch_frame(delta: float) -> void:
 	back.transform = Transform3D(Basis(_w_axis, _w_sign * 1.9 * e), _w_back_rest.origin)
 	if _shapes.has("back"):
 		pass
+	var lv := root.get_node_or_null("Living") as Living
+	if lv != null:
+		lv.ticking = fixed(item) or done(item, "wind")
 	var dust := float(item["repair"].get("dust", 1.0))
 	for i in _mats.size():
 		var cc: Color = _clean_cols[i]
@@ -759,6 +758,9 @@ func _watch_frame(delta: float) -> void:
 ## Winds the watch: it runs, if it's been cleaned and oiled.
 func wind_watch() -> bool:
 	Sound.play("mech_ratchet", -8.0)
+	var lv := root.get_node_or_null("Living") as Living
+	if lv != null:
+		lv.turn_crown()
 	if not (done(item, "brush") and done(item, "oil")):
 		return false
 	_run = 14.0

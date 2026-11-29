@@ -14,7 +14,7 @@ Camera (from tools/source_models/camera_meshy.glb):
     assembly takes their place on the same axis: a mounting flange on the lens board, the barrel, a flat engraved-ring face exactly
     the size of the ring artwork (the variant's engraving is laid on it by scripts/marks.gd), the inner barrel and recessed glass.
 All the new parts are textured from the model's own atlas (its brass, its dark metal, its glass), except the dial's face.
-Music box (from tools/source_models/music_box_parts_split.glb, what tools/split_items.py makes): its drum, the part that turns
+Music box (now built by tools/build_music_box.py; the old repair is kept for reference, from tools/source_models/music_box_parts_split.glb, what tools/split_items.py makes): its drum, the part that turns
   while it plays, was three overlapping copies of a cylinder with a fin along its top and needles out of one end; it's one clean
   pinned cylinder on the same axis now. The old drum's leftovers in the box (a sheet behind it, collars through it), the needle-
   thin shards across the mechanism, a slanted sheet over the back rim, a plate across the back and a stray triangle go.
@@ -1217,6 +1217,6 @@ def dog_bank():
 
 import sys
 _only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-for _name, _fn in (("compass", compass), ("camera", camera), ("monitor", monitor), ("music_box", music_box), ("dog_bank", dog_bank)):
+for _name, _fn in (("compass", compass), ("camera", camera), ("monitor", monitor), ("dog_bank", dog_bank)):
     if not _only or _name in _only:
         _fn()

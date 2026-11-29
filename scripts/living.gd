@@ -16,6 +16,8 @@ const CHAIN_REACH := 1.15                  ## the furthest (radians) it may swin
 const WIND_TIME := 1.4                     ## seconds to wind a key
 const WIND_TURNS := 2.5                    ## how far round it goes
 const DRUM_SPEED := 1.6                    ## a music box's brass drum, radians a second while it plays
+const PINION_RATIO := 2.4                   ## the music box's little gear, turned the other way by the drum's
+const FLY_SPEED := 24.0                    ## ...and its fly
 const WHEEL_SPEED := 22.0                  ## a toy car's wheels, radians a second while it runs
 
 ## Wind-up pieces (the music box, the toy car): click the key (or press E on a piece with nothing to open) and it winds; then, if the
@@ -36,16 +38,31 @@ var root: Node3D                           ## the item
 var parts: Array = []                      ## {"name", "node", "type", "rest" (Basis), "shape", and for hinges "axis", "closed", "t", "target";
                                            ##  for chains "hang", "q", "w"}
 var _prev_q := Quaternion.IDENTITY         ## the chain's parent's rotation last frame
+var chain: WatchChain                      ## the watch's linked chain, if it has one
+var ticking := false                       ## a watch in good order beats evenly; otherwise its seconds hand catches and stalls
+var _beat := 0.0
+var _seconds := 0                          ## beats gone by
+var _crown := 0.0                          ## seconds of the crown being turned
 
 ## Reads the parts from `data` (the json) and finds their nodes under `model`.
 func setup(item_root: Node3D, model: Node3D, data: Dictionary) -> void:
 	root = item_root
 	for pname: String in data.keys():
+		var dd: Dictionary = data[pname]
+		if dd["type"] == "links":                                   ## a chain of separate links, built and hung by the game
+			chain = WatchChain.new()
+			chain.name = pname
+			var at: Array = dd["anchor"]
+			chain.position = Vector3(at[0], at[1], at[2])
+			chain.length = float(dd["length"])
+			chain.count = int(dd["links"])
+			model.add_child(chain)
+			continue
 		var node := model.find_child(pname, true, false) as Node3D
 		if node == null:
 			continue
 		var d: Dictionary = data[pname]
-		var p := {"name": pname, "node": node, "type": d["type"], "rest": node.transform.basis, "shape": null}
+		var p := {"name": pname, "node": node, "type": d["type"], "rest": node.transform.basis, "shape": null, "click": bool(d.get("click", false))}
 		if d["type"] == "spin":
 			var sa: Array = d["axis"]
 			p["axis"] = Vector3(sa[0], sa[1], sa[2]).normalized()
@@ -88,6 +105,10 @@ func setup(item_root: Node3D, model: Node3D, data: Dictionary) -> void:
 					ch.transform = tf
 					p["rest"] = (p["node"] as Node3D).transform.basis
 					p["owner"] = q
+
+## Turns the winding crown for a moment (the watch being wound).
+func turn_crown() -> void:
+	_crown = 0.9
 
 ## True if the piece has anything that opens.
 func has_hinges() -> bool:
@@ -147,6 +168,12 @@ func _process(delta: float) -> void:
 		if works:
 			_play("_run", run_sound)
 		wound.emit(works)
+	_crown = maxf(0.0, _crown - delta)
+	_beat += delta
+	var beat_len := 1.0 if ticking else 2.3
+	if _beat >= beat_len:
+		_beat = fmod(_beat, beat_len)
+		_seconds += 1
 	var was_running := running > 0.0
 	running = maxf(0.0, running - delta)
 	for p: Dictionary in parts:
@@ -160,6 +187,8 @@ func _process(delta: float) -> void:
 				continue
 			t = move_toward(t, target, delta / HINGE_TIME)
 			p["t"] = t
+			if p["click"] and t == 1.0 and target == 1.0:          ## shut: the catch meets
+				Sound.play("click", -9.0, 1.25)
 			_pose(p)
 		else:
 			_swing(p, delta)
@@ -171,7 +200,15 @@ func _spin(p: Dictionary, delta: float, was_winding: bool) -> void:
 	var speed := 0.0
 	var left := running / maxf(run_len, 0.01)                  ## 1 just wound .. 0 run down
 	var ease_out := sqrt(left)
+	if String(p["role"]).begins_with("hand_"):                  ## a watch's hands, clockwise as seen from the front, in beats
+		var per: float = {"hand_second": 1.0, "hand_minute": 1.0 / 60.0, "hand_hour": 1.0 / 720.0}[p["role"]]
+		var jump := 0.0 if ticking or _beat > 0.18 or _seconds % 2 == 0 else 0.55          ## catches, and slips back
+		var turn := -TAU / 60.0 * per * (float(_seconds) - (jump if p["role"] == "hand_second" else 0.0))
+		(p["node"] as Node3D).transform.basis = Basis(p["axis"], turn) * (p["rest"] as Basis)
+		return
 	match p["role"]:
+		"crown":
+			speed = 7.0 if _crown > 0.0 else 0.0
 		"key":
 			if was_winding:
 				speed = TAU * WIND_TURNS / WIND_TIME
@@ -179,6 +216,10 @@ func _spin(p: Dictionary, delta: float, was_winding: bool) -> void:
 				speed = -TAU * WIND_TURNS / run_len
 		"drum":
 			speed = DRUM_SPEED * ease_out if running > 0.0 else 0.0
+		"pinion":
+			speed = -DRUM_SPEED * PINION_RATIO * ease_out if running > 0.0 else 0.0
+		"fly":
+			speed = FLY_SPEED * ease_out if running > 0.0 else 0.0
 		"wheel":
 			speed = WHEEL_SPEED * ease_out if running > 0.0 else 0.0
 	if speed == 0.0:

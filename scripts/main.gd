@@ -72,7 +72,9 @@ const VIEW_STATES := ["idle", "walking", "at_door", "talk", "sell", "robbery", "
 const MONITOR_SNAP := 0.26                 ## look within this angle (radians) of the monitor and the view zooms in to it
 var want_q := Quaternion.IDENTITY          ## where the held object is turning to (drags and the turn buttons set it; it eases there)
 var rest_q := Quaternion.IDENTITY          ## how it lay on the mat, for "Reset"
-const REST_H := 0.15                       ## the object's centre above the mat while it lies there
+const MAT_TOP := Shop.COUNTER_TOP + 0.011  ## the velvet's surface
+var _lift_tw: Tween                        ## the piece being raised or set down
+var rest_h := 0.15                         ## the centre of the object on the mat above Shop.MAT: its underside then touches the velvet
 const HELD_H := 0.3                        ## ...and while you hold it up to look: clear of the mat however you turn it
 var day_log := {"bought": 0, "sold": 0, "spent": 0, "earned": 0, "profit": 0, "robbed": 0}
 var week_profit := 0                       ## realised profit all week: what sold pieces fetched, less what you paid for them
@@ -642,6 +644,7 @@ func start_restore(st: Dictionary) -> void:
 		if restoring and restore_st == st:
 			_bench_ready = true)
 	bench_tools.item_body = n.get_node_or_null("Hit") as CollisionObject3D
+	Models.set_floor(n, BENCH_SPOT.y)
 	if not tool_kind in tools_owned:
 		tool_kind = String(tools_owned[0])
 	bench_tools.pick(tool_kind)                          ## your hand goes to the tool as the piece comes down
@@ -1613,8 +1616,12 @@ func _place_item() -> void:
 	Mechanism.attach(item_node, item)                    ## the working insides (and the model fixed so they can move)
 	Dirt.prepare(item_node)
 	pivot.add_child(item_node)
+	Models.set_floor(item_node, MAT_TOP)
 	_windup()
-	pivot.position = Shop.MAT + Vector3(0, REST_H, 0)
+	if _lift_tw != null:
+		_lift_tw.kill()                                  ## a piece still being set down mustn't carry this one to its height
+	rest_h = Models.rest_height(item_node, MAT_TOP - Shop.MAT.y)
+	pivot.position = Shop.MAT + Vector3(0, rest_h, 0)
 	pivot.scale = Vector3.ONE * 0.01
 	create_tween().tween_property(pivot, "scale", Vector3.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
@@ -2018,13 +2025,16 @@ func start_inspect() -> void:
 func stop_inspect() -> void:
 	state = "talk"
 	want_q = rest_q
-	_lift(REST_H)
+	_lift(rest_h)
 	_shop_view()
 	ui.show_seller_actions()
 
 ## Raises the object off the mat to look at it, or sets it back down.
 func _lift(h: float) -> void:
-	create_tween().tween_property(pivot, "position", Shop.MAT + Vector3(0, h, 0), 0.35).set_trans(Tween.TRANS_SINE)
+	if _lift_tw != null:
+		_lift_tw.kill()
+	_lift_tw = create_tween()
+	_lift_tw.tween_property(pivot, "position", Shop.MAT + Vector3(0, h, 0), 0.35).set_trans(Tween.TRANS_SINE)
 
 ## The turn buttons and keys: a quarter turn left or right (around the vertical), tip it toward or away from you, turn it over, or put it back as it was.
 func turn_item(how: String) -> void:
@@ -2662,7 +2672,9 @@ func _seat(n: Node3D, slot: Vector3) -> Transform3D:
 		box = b if first else box.merge(b)
 		first = false
 	var basis := Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3.ONE * sc)
-	var centre := basis * Vector3(box.get_center().x, box.position.y, box.get_center().z)
+	var low := Models.lowest(n)                           ## (its real underside: a tilted part's box reaches lower than it does)
+	var centre := basis * Vector3(box.get_center().x, low if low != INF else box.position.y, box.get_center().z)
+	Models.set_floor(n, slot.y)
 	return Transform3D(basis, slot + Vector3(0, 0.004, 0) - centre)
 
 func _free_shelf() -> Vector3:

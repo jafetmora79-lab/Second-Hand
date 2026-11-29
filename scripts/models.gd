@@ -67,6 +67,8 @@ static func build(item: Dictionary) -> Node3D:
 				living.name = "Living"
 				root.add_child(living)
 				living.setup(root, model, data)
+				if living.chain != null:
+					living.chain.item = item
 		tris = _aim_clues(root, model, item["clues"])
 		if item.has("wear_seed"):
 			_wear(root, tris, int(item["wear_seed"]))
@@ -91,6 +93,40 @@ static func build(item: Dictionary) -> Node3D:
 					p["shape"] = cs
 	root.add_child(body)
 	return root
+
+## How high the piece's own centre must be for its underside to rest on a surface `above` the reference height (turned only about
+## the vertical, as it lies on the mat).
+static func rest_height(item_root: Node3D, above: float) -> float:
+	var low := lowest(item_root)
+	return above - low if low != INF else 0.15
+
+## The lowest point of what can be seen of the piece, in its own space (INF if nothing).
+static func lowest(item_root: Node3D) -> float:
+	var low := INF
+	for mi in item_root.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m.mesh == null or m.has_meta("marker") or not _shown(item_root, m):
+			continue
+		var xf := _rel(item_root, m)
+		for v in m.mesh.get_faces():
+			low = minf(low, (xf * v).y)
+	return low
+
+## Tells a piece what surface lies under it (a world height), for anything loose on it: a watch's chain settles there.
+static func set_floor(item_root: Node3D, y: float) -> void:
+	if item_root != null and is_instance_valid(item_root):
+		for c: Node in item_root.find_children("*", "Node3D", true, false):
+			if c is WatchChain:
+				(c as WatchChain).floor_y = y
+
+## True if the node and everything above it, up to the item, is visible (works before the item is in the tree).
+static func _shown(item_root: Node3D, n: Node3D) -> bool:
+	var cur: Node = n
+	while cur != null and cur != item_root:
+		if cur is Node3D and not (cur as Node3D).visible:
+			return false
+		cur = cur.get_parent()
+	return true
 
 static func _rel(root: Node3D, n: Node3D) -> Transform3D:
 	var t := Transform3D.IDENTITY
@@ -291,8 +327,13 @@ static func _part_at(root: Node3D, kind: String, pos: Vector3, n: Vector3, text:
 		"crack":                                                   ## a hairline crack in glass: a fine pale zigzag
 			var pale := _mat(Color(0.95, 0.97, 1.0, 0.8), 0.1)
 			pale.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			var edge := _mat(Color(0.2, 0.18, 0.16, 0.7), 0.4)        ## the shaded side of the break, so it reads over a pale dial too
+			edge.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			for k in 4:
-				_bit(f, _box(0.011, 0.0007, 0.0006), Vector3(-0.016 + k * 0.0105, (0.002 if k % 2 == 0 else -0.002), 0), pale, Vector3(0, 0, 0.5 if k % 2 == 0 else -0.5))
+				var at := Vector3(-0.016 + k * 0.0105, (0.002 if k % 2 == 0 else -0.002), 0)
+				var turn := Vector3(0, 0, 0.5 if k % 2 == 0 else -0.5)
+				_bit(f, _box(0.011, 0.0011, 0.0006), at, pale, turn)
+				_bit(f, _box(0.011, 0.0009, 0.0006), at + Vector3(0, -0.001, 0), edge, turn)
 		"dent":                                                    ## a dent: a dark crescent with a bright lip
 			_bit(f, _cyl(0.008, 0.008, 0.0008, 14), Vector3(0, 0, -0.0004), _mat(Color(0.25, 0.18, 0.08), 0.7, 0.6), Vector3(PI * 0.5, 0, 0))
 			_bit(f, _box(0.014, 0.0012, 0.0008), Vector3(0, 0.0075, 0), _mat(Color(1.0, 0.92, 0.6), 0.2, 0.9))
