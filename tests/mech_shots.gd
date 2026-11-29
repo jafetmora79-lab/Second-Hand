@@ -74,6 +74,8 @@ func under(st: Dictionary, label: String, n: String) -> void:
 	match String(st["item"]["kind"]):
 		"lantern":
 			tn = "filler" if n in ["cap", "fill", "cap_on"] else "wick"
+		"snow_globe":
+			tn = {"check": "glue", "wash": "loose", "glue": "glue", "shake": "glue"}.get(n, "stopper")
 		"camera":
 			tn = {"light_check": "pinholes", "patch": "pinholes", "folds": "folds", "polish": "lens", "rails": "rail0", "run": "pinholes"}.get(n, "lever")
 		"candlestick_phone":
@@ -97,10 +99,10 @@ func run() -> void:
 	g.bench_tools.set_owned(g.tools_owned)
 	g.money = 2000
 	g.queue = [{"type": "buyer", "id": "decorator"}]
-	var kinds := ["compass", "pocket_watch", "music_box", "toy_car", "toy_car_sound", "lantern", "candlestick_phone", "camera", "camera_sound"] if only == "" else [only]
+	var kinds := ["compass", "pocket_watch", "music_box", "toy_car", "toy_car_sound", "lantern", "candlestick_phone", "camera", "camera_sound", "snow_globe", "snow_globe_full"] if only == "" else [only]
 	var labels := []
 	for label: String in kinds:
-		var k := "toy_car" if label.begins_with("toy_car") else ("camera" if label.begins_with("camera") else label)
+		var k := "toy_car" if label.begins_with("toy_car") else ("camera" if label.begins_with("camera") else ("snow_globe" if label.begins_with("snow_globe") else label))
 		g.visitor = {"type": "seller", "id": "widow", "info": People.FOLK["widow"]}
 		g.item = Items.make(k, g.rng, 0.0, 1 if label == "toy_car_screws" else 0)
 		if k == "toy_car":
@@ -108,6 +110,9 @@ func run() -> void:
 				g.item = Items.make(k, g.rng, 0.0, 1 if label == "toy_car_screws" else 0)
 		if k == "camera":                                    ## "camera": holed bellows; "camera_sound": sound ones
 			while Mechanism.bellows_holed(g.item) != (label != "camera_sound"):
+				g.item = Items.make(k, g.rng, 0.0, 0)
+		if k == "snow_globe":                                ## "snow_globe": leaking; "snow_globe_full": full
+			while Mechanism.leaking(g.item) != (label != "snow_globe_full"):
 				g.item = Items.make(k, g.rng, 0.0, 0)
 		labels.append(label)
 		g._place_item()
@@ -130,7 +135,7 @@ func run() -> void:
 	for index in g.stock.size():
 		var st: Dictionary = g.stock[index]
 		var k: String = labels[index]
-		var car: bool = st["item"]["kind"] in ["toy_car", "lantern", "candlestick_phone", "camera"]      ## (these get close-ups after each step)
+		var car: bool = st["item"]["kind"] in ["toy_car", "lantern", "candlestick_phone", "camera", "snow_globe"]      ## (these get close-ups after each step)
 		shot_n = 0
 		g.start_restore(st)
 		await wait(1.5)

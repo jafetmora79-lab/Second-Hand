@@ -41,7 +41,7 @@ const KINDS := {
 	"lantern": {"layers": ["dirt", "corrosion"], "metal": "tinplate", "mech": "burner", "patina": "worn paint on the guards"},
 	"candlestick_phone": {"layers": ["dirt", "tarnish"], "metal": "nickel and brass", "mech": "line", "patina": "brass showing through at the edges"},
 	"camera": {"layers": ["dirt", "tarnish"], "metal": "nickel fittings", "mech": "bellows", "patina": "rubbed leather corners"},
-	"snow_globe": {"layers": ["dirt", "tarnish"], "metal": "brass plate", "patina": "a mellowed base"},
+	"snow_globe": {"layers": ["dirt", "tarnish"], "metal": "brass plate", "mech": "dome", "patina": "a mellowed base"},
 	"toy_car": {"layers": ["dirt", "corrosion"], "metal": "tinplate", "mech": "spring", "patina": "play wear on the print"},
 	"dog_bank": {"layers": ["dirt", "corrosion"], "metal": "cast iron", "patina": "paint worn to the iron on the high spots"},
 	"music_box": {"layers": ["dirt"], "mech": "comb", "patina": "softened edges on the lid"},
@@ -56,6 +56,7 @@ const MECH_CLUES := {
 	"winder": ["The movement runs", true],
 	"needle": ["The needle swings true", true],
 	"bellows": ["Pinholes in the bellows: light leaks", false],
+	"water": ["Some water has leaked: an air gap under the dome", false],
 }
 
 static func info(kind: String) -> Dictionary:

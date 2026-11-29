@@ -1,6 +1,6 @@
 extends SceneTree
 ## Phase 4: the mechanical repairs (scripts/mechanism.gd), headless, done with the real tools on the bench.
-## For the compass, the pocket watch, the music box, the toy car, the lantern, the telephone and the camera:
+## For the compass, the pocket watch, the music box, the toy car, the lantern, the telephone, the camera and the snow globe:
 ##   - the model was fixed first: the compass's card cut out of its body onto its own pivot, the watch's painted back cut away with a
 ##     hinged back and a movement in its place (the hallmark carried onto the back), the box given its winding work;
 ##   - every step done with its tool at its place, in order (a step out of turn does nothing), each part moving about its true pivot:
@@ -15,6 +15,8 @@ extends SceneTree
 ##     the base; the packed carbon brushed out; the new cord paid for; the oiled hook springing up about its pivot; hung up after;
 ##   - the camera (holed bellows, and sound ones): the card silent about them until they're held to the light; the patch covering the
 ##     holes; the haze polished off; the front sliding straight along the rails, bellows and engraving with it, the back staying put;
+##   - the snow globe (leaking, and full): the felt cut out and swung about its edge, nothing showing through it when shut; the water
+##     topped up and a new stopper paid for, or the old one brushed and refitted; the air gap gone; shaken, then upright again;
 ##   - a caller at the door mid-repair keeps what's done; so does saving the week; a half-held step starts again;
 ##   - the repair raises the price once; a music box with a worn click runs short until it's put right; the needle settles on north.
 ## Run: godot --headless -s tests/repairs.gd
@@ -485,6 +487,72 @@ func test_camera(holed: bool) -> void:
 	if g.restoring:
 		g.stop_restore()
 	await wait(0.8)
+func test_globe(leaks: bool) -> void:
+	g.visitor = {"type": "seller", "id": "drifter", "info": People.FOLK["drifter"]}
+	g.item = Items.make("snow_globe", g.rng, 0.0, 0)
+	while Mechanism.leaking(g.item) != leaks:
+		g.item = Items.make("snow_globe", g.rng, 0.0, 0)
+	g.item["seller"] = "drifter"
+	g._place_item()
+	g._buy(50)
+	await frames(3)
+	var gp: Dictionary = g.stock[-1]
+	var n: Node3D = gp["node"]
+	var it: Dictionary = gp["item"]
+	var m := Mechanism.of(n)
+	var tag := "globe leaking" if leaks else "globe full"
+	check(m != null and m.parts.has("felt") and m._water != null and (not leaks or m._gap != null), "%s: the felt cut out of its base, a stopper under it%s" % [tag, ", the air gap found on the dome" if leaks else ""])
+	await frames(3)
+	check(not m._plug_old.visible and m._felt.basis.is_equal_approx(Basis()), "%s: shut, nothing shows through the felt" % tag)
+	check("water_work" in ids(it) and not "fill" in ids(it) and not "wash" in ids(it) and is_equal_approx(Mechanism.worth(it, true), Mechanism.FIX["snow_globe"]),
+		"%s: before the dome is looked at, neither the card nor the forecast says what it needs" % tag)
+	var v0 := int(it["value"])
+	await start(gp)
+	await do_step(gp)                                        ## clean
+	await do_step(gp)                                        ## to the light
+	check(("water" in it["found"]) == leaks and ("fill" in ids(it)) == leaks and ("wash" in ids(it)) != leaks, "%s: against the light, %s" % [tag, "the air gap shows" if leaks else "it's full"])
+	var felt := m._felt
+	var hinge := felt.position
+	await do_step(gp)                                        ## felt
+	await wait(1.0)
+	check(felt.position.distance_to(hinge) < 0.0001 and (felt.basis * Vector3(0, 0, 0.5)).y < -0.3 and m._plug_old.visible, "%s: the felt swings down about its edge, showing the stopper" % tag)
+	g.stop_restore()
+	await wait(1.2)
+	check(not Mechanism.done(it, "felt") and felt.basis.is_equal_approx(Basis()), "%s: put back open, it's closed up on the shelf" % tag)
+	await start(gp)
+	await do_step(gp)
+	var in_at := m._plug_old.position
+	await do_step(gp)                                        ## stopper
+	await frames(3)
+	check(m._plug_old.position.distance_to(in_at) > 0.15, "%s: the stopper is drawn out" % tag)
+	var m0: int = g.money
+	if leaks:
+		await do_step(gp)                                    ## fill
+		await frames(3)
+		check(g.money == m0 - 4 and m._water.visible and not m._gap.visible and not m._plug_old.visible, "globe leaking: topped up ($4): the air gap is gone")
+		await do_step(gp)                                    ## new stopper
+		await frames(3)
+		check(g.money == m0 - 6 and m._plug_new.visible and m._plug_new.position.distance_to(in_at) < 0.001, "globe leaking: a new stopper seated, paid for ($2)")
+	else:
+		await do_step(gp)                                    ## wash
+		await do_step(gp)                                    ## refit
+		await frames(3)
+		check(g.money == m0 and m._plug_old.position.distance_to(in_at) < 0.001, "globe full: the old stopper brushed and fitted back, nothing to buy")
+	await do_step(gp)                                        ## glue
+	await wait(0.6)
+	check(felt.basis.is_equal_approx(Basis()) and not m._plug_old.visible and not m._plug_new.visible, "%s: the felt pressed down flat" % tag)
+	var model := (felt.get_parent() as Node3D).get_parent() as Node3D
+	var rest := model.basis
+	m.press()                                                ## shake
+	await wait(0.3)
+	var rocked := not model.basis.is_equal_approx(rest)
+	await wait(2.4)
+	check(rocked and model.basis.is_equal_approx(rest) and Mechanism.fixed(it), "%s: shaken, then still and upright: done" % tag)
+	var want: float = Mechanism.FIX_REFILL if leaks else Mechanism.FIX["snow_globe"]
+	check(is_equal_approx(Mechanism.worth(it), want) and int(it["value"]) == roundi(float(it["as_found"]) * Condition.gain(it)) and int(it["value"]) > v0, "%s: worth more for it ($%d -> $%d)" % [tag, v0, int(it["value"])])
+	if g.restoring:
+		g.stop_restore()
+	await wait(0.8)
 func test_car_other(broken: bool, variant: int) -> void:
 	var tp: Dictionary = await buy_car(broken, variant)
 	var it: Dictionary = tp["item"]
@@ -652,6 +720,9 @@ func run() -> void:
 	# ---------------- the camera
 	await test_camera(true)
 	await test_camera(false)
+	# ---------------- the snow globe
+	await test_globe(true)
+	await test_globe(false)
 	# ---------------- back on their shelves, they stand on them (the bench's target mark is no part of a piece's size)
 	var standing := 0
 	var worst := 0.0
@@ -661,7 +732,7 @@ func run() -> void:
 		worst = maxf(worst, absf((st["node"] as Node3D).global_position.y - want))
 		standing += 1
 		bare.free()
-	check(standing >= 9 and worst < 0.02, "all %d repaired pieces stand on their shelves, none floating (off by %.0f mm at most)" % [standing, worst * 1000.0])
+	check(standing >= 11 and worst < 0.02, "all %d repaired pieces stand on their shelves, none floating (off by %.0f mm at most)" % [standing, worst * 1000.0])
 	# ---------------- saved and loaded: the repairs come back
 	g.cinematics = true
 	g.save_game()

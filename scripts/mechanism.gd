@@ -1,6 +1,6 @@
 extends Node
 class_name Mechanism
-## The working insides of the mechanical pieces, and how they are repaired on the bench (Phase 4's prototypes, then the toy car, lantern, phone and camera):
+## The working insides of the mechanical pieces, and how they are repaired on the bench (Phase 4's prototypes, then the toy car, lantern, phone, camera and snow globe):
 ##   compass       clean the dial, clean the case, back the hinge pin out, oil the hinge, seat the pin, work the lid, test the needle
 ##   pocket_watch  open the back, brush the movement clean, oil its three pivots, wind it, close the back
 ##   music_box     clean the case, open the lid, tighten the click spring's screw, wind it and listen
@@ -12,6 +12,8 @@ class_name Mechanism
 ##                 fit a new one at both ends, oil the switch hook, try the line, hang up
 ##   camera        clean it, hold the bellows to the light, then a patch (pinholes) or a brush through the folds (sound), polish the
 ##                 haze off the lens, oil the rails, run the front along them, free the shutter lever, fire the shutter
+##   snow_globe    clean it, hold the dome to the light, peel the felt back, draw the stopper, then (a leaking one) top up the water
+##                 and fit a new stopper, or (a full one) brush the old stopper and refit it; press the felt down, shake it
 ##
 ## The Meshy models weren't made to come apart, so their geometry is fixed first, every time a piece is built (Models.build, then
 ## Mechanism.attach, then Dirt.prepare):
@@ -29,7 +31,8 @@ class_name Mechanism
 ##   - the phone's earpiece, switch hook, mouthpiece and cord come apart from the stand: the cord bends as the earpiece lifts, there
 ##     is a transmitter behind the mouthpiece and a terminal box where the cord reaches the base;
 ##   - the camera's front standard comes apart from its case and slides on the rails, the bellows stretching after it (a twin of the
-##     one modelled rail is laid on the left); its glass has a haze, a shutter behind it and a lever.
+##     one modelled rail is laid on the left); its glass has a haze, a shutter behind it and a lever;
+##   - the snow globe's felt is cut out of its base along its ten sides and hinged, over a recess with the filling hole and stopper.
 ## Every moving part turns about its own true pivot: the pin along the hinge's axis, the back about its hinge on the rim, each gear
 ## about its own arbor, the card about the dial's centre, the click about its stud, the screw along its own axis. New parts are low-poly
 ## primitives in flat colours, and each has a collision shape that follows it, so the tools and the loupe meet it where it is.
@@ -37,11 +40,12 @@ class_name Mechanism
 ## Progress lives in the item: item["repair"] = {"done": [step ids], "dust": the movement's dust, "fixed": all done}. It survives the
 ## doorbell and saving; a step half-held when someone rings simply starts again.
 
-const PROTOTYPES := ["compass", "pocket_watch", "music_box", "toy_car", "lantern", "candlestick_phone", "camera"]
-const FIX := {"compass": 0.14, "pocket_watch": 0.3, "music_box": 0.22, "toy_car": 0.1, "lantern": 0.18, "candlestick_phone": 0.2, "camera": 0.12}   ## a repaired mechanism's share of the price,
+const PROTOTYPES := ["compass", "pocket_watch", "music_box", "toy_car", "lantern", "candlestick_phone", "camera", "snow_globe"]
+const FIX := {"compass": 0.14, "pocket_watch": 0.3, "music_box": 0.22, "toy_car": 0.1, "lantern": 0.18, "candlestick_phone": 0.2, "camera": 0.12, "snow_globe": 0.06}   ## a repaired mechanism's share of the price,
                                                           ## by kind (a running watch is worth far more than a freed lid), x quality
 const FIX_SPRING := 0.45                   ## ...and a toy car that didn't run at all, given a new mainspring
 const FIX_PATCH := 0.3                     ## ...and a camera whose leaking bellows are patched
+const FIX_REFILL := 0.15                   ## ...and a snow globe topped up after it had leaked
 
 ## Each step: what to do, how. "clean": the piece's grime (or the named meshes') is down to `below`; "tool": hold `tool` at `target`
 ## for `hold` seconds (0: one touch; a target named in MULTI is several places, each done in turn); "brush": rub `target` with `tool`
@@ -134,6 +138,26 @@ const CAM_LAST := [
 	{"id": "lever", "text": "Free the shutter lever with a drop of oil", "kind": "tool", "tool": "oiler", "target": "lever", "hold": 0.0},
 	{"id": "fire", "text": "Fire the shutter", "kind": "button", "button": "Fire"},
 ]
+## The snow globe's, the same way.
+const GLOBE_FIRST := [
+	{"id": "case", "text": "Clean the globe", "kind": "clean", "below": 0.15},
+	{"id": "check", "text": "Hold the dome to the light", "kind": "button", "button": "To the light"},
+	{"id": "felt", "text": "Peel back the felt", "kind": "tool", "tool": "tweezers", "target": "felt", "hold": 0.8},
+	{"id": "stopper", "text": "Draw out the stopper", "kind": "tool", "tool": "tweezers", "target": "stopper", "hold": 0.8},
+]
+const GLOBE_UNKNOWN := [{"id": "water_work", "text": "See to what the globe needs", "kind": "later"}]
+const GLOBE_LEAK := [
+	{"id": "fill", "text": "Top it up with distilled water", "kind": "tool", "tool": "oiler", "target": "stopper", "hold": 1.2, "cost": 4, "uses": "distilled water"},
+	{"id": "plug", "text": "Fit a new stopper", "kind": "tool", "tool": "tweezers", "target": "stopper", "hold": 0.8, "cost": 2, "uses": "a stopper"},
+]
+const GLOBE_FULL := [
+	{"id": "wash", "text": "Brush the old stopper clean", "kind": "brush", "tool": "soft_brush", "target": "loose"},
+	{"id": "refit", "text": "Fit the stopper back", "kind": "tool", "tool": "tweezers", "target": "stopper", "hold": 0.8},
+]
+const GLOBE_LAST := [
+	{"id": "glue", "text": "Glue the felt back, pressing it flat", "kind": "brush", "tool": "cloth", "target": "glue", "meter": "press"},
+	{"id": "shake", "text": "Shake it", "kind": "button", "button": "Shake it"},
+]
 ## What the appraisal says once it's done.
 const FIXED_TEXT := {"compass": "repaired: the lid swings free and the needle finds north", "pocket_watch": "serviced: it runs and keeps time",
 	"music_box": "repaired: it holds a full wind and plays",
@@ -198,6 +222,8 @@ static func attach(item_root: Node3D, it: Dictionary) -> Mechanism:
 			m._build_phone()
 		"camera":
 			m._build_camera()
+		"snow_globe":
+			m._build_globe()
 	m._apply_state()
 	return m
 
@@ -215,6 +241,9 @@ static func done(it: Dictionary, id: String) -> bool:
 	return id in ((it.get("repair", {}) as Dictionary).get("done", []) as Array)
 
 static func steps_of(it: Dictionary) -> Array:
+	if String(it.get("kind", "")) == "snow_globe":
+		var globe_needs: Array = GLOBE_UNKNOWN if not done(it, "check") else (GLOBE_LEAK if leaking(it) else GLOBE_FULL)
+		return GLOBE_FIRST + globe_needs + GLOBE_LAST
 	if String(it.get("kind", "")) == "camera":
 		var needs: Array = CAM_UNKNOWN if not done(it, "light_check") else (CAM_HOLED if bellows_holed(it) else CAM_SOUND)
 		return CAM_FIRST + needs + CAM_LAST
@@ -237,6 +266,8 @@ static func worth(it: Dictionary, known := false) -> float:
 		return FIX_SPRING
 	if k == "camera" and bellows_holed(it) and (not known or "bellows" in (it.get("found", []) as Array)):
 		return FIX_PATCH
+	if k == "snow_globe" and leaking(it) and (not known or "water" in (it.get("found", []) as Array)):
+		return FIX_REFILL
 	return float(FIX.get(k, 0.0))
 
 static func fixed_text(it: Dictionary) -> String:
@@ -244,6 +275,8 @@ static func fixed_text(it: Dictionary) -> String:
 		return "repaired: a new mainspring, and it runs" if spring_broken(it) else "serviced: it runs freely"
 	if String(it.get("kind", "")) == "camera":
 		return "repaired: the bellows patched and light-tight; it focuses and fires" if bellows_holed(it) else "serviced: it focuses and fires"
+	if String(it.get("kind", "")) == "snow_globe":
+		return "repaired: topped up and sealed; the snow falls through clear water" if leaking(it) else "serviced: sealed, and the snow falls well"
 	return FIXED_TEXT[it["kind"]]
 
 ## The step to do next ({} when it's all done).
@@ -2149,6 +2182,289 @@ func _press_camera(s: Dictionary) -> void:
 			Sound.play("mech_shutter", -4.0)
 	_complete(s)
 
+# ---- the snow globe -------------------------------------------------------------------------------------------------------------------
+
+## The base's underside, in the Meshy mesh's units: the felt is a ten-sided disc let into it (its middle, and how far its flat sides
+## are from there), turned by "turn".
+const GLOBE := {"mid": Vector2(-0.004, -0.022), "apothem": 0.3, "turn": 0.0, "deep": 0.03}
+const FELT_SWING := 2.2                    ## how far the felt swings down about its back edge (radians)
+var _felt: Node3D
+var _felt_a := 0.0
+var _plug_old: Node3D
+var _plug_new: Node3D
+var _water: MeshInstance3D
+var _gap: Node3D                           ## the air gap's mark under the top of the dome (a leaking globe)
+var _low := 0.0                            ## the underside's height
+var _shake_t := -1.0
+var _model_rest := Basis.IDENTITY
+
+## A snow globe that came in short of water (the loupe's clue).
+static func leaking(it: Dictionary) -> bool:
+	for c: Dictionary in it.get("clues", []):
+		if c["id"] == "water":
+			return true
+	return false
+
+func _build_globe() -> void:
+	var body := root.find_child("geometry_0", true, false) as MeshInstance3D
+	if body == null:
+		return
+	var s := _rel(root, body).basis.get_scale().x
+	var faces := body.mesh.get_faces()
+	_low = INF
+	for p in faces:
+		_low = minf(_low, p.y)
+	var mid := Vector3((GLOBE["mid"] as Vector2).x, _low, (GLOBE["mid"] as Vector2).y)
+	var a: float = GLOBE["apothem"]
+	var sheet := _cut_felt(body, mid, a)
+	if sheet == null:
+		return
+	# the felt, on its hinge at the back edge, with its glued side behind it
+	_felt = Node3D.new()
+	_felt.name = "Felt"
+	_felt.position = mid + Vector3(0, 0, -a)
+	body.add_child(_felt)
+	var skin := _mesh_node("FeltSkin", sheet, null, _felt, Transform3D(Basis(), -_felt.position))
+	skin.material_override = body.material_override
+	var back := _mesh_node("Glued", _cyl(a * 0.97, 0.002, 10), _mat(Color(0.42, 0.33, 0.2), 0.95), _felt, Transform3D(Basis(), Vector3(0, 0.006, a)))
+	back.set_meta("no_dirt", true)
+	_collide("felt", skin)
+	parts["felt"] = _felt
+	_carry_onto_felt(mid, a)
+	# under it: the base's wooden recess, the filling hole with its brass collar, the water, and the stopper
+	var deep: float = GLOBE["deep"]
+	var wood := _mat(Color(0.34, 0.17, 0.08), 0.8)
+	var floor_mi := _mesh_node("Recess", _cyl(a * 1.04, 0.004, 10), wood, body, Transform3D(Basis(), mid + Vector3(0, deep, 0)))
+	_collide("recess", floor_mi)
+	var wall := _cyl(a * 1.04, deep, 10)
+	wall.cap_top = false
+	wall.cap_bottom = false
+	var wm := _mat(Color(0.26, 0.12, 0.06), 0.85)
+	wm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var wall_mi := _mesh_node("Wall", wall, wm, body, Transform3D(Basis(), mid + Vector3(0, deep * 0.5, 0)))
+	var brass := _mat(Color(0.76, 0.57, 0.27), 0.4, 0.6)
+	var collar := _mesh_node("Collar", _cyl(0.085, 0.012, 18), brass, body, Transform3D(Basis(), mid + Vector3(0, deep - 0.006, 0)))
+	_mesh_node("Hole", _cyl(0.056, 0.002, 18), _mat(Color(0.03, 0.03, 0.04), 1.0), body, Transform3D(Basis(), mid + Vector3(0, deep - 0.013, 0)))
+	_water = _mesh_node("Water", _cyl(0.052, 0.002, 18), _mat(Color(0.35, 0.62, 0.85), 0.05, 0.3), body, Transform3D(Basis(), mid + Vector3(0, deep - 0.0145, 0)))
+	_plug_old = _stopper(body, "OldStopper", _mat(Color(0.34, 0.2, 0.14) if leaking(item) else Color(0.2, 0.17, 0.15), 0.9), leaking(item))
+	_plug_new = _stopper(body, "NewStopper", _mat(Color(0.09, 0.09, 0.1), 0.55), false)
+	for mi: MeshInstance3D in [floor_mi, wall_mi, collar, _water]:
+		mi.set_meta("no_dirt", true)
+	for mi in body.find_children("Hole", "MeshInstance3D", false, false):
+		mi.set_meta("no_dirt", true)
+	_collide("collar", collar)
+	var hit := _mesh_node("StopperHit", _cyl(0.07, 0.004, 14), brass, body, Transform3D(Basis(), mid + Vector3(0, deep - 0.03, 0)))
+	hit.visible = false                                       ## the tool meets the hole whether the stopper is in it or not
+	hit.set_meta("no_dirt", true)
+	_collide("hole", hit)
+	var under := Vector3(0.0, -1.0, 0.42).normalized()        ## from below and in front, clear of the swung felt
+	targets["felt"] = [body, mid + Vector3(0, 0.0, a * 0.78), 0.1 * s]
+	targets["stopper"] = [body, mid + Vector3(0, deep - 0.032, 0), 0.09 * s]
+	targets["loose"] = [body, mid + _aside(), 0.11 * s]
+	targets["glue"] = [_felt, Vector3(0, -0.004, a), 0.3 * s]      ## on the felt itself: it moves as it's pressed home
+	for tn in ["felt", "glue"]:
+		views[tn] = Vector3(0.0, -1.0, 0.12).normalized()
+	views["stopper"] = under
+	views["loose"] = under
+	# the air gap's mark
+	for c: Dictionary in item.get("clues", []):
+		if c["id"] == "water" and c.has("pos"):
+			for mi in root.find_children("*", "MeshInstance3D", true, false):
+				var m := mi as MeshInstance3D
+				if m.has_meta("clue") and m.get_parent() != null and m.get_parent().get_parent() == root \
+						and (_rel(root, m) * m.get_aabb()).get_center().distance_to(c["pos"]) < 0.035:
+					_gap = m.get_parent() as Node3D
+	var model := body.get_parent() as Node3D
+	_model_rest = model.basis
+
+## Where a stopper that has been drawn out lies, from the felt's middle: to one side of the recess.
+func _aside() -> Vector3:
+	return Vector3(0.18, float(GLOBE["deep"]) - 0.014, 0.08)
+
+func _stopper(body: MeshInstance3D, pname: String, mat: Material, cracked: bool) -> Node3D:
+	var n := Node3D.new()
+	n.name = pname
+	body.add_child(n)
+	var head := _mesh_node("Head", _cyl(0.058, 0.018, 16), mat, n, Transform3D(Basis(), Vector3(0, -0.012, 0)))
+	var plug := CylinderMesh.new()
+	plug.top_radius = 0.036
+	plug.bottom_radius = 0.05
+	plug.height = 0.03
+	plug.radial_segments = 16
+	plug.rings = 1
+	_mesh_node("Plug", plug, mat, n, Transform3D(Basis(), Vector3(0, 0.012, 0)))
+	_mesh_node("Tab", _box(0.05, 0.008, 0.012), mat, n, Transform3D(Basis(), Vector3(0, -0.025, 0)))
+	if cracked:                                               ## perished: split across
+		var dark := _mat(Color(0.05, 0.03, 0.02), 1.0)
+		for k in 3:
+			_mesh_node("Crack%d" % k, _box(0.05 - 0.01 * k, 0.002, 0.004), dark, n, Transform3D(Basis(Vector3.UP, 1.1 * k), Vector3(0.008 * k - 0.008, -0.0222, 0.01 * k)))
+	for mi in n.get_children():
+		(mi as MeshInstance3D).set_meta("no_dirt", true)
+	_collide(pname.to_lower(), head)
+	return n
+
+## Cuts the felt out of the underside along its ten straight sides: `body` keeps the rim round it, the felt comes back as its own mesh.
+func _cut_felt(body: MeshInstance3D, mid: Vector3, a: float) -> ArrayMesh:
+	var keep := ArrayMesh.new()
+	var cut := ArrayMesh.new()
+	for si in body.mesh.get_surface_count():
+		var arr := body.mesh.surface_get_arrays(si)
+		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var nrm: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+		var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+		var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+		var stay: Array = []
+		var gone: Array = []
+		for i in range(0, idx.size() - 2, 3):
+			var tri: Array = []
+			var high := -INF
+			for j in 3:
+				var q := idx[i + j]
+				tri.append([v[q], nrm[q], uv[q]])
+				high = maxf(high, v[q].y)
+			if high > _low + 0.02:                               ## not on the underside
+				stay.append_array(tri)
+				continue
+			var poly := tri
+			var outside: Array = []
+			for k in 10:
+				var side := Transform3D(Basis(Vector3.UP, float(GLOBE["turn"]) + TAU * float(k) / 10.0), mid)
+				var halves := _split(poly, side.affine_inverse(), 0, 1.0, a)
+				_fan(halves[1], outside)
+				poly = halves[0]
+				if poly.is_empty():
+					break
+			if poly.is_empty():
+				stay.append_array(tri)
+				continue
+			stay.append_array(outside)
+			_fan(poly, gone)
+		for pair: Array in [[keep, stay], [cut, gone]]:
+			if (pair[1] as Array).is_empty():
+				continue
+			var pv := PackedVector3Array()
+			var pn := PackedVector3Array()
+			var pu := PackedVector2Array()
+			for q: Array in pair[1]:
+				pv.append(q[0])
+				pn.append(q[1])
+				pu.append(q[2])
+			var a2 := []
+			a2.resize(Mesh.ARRAY_MAX)
+			a2[Mesh.ARRAY_VERTEX] = pv
+			a2[Mesh.ARRAY_NORMAL] = pn
+			a2[Mesh.ARRAY_TEX_UV] = pu
+			var mesh := pair[0] as ArrayMesh
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a2)
+			var mat := body.get_surface_override_material(si)
+			if mat == null:
+				mat = body.mesh.surface_get_material(si)
+			mesh.surface_set_material(mesh.get_surface_count() - 1, mat)
+	if cut.get_surface_count() == 0:
+		return null
+	body.mesh = keep
+	for si in body.get_surface_override_material_count():
+		body.set_surface_override_material(si, null)
+	_recollide(body)
+	return cut
+
+## A copy's price sticker, and any wear under the base, goes with the felt.
+func _carry_onto_felt(mid: Vector3, a: float) -> void:
+	var body := _felt.get_parent() as Node3D
+	var to_body := _rel(root, body).affine_inverse()
+	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if not m.has_meta("clue") or not m.visible:
+			continue
+		var holder: Node3D = m if m.get_parent() == root else m.get_parent() as Node3D
+		if holder == null or holder.get_parent() != root:
+			continue
+		var p := to_body * (_rel(root, m) * m.get_aabb()).get_center()
+		if p.y < _low + 0.04 and Vector2(p.x - mid.x, p.z - mid.z).length() < a:
+			var xf_root := _rel(root, holder)
+			root.remove_child(holder)
+			_felt.add_child(holder)
+			holder.transform = _rel(root, _felt).affine_inverse() * xf_root
+
+func _globe_frame(delta: float) -> void:
+	if _felt == null:
+		return
+	var s := next_step(item)
+	var sid := String(s.get("id", ""))
+	var progress := _hold / float(s["hold"]) if float(s.get("hold", 0.0)) > 0.0 else 0.0
+	var rep: Dictionary = item["repair"]
+	var mid := Vector3((GLOBE["mid"] as Vector2).x, _low, (GLOBE["mid"] as Vector2).y)
+	var deep: float = GLOBE["deep"]
+	var leaks := leaking(item)
+	# the felt: peeled back, and pressed down again under the cloth
+	var open := 0.0
+	if done(item, "glue"):
+		open = 0.0
+	elif sid == "glue":
+		open = 0.28 * float(rep.get("press", 1.0))        ## laid nearly to, then pressed home
+	elif done(item, "felt"):
+		open = 1.0
+	elif sid == "felt":
+		open = progress * 0.25
+	_felt_a = move_toward(_felt_a, open, delta * 2.5)
+	_felt.basis = Basis(Vector3.RIGHT, FELT_SWING * _felt_a)
+	# the stopper: out to one side, and back (or a new one in)
+	var in_at := mid + Vector3(0, deep - 0.012, 0)
+	var out_at := mid + _aside()
+	var back_in := "plug" if leaks else "refit"
+	var out := 0.0
+	if done(item, "stopper") and not done(item, back_in):
+		out = 1.0
+	elif sid == "stopper":
+		out = progress
+	if leaks:
+		_plug_old.position = in_at.lerp(out_at, out)
+		_plug_old.visible = not done(item, "fill") and not done(item, "plug")      ## (perished: thrown away)
+		var seat := 1.0 if done(item, "plug") else (progress if sid == "plug" else 0.0)
+		_plug_new.position = out_at.lerp(in_at, seat)
+		_plug_new.visible = seat > 0.0
+	else:
+		var seat2 := progress if sid == "refit" else 0.0
+		_plug_old.position = in_at.lerp(out_at, out * (1.0 - seat2))
+		_plug_old.visible = true
+		_plug_new.visible = false
+		var grime := 0.0 if done(item, "wash") else float(rep.get("dust", 1.0))
+		((_plug_old.get_child(0) as MeshInstance3D).material_override as StandardMaterial3D).albedo_color = Color(0.2, 0.17, 0.15).lerp(Color(0.5, 0.43, 0.3), grime)
+	if _felt_a < 0.02:                                        ## shut away under the felt: nothing of it shows through
+		_plug_old.visible = false
+		_plug_new.visible = false
+	for tn in ["oldstopper", "newstopper"]:
+		if _shapes.has(tn):
+			(_shapes[tn][0] as CollisionShape3D).disabled = not (_shapes[tn][1] as Node3D).is_visible_in_tree()
+	# the water comes up in the hole as it's filled, and the air under the dome goes
+	var full := 1.0 if done(item, "fill") else (progress if sid == "fill" else (0.0 if leaks else 1.0))
+	_water.visible = full > 0.02
+	_water.scale = Vector3(full, 1.0, full)
+	if _gap != null:
+		_gap.visible = full < 0.98
+		_gap.scale = Vector3.ONE * (1.0 - full * 0.9)
+	# shaken: rocked to and fro, so the snow goes up
+	if _shake_t >= 0.0:
+		_shake_t += delta
+		var model := (_felt.get_parent() as Node3D).get_parent() as Node3D
+		var k := clampf(1.0 - _shake_t / 2.2, 0.0, 1.0)
+		model.basis = Basis(Vector3.BACK, sin(_shake_t * 11.0) * 0.28 * k) * _model_rest
+		if _shake_t >= 2.2:
+			_shake_t = -1.0
+			model.basis = _model_rest
+
+## The globe's buttons: a look at the dome against the light, and a shake.
+func _press_globe(s: Dictionary) -> void:
+	match String(s["id"]):
+		"shake":
+			if _shake_t >= 0.0:
+				return
+			_shake_t = 0.0
+			Sound.play("tool_cloth", -8.0, 0.7)
+		"check":
+			Sound.play("tool_pick", -8.0)
+	_complete(s)
+
 # ---- each frame, and the bench's steps ------------------------------------------------------------------------------------------------
 
 var _marker: MeshInstance3D
@@ -2212,6 +2528,8 @@ func _process(delta: float) -> void:
 			_phone_frame(delta)
 		"camera":
 			_camera_frame(delta)
+		"snow_globe":
+			_globe_frame(delta)
 	if _lid_jiggle > 0.0:
 		_lid_jiggle = maxf(0.0, _lid_jiggle - delta)
 		var lv := root.get_node_or_null("Living") as Living
@@ -2359,6 +2677,9 @@ func press() -> void:
 	if kind == "camera":
 		_press_camera(s)
 		return
+	if kind == "snow_globe":
+		_press_globe(s)
+		return
 	match String(s["id"]):
 		"lid":
 			if kind == "compass":
@@ -2393,6 +2714,8 @@ func _complete(s: Dictionary) -> void:
 		item["found"].append("spring")                       ## hearing it is finding it
 	if s["id"] == "light_check" and bellows_holed(item) and not "bellows" in item["found"]:
 		item["found"].append("bellows")                      ## ...and so is seeing light through them
+	if s["id"] == "check" and leaking(item) and not "water" in item["found"]:
+		item["found"].append("water")
 	if s["id"] == "new_spring" or s["id"] == "brush":
 		rep["dust"] = 0.0
 	if s["id"] == "dial":
@@ -2417,6 +2740,10 @@ func leave_bench() -> void:
 			item["repair"]["done"].erase("cap")
 		if done(item, "tilt") and not done(item, "shut"):
 			item["repair"]["done"].erase("tilt")
+	if kind == "snow_globe" and done(item, "felt") and not done(item, "glue"):   ## (closed up for the shelf; open it again next time)
+		item["repair"]["done"].erase("felt")
+		if not done(item, "plug") and not done(item, "refit"):
+			item["repair"]["done"].erase("stopper")
 	if kind == "candlestick_phone":
 		_listen = 0.0
 		if done(item, "mouth_off") and not done(item, "mouth_on"):

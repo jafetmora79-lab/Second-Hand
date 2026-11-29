@@ -757,10 +757,13 @@ func _repair_step(id: String, text: String) -> void:
 			(rec["findings"] as Array).append("Repaired on the bench.")
 	else:
 		ui.toast("Done: %s." % text.to_lower())
-	if id == "listen" or id == "light_check":
+	var finds: String = {"listen": "spring", "light_check": "bellows", "check": "water"}.get(id, "")
+	if finds != "":
 		for c: Dictionary in it["clues"]:
-			if c["id"] == ("spring" if id == "listen" else "bellows") and c["id"] in it["found"]:
+			if c["id"] == finds and finds in it["found"]:
 				ui.found_clue(c)
+	if it["kind"] == "snow_globe" and id in ["check", "shake"]:   ## held upright: tipped to see the top of the water, level for the snow
+		bench_q = _facing(Vector3(0.0, 0.75, 0.66) if id == "check" else Vector3(0.0, 0.25, 1.0))
 	if it["kind"] == "camera" and id in ["light_check", "run", "fire"]:    ## held so you see it happen: side-on for the bellows and
 		bench_q = _facing(Mechanism.of(restore_st["node"]).view_of("lens" if id == "fire" else "pinholes"))     ## rails, face-on to fire
 	_show_repair()
