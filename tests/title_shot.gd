@@ -27,6 +27,13 @@ func run() -> void:
 	Shop.set_sign(g.shop.get("sign"), 1.0)
 	for flakes in g.find_children("*", "CPUParticles3D", true, false):
 		(flakes as Node3D).visible = false              ## the page draws its own snow
+	## the loading screen's cast: one deer beside the shop, and it stays put for the picture
+	Outside.cast_pan(g.get_node("Outside"), g.fx_rng, "deer", 1)
+	for w: Node in g.get_tree().get_nodes_in_group("pan_cast"):
+		var deer := w as Node3D
+		deer.set_process(false)
+		deer.position = Vector3(7.6, 0, -4.4)
+		deer.rotation.y = -1.0
 	var views := [["a", 0.74, Vector3(-4.2, 2.0, -11.4), Vector3(0.1, 2.35, -4.0), 52.0]]
 	for v: Array in views:
 		g._set_time(v[1], 0.1)

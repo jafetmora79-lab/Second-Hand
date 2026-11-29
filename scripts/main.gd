@@ -1758,12 +1758,14 @@ func _shot_pose(a: Array, b: Array, t: float) -> void:
 	cine_cam.transform = Transform3D(Basis.looking_at(at - eye), eye)
 
 func _shot_begin() -> void:
+	Outside.cast_pan(get_node("Outside"), fx_rng)         ## a fresh visitor beside the shop for each pan
 	ui.set_cinema(true)
 	Outside.light_front(true)
 	Shop.light_front(shop["node"], true)
 	cine_cam.current = true
 
 func _shot_end() -> void:
+	Outside.clear_pan(get_node("Outside"))
 	cam.current = true
 	Outside.light_front(false)
 	Shop.light_front(shop["node"], false)

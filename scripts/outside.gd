@@ -122,7 +122,7 @@ static func build(root: Node3D) -> Node3D:
 	var back := PlaneMesh.new()
 	back.size = Vector2(300, 90)
 	_mesh(out, back, Vector3(0, -0.02, 40.8), snow)                ## from the shop's front wall back; the shop's floor covers it inside
-	for p2: Vector3 in [Vector3(-6.5, 0, -2.0), Vector3(-9.0, 0, 4.0), Vector3(-5.0, 0, 9.0), Vector3(8.0, 0, -1.0), Vector3(9.5, 0, 5.5),
+	for p2: Vector3 in [Vector3(-13.5, 0, 9.5), Vector3(-9.0, 0, 4.0), Vector3(-5.0, 0, 9.0), Vector3(8.0, 0, -1.0), Vector3(9.5, 0, 5.5),
 			Vector3(4.0, 0, 11.0), Vector3(-1.5, 0, 14.0), Vector3(-13.0, 0, 12.0), Vector3(12.0, 0, 14.0), Vector3(-18.0, 0, 3.0),
 			Vector3(17.0, 0, 2.0), Vector3(2.5, 0, 22.0), Vector3(-8.0, 0, 24.0)]:
 		_place(out, "TREE_meshy_pine", p2, rng.randf_range(7.0, 11.0), rng.randf() * TAU)
@@ -172,7 +172,92 @@ static func build(root: Node3D) -> Node3D:
 	flakes.mesh = flake
 	flakes.layers = LAYER
 	out.add_child(flakes)
+	_forest(out)
 	return out
+
+# ---- the forest round about -------------------------------------------------------------------------------------------------------
+
+## Added trees and animals stand behind the shop only (z >= 0, the side away from the lane): they fill the shots from the lane, at
+## the start of the game and at closing, and nothing new is seen from the shop's windows. Kept clear: the shop and the animals' patches.
+const CLEARINGS := [Rect2(-4.5, -9.0, 10.5, 15.0), Rect2(-13.0, -4.0, 8.5, 11.5), Rect2(5.5, -5.5, 3.5, 6.0)]
+
+static func _clear_of(p: Vector2) -> bool:
+	for r: Rect2 in CLEARINGS:
+		if r.has_point(p):
+			return false
+	return true
+
+## More of the same Meshy pine round the back of the shop.
+static func _forest(out: Node3D) -> void:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 5150
+	var placed: Array[Vector2] = []
+	var spot := func(area: Rect2, gap: float) -> Vector2:
+		for i in 20:
+			var p := Vector2(dice.randf_range(area.position.x, area.end.x), dice.randf_range(area.position.y, area.end.y))
+			if not _clear_of(p):
+				continue
+			var free := true
+			for q: Vector2 in placed:
+				if p.distance_to(q) < gap:
+					free = false
+					break
+			if free:
+				placed.append(p)
+				return p
+		return Vector2.INF
+	## near: round the back of the shop, behind the animals
+	for area: Array in [[Rect2(-23, 3, 16, 15), 12], [Rect2(11, 6, 14, 14), 10], [Rect2(-12, 9, 24, 12), 10]]:
+		for i in int(area[1]):
+			var p: Vector2 = spot.call(area[0], 2.6)
+			if p != Vector2.INF:
+				_place(out, "TREE_meshy_pine", Vector3(p.x, 0, p.y), dice.randf_range(5.5, 10.0), dice.randf() * TAU)
+	## the open side (on the left as seen from the lane): two more pines and one nearer peak close it off
+	_place(out, "TREE_meshy_pine", Vector3(22.8, 0, 0.7), 10.0, 0.7)
+	_place(out, "TREE_meshy_pine", Vector3(21.0, 0, 6.5), 8.0, 3.9)
+	_place(out, "MTN_peak_1", Vector3(100.0, -2.0, 55.0), 34.0, -0.9, Vector3(2.6, 1.0, 1.8))
+
+# ---- who's about in the shots from the lane --------------------------------------------------------------------------------------
+
+## Each pan in or out has one kind of visitor beside the shop, drawn afresh every time: a deer or two, a rabbit or two, or a raven.
+## [model, height, speed, flies, how high, patches (x, z): one for each of them, either side of the shop as seen from the lane]
+const CAST := {
+	"deer": ["ANI_deer", 1.65, 0.55, false, 0.0, [Rect2(-6.8, -3.8, 1.8, 1.8), Rect2(5.9, -4.4, 1.1, 1.6)]],
+	"rabbit": ["ANI_rabbit", 0.55, 1.0, false, 0.0, [Rect2(-6.0, -4.6, 1.8, 1.4), Rect2(5.6, -5.2, 1.4, 1.2)]],
+	"raven": ["ANI_raven", 0.8, 2.6, true, 3.6, [Rect2(-5.0, -7.0, 6.5, 1.8)]],        ## across the front, over the roof line
+}
+
+## Sends the last shot's visitors away and brings new ones. `kind` and `count` are drawn with `dice` unless given. Returns the kind.
+static func cast_pan(out: Node3D, dice: RandomNumberGenerator, kind: String = "", count: int = 0) -> String:
+	clear_pan(out)
+	if kind == "":
+		kind = ["deer", "rabbit", "raven"][dice.randi() % 3]
+	var c: Array = CAST[kind]
+	var patches: Array = (c[5] as Array).duplicate()
+	if count <= 0:
+		count = dice.randi_range(1, patches.size())
+	var first := 0                                           ## one on its own takes the first patch: nothing stands in front of it there
+	for i in mini(count, patches.size()):
+		var w := Wanderer.new()
+		w.patch = patches[(first + i) % patches.size()]
+		w.speed = c[2]
+		w.flies = c[3]
+		w.height = c[4]
+		var model := _place(w, String(c[0]), Vector3.ZERO, float(c[1]) * dice.randf_range(0.9, 1.05))
+		if model == null:
+			w.free()
+			continue
+		w.body = model
+		w.add_to_group("pan_cast")
+		out.add_child(w)
+		w.start(dice.randi())
+	return kind
+
+static func clear_pan(out: Node3D) -> void:
+	for n in out.get_children():
+		if n.is_in_group("pan_cast"):
+			out.remove_child(n)
+			n.queue_free()
 
 ## A log cabin from Timberline's house kit (assets/kit), put together the way Timberline builds its town: chinked log walls, a pitched
 ## roof section with a log gable at each end, a panelled door and shuttered windows on the front, a brick chimney up one end, a porch.
@@ -298,7 +383,10 @@ static func spawn_animal(root: Node3D, rng: RandomNumberGenerator) -> void:
 	if n == null:
 		return
 	n.look_at(to + Vector3(0, 0, 0.001), Vector3.UP, true)
-	People.play(n, "walk" if not a[3] else "fly")
+	if a[3]:
+		RavenFlight.rig(n)
+	else:
+		People.play(n, "walk")
 	var secs := from.distance_to(to) / float(a[2])
 	var tw := n.create_tween()
 	tw.tween_property(n, "position:x", to.x, secs)

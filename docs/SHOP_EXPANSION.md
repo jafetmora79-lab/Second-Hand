@@ -129,6 +129,13 @@ Parts and oil still cost money. The tool catalogue is gone.
 
 Not built: legendary pieces, and any lesson about preserving historical markings beyond Amos's words.
 
+## Outdoors
+
+`scripts/outside.gd`: behind the shop only, for the shots from the lane, more of the Meshy pine, and on the open left side two pines
+and a nearer mountain. Each pan in or out casts one kind of visitor beside the shop at random (`cast_pan`): one or two deer,
+one or two rabbits, or a raven, walking their patch (`scripts/wanderer.gd`). The raven flies with its own wings and tucked legs
+(`scripts/raven_flight.gd`), also when it passes the window. The loading screen picture is taken with one deer.
+
 ## Saves
 
 New key `suspended`: the shelf index of the set-aside job (absent or -1 in older saves).
