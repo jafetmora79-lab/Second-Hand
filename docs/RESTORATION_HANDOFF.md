@@ -13,7 +13,7 @@ Turn the shop's restoration bench into a physical antique-restoration system, in
 | 2 | Six first-person tools with pickup/idle/contact/put-down animation, on the surface, sounds, small effects | done |
 | 3 | Condition: dirt, tarnish, rust/verdigris where they fit; patina and clue marks never touched; appraisal; pay once | done |
 | 4 | Mechanical repairs, three prototypes: compass, pocket watch, music box | done |
-| 4b | Extend repairs to the other antiques (camera, dog bank, snow globe, bear, decoy, jug) | toy car, lantern and phone done; the rest **not started** |
+| 4b | Extend repairs to the other antiques (dog bank, snow globe, bear, decoy, jug) | toy car, lantern, phone and camera done; the rest **not started** |
 | 5 | Progression: tool catalogue (tools unlock operations), material costs, value by condition/authenticity/quality/damage/kind | done |
 | 6 | Integration: discoveries feed the ledger, a collection encyclopedia, NPC dialogue (doorbell interruption already works) | **not started** |
 
@@ -49,7 +49,7 @@ Turn the shop's restoration bench into a physical antique-restoration system, in
 Godot: `C:/Users/Themo/Documents/godot43/Godot_v4.3-stable_win64_console.exe` (on Linux: the 4.3 stable headless binary).
 `godot --headless --path . -s tests/<name>.gd`; "Parameter "m" is null" lines are harmless dummy-renderer noise.
 
-- `bench.gd` (127 checks, ~13 min): cleaning, turning, doorbell, save/load, tools, condition. `repairs.gd` (49, ~6 min).
+- `bench.gd` (127 checks, ~13 min): cleaning, turning, doorbell, save/load, tools, condition. `repairs.gd` (259, ~4 min; it scrubs one piece for real and wipes the rest at once, FULL=1 scrubs all).
   `progression.gd` (21). `smoke`, `story`, `clue_reach`, `save`, `sound_check`, `windup`.
 - Windowed (need a display; write `tools/shots/*.png`, which is git-ignored): `ui_align.gd` (text centring, must pass), `bench_shots`,
   `tool_shots`, `condition_shots`, `mech_shots`, `catalogue_shots`, `talk_shots`. In windowed shot scripts, disable input first
@@ -85,7 +85,7 @@ Godot: `C:/Users/Themo/Documents/godot43/Godot_v4.3-stable_win64_console.exe` (o
 
 ## Next steps, in order
 
-1. **Phase 4b**: repairs for the other antiques (suggested order: camera, snow globe, dog bank, then
+1. **Phase 4b**: repairs for the other antiques (suggested order: snow globe, dog bank, then
    bear, decoy and jug, which probably need a glue or filler tool), one at a time, same pattern as `mechanism.gd` (fix its geometry first, steps with
    real tools at real pivots, a `view` per target, `FIX` worth per kind, tests in `repairs.gd`, shots in `mech_shots.gd`). Needs
    the local machine (Blender for model repairs: see `tools/repair_antiques.py`; visual checks).

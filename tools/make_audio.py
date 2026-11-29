@@ -32,6 +32,7 @@ Bench tools (made by `python tools/make_audio.py tools`, from their own dice, so
   mech_match    a match struck for a lamp, flaring
   mech_crackle  a telephone's broken line
   mech_tone     ...and a clear one
+  mech_shutter  a camera's leaf shutter
 Music (originals)
   title         "Pinecrest, Winter 1956": a slow waltz in D minor on celesta and piano, strings under it (loops)
   shop          "Open Today": an easy folk tune in G for the shop day, clarinet and piano, pizzicato bass, brushes (loops)
@@ -674,6 +675,13 @@ def tools():
     x = bp(x, 250, 2500) * np.minimum(1.0, np.minimum(t / 0.05, (1.6 - t) / 0.25))
     x += bp(tnoise(1.6), 800, 3000) * 0.03
     save(SFX, "mech_tone", x, 0.22)
+    # a leaf shutter: the blades snap open, a short hush, and snap shut
+    x = np.zeros(int(0.35 * SR))
+    for at, vel in ((0.0, 1.0), (0.12, 0.75)):
+        t = T(0.05)
+        c = bp(tnoise(0.05), 1800, 8000) * np.exp(-t * 170) + np.sin(2 * np.pi * 2700 * t) * np.exp(-t * 130) * 0.4
+        place(x, c * vel, at)
+    save(SFX, "mech_shutter", x, 0.35)
 
 
 if __name__ == "__main__":

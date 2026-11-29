@@ -1,6 +1,6 @@
 extends SceneTree
 ## Phase 4: the mechanical repairs (scripts/mechanism.gd), headless, done with the real tools on the bench.
-## For the compass, the pocket watch, the music box, the toy car, the lantern and the telephone:
+## For the compass, the pocket watch, the music box, the toy car, the lantern, the telephone and the camera:
 ##   - the model was fixed first: the compass's card cut out of its body onto its own pivot, the watch's painted back cut away with a
 ##     hinged back and a movement in its place (the hallmark carried onto the back), the box given its winding work;
 ##   - every step done with its tool at its place, in order (a step out of turn does nothing), each part moving about its true pivot:
@@ -13,6 +13,8 @@ extends SceneTree
 ##     on its stem, the cap turned off along its thread, filled, and the flame burning only once it's lit and only on the bench;
 ##   - the telephone: earpiece, hook, mouthpiece and cord apart from the stand; the cord bending with the earpiece and staying put at
 ##     the base; the packed carbon brushed out; the new cord paid for; the oiled hook springing up about its pivot; hung up after;
+##   - the camera (holed bellows, and sound ones): the card silent about them until they're held to the light; the patch covering the
+##     holes; the haze polished off; the front sliding straight along the rails, bellows and engraving with it, the back staying put;
 ##   - a caller at the door mid-repair keeps what's done; so does saving the week; a half-held step starts again;
 ##   - the repair raises the price once; a music box with a worn click runs short until it's put right; the needle settles on north.
 ## Run: godot --headless -s tests/repairs.gd
@@ -64,8 +66,19 @@ func hold_on(mech: Mechanism, tn: String, t: float) -> void:
 func take(tool: String) -> void:
 	g.select_tool(tool)
 	await wait(1.0)
-## Cleans every layer of the piece by scrubbing it (each layer with its tool), as tests/bench.gd does.
+## Cleans every layer of the piece. The first piece is scrubbed for real (each layer with its tool, side by side), so the clean step is
+## proved to follow the bench's work; the rest are wiped at once, as a scrub would leave them (scrubbing is tests/bench.gd's to test,
+## and doing it for every piece took most of this suite's time). FULL=1 in the environment scrubs them all.
+var _scrubbed_one := false
 func scrub_clean(st: Dictionary) -> void:
+	if _scrubbed_one and OS.get_environment("FULL") == "":
+		for d: Dirt in Dirt.all(st["node"], st["item"]):
+			d.set_all(0.0)
+			st["item"][Condition.KEYS[d.layer][0]] = 0.0
+		g._rubbed = true                                         ## (the bench takes it from here, as after the last stroke)
+		await frames(4)
+		return
+	_scrubbed_one = true
 	var dirs := [Vector3.FORWARD, Vector3.BACK, Vector3.LEFT, Vector3.RIGHT, Vector3.UP, Vector3.DOWN,
 		Vector3(1, 1, 1), Vector3(-1, 1, 1), Vector3(1, -1, 1), Vector3(-1, -1, 1), Vector3(1, 1, -1), Vector3(-1, 1, -1), Vector3(1, -1, -1), Vector3(-1, -1, -1)]
 	var it: Dictionary = st["item"]
@@ -388,6 +401,90 @@ func test_phone() -> void:
 	if g.restoring:
 		g.stop_restore()
 	await wait(0.8)
+func test_camera(holed: bool) -> void:
+	g.visitor = {"type": "seller", "id": "drifter", "info": People.FOLK["drifter"]}
+	g.item = Items.make("camera", g.rng, 0.0, 0)
+	while Mechanism.bellows_holed(g.item) != holed:
+		g.item = Items.make("camera", g.rng, 0.0, 0)
+	g.item["seller"] = "drifter"
+	g._place_item()
+	g._buy(50)
+	await frames(3)
+	var cp: Dictionary = g.stock[-1]
+	var n: Node3D = cp["node"]
+	var it: Dictionary = cp["item"]
+	var m := Mechanism.of(n)
+	var tag := "camera" if holed else "camera sound"
+	check(m != null and m.parts.has("front") and m.parts.has("bellows") and m.parts.has("lever") and n.find_children("LeftRail", "MeshInstance3D", true, false).size() == 1,
+		"%s: the front standard and bellows apart from the case, a rail on each side" % tag)
+	var engraved := false
+	for mi in (m.parts["front"] as Node3D).find_children("*", "MeshInstance3D", true, false):
+		engraved = engraved or mi.has_meta("clue")
+	check(engraved, "%s: the lens engraving goes with the front" % tag)
+	check("bellows_work" in ids(it) and not "patch" in ids(it) and not "folds" in ids(it) and is_equal_approx(Mechanism.worth(it, true), Mechanism.FIX["camera"]),
+		"%s: before the bellows are looked at, neither the card nor the forecast says what they need" % tag)
+	var v0 := int(it["value"])
+	await start(cp)
+	await do_step(cp)                                        ## clean
+	await do_step(cp)                                        ## to the light
+	check(("bellows" in it["found"]) == holed and ("patch" in ids(it)) == holed and ("folds" in ids(it)) != holed, "%s: against the lamp, %s" % [tag, "the pinholes show and want a patch" if holed else "they're sound and want brushing"])
+	check(holed or (m._fluff != null and m._fluff.get_child(0).visible), "%s: %s" % [tag, "no dust drawn in holed bellows" if holed else "dust lies in the folds"])
+	var m0: int = g.money
+	await do_step(cp)                                        ## patch, or brush
+	await frames(3)
+	if holed:
+		var showing := 0
+		for mi in m._pins.find_children("*", "MeshInstance3D", true, false):
+			if mi != m._patch and mi.has_meta("clue") and mi.visible and (m._rel(m._pins, mi) * (mi as MeshInstance3D).get_aabb()).get_center().distance_to(m._pin_at) < 0.045:
+				showing += 1
+		check(g.money == m0 - 5 and m._patch.visible and showing == 0, "camera: a patch over the holes, paid for ($5)")
+	else:
+		check(g.money == m0 and not m._patch.visible, "camera sound: nothing to buy")
+		check(not m._fluff.get_children().any(func(c: Node) -> bool: return (c as Node3D).visible), "camera sound: the dust is brushed out of the folds")
+	check(m._haze.visible, "%s: the lens still hazed" % tag)
+	await do_step(cp)                                        ## polish
+	await frames(3)
+	check(not m._haze.visible and float(it["repair"]["haze"]) == 0.0, "%s: the haze polished off" % tag)
+	await do_step(cp)                                        ## rails
+	var front := m.parts["front"] as Node3D
+	var rest: PackedVector3Array = m._bellows_arrays[Mesh.ARRAY_VERTEX]
+	var back_i := 0
+	var tip_i := 0
+	for i in rest.size():
+		back_i = i if rest[i].z < rest[back_i].z else back_i
+		tip_i = i if rest[i].z > rest[tip_i].z else tip_i
+	m.press()                                                ## run
+	var least := 0.0
+	var most := 0.0
+	var off_line := 0.0
+	var back_moved := 0.0
+	var tip_followed := 0.0
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 3200:
+		least = minf(least, front.position.z)
+		most = maxf(most, front.position.z)
+		off_line = maxf(off_line, Vector2(front.position.x, front.position.y).length())
+		var now: PackedVector3Array = m._bellows.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		back_moved = maxf(back_moved, now[back_i].distance_to(rest[back_i]))
+		tip_followed = maxf(tip_followed, absf((now[tip_i].z - rest[tip_i].z) - front.position.z))
+		await process_frame
+	check(least < -0.09 and most > 0.03 and off_line < 0.0001 and absf(front.position.z) < 0.0001, "%s: the front runs in, out and home, straight along its rails" % tag)
+	check(back_moved < 0.0001 and tip_followed < 0.0001, "%s: the bellows stay on the case and follow the front" % tag)
+	var lever := m.parts["lever"] as Node3D
+	var l0 := lever.basis
+	await do_step(cp)                                        ## lever
+	await wait(0.6)
+	check(not lever.basis.is_equal_approx(l0), "%s: the shutter lever drops loose" % tag)
+	m.press()                                                ## fire
+	await frames(1)
+	check(m._blades.visible, "%s: fired, the shutter blinks shut" % tag)
+	await wait(0.5)
+	check(not m._blades.visible and Mechanism.fixed(it), "%s: ...and opens again: done" % tag)
+	var want: float = Mechanism.FIX_PATCH if holed else Mechanism.FIX["camera"]
+	check(is_equal_approx(Mechanism.worth(it), want) and int(it["value"]) == roundi(float(it["as_found"]) * Condition.gain(it)) and int(it["value"]) > v0, "%s: worth more for it ($%d -> $%d)" % [tag, v0, int(it["value"])])
+	if g.restoring:
+		g.stop_restore()
+	await wait(0.8)
 func test_car_other(broken: bool, variant: int) -> void:
 	var tp: Dictionary = await buy_car(broken, variant)
 	var it: Dictionary = tp["item"]
@@ -552,6 +649,9 @@ func run() -> void:
 	await test_lantern()
 	# ---------------- the telephone
 	await test_phone()
+	# ---------------- the camera
+	await test_camera(true)
+	await test_camera(false)
 	# ---------------- back on their shelves, they stand on them (the bench's target mark is no part of a piece's size)
 	var standing := 0
 	var worst := 0.0
@@ -561,7 +661,7 @@ func run() -> void:
 		worst = maxf(worst, absf((st["node"] as Node3D).global_position.y - want))
 		standing += 1
 		bare.free()
-	check(standing >= 7 and worst < 0.02, "all %d repaired pieces stand on their shelves, none floating (off by %.0f mm at most)" % [standing, worst * 1000.0])
+	check(standing >= 9 and worst < 0.02, "all %d repaired pieces stand on their shelves, none floating (off by %.0f mm at most)" % [standing, worst * 1000.0])
 	# ---------------- saved and loaded: the repairs come back
 	g.cinematics = true
 	g.save_game()

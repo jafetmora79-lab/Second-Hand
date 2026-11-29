@@ -1,6 +1,6 @@
 extends Node
 class_name Mechanism
-## The working insides of the mechanical pieces, and how they are repaired on the bench (Phase 4's prototypes, then the toy car, lantern and phone):
+## The working insides of the mechanical pieces, and how they are repaired on the bench (Phase 4's prototypes, then the toy car, lantern, phone and camera):
 ##   compass       clean the dial, clean the case, back the hinge pin out, oil the hinge, seat the pin, work the lid, test the needle
 ##   pocket_watch  open the back, brush the movement clean, oil its three pivots, wind it, close the back
 ##   music_box     clean the case, open the lid, tighten the click spring's screw, wind it and listen
@@ -10,6 +10,8 @@ class_name Mechanism
 ##                 the globe and light it
 ##   candlestick_phone  clean it, listen, unscrew the mouthpiece, brush the packed carbon out, screw it back, pull the frayed cord,
 ##                 fit a new one at both ends, oil the switch hook, try the line, hang up
+##   camera        clean it, hold the bellows to the light, then a patch (pinholes) or a brush through the folds (sound), polish the
+##                 haze off the lens, oil the rails, run the front along them, free the shutter lever, fire the shutter
 ##
 ## The Meshy models weren't made to come apart, so their geometry is fixed first, every time a piece is built (Models.build, then
 ## Mechanism.attach, then Dirt.prepare):
@@ -25,7 +27,9 @@ class_name Mechanism
 ##   - the lantern's globe (modelled as one with its tank) is cut free with its wire guard, made see-through and hinged to tip back over
 ##     a new burner; its filler cap comes off a neck;
 ##   - the phone's earpiece, switch hook, mouthpiece and cord come apart from the stand: the cord bends as the earpiece lifts, there
-##     is a transmitter behind the mouthpiece and a terminal box where the cord reaches the base.
+##     is a transmitter behind the mouthpiece and a terminal box where the cord reaches the base;
+##   - the camera's front standard comes apart from its case and slides on the rails, the bellows stretching after it (a twin of the
+##     one modelled rail is laid on the left); its glass has a haze, a shutter behind it and a lever.
 ## Every moving part turns about its own true pivot: the pin along the hinge's axis, the back about its hinge on the rim, each gear
 ## about its own arbor, the card about the dial's centre, the click about its stud, the screw along its own axis. New parts are low-poly
 ## primitives in flat colours, and each has a collision shape that follows it, so the tools and the loupe meet it where it is.
@@ -33,10 +37,11 @@ class_name Mechanism
 ## Progress lives in the item: item["repair"] = {"done": [step ids], "dust": the movement's dust, "fixed": all done}. It survives the
 ## doorbell and saving; a step half-held when someone rings simply starts again.
 
-const PROTOTYPES := ["compass", "pocket_watch", "music_box", "toy_car", "lantern", "candlestick_phone"]
-const FIX := {"compass": 0.14, "pocket_watch": 0.3, "music_box": 0.22, "toy_car": 0.1, "lantern": 0.18, "candlestick_phone": 0.2}   ## a repaired mechanism's share of the price,
+const PROTOTYPES := ["compass", "pocket_watch", "music_box", "toy_car", "lantern", "candlestick_phone", "camera"]
+const FIX := {"compass": 0.14, "pocket_watch": 0.3, "music_box": 0.22, "toy_car": 0.1, "lantern": 0.18, "candlestick_phone": 0.2, "camera": 0.12}   ## a repaired mechanism's share of the price,
                                                           ## by kind (a running watch is worth far more than a freed lid), x quality
 const FIX_SPRING := 0.45                   ## ...and a toy car that didn't run at all, given a new mainspring
+const FIX_PATCH := 0.3                     ## ...and a camera whose leaking bellows are patched
 
 ## Each step: what to do, how. "clean": the piece's grime (or the named meshes') is down to `below`; "tool": hold `tool` at `target`
 ## for `hold` seconds (0: one touch; a target named in MULTI is several places, each done in turn); "brush": rub `target` with `tool`
@@ -92,7 +97,8 @@ const STEPS := {
 }
 ## Targets that are several places.
 const MULTI := {"jewels": ["jewel0", "jewel1", "jewel2"], "tabs": ["tab0", "tab1", "tab2", "tab3"], "arbors": ["arbor0", "arbor1", "arbor2"],
-	"cord_ends": ["end_ear", "end_base"]}
+	"cord_ends": ["end_ear", "end_base"],
+	"rails": ["rail0", "rail1"]}
 ## The toy car's steps: what comes before the works are looked at, what a broken or a sound spring then needs, and the rest. Until it has
 ## been wound and listened to, the card doesn't say which (it mustn't give away a fault you haven't found).
 const CAR_FIRST := [
@@ -112,6 +118,21 @@ const CAR_LAST := [
 	{"id": "shut", "text": "Close the base plate", "kind": "button", "button": "Close the base"},
 	{"id": "fold", "text": "Fasten the base again (screwdriver, each one)", "kind": "tool", "tool": "screwdriver", "target": "tabs", "hold": 0.5},
 	{"id": "run", "text": "Wind it and watch it run", "kind": "button", "button": "Wind it"},
+]
+## The camera's, in the same way: which middle step it needs isn't said until its bellows have been looked at.
+const CAM_FIRST := [
+	{"id": "case", "text": "Clean the camera", "kind": "clean", "below": 0.15},
+	{"id": "light_check", "text": "Hold the bellows to the light", "kind": "button", "button": "To the lamp"},
+]
+const CAM_UNKNOWN := [{"id": "bellows_work", "text": "See to what the bellows need", "kind": "later"}]
+const CAM_HOLED := [{"id": "patch", "text": "Lay a leather patch over the pinholes", "kind": "tool", "tool": "tweezers", "target": "pinholes", "hold": 1.0, "cost": 5, "uses": "bellows leather"}]
+const CAM_SOUND := [{"id": "folds", "text": "Brush out the bellows' folds", "kind": "brush", "tool": "soft_brush", "target": "folds"}]
+const CAM_LAST := [
+	{"id": "polish", "text": "Polish the haze off the lens", "kind": "brush", "tool": "cloth", "target": "lens", "meter": "haze"},
+	{"id": "rails", "text": "Oil the focusing rails, both sides", "kind": "tool", "tool": "oiler", "target": "rails", "hold": 0.0},
+	{"id": "run", "text": "Run the front along its rails", "kind": "button", "button": "Run it"},
+	{"id": "lever", "text": "Free the shutter lever with a drop of oil", "kind": "tool", "tool": "oiler", "target": "lever", "hold": 0.0},
+	{"id": "fire", "text": "Fire the shutter", "kind": "button", "button": "Fire"},
 ]
 ## What the appraisal says once it's done.
 const FIXED_TEXT := {"compass": "repaired: the lid swings free and the needle finds north", "pocket_watch": "serviced: it runs and keeps time",
@@ -175,6 +196,8 @@ static func attach(item_root: Node3D, it: Dictionary) -> Mechanism:
 			m._build_lantern()
 		"candlestick_phone":
 			m._build_phone()
+		"camera":
+			m._build_camera()
 	m._apply_state()
 	return m
 
@@ -192,6 +215,9 @@ static func done(it: Dictionary, id: String) -> bool:
 	return id in ((it.get("repair", {}) as Dictionary).get("done", []) as Array)
 
 static func steps_of(it: Dictionary) -> Array:
+	if String(it.get("kind", "")) == "camera":
+		var needs: Array = CAM_UNKNOWN if not done(it, "light_check") else (CAM_HOLED if bellows_holed(it) else CAM_SOUND)
+		return CAM_FIRST + needs + CAM_LAST
 	if String(it.get("kind", "")) != "toy_car":
 		return STEPS.get(String(it.get("kind", "")), [])
 	var middle: Array = CAR_UNKNOWN if not done(it, "listen") else (CAR_BROKEN if spring_broken(it) else CAR_SOUND)
@@ -209,11 +235,15 @@ static func worth(it: Dictionary, known := false) -> float:
 	var k := String(it.get("kind", ""))
 	if k == "toy_car" and spring_broken(it) and (not known or "spring" in (it.get("found", []) as Array)):
 		return FIX_SPRING
+	if k == "camera" and bellows_holed(it) and (not known or "bellows" in (it.get("found", []) as Array)):
+		return FIX_PATCH
 	return float(FIX.get(k, 0.0))
 
 static func fixed_text(it: Dictionary) -> String:
 	if String(it.get("kind", "")) == "toy_car":
 		return "repaired: a new mainspring, and it runs" if spring_broken(it) else "serviced: it runs freely"
+	if String(it.get("kind", "")) == "camera":
+		return "repaired: the bellows patched and light-tight; it focuses and fires" if bellows_holed(it) else "serviced: it focuses and fires"
 	return FIXED_TEXT[it["kind"]]
 
 ## The step to do next ({} when it's all done).
@@ -1814,6 +1844,311 @@ func _press_phone(s: Dictionary) -> void:
 			Sound.play("tool_down", -6.0, 0.8)
 	_complete(s)
 
+# ---- the folding camera ---------------------------------------------------------------------------------------------------------------
+
+## Where things are in the camera, in its mesh's own units (it looks along +z).
+const CAMERA := {"lens": Vector3(0.001, -0.123, 0.2845),         ## the front glass's middle
+	"glass_r": 0.079, "z0": -0.11, "z1": 0.215,                      ## the bellows stretch between these, carrying all in front of z1
+	"lever": Vector3(0.132, 0.035, 0.282)}
+var _front: Node3D                         ## the front standard: arms, lens board's fittings, the lens
+var _bellows: MeshInstance3D
+var _bellows_arrays: Array = []
+var _pins: Node3D                          ## the pinholes' marks, riding on the bellows
+var _pin_at := Vector3.ZERO                ## ...and where they are, as modelled
+var _patch: MeshInstance3D
+var _lever: Node3D
+var _lever_a := 0.0
+var _haze: MeshInstance3D
+var _fluff: Node3D                         ## the dust lying in sound bellows' creases, till it's brushed out
+var _blades: MeshInstance3D
+var _slide := 0.0                          ## the front standard's place along the rails (+ forward)
+var _run_t := -1.0                         ## seconds into a run along the rails (-1: still)
+var _blink := 0.0                          ## seconds left of the shutter's blink
+
+## A camera whose bellows came in with pinholes (the loupe's clue).
+static func bellows_holed(it: Dictionary) -> bool:
+	for c: Dictionary in it.get("clues", []):
+		if c["id"] == "bellows":
+			return true
+	return false
+
+func _build_camera() -> void:
+	var body := root.find_child("geometry_0", true, false) as MeshInstance3D
+	if body == null or body.mesh.get_surface_count() < 3:
+		return
+	var s := _rel(root, body).basis.get_scale().x
+	_front = Node3D.new()
+	_front.name = "Front"
+	body.add_child(_front)
+	_lever = Node3D.new()
+	_lever.name = "Lever"
+	_lever.position = CAMERA["lever"]
+	_front.add_child(_lever)
+	# sort the model's loose pieces: the bellows, the front standard, its shutter lever; the case, bed and struts stay
+	var keep := ArrayMesh.new()
+	var front := ArrayMesh.new()
+	var lever := ArrayMesh.new()
+	var bellows := ArrayMesh.new()
+	for si in body.mesh.get_surface_count():
+		var arr := body.mesh.surface_get_arrays(si)
+		var mat := body.get_surface_override_material(si) if si < body.get_surface_override_material_count() else null
+		if mat == null:
+			mat = body.mesh.surface_get_material(si)
+		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+		var pc := pieces(v, idx)
+		var roots: PackedInt32Array = pc[0]
+		var boxes: Dictionary = pc[1]
+		var lists: Array = [[], [], [], []]                     ## kept, front, lever, bellows
+		for t in roots.size():
+			var b: AABB = boxes[roots[t]]
+			var which := 0
+			if si > 0:                                           ## the lens and its glass
+				which = 1
+			elif b.size.z > 0.4 and b.size.y > 0.3 and b.end.x < 0.19 and b.position.x > -0.19:     ## (the right rail is as long, but flat)
+				which = 3
+			elif b.position.z > 0.25 and b.position.y > 0.0:
+				which = 2
+			elif b.position.z > 0.2 and b.end.y < 0.11 and absf(b.get_center().x) < 0.2:
+				which = 1
+			(lists[which] as Array).append_array([idx[t * 3], idx[t * 3 + 1], idx[t * 3 + 2]])
+		for k in 4:
+			if (lists[k] as Array).is_empty():
+				continue
+			var a2 := arr.duplicate()
+			a2[Mesh.ARRAY_INDEX] = PackedInt32Array(lists[k])
+			var into: ArrayMesh = [keep, front, lever, bellows][k]
+			into.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a2)
+			into.surface_set_material(into.get_surface_count() - 1, mat)
+			if k == 3:
+				_bellows_arrays = a2
+	if bellows.get_surface_count() == 0 or front.get_surface_count() == 0:
+		return
+	body.mesh = keep
+	for si in body.get_surface_override_material_count():
+		body.set_surface_override_material(si, null)
+	_recollide(body)
+	_bellows = _mesh_node("Bellows", bellows, null, body)
+	_collide("bellows", _bellows)
+	var fm := _mesh_node("Standard", front, null, _front)
+	_collide("standard", fm)
+	if lever.get_surface_count() > 0:
+		var lm := _mesh_node("LeverSkin", lever, null, _lever, Transform3D(Basis(), -(CAMERA["lever"] as Vector3)))
+		_collide("lever", lm)
+	parts["front"] = _front
+	parts["bellows"] = _bellows
+	parts["lever"] = _lever
+	_sort_camera_marks(body)
+	_build_camera_works(body, s)
+
+## The lens engraving and anything else on the front goes with the front; marks on the bellows ride on the bellows.
+func _sort_camera_marks(body: MeshInstance3D) -> void:
+	_pins = Node3D.new()
+	_pins.name = "Pins"
+	body.add_child(_pins)
+	var to_body := _rel(root, body).affine_inverse()
+	var found := 0
+	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if not m.has_meta("clue") or not m.visible:
+			continue
+		var holder: Node3D = m if m.get_parent() == root else m.get_parent() as Node3D
+		if holder == null or holder.get_parent() != root:
+			continue
+		var p := to_body * (_rel(root, m) * m.get_aabb()).get_center()
+		var to: Node3D = null
+		if p.z > 0.24 and p.y < 0.12 and p.y > -0.32 and absf(p.x) < 0.2:
+			to = _front
+		elif p.z > -0.12 and p.z <= 0.24 and p.y > -0.32 and p.y < 0.19 and absf(p.x) < 0.2:
+			to = _pins                                           ## (wear and tells on the bellows too: they ride along)
+		if to != null:
+			var xf_root := _rel(root, holder)
+			root.remove_child(holder)
+			to.add_child(holder)
+			holder.transform = _rel(root, to).affine_inverse() * xf_root
+	for c: Dictionary in item.get("clues", []):
+		if c["id"] == "bellows" and c.has("pos"):
+			_pin_at = to_body * (c["pos"] as Vector3)
+			found += 1
+	if found == 0:
+		_pin_at = Vector3(0.17, 0.02, 0.1)
+
+func _build_camera_works(body: MeshInstance3D, s: float) -> void:
+	var lens: Vector3 = CAMERA["lens"]
+	var r: float = CAMERA["glass_r"]
+	# the patch: a square of new black leather laid over the holes
+	_patch = _mesh_node("Patch", _box(0.006, 0.046, 0.06), _mat(Color(0.24, 0.12, 0.06), 0.5), _pins, Transform3D(Basis(), _pin_at + Vector3(0.002, -0.006, 0)))
+	_patch.set_meta("no_dirt", true)
+	_collide("patch", _patch)
+	# the haze on the glass, the shutter's blades behind it
+	var fog := _mat(Color(0.62, 0.66, 0.6, 0.6), 0.9)
+	fog.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	fog.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_haze = _mesh_node("Haze", _cyl(r * 0.96, 0.002, 24), fog, _front, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), lens + Vector3(0, 0, 0.006)))
+	_haze.set_meta("no_dirt", true)
+	var black := _mat(Color(0.015, 0.012, 0.012), 1.0)
+	black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_blades = _mesh_node("Blades", _cyl(r, 0.002, 6), black, _front, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), lens + Vector3(0, 0, 0.009)))
+	_blades.set_meta("no_dirt", true)
+	_blades.visible = false
+	var grip := _mesh_node("LensHit", _cyl(r, 0.004, 16), black, _front, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), lens + Vector3(0, 0, 0.004)))
+	grip.visible = false
+	grip.set_meta("no_dirt", true)
+	_collide("glass", grip)
+	targets["lens"] = [_front, lens + Vector3(0, 0, 0.008), 0.11 * s]
+	views["lens"] = Vector3(0.12, 0.2, 1.0).normalized()
+	targets["pinholes"] = [_pins, _pin_at + Vector3(0.008, 0, 0), 0.06 * s]
+	views["pinholes"] = Vector3(1.0, 0.12, 0.28).normalized()
+	if not bellows_holed(item):
+		_dust_folds(body)
+	targets["folds"] = [_bellows, Vector3(0.0, 0.14, 0.07), 0.16 * s]
+	views["folds"] = Vector3(0.15, 0.85, 0.5).normalized()
+	# the rails: only the right one was modelled; its twin is laid on the left
+	var rail := _mirrored_rail(body.mesh as ArrayMesh)
+	if rail != null:
+		_collide("left_rail", _mesh_node("LeftRail", rail, null, body))
+	var k := 0
+	for spot: Vector3 in [Vector3(0.158, -0.356, 0.175), Vector3(-0.158, -0.356, 0.175)]:
+		targets["rail%d" % k] = [body, spot, 0.045 * s]
+		views["rail%d" % k] = Vector3(signf(spot.x) * 0.75, 0.5, 0.55).normalized()
+		k += 1
+	targets["lever"] = [_lever, Vector3(0.0, 0.015, 0.024), 0.055 * s]
+	views["lever"] = Vector3(0.3, 0.35, 1.0).normalized()
+
+## Pale clumps of dust lying along the top of the bellows.
+func _dust_folds(body: MeshInstance3D) -> void:
+	_fluff = Node3D.new()
+	_fluff.name = "Fluff"
+	body.add_child(_fluff)
+	var faces := _bellows.mesh.get_faces()
+	var tops: Array = []                                      ## the triangles that face up, on the top of the bellows
+	for i in range(0, faces.size() - 2, 3):
+		var n := (faces[i + 2] - faces[i]).cross(faces[i + 1] - faces[i]).normalized()
+		var c := (faces[i] + faces[i + 1] + faces[i + 2]) / 3.0
+		if n.y > 0.6 and c.y > 0.02 and c.z < float(CAMERA["z1"]):
+			tops.append(i)
+	if tops.is_empty():
+		return
+	var r := RandomNumberGenerator.new()
+	r.seed = 23
+	var mats := [_mat(Color(0.68, 0.6, 0.48), 1.0), _mat(Color(0.5, 0.43, 0.34), 1.0)]
+	for k in 70:
+		var i: int = tops[r.randi() % tops.size()]
+		var u := r.randf()
+		var w := r.randf() * (1.0 - u)
+		var p := faces[i] + (faces[i + 1] - faces[i]) * u + (faces[i + 2] - faces[i]) * w
+		var sz := r.randf_range(0.006, 0.016)
+		var bit := _mesh_node("Mote%d" % k, _box(sz, 0.003, sz * r.randf_range(0.4, 1.0)), mats[k % 2], _fluff,
+			Transform3D(Basis(Vector3.UP, r.randf() * PI), p + Vector3(0, 0.003, 0)))
+		bit.set_meta("no_dirt", true)
+
+## The right-hand rail's triangles, mirrored across the camera.
+static func _mirrored_rail(mesh: ArrayMesh) -> ArrayMesh:
+	var arr := mesh.surface_get_arrays(0)
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	var pc := pieces(v, idx)
+	var roots: PackedInt32Array = pc[0]
+	var list := PackedInt32Array()
+	for t in roots.size():
+		var b: AABB = pc[1][roots[t]]
+		if b.position.x > 0.12 and b.size.z > 0.35 and b.end.y < -0.34:
+			list.append_array([idx[t * 3], idx[t * 3 + 2], idx[t * 3 + 1]])      ## (mirrored: wound the other way)
+	if list.is_empty():
+		return null
+	var a2 := arr.duplicate()
+	var mv := v.duplicate()
+	var mn: PackedVector3Array = (arr[Mesh.ARRAY_NORMAL] as PackedVector3Array).duplicate()
+	for i in mv.size():
+		mv[i].x = -mv[i].x
+		mn[i].x = -mn[i].x
+	a2[Mesh.ARRAY_VERTEX] = mv
+	a2[Mesh.ARRAY_NORMAL] = mn
+	a2[Mesh.ARRAY_TANGENT] = null
+	a2[Mesh.ARRAY_INDEX] = list
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a2)
+	out.surface_set_material(0, mesh.surface_get_material(0))
+	return out
+
+## The bellows drawn out (or pushed in) by `d`, all in front of them going along.
+func _stretch(d: float) -> void:
+	var z0: float = CAMERA["z0"]
+	var z1: float = CAMERA["z1"]
+	var a2 := _bellows_arrays.duplicate()
+	var v: PackedVector3Array = (_bellows_arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).duplicate()
+	for i in v.size():
+		v[i].z += d * clampf((v[i].z - z0) / (z1 - z0), 0.0, 1.0)
+	a2[Mesh.ARRAY_VERTEX] = v
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a2)
+	m.surface_set_material(0, _bellows.mesh.surface_get_material(0))
+	_bellows.mesh = m
+	_front.position.z = d
+	_pins.position.z = d * clampf((_pin_at.z - z0) / (z1 - z0), 0.0, 1.0)
+
+func _camera_frame(delta: float) -> void:
+	if _front == null:
+		return
+	var s := next_step(item)
+	var sid := String(s.get("id", ""))
+	var rep: Dictionary = item["repair"]
+	# the patch, over the pinholes
+	var patched := done(item, "patch")
+	_patch.visible = patched or (sid == "patch" and _hold > 0.0)
+	if _shapes.has("patch"):
+		(_shapes["patch"][0] as CollisionShape3D).disabled = not patched
+	for mi in _pins.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m != _patch and m.get_parent() != null and (_rel(_pins, m) * m.get_aabb()).get_center().distance_to(_pin_at) < 0.045:
+			m.visible = not patched
+	# the dust in the folds: fewer clumps as the brush goes over them
+	if _fluff != null:
+		var left := 0.0 if done(item, "folds") else float(rep.get("dust", 1.0))
+		var n := _fluff.get_child_count()
+		for i in n:
+			(_fluff.get_child(i) as Node3D).visible = float(i) < left * n
+	# the glass: clouded until it's polished
+	var haze := 0.0 if done(item, "polish") else float(rep.get("haze", 1.0))
+	_haze.visible = haze > 0.02
+	(_haze.material_override as StandardMaterial3D).albedo_color.a = 0.6 * haze
+	# the lever drops once freed
+	_lever_a = move_toward(_lever_a, 1.0 if done(item, "lever") else 0.0, delta * 3.0)
+	_lever.transform = Transform3D(Basis(Vector3.BACK, -0.65 * _lever_a), (CAMERA["lever"] as Vector3) + Vector3(0, -0.012 * _lever_a, 0))
+	# a run along the rails: in toward the case, out past its mark, and home
+	if _run_t >= 0.0:
+		_run_t += delta
+		var path := [[0.0, 0.0], [0.7, -0.11], [1.0, -0.11], [1.8, 0.045], [2.1, 0.045], [2.6, 0.0]]
+		var d := 0.0
+		for i in range(1, path.size()):
+			if _run_t <= float(path[i][0]):
+				var t: float = (_run_t - float(path[i - 1][0])) / (float(path[i][0]) - float(path[i - 1][0]))
+				d = lerpf(path[i - 1][1], path[i][1], t * t * (3.0 - 2.0 * t))
+				break
+		if _run_t >= float(path[-1][0]):
+			_run_t = -1.0
+			d = 0.0
+		if d != _slide:
+			_slide = d
+			_stretch(d)
+	# the shutter
+	if _blink > 0.0:
+		_blink = maxf(0.0, _blink - delta)
+	_blades.visible = _blink > 0.0
+
+## The camera's buttons: a look at the bellows against the lamp, a run along the rails, the shutter.
+func _press_camera(s: Dictionary) -> void:
+	match String(s["id"]):
+		"run":
+			if _run_t >= 0.0:
+				return
+			_run_t = 0.0
+			Sound.play("mech_ratchet", -14.0, 0.7)
+		"fire":
+			_blink = 0.22
+			Sound.play("mech_shutter", -4.0)
+	_complete(s)
+
 # ---- each frame, and the bench's steps ------------------------------------------------------------------------------------------------
 
 var _marker: MeshInstance3D
@@ -1875,6 +2210,8 @@ func _process(delta: float) -> void:
 			_lantern_frame(delta)
 		"candlestick_phone":
 			_phone_frame(delta)
+		"camera":
+			_camera_frame(delta)
 	if _lid_jiggle > 0.0:
 		_lid_jiggle = maxf(0.0, _lid_jiggle - delta)
 		var lv := root.get_node_or_null("Living") as Living
@@ -1950,10 +2287,11 @@ func bench_update(delta: float, tool: String, tip: Vector3, touching: bool, movi
 				_holding = near
 				_hold = 0.0
 			if s["kind"] == "brush":
+				var meter := String(s.get("meter", "dust"))
 				if moving:
-					item["repair"]["dust"] = maxf(0.0, float(item["repair"]["dust"]) - delta * 0.45)
-				if float(item["repair"]["dust"]) <= 0.05:
-					item["repair"]["dust"] = 0.0
+					item["repair"][meter] = maxf(0.0, float(item["repair"].get(meter, 1.0)) - delta * 0.45)
+				if float(item["repair"].get(meter, 1.0)) <= 0.05:
+					item["repair"][meter] = 0.0
 					_complete(s)
 				return
 			if float(s["hold"]) <= 0.0:
@@ -2018,6 +2356,9 @@ func press() -> void:
 	if kind == "candlestick_phone":
 		_press_phone(s)
 		return
+	if kind == "camera":
+		_press_camera(s)
+		return
 	match String(s["id"]):
 		"lid":
 			if kind == "compass":
@@ -2050,6 +2391,8 @@ func _complete(s: Dictionary) -> void:
 	_dabbed.clear()
 	if s["id"] == "listen" and spring_broken(item) and not "spring" in item["found"]:
 		item["found"].append("spring")                       ## hearing it is finding it
+	if s["id"] == "light_check" and bellows_holed(item) and not "bellows" in item["found"]:
+		item["found"].append("bellows")                      ## ...and so is seeing light through them
 	if s["id"] == "new_spring" or s["id"] == "brush":
 		rep["dust"] = 0.0
 	if s["id"] == "dial":

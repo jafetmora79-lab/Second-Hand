@@ -343,7 +343,7 @@ var _stroke_t := 0.0                       ## a little while after each stroke: 
 var _wire_warned := false                  ## told once a piece that the wire brush would scar it
 const BASE_TOOLS := ["soft_brush", "cloth", "screwdriver"]   ## what the bench starts with; the rest are ordered (the catalogue)
 const TOOL_PRICES := {"oiler": 45, "tweezers": 30, "rust_brush": 35}
-const TOOL_UNLOCKS := {"oiler": "oils hinges, watch jewels, clockwork and switches, and fills lamps", "tweezers": "picks grit out of a comb, and old springs, wicks and cords out of what they're mending",
+const TOOL_UNLOCKS := {"oiler": "oils hinges, watch jewels, clockwork, switches and camera rails, and fills lamps", "tweezers": "picks grit out of a comb, and old springs, wicks and cords out of what they're mending",
 	"rust_brush": "takes off rust and verdigris"}
 var tools_owned: Array = BASE_TOOLS.duplicate()
 const TOOL_ROLL := Vector3(0.99, 1.0, 0.56)  ## the tool roll's middle, on the bench's countertop to the right of the piece
@@ -570,7 +570,19 @@ func bench_show() -> void:
 				var meshes: Array = s.get("meshes", [])
 				side = Vector3.UP if not meshes.is_empty() else Dirt.of(n, it, job[0]).worst_side()
 	if side != Vector3.ZERO:
-		bench_q = Quaternion(side.normalized(), (cam.global_position - n.global_position).normalized())
+		bench_q = _facing(side)
+
+## The turn that brings the piece's own side `side` to the eye, the piece kept the right way up (a top or bottom side has no "up" to
+## keep: the shortest turn).
+func _facing(side: Vector3) -> Quaternion:
+	var n: Node3D = restore_st["node"]
+	var to_eye := (cam.global_position - n.global_position).normalized()
+	side = side.normalized()
+	if absf(side.y) > 0.9:
+		return Quaternion(side, to_eye)
+	var own := Basis.looking_at(-side, Vector3.UP)           ## (its +z is `side`)
+	var seen := Basis.looking_at(-to_eye, Vector3.UP)
+	return (seen * own.transposed()).get_rotation_quaternion()
 
 const LAYER_TOOL := {"corrosion": "rust_brush", "tarnish": "cloth", "dirt": "soft_brush"}
 
@@ -745,10 +757,12 @@ func _repair_step(id: String, text: String) -> void:
 			(rec["findings"] as Array).append("Repaired on the bench.")
 	else:
 		ui.toast("Done: %s." % text.to_lower())
-	if id == "listen":
+	if id == "listen" or id == "light_check":
 		for c: Dictionary in it["clues"]:
-			if c["id"] == "spring":
+			if c["id"] == ("spring" if id == "listen" else "bellows") and c["id"] in it["found"]:
 				ui.found_clue(c)
+	if it["kind"] == "camera" and id in ["light_check", "run", "fire"]:    ## held so you see it happen: side-on for the bellows and
+		bench_q = _facing(Mechanism.of(restore_st["node"]).view_of("lens" if id == "fire" else "pinholes"))     ## rails, face-on to fire
 	_show_repair()
 	ui.show_appraisal(Condition.appraisal(it))
 	if Condition.clean(it, CLEAN_ENOUGH) and Mechanism.fixed(it) and not it.get("restored", false):
