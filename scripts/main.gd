@@ -230,6 +230,7 @@ func _start_day() -> void:
 	walk_t = 0.0
 	visits.open_day(bool(queue[0].get("tutorial", false)))
 	_show_sign()
+	_teach_morning()
 
 ## The day's subtitle: what's happening in town today, and the rent.
 func _day_line() -> String:
@@ -382,7 +383,7 @@ func _missed_caller() -> void:
 func _status() -> Dictionary:
 	var playing := state in ["idle", "walking", "at_door", "talk", "inspect", "haggle", "sell", "robbery", "refused"] and not ui.cinema
 	var free := state == "idle" or state == "at_door"
-	return {"show": playing, "hours": visits.hours, "can_change": free, "bench_prompt": looking_at_bench(),
+	return {"show": playing, "hours": visits.hours, "can_change": free, "bench_prompt": looking_at_bench(), "bench_ready": not tools_owned.is_empty(),
 		"door": ceili(visits.wait_left / maxf(visits.scale, 0.001)) if state == "at_door" and not door_engaged else -1,
 		"resume": String(suspended["item"]["name"]) if _can_resume() else ""}
 
@@ -563,6 +564,7 @@ const RESTORE_GAIN := 1.12                 ## a cleaned genuine piece's value
 const BRUSH := 0.08                        ## the brush's radius, as a fraction of the piece's size
 const BRUSH_STEP := 6.0                    ## pixels between brush touches along a stroke
 const BRUSH_STRENGTH := 0.22               ## grime off per touch at the brush's middle (a few passes clean a spot)
+const LESSON_CLEAN := 0.1                    ## dirt this low counts a piece as cleaned, for the lessons
 const CLEAN_ENOUGH := 0.03                 ## surface grime left when the last specks are wiped and the piece counts as clean
 const TURN_RATE := 0.008                   ## radians the piece turns per pixel of right-dragging
 const HOLD_LIFT := 0.08                    ## the piece is held this far above the bench spot, so turning it never meets the bench
@@ -581,11 +583,9 @@ var tool_kind := "soft_brush"              ## the one you work with (it stays yo
 var bench_mouse := Vector2(-1, -1)         ## where the mouse is over the view while a piece is on the bench (-1: the middle)
 var _stroke_t := 0.0                       ## a little while after each stroke: the tool is "moving" (its sound, its specks)
 var _wire_warned := false                  ## told once a piece that the wire brush would scar it
-const BASE_TOOLS := ["soft_brush", "cloth", "screwdriver"]   ## what the bench starts with; the rest are ordered (the catalogue)
-const TOOL_PRICES := {"oiler": 45, "tweezers": 30, "rust_brush": 35}
-const TOOL_UNLOCKS := {"oiler": "oils hinges, watch jewels, clockwork, switches and camera rails, and fills lamps", "tweezers": "picks grit out of a comb, and old springs, wicks and cords out of what they're mending",
-	"rust_brush": "takes off rust and verdigris"}
-var tools_owned: Array = BASE_TOOLS.duplicate()
+const BASE_TOOLS := ["soft_brush", "cloth", "screwdriver"]   ## what a week saved before the lessons had from the start
+var craft := Craft.new()                   ## what's been learned at the bench (scripts/craft.gd)
+var tools_owned: Array = []                ## the tools you can use: none until the first lesson
 const TOOL_ROLL := Shop.WORK_TOOL_ROLL
 
 ## Grime on a piece: a dark, blotchy film, only where the item's dirt says (scripts/dirt.gd).
@@ -603,7 +603,7 @@ func _bench_offer() -> void:
 		for st: Dictionary in stock:
 			if float(st["item"].get("grime", 0.0)) > 0.0 or (st["item"].has("repair") and not Mechanism.fixed(st["item"])):
 				dirty.append(st)
-		ui.show_bench_choices(dirty)
+		ui.show_bench_choices(dirty if not tools_owned.is_empty() else [], not tools_owned.is_empty())
 	elif _bench_shown and (not looking or not free):
 		_bench_shown = false
 		if ui.actions_owner == "bench":
@@ -612,6 +612,9 @@ func _bench_offer() -> void:
 ## Brings a piece from its shelf to the bench.
 func start_restore(st: Dictionary) -> void:
 	if restoring or not st in stock:
+		return
+	if tools_owned.is_empty():
+		ui.toast("The bench isn't set up yet. Old Amos means to show you, on day %d." % Craft.NEEDS[1]["day"])
 		return
 	if st == suspended:
 		suspended = {}
@@ -645,6 +648,7 @@ func start_restore(st: Dictionary) -> void:
 	ui.show_appraisal(Condition.appraisal(st["item"]))
 	var mech := Mechanism.of(n)
 	if mech != null:
+		mech.locked = not craft.allows(st["item"])
 		mech.on_bench = true
 		mech.wallet = _pay_materials
 		if not mech.step_done.is_connected(_repair_step):
@@ -658,7 +662,7 @@ func select_tool(kind: String) -> void:
 	if not BenchTools.INFO.has(kind):
 		return
 	if not kind in tools_owned:
-		ui.toast("The bench has no %s yet: it can be ordered from the catalogue, at the bench." % String(BenchTools.INFO[kind]["name"]).to_lower())
+		ui.toast("You haven't learned the %s yet: %s." % [String(BenchTools.INFO[kind]["name"]).to_lower(), craft.requirement(Craft.level_of(kind))])
 		return
 	tool_kind = kind
 	if restoring:
@@ -856,6 +860,10 @@ func bench_guide() -> String:
 	var mech := Mechanism.of(restore_st["node"])
 	var s := Mechanism.next_step(it) if mech != null else {}
 	var kind := String(s.get("kind", ""))
+	var held_back := kind != "" and kind != "clean" and not craft.allows(it)     ## precision work, not learned yet
+	if held_back:
+		s = {}
+		kind = ""
 	if kind == "button":
 		return "%s: press \"%s\" on the repair card." % [s["text"], s["button"]]
 	if kind == "test":
@@ -863,7 +871,7 @@ func bench_guide() -> String:
 	if kind == "tool" or kind == "brush":
 		var tool := String(s["tool"])
 		if not tool in tools_owned:
-			return "%s: this needs the %s. Put it back and order it from the tool catalogue." % [s["text"], String(BenchTools.INFO[tool]["name"]).to_lower()]
+			return "%s: this needs the %s, which you haven't learned yet (%s). Set it by; it keeps." % [s["text"], String(BenchTools.INFO[tool]["name"]).to_lower(), craft.requirement(Craft.level_of(tool))]
 		if int(s.get("cost", 0)) > money:
 			return "%s: it needs $%d of %s, more than is in the till." % [s["text"], int(s["cost"]), s["uses"]]
 		if tool_kind != tool:
@@ -877,12 +885,14 @@ func bench_guide() -> String:
 			_tool_name("soft_brush") if tool_kind != "soft_brush" else "soft brush", ceili(part * 100.0)]
 	var job := _cleaning_job(it)
 	if job.is_empty():
+		if held_back:
+			return "As clean as it gets. Its works are precision work (%s). Put it back; it keeps." % craft.requirement(4)
 		return "All done. Put it back when you're ready."
 	var layer: String = job[0]
 	var tool2: String = job[1]
 	var what: String = {"dirt": "dirt", "tarnish": "tarnish", "corrosion": "verdigris" if Condition.info(String(it["kind"])).get("verdigris", false) else "rust"}[layer]
 	if not tool2 in tools_owned:
-		return "The %s left needs the %s: put it back and order it from the tool catalogue." % [what, String(BenchTools.INFO[tool2]["name"]).to_lower()]
+		return "The %s left needs the %s, which you haven't learned yet (%s)." % [what, String(BenchTools.INFO[tool2]["name"]).to_lower(), craft.requirement(Craft.level_of(tool2))]
 	var head := String(s.get("text", "Clean it"))
 	var left := "%d%% %s left." % [ceili(Condition.amount(it, layer) * 100.0), what]
 	if tool_kind != tool2:
@@ -919,10 +929,13 @@ func _show_repair() -> void:
 	for s: Dictionary in steps:
 		var t := String(s["text"])
 		if s.has("tool") and not String(s["tool"]) in tools_owned and not Mechanism.done(it, s["id"]):
-			t += " (needs the %s: order it)" % String(BenchTools.INFO[s["tool"]]["short"]).to_lower()
+			t += " (%s: not learned yet)" % String(BenchTools.INFO[s["tool"]]["short"]).to_lower()
 		elif int(s.get("cost", 0)) > 0 and not Mechanism.done(it, s["id"]):
 			t += " ($%d, %s)" % [int(s["cost"]), String(s["uses"])]
-		lines.append([t, "done" if Mechanism.done(it, s["id"]) else ("now" if s == nxt else "todo")])
+		var shut := not craft.allows(it) and String(s.get("kind", "")) != "clean" and not Mechanism.done(it, s["id"])
+		if shut and s == nxt:
+			t = "Precision work: not learned yet"
+		lines.append([t, "done" if Mechanism.done(it, s["id"]) else ("now" if s == nxt and not shut else "todo")])
 	var mech := Mechanism.of(restore_st["node"])
 	var b: Array = mech.button() if mech != null else []
 	ui.show_repair(_repair_rows(lines), String(b[0]) if not b.is_empty() else "", func() -> void:
@@ -961,31 +974,65 @@ func _pay_materials(cost: int, what: String) -> bool:
 	day_log["spent"] += cost
 	return true
 
-## The tool catalogue, from the bench: each tool the shop hasn't got, its price and what it lets you do.
-func show_catalogue() -> void:
-	var entries: Array = []
-	for k: String in BenchTools.KINDS:
-		if not k in tools_owned and TOOL_PRICES.has(k):
-			entries.append([k, "%s, $%d: %s" % [BenchTools.INFO[k]["name"], TOOL_PRICES[k], TOOL_UNLOCKS[k]], money >= int(TOOL_PRICES[k])])
-	ui.show_catalogue(entries, func(k: String) -> void:
-		buy_tool(k)
-		_bench_shown = false)
+## What's been learned and what each lesson still asks, from the bench.
+func show_techniques() -> void:
+	var lines: Array = []
+	for l: int in Craft.NAMES.keys():
+		lines.append("%s: %s" % [Craft.NAMES[l], craft.requirement(l)])
+	ui.show_techniques(lines)
 
-## Buys a tool for the bench. False if it's owned already, or the till can't cover it.
-func buy_tool(kind: String) -> bool:
-	if kind in tools_owned or not TOOL_PRICES.has(kind) or money < int(TOOL_PRICES[kind]):
-		return false
-	var price := int(TOOL_PRICES[kind])
-	money -= price
-	ui.cash(-price)
-	day_log["spent"] += price
-	tools_owned.append(kind)
+## Every lesson at once (tests and screenshot scripts).
+func teach_all() -> void:
+	craft.level = 4
+	_grant_tools()
+
+func _grant_tools() -> void:
+	for k: String in Craft.tools_for(craft.level):
+		if not k in tools_owned:
+			tools_owned.append(k)
 	bench_tools.set_owned(tools_owned)
-	Sound.play("till", -6.0)
-	var plural := kind == "tweezers"
-	ui.toast("The %s %s on the bench now: %s %s." % [String(BenchTools.INFO[kind]["name"]).to_lower(), "are" if plural else "is",
-		"they" if plural else "it", String(TOOL_UNLOCKS[kind]).replace("picks", "pick") if plural else TOOL_UNLOCKS[kind]])
-	return true
+
+## The morning's lesson, if one has come due: Old Amos, before the first caller. It can't be missed.
+func _teach_morning() -> void:
+	var l := craft.due(day)
+	if l == 0:
+		return
+	craft.level = l
+	_grant_tools()
+	var who := String(People.FOLK[Craft.MENTOR]["name"])
+	var pages: Array = []
+	for line: String in Craft.LESSONS[l]:
+		pages.append([who, "\"%s\"" % line])
+	if l == 1:
+		_give_practice_piece()
+	if l == 4:
+		_add_request("collector_b", {"kind": "pocket_watch", "bonus": 0.3, "days": 10})
+	visits.next_in = maxf(visits.next_in, 35.0 * visits.scale)          ## time to hear them out
+	ui.say_pages(pages)
+	ui.speaker_id = Craft.MENTOR
+	ui.toast("Learned at the bench: %s." % String(Craft.NAMES[l]).to_lower())
+	Sound.play("found", -4.0)
+
+## Amos's carved bear, to learn on: onto a shelf, grimy, for nothing.
+func _give_practice_piece() -> void:
+	var slot := _free_slot(0)
+	if slot == Vector3.INF:
+		return                                            ## full shelves: you have plenty of your own to learn on
+	var dice := RandomNumberGenerator.new()
+	dice.seed = game_seed + 77
+	var it := Items.make("carved_bear", dice, 0.0)
+	it["seller"] = Craft.MENTOR
+	it["grime"] = 1.0
+	var node := Models.build(it)
+	Mechanism.attach(node, it)
+	Dirt.prepare(node)
+	add_child(node)
+	node.global_transform = _seat(node, slot)
+	Condition.ensure(it)
+	_grime(node, it)
+	var rec := {"name": String(it["name"]), "kind": "carved_bear", "from": String(People.FOLK[Craft.MENTOR]["name"]), "day": day, "paid": 0, "status": "shelf", "findings": []}
+	purchases.append(rec)
+	stock.append({"item": it, "paid": 0, "node": node, "slot": slot, "record": rec})
 
 ## A repair step done: say so, and the card and the appraisal catch up.
 func _repair_step(id: String, text: String) -> void:
@@ -997,6 +1044,7 @@ func _repair_step(id: String, text: String) -> void:
 		_windup_bench(restore_st["node"], it)
 	Sound.play("found", -8.0)
 	if Mechanism.fixed(it):
+		craft.count_repair(it)
 		var how := "is restored" if it["kind"] in ["dog_bank", "carved_bear", "duck_decoy", "jug"] else "works as it should"    ## (no works in a bank, a carving, a decoy or a jug)
 		ui.toast("Done: %s. The %s %s." % [text.to_lower(), String(it["name"]).to_lower(), how])
 		var rec: Dictionary = restore_st.get("record", {})
@@ -1044,6 +1092,8 @@ func _bench_frame() -> void:
 			it[Condition.KEYS[d.layer][0]] = d.grime()
 		Condition.revalue(it)
 		ui.show_appraisal(Condition.appraisal(it))
+		if float(it.get("grime", 1.0)) <= LESSON_CLEAN:
+			craft.count_clean(it)                            ## practice that counts toward the next lesson
 		if Condition.clean(it, CLEAN_ENOUGH):                      ## (cleaned again: done again, though it pays nothing twice)
 			for d: Dirt in Dirt.all(n, it):
 				d.set_all(0.0)
@@ -1068,6 +1118,7 @@ func _restored(st: Dictionary, stay := false) -> void:
 		stop_restore()
 		return
 	it["restored"] = true
+	craft.count_clean(it)
 	if it["fake"]:
 		var tell := ""
 		for c: Dictionary in it["clues"]:
@@ -1792,7 +1843,7 @@ func save_game() -> void:
 		shelf.append({"item": st["item"], "paid": st["paid"], "record": purchases.find(st.get("record", {}))})
 	var data := {"version": SAVE_VERSION, "day": day, "money": money, "standing": standing, "week_profit": week_profit, "rep": rep,
 		"town": town, "purchases": purchases, "accounts": accounts, "tutorial": tutorial, "seed": game_seed, "rng_state": rng.state,
-		"stock": shelf, "rent_paid_total": rent_paid_total, "ending": ending, "tools": tools_owned,
+		"stock": shelf, "rent_paid_total": rent_paid_total, "ending": ending, "tools": tools_owned, "craft": craft.to_save(),
 		"suspended": stock.find(suspended) if not suspended.is_empty() else -1}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f == null:
@@ -1842,8 +1893,14 @@ func load_game() -> bool:
 	town = d["town"]
 	town.merge(TOWN_DEFAULT.duplicate(true), false)
 	rent_paid_total = int(d["rent_paid_total"])
-	tools_owned = (d.get("tools", BASE_TOOLS) as Array).duplicate()
-	bench_tools.set_owned(tools_owned)
+	craft = Craft.new()
+	if d.has("craft"):
+		craft.from_save(d["craft"])
+		tools_owned = (d.get("tools", []) as Array).duplicate()
+	else:                                                     ## saved before the lessons: keep every tool it had, bought ones too
+		craft.from_old_week(day)
+		tools_owned = (d.get("tools", BASE_TOOLS) as Array).duplicate()
+	_grant_tools()
 	ending = String(d["ending"])
 	purchases = d["purchases"]
 	accounts = d["accounts"]

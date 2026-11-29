@@ -1,8 +1,8 @@
 extends SceneTree
-## Phase 5: progression and value. The bench starts with the soft brush, the cloth and the screwdriver; the oiler, the tweezers and the
-## rust brush are ordered from its catalogue, and each unlocks work that can't be done without it (not faster work). Materials a repair
-## uses cost money, once. A piece's gain depends on its condition, authenticity, quality, damage and kind of repair, never one flat
-## percentage; the appraisal works only from what the player knows. What's owned is kept with the week.
+## Progression and value. The bench isn't set up for the first three days; then Old Amos teaches it lesson by lesson (scripts/craft.gd),
+## each unlocking work that couldn't be done before, at no charge. Materials a repair uses cost money, once. A piece's gain depends on its
+## condition, authenticity, quality, damage and kind of repair; the appraisal works only from what the player knows. What's learned is
+## kept with the week, and a week saved before there were lessons keeps every tool it had.
 ## Run: godot --headless -s tests/progression.gd
 var fails := 0
 var g: Node3D
@@ -58,17 +58,39 @@ func run() -> void:
 	g.skip_tutorial()
 	g.queue.clear()
 	g.state = "idle"
-	# ---------------- what the bench starts with
-	check(g.tools_owned == g.BASE_TOOLS, "the bench starts with the soft brush, the cloth and the screwdriver")
+	# ---------------- nothing at the bench until the first lesson
+	check(g.craft.level == 0 and g.tools_owned.is_empty(), "a new week starts with nothing learned")
 	var shown: Array = BenchTools.KINDS.filter(func(k: String) -> bool: return (g.bench_tools.models[k] as Node3D).visible)
-	check(shown == ["soft_brush", "cloth", "screwdriver"], "only those lie on the roll (%s)" % ", ".join(shown))
-	# ---------------- the wire brush isn't there: rust stays
+	check(shown == BenchTools.KINDS, "all six tools lie on the roll from the start")
+	var early: Dictionary = await buy("jug")
+	g.start_restore(early)
+	check(not g.restoring, "the bench can't be used yet")
+	check(g.craft.due(3) == 0 and g.craft.due(4) == 1, "the first lesson comes on day 4, whatever you've done")
+	var money0: int = g.money
+	var stock0: int = g.stock.size()
+	g.day = 4
+	g._teach_morning()
+	await frames(5)
+	check(g.craft.level == 1 and g.tools_owned == ["soft_brush", "cloth"] and g.money == money0, "taught: brush and cloth, free (%s)" % ", ".join(g.tools_owned))
+	check(g.stock.size() == stock0 + 1 and g.stock[-1]["item"]["kind"] == "carved_bear" and g.ui._speech.visible and g.ui.speaker_id == "trapper", "Old Amos speaks, and leaves a bear to practise on")
+	var needs: Array = Mechanism.steps_of(g.stock[-1]["item"]).filter(func(s: Dictionary) -> bool: return s.has("tool") and not String(s["tool"]) in g.tools_owned)
+	check(needs.is_empty(), "the practice bear can be finished with what you've just learned")
+	# ---------------- later lessons: practice brings them sooner, time brings them anyway
+	check(g.craft.due(5) == 0, "the screwdriver isn't taught on day 5 with nothing cleaned")
+	g.craft.cleaned = 2
+	check(g.craft.due(5) == 2, "...it is with two pieces cleaned")
+	g.craft.cleaned = 0
+	check(g.craft.due(8) == 2, "...and on day 8 regardless")
+	g.craft.level = 2
+	g._grant_tools()
+	check(g.craft.due(11) == 0 and g.craft.due(12) == 3, "tweezers, oil and rust: by day 12 at the latest")
+	# ---------------- the wire brush isn't learned yet: rust stays
 	var ln: Dictionary = await buy("lantern")
 	g.start_restore(ln)
 	await wait(1.0)
 	g.select_tool("rust_brush")
 	await wait(0.9)
-	check(g.bench_tools.held != "rust_brush", "a tool the bench hasn't got can't be taken up")
+	check(g.bench_tools.held != "rust_brush", "a tool not learned can't be taken up")
 	var r0 := Condition.amount(ln["item"], "corrosion")
 	await face(ln, Vector3.BACK)
 	var mid: Vector2 = g.cam.unproject_position((ln["node"] as Node3D).global_position)
@@ -79,11 +101,10 @@ func run() -> void:
 	check(Condition.amount(ln["item"], "corrosion") == r0 and float(ln["item"]["grime"]) < 1.0, "the soft brush takes the dirt but no rust: rust needs the wire brush")
 	g.stop_restore()
 	await wait(0.8)
-	# ---------------- the catalogue
-	var m0: int = g.money
-	check(g.buy_tool("rust_brush") and g.money == m0 - g.TOOL_PRICES["rust_brush"] and "rust_brush" in g.tools_owned, "the rust brush is bought from the catalogue ($%d)" % g.TOOL_PRICES["rust_brush"])
-	check((g.bench_tools.models["rust_brush"] as Node3D).visible, "and it lies on the roll now")
-	check(not g.buy_tool("rust_brush") and g.money == m0 - g.TOOL_PRICES["rust_brush"], "it can't be bought twice")
+	# ---------------- the third lesson
+	g.craft.level = 3
+	g._grant_tools()
+	check("rust_brush" in g.tools_owned and "oiler" in g.tools_owned, "learned: the oiler and the rust brush")
 	g.start_restore(ln)
 	await wait(1.0)
 	g.select_tool("rust_brush")
@@ -97,6 +118,8 @@ func run() -> void:
 	g.stop_restore()
 	await wait(0.8)
 	# ---------------- a repair that needs a tool the bench hasn't got
+	g.tools_owned.erase("oiler")
+	g.craft.level = 2
 	var cp: Dictionary = await buy("compass")
 	var cm := Mechanism.of(cp["node"])
 	(cp["item"]["repair"]["done"] as Array).append_array(["dial", "case", "pin_out"])   ## (the cleaning and the pin: tests/repairs.gd does those)
@@ -105,11 +128,13 @@ func run() -> void:
 	check(Mechanism.next_step(cp["item"])["id"] == "oil_hinge", "the compass's next step is oiling its hinge")
 	g.select_tool("oiler")
 	await wait(1.0)
-	check(g.bench_tools.held != "oiler", "but the bench has no oiler: the step can't be done")
+	check(g.bench_tools.held != "oiler", "but the oiler isn't learned: the step can't be done")
 	g.stop_restore()
 	await wait(0.8)
 	var m1: int = g.money
-	check(g.buy_tool("oiler"), "the oiler is ordered ($%d)" % g.TOOL_PRICES["oiler"])
+	g.craft.level = 3
+	g._grant_tools()
+	check(g.money == m1, "learning costs nothing")
 	var m2: int = g.money
 	g.start_restore(cp)
 	await wait(1.0)
@@ -130,6 +155,15 @@ func run() -> void:
 	g.money = 2
 	g.start_restore(wp)
 	await wait(1.0)
+	check(wm.locked and wm.step_targets().is_empty(), "a watch's movement is precision work: not before the fourth lesson")
+	g.stop_restore()
+	await wait(0.8)
+	g.craft.repaired = 2
+	check(g.craft.due(15) == 4, "precision work comes on day 15 with two repairs done")
+	g.craft.level = 4
+	g.start_restore(wp)
+	await wait(1.0)
+	check(not wm.locked, "learned: the watch can be worked on")
 	wm.set_back(true)
 	await wait(0.7)
 	g.select_tool("oiler")
@@ -174,7 +208,17 @@ func run() -> void:
 	h.cinematics = false
 	root.add_child(h)
 	await frames(5)
-	check(h.load_game() and h.tools_owned == owned and (h.bench_tools.models["oiler"] as Node3D).visible and not (h.bench_tools.models["tweezers"] as Node3D).visible, "the tools bought are kept with the week (%s)" % ", ".join(h.tools_owned))
+	check(h.load_game() and h.tools_owned == owned and h.craft.level == 4 and not h.craft.legacy, "what's learned is kept with the week (%s)" % ", ".join(h.tools_owned))
+	# ---------------- a week saved before the lessons
+	var old: Dictionary = h._read_save()
+	old.erase("craft")
+	old["tools"] = ["soft_brush", "cloth", "screwdriver", "rust_brush"]
+	old["day"] = 3
+	var f := FileAccess.open(h.SAVE_PATH, FileAccess.WRITE)
+	f.store_var(old)
+	f.close()
+	check(h.load_game() and "rust_brush" in h.tools_owned and "screwdriver" in h.tools_owned and h.craft.legacy and h.craft.level == 2, "an older week keeps the tools it had, bought ones too (%s)" % ", ".join(h.tools_owned))
+	check(h.craft.allows({"kind": "pocket_watch"}), "...and may still work on a watch")
 	h.delete_save()
 	print("RESULT: progression, %d failures" % fails)
 	quit(1 if fails > 0 else 0)

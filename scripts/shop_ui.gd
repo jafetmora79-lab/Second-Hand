@@ -347,7 +347,7 @@ func _build_tip() -> void:
 	_tip.anchor_right = 0.5
 	_tip.offset_left = -560
 	_tip.offset_right = -240
-	_tip.offset_top = 70
+	_tip.offset_top = 112                                    ## under the shop's hours buttons
 	_tip.visible = false
 	add_child(_tip)
 	var h := HBoxContainer.new()
@@ -553,6 +553,7 @@ func say(who: String, text: String) -> void:
 
 ## Several pages of speech, perhaps from different people ([who, text] each): the first now, the rest as the player turns the page.
 func say_pages(pages: Array) -> void:
+	speaker_id = ""
 	_pages = pages.duplicate()
 	_page_total = 0
 	for pg: Array in pages:
@@ -569,6 +570,9 @@ func advance() -> bool:
 		return true
 	if not _pages.is_empty():
 		_next_page()
+		return true
+	if speaker_id != "":                       ## the lesson's last page read: it goes
+		hide_speech()
 		return true
 	return false
 
@@ -719,11 +723,15 @@ func show_seller_actions() -> void:
 	show_choices()
 
 ## The restoration bench: the pieces on your shelves that want cleaning.
-func show_bench_choices(dirty: Array) -> void:
+func show_bench_choices(dirty: Array, ready: bool = true) -> void:
 	hide_actions()
 	actions_owner = "bench"
 	_action("Back to the counter (Q)", func() -> void: game.to_counter(), "paper")
-	_action("Tool catalogue", func() -> void: game.show_catalogue(), "paper")
+	_action("What you've learned", func() -> void: game.show_techniques(), "paper")
+	if not ready:
+		_action("The bench isn't set up yet", func() -> void:
+			toast("The last keeper's bench, tools and all. Old Amos knew them, and means to show you on day %d." % Craft.NEEDS[1]["day"]), "paper")
+		return
 	if dirty.is_empty():
 		_action("Nothing needs work", func() -> void: pass, "paper")
 		return
@@ -734,18 +742,13 @@ func show_bench_choices(dirty: Array) -> void:
 		_action(label, func() -> void:
 			game.start_restore(st), "wood")
 
-## The tool catalogue: [kind, label, affordable] for each tool not yet on the bench; `buy` is called with the kind.
-func show_catalogue(entries: Array, buy: Callable) -> void:
+## The lessons: each one's name, and "learned" or what it still asks.
+func show_techniques(lines: Array) -> void:
 	hide_actions()
 	actions_owner = "bench"
-	if entries.is_empty():
-		_action("Every tool is on the bench", func() -> void: pass, "paper")
-	for e: Array in entries:
-		var k: String = e[0]
-		_action(String(e[1]), func() -> void:
-			buy.call(k), "go" if e[2] else "stop")
-		if not e[2]:
-			(_actions.get_child(_actions.get_child_count() - 1) as Button).disabled = true
+	for line: String in lines:
+		var learned := line.ends_with(": learned")
+		_action(line, func() -> void: toast(line), "go" if learned else "paper")
 	_action("Back", func() -> void:
 		hide_actions()
 		game._bench_shown = false, "paper")
@@ -812,6 +815,7 @@ func update_status(st: Dictionary) -> void:
 		_bench_prompt.text = "Work at the bench (E)"
 		_bench_prompt.pressed.connect(func() -> void: game.to_bench())
 	_bench_prompt.visible = on and bool(st.get("bench_prompt", false))
+	_bench_prompt.text = "Work at the bench (E)" if st.get("bench_ready", true) else "Look at the old bench (E)"
 	var door := int(st["door"])
 	var resume := String(st["resume"])
 	_notice.visible = on and (door >= 0 or resume != "")
@@ -845,10 +849,10 @@ func show_tools(kinds: Array, held: String, owned: Array = []) -> void:
 		var kind: String = kinds[i]
 		var b := Button.new()
 		var have := owned.is_empty() or kind in owned
-		b.text = "%d  %s%s" % [i + 1, BenchTools.INFO[kind]["short"], "" if have else " (order)"]
+		b.text = "%d  %s%s" % [i + 1, BenchTools.INFO[kind]["short"], "" if have else " (locked)"]
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.custom_minimum_size = Vector2(0, 36)
-		b.tooltip_text = String(BenchTools.INFO[kind]["name"])
+		b.tooltip_text = String(BenchTools.INFO[kind]["name"]) if have else "%s: %s" % [BenchTools.INFO[kind]["name"], game.craft.requirement(Craft.level_of(kind))]
 		UiStyle.style_button(b, "go" if kind == held else "paper", 15)
 		if not have:
 			b.modulate = Color(1, 1, 1, 0.55)
@@ -1040,6 +1044,7 @@ func hide_speech() -> void:
 	if _fade_tween != null and _fade_tween.is_valid():
 		_fade_tween.kill()
 	_speech.visible = false
+	speaker_id = ""
 	_tag_text = ""
 	_pages.clear()
 	_more.visible = false
@@ -1297,10 +1302,11 @@ func _process(delta: float) -> void:
 
 ## The portrait: the set picture of whoever is at the door or the counter; none when there's nobody (or no picture of them).
 var _portrait_of := ""
+var speaker_id := ""                        ## someone speaking who isn't at the door or counter (a morning lesson)
 func _update_portrait() -> void:
 	if not _speech.visible:
 		return
-	var id := String(game.visitor.get("id", ""))
+	var id := speaker_id if speaker_id != "" else String(game.visitor.get("id", ""))
 	if id != _portrait_of:
 		_portrait_of = id
 		_portrait.texture = load(PORTRAITS % id) if id != "" and ResourceLoader.exists(PORTRAITS % id) else null

@@ -11,7 +11,7 @@ Work on branch `shop-expansion` (from `restoration-bench`), in the brief's order
 | 5. Workstation moved there | built, not yet play-tested |
 | 5.5. Architecture, camera and workstation polish | approved |
 | 5.6. Workstation and glass visuals | built, waiting for approval |
-| 6. Restoration unlocks | not started |
+| 6. Restoration unlocks | built, not yet play-tested |
 | 7. Television | done in 5.5 |
 | 8. Front wall | done in 5.5 |
 | 9. Economy balance | not started |
@@ -110,15 +110,38 @@ the opening. Same camera feed and shader, with a moment of snow as it comes on.
 - **Surfaces** (`scripts/finish.gd`): aged brass, bevelled blocks, bench scratches and stains, the stitched mat, painted metal, the
   tool board. **Glass** is one sheet per pane (`shaders/pane.gdshader`); the counter's own rails are toned in `glass_case.gdshader`.
 
+## Lessons at the bench (`scripts/craft.gd`)
+
+Nothing is bought. Old Amos teaches one level on a morning, before the first caller, so it can't be missed.
+
+| Level | Learned | From | Needs | Without the practice |
+|---|---|---|---|---|
+| 0 | nothing: the bench isn't set up | start | | |
+| 1 | soft brush, cloth; a carved bear to practise on | day 4 | | day 4 |
+| 2 | screwdriver | day 5 | 2 pieces cleaned | day 8 |
+| 3 | tweezers, oiler, rust brush | day 8 | 4 pieces cleaned | day 12 |
+| 4 | pocket watch and camera works; a collector's commission (pocket watch, +30%, 10 days) | day 15 | 2 repairs | day 19 |
+
+A piece counts as cleaned when its dirt is down to 10%. Until level 4 a watch or camera can be cleaned but not repaired. All six tools
+lie on the roll from the start; unlearned ones show as locked, and **What you've learned** at the bench lists what each lesson needs.
+Parts and oil still cost money. The tool catalogue is gone.
+
+Not built: legendary pieces, and any lesson about preserving historical markings beyond Amos's words.
+
 ## Saves
 
 New key `suspended`: the shelf index of the set-aside job (absent or -1 in older saves).
+
+New key `craft`: level, pieces cleaned and repaired. A save without it keeps every tool it had (bought ones too), counts as level 2
+or more by its day, and may work on watches and cameras.
 
 ## Tests
 
 - `tests/interrupt.gd`: a ring at ten moments of a job, the door through to leaving and resuming, giving up, a robber, save and load,
   the timing ranges, the three kinds of hours.
 - `tests/visit_shots.gd` (windowed): screenshots to `tools/shots/visit_*.png`.
+- `tests/progression.gd`: the lessons, locked tools, precision work, new and older saves.
+- `tests/lesson_shots.gd` (windowed): the lessons on screen, `tools/shots/learn_*.png`.
 - `tests/layout.gd`: the walk, the passage, the security line, furniture and shelf places, E and Q.
 - `tests/polish_shots.gd` (windowed): the views asked for in 5.5, `tools/shots/p_*.png`.
 - `tests/visual_shots.gd` (windowed): cabinet glass, workstation, tools and tools at work, `tools/shots/v_*.png`.

@@ -51,8 +51,7 @@ func new_game(seed_value: int) -> void:
 	g.queue.clear()
 	g.state = "idle"
 	g.visits.next_in = -1.0
-	g.tools_owned = BenchTools.KINDS.duplicate()
-	g.bench_tools.set_owned(g.tools_owned)
+	g.teach_all()
 	g.money = 3000
 
 func buy(kind: String) -> Dictionary:

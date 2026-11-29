@@ -20,8 +20,7 @@ func run() -> void:
 	await wait(0.5)
 	g.ui.set_process_input(false)
 	g.skip_tutorial()
-	g.tools_owned = BenchTools.KINDS.duplicate()
-	g.bench_tools.set_owned(g.tools_owned)
+	g.teach_all()
 	g.money = 2000
 	g.queue = [{"type": "buyer", "id": "decorator"}]
 	var kinds := ["compass", "dog_bank", "pocket_watch"]

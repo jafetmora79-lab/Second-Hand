@@ -218,6 +218,7 @@ var _prev_q := Quaternion.IDENTITY
 var _lid_jiggle := 0.0
 var _test_armed := false
 var _dabbed := {}                          ## the places of a several-place step done so far (this sitting): the jewels, tabs, arbors
+var locked := false                        ## its works are beyond what's been learned: only cleaning counts
 var on_bench := false                      ## the game sets this while the piece is on the bench
 signal step_done(id: String, text: String)
 
@@ -2873,7 +2874,7 @@ func view_of(tname: String) -> Vector3:
 ## The targets the next step wants a tool at (a several-place step: those not yet done).
 func step_targets() -> Array:
 	var s := next_step(item)
-	if s.get("kind", "") != "tool" and s.get("kind", "") != "brush":
+	if locked or s.get("kind", "") != "tool" and s.get("kind", "") != "brush":
 		return []
 	if MULTI.has(s["target"]):
 		return (MULTI[s["target"]] as Array).filter(func(tn: String) -> bool: return not _dabbed.has(tn))
@@ -2887,6 +2888,8 @@ func bench_update(delta: float, tool: String, tip: Vector3, touching: bool, movi
 		return
 	if not touching:
 		_dabbed_now = false
+	if locked and String(s["kind"]) != "clean":
+		return
 	match String(s["kind"]):
 		"clean":
 			if _clean_enough(s):
@@ -2970,7 +2973,7 @@ var wallet: Callable                       ## the game's purse: wallet.call(cost
 ## The card's button for the next step: [label, enabled] or [] if the step has none.
 func button() -> Array:
 	var s := next_step(item)
-	if s.get("kind", "") != "button":
+	if locked or s.get("kind", "") != "button":
 		return []
 	return [s["button"], true]
 

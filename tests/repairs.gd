@@ -694,8 +694,7 @@ func run() -> void:
 	g.skip_tutorial()
 	g.queue.clear()
 	g.state = "idle"
-	g.tools_owned = BenchTools.KINDS.duplicate()             ## (every tool: these tests are about the tools; tests/progression.gd buys them)
-	g.bench_tools.set_owned(g.tools_owned)
+	g.teach_all()
 	g.money = 2000                                           ## (materials cost money: plenty, so nothing waits on the till)
 	# ---------------- the compass
 	var cp: Dictionary = await buy("compass")
