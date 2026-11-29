@@ -1,6 +1,6 @@
 extends Node
 class_name Mechanism
-## The working insides of the mechanical pieces, and how they are repaired on the bench (Phase 4's prototypes, then the toy car, lantern, phone, camera and snow globe):
+## The working insides of the mechanical pieces, and how they are repaired on the bench (Phase 4's prototypes, then the toy car, lantern, phone, camera, snow globe and dog bank):
 ##   compass       clean the dial, clean the case, back the hinge pin out, oil the hinge, seat the pin, work the lid, test the needle
 ##   pocket_watch  open the back, brush the movement clean, oil its three pivots, wind it, close the back
 ##   music_box     clean the case, open the lid, tighten the click spring's screw, wind it and listen
@@ -14,6 +14,7 @@ class_name Mechanism
 ##                 haze off the lens, oil the rails, run the front along them, free the shutter lever, fire the shutter
 ##   snow_globe    clean it, hold the dome to the light, peel the felt back, draw the stopper, then (a leaking one) top up the water
 ##                 and fit a new stopper, or (a full one) brush the old stopper and refit it; press the felt down, shake it
+##   dog_bank      an old coin bank: clean the rust off it, then brush out the coin slot
 ##
 ## The Meshy models weren't made to come apart, so their geometry is fixed first, every time a piece is built (Models.build, then
 ## Mechanism.attach, then Dirt.prepare):
@@ -40,8 +41,8 @@ class_name Mechanism
 ## Progress lives in the item: item["repair"] = {"done": [step ids], "dust": the movement's dust, "fixed": all done}. It survives the
 ## doorbell and saving; a step half-held when someone rings simply starts again.
 
-const PROTOTYPES := ["compass", "pocket_watch", "music_box", "toy_car", "lantern", "candlestick_phone", "camera", "snow_globe"]
-const FIX := {"compass": 0.14, "pocket_watch": 0.3, "music_box": 0.22, "toy_car": 0.1, "lantern": 0.18, "candlestick_phone": 0.2, "camera": 0.12, "snow_globe": 0.06}   ## a repaired mechanism's share of the price,
+const PROTOTYPES := ["compass", "pocket_watch", "music_box", "toy_car", "lantern", "candlestick_phone", "camera", "snow_globe", "dog_bank"]
+const FIX := {"compass": 0.14, "pocket_watch": 0.3, "music_box": 0.22, "toy_car": 0.1, "lantern": 0.18, "candlestick_phone": 0.2, "camera": 0.12, "snow_globe": 0.06, "dog_bank": 0.08}   ## a repaired mechanism's share of the price,
                                                           ## by kind (a running watch is worth far more than a freed lid), x quality
 const FIX_SPRING := 0.45                   ## ...and a toy car that didn't run at all, given a new mainspring
 const FIX_PATCH := 0.3                     ## ...and a camera whose leaking bellows are patched
@@ -85,6 +86,10 @@ const STEPS := {
 		{"id": "cap_on", "text": "Screw the cap on", "kind": "button", "button": "Screw it on"},
 		{"id": "shut", "text": "Lower the glass", "kind": "button", "button": "Lower it"},
 		{"id": "light", "text": "Light it", "kind": "button", "button": "Strike a match"},
+	],
+	"dog_bank": [
+		{"id": "case", "text": "Clean the rust off the bank", "kind": "clean", "below": 0.15},
+		{"id": "slot", "text": "Brush the rust out of the coin slot", "kind": "brush", "tool": "rust_brush", "target": "slot", "meter": "slot"},
 	],
 	"candlestick_phone": [
 		{"id": "case", "text": "Clean the telephone", "kind": "clean", "below": 0.15},
@@ -162,7 +167,8 @@ const GLOBE_LAST := [
 const FIXED_TEXT := {"compass": "repaired: the lid swings free and the needle finds north", "pocket_watch": "serviced: it runs and keeps time",
 	"music_box": "repaired: it holds a full wind and plays",
 	"lantern": "repaired: a new wick and fresh oil; it burns clean",
-	"candlestick_phone": "repaired: a new cord and a clean transmitter; the line is clear"}
+	"candlestick_phone": "repaired: a new cord and a clean transmitter; the line is clear",
+	"dog_bank": "restored: the coin slot is clear again"}
 
 var root: Node3D
 var item: Dictionary
@@ -224,6 +230,8 @@ static func attach(item_root: Node3D, it: Dictionary) -> Mechanism:
 			m._build_camera()
 		"snow_globe":
 			m._build_globe()
+		"dog_bank":
+			m._build_bank()
 	m._apply_state()
 	return m
 
@@ -2465,6 +2473,69 @@ func _press_globe(s: Dictionary) -> void:
 			Sound.play("tool_pick", -8.0)
 	_complete(s)
 
+# ---- the dog bank ---------------------------------------------------------------------------------------------------------------------
+
+var _crust: Node3D                         ## the rust caked in the coin slot, till it's brushed out
+
+## An old coin bank has no works: only its slot, clogged with rust. The crumbs of it lie along the slot (the model's own second
+## surface is the slot's worn rim, tools/repair_antiques.py), from one end to the other.
+func _build_bank() -> void:
+	var body := root.find_child("geometry_0", true, false) as MeshInstance3D
+	if body == null or body.mesh.get_surface_count() < 2:
+		return
+	var s := _rel(root, body).basis.get_scale().x
+	var rim: PackedVector3Array = body.mesh.surface_get_arrays(1)[Mesh.ARRAY_VERTEX]
+	var idx: PackedInt32Array = body.mesh.surface_get_arrays(1)[Mesh.ARRAY_INDEX]
+	# the slot runs down the dog's back: the rim's line in x and y (least squares), its two ends, and how wide it is
+	var n := 0.0
+	var sx := 0.0
+	var sy := 0.0
+	var sxx := 0.0
+	var sxy := 0.0
+	var lo := INF
+	var hi := -INF
+	for i in idx:
+		var p := rim[i]
+		n += 1.0
+		sx += p.x
+		sy += p.y
+		sxx += p.x * p.x
+		sxy += p.x * p.y
+		lo = minf(lo, p.x)
+		hi = maxf(hi, p.x)
+	if n < 3.0:
+		return
+	var slope := (n * sxy - sx * sy) / (n * sxx - sx * sx)
+	var base := (sy - slope * sx) / n
+	var along := Vector3(1.0, slope, 0.0).normalized()
+	var out := Vector3(-slope, 1.0, 0.0).normalized()
+	_crust = Node3D.new()
+	_crust.name = "Crust"
+	body.add_child(_crust)
+	var r := RandomNumberGenerator.new()
+	r.seed = 31
+	var mats := [_mat(Color(0.55, 0.26, 0.09), 0.95), _mat(Color(0.36, 0.15, 0.06), 0.95), _mat(Color(0.68, 0.4, 0.16), 0.95)]
+	for k in 60:
+		var x := lerpf(lo + 0.006, hi - 0.006, (float(k % 20) + r.randf()) / 20.0)
+		var p := Vector3(x, base + slope * x, r.randf_range(-0.014, 0.014)) + out * r.randf_range(0.0, 0.006)
+		var sz := r.randf_range(0.008, 0.017)
+		var bit := _mesh_node("Flake%d" % k, _box(sz, sz * 0.45, sz * r.randf_range(0.6, 1.0)), mats[k % 3], _crust,
+			Transform3D(Basis(out, r.randf() * PI) * _frame(out, along), p))
+		bit.set_meta("no_dirt", true)
+	var mid_x := (lo + hi) * 0.5
+	var mid := Vector3(mid_x, base + slope * mid_x, 0.0) + out * 0.008
+	parts["slot"] = _crust
+	targets["slot"] = [body, mid, 0.12 * s]
+	views["slot"] = (out * 0.95 + Vector3(0, 0, 0.3)).normalized()
+
+func _bank_frame() -> void:
+	if _crust == null:
+		return
+	var left := 0.0 if done(item, "slot") else float(item["repair"].get("slot", 1.0))
+	var n := _crust.get_child_count()
+	for i in n:                                              ## brushed out a flake at a time, here and there along the slot
+		(_crust.get_child(i) as Node3D).visible = float((i * 37) % n) < left * n
+
 # ---- each frame, and the bench's steps ------------------------------------------------------------------------------------------------
 
 var _marker: MeshInstance3D
@@ -2530,6 +2601,8 @@ func _process(delta: float) -> void:
 			_camera_frame(delta)
 		"snow_globe":
 			_globe_frame(delta)
+		"dog_bank":
+			_bank_frame()
 	if _lid_jiggle > 0.0:
 		_lid_jiggle = maxf(0.0, _lid_jiggle - delta)
 		var lv := root.get_node_or_null("Living") as Living

@@ -1,6 +1,7 @@
 extends SceneTree
 ## Phase 4: the mechanical repairs (scripts/mechanism.gd), headless, done with the real tools on the bench.
-## For the compass, the pocket watch, the music box, the toy car, the lantern, the telephone, the camera and the snow globe:
+## For the compass, the pocket watch, the music box, the toy car, the lantern, the telephone, the camera, the snow globe and
+## the dog bank:
 ##   - the model was fixed first: the compass's card cut out of its body onto its own pivot, the watch's painted back cut away with a
 ##     hinged back and a movement in its place (the hallmark carried onto the back), the box given its winding work;
 ##   - every step done with its tool at its place, in order (a step out of turn does nothing), each part moving about its true pivot:
@@ -17,6 +18,7 @@ extends SceneTree
 ##     holes; the haze polished off; the front sliding straight along the rails, bellows and engraving with it, the back staying put;
 ##   - the snow globe (leaking, and full): the felt cut out and swung about its edge, nothing showing through it when shut; the water
 ##     topped up and a new stopper paid for, or the old one brushed and refitted; the air gap gone; shaken, then upright again;
+##   - the dog bank: rust caked in its coin slot, brushed out with the rust brush (no other), nothing to pay;
 ##   - a caller at the door mid-repair keeps what's done; so does saving the week; a half-held step starts again;
 ##   - the repair raises the price once; a music box with a worn click runs short until it's put right; the needle settles on north.
 ## Run: godot --headless -s tests/repairs.gd
@@ -553,6 +555,33 @@ func test_globe(leaks: bool) -> void:
 	if g.restoring:
 		g.stop_restore()
 	await wait(0.8)
+func test_bank() -> void:
+	var bp: Dictionary = await buy("dog_bank")
+	var it: Dictionary = bp["item"]
+	var m := Mechanism.of(bp["node"])
+	check(m != null and m._crust != null and m._crust.get_child_count() > 30 and ids(it) == ["case", "slot"], "dog bank: rust caked in its coin slot; two jobs, the bank and the slot")
+	var v0 := int(it["value"])
+	var m0: int = g.money
+	await start(bp)
+	await do_step(bp)                                        ## the rust off it
+	check(m._crust.get_child(0).visible, "dog bank: cleaning the outside leaves the slot clogged")
+	await take("soft_brush")
+	await reach(bp, m, "slot")
+	var c0: Vector2 = g.cam.unproject_position(m.target_world("slot")[0])
+	g._scrubbing = true
+	for i in 90:
+		g.bench_mouse = c0 + Vector2(cos(i * 0.4), sin(i * 0.7)) * 20.0
+		g._scrub(Vector2(4, 0), g.bench_mouse)
+		await process_frame
+	g._scrubbing = false
+	check(not Mechanism.done(it, "slot") and float(it["repair"].get("slot", 1.0)) == 1.0, "dog bank: the soft brush doesn't shift the rust in the slot")
+	await do_step(bp)                                        ## the slot
+	await frames(3)
+	check(not m._crust.get_children().any(func(c: Node) -> bool: return (c as Node3D).visible), "dog bank: the rust brush clears the slot")
+	check(Mechanism.fixed(it) and g.money == m0 and int(it["value"]) == roundi(float(it["as_found"]) * Condition.gain(it)) and int(it["value"]) > v0, "dog bank: restored, worth more, nothing to buy ($%d -> $%d)" % [v0, int(it["value"])])
+	if g.restoring:
+		g.stop_restore()
+	await wait(0.8)
 func test_car_other(broken: bool, variant: int) -> void:
 	var tp: Dictionary = await buy_car(broken, variant)
 	var it: Dictionary = tp["item"]
@@ -723,6 +752,8 @@ func run() -> void:
 	# ---------------- the snow globe
 	await test_globe(true)
 	await test_globe(false)
+	# ---------------- the dog bank
+	await test_bank()
 	# ---------------- back on their shelves, they stand on them (the bench's target mark is no part of a piece's size)
 	var standing := 0
 	var worst := 0.0
@@ -732,7 +763,7 @@ func run() -> void:
 		worst = maxf(worst, absf((st["node"] as Node3D).global_position.y - want))
 		standing += 1
 		bare.free()
-	check(standing >= 11 and worst < 0.02, "all %d repaired pieces stand on their shelves, none floating (off by %.0f mm at most)" % [standing, worst * 1000.0])
+	check(standing >= 12 and worst < 0.02, "all %d repaired pieces stand on their shelves, none floating (off by %.0f mm at most)" % [standing, worst * 1000.0])
 	# ---------------- saved and loaded: the repairs come back
 	g.cinematics = true
 	g.save_game()

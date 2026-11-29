@@ -74,6 +74,8 @@ func under(st: Dictionary, label: String, n: String) -> void:
 	match String(st["item"]["kind"]):
 		"lantern":
 			tn = "filler" if n in ["cap", "fill", "cap_on"] else "wick"
+		"dog_bank":
+			tn = "slot"
 		"snow_globe":
 			tn = {"check": "glue", "wash": "loose", "glue": "glue", "shake": "glue"}.get(n, "stopper")
 		"camera":
@@ -99,7 +101,7 @@ func run() -> void:
 	g.bench_tools.set_owned(g.tools_owned)
 	g.money = 2000
 	g.queue = [{"type": "buyer", "id": "decorator"}]
-	var kinds := ["compass", "pocket_watch", "music_box", "toy_car", "toy_car_sound", "lantern", "candlestick_phone", "camera", "camera_sound", "snow_globe", "snow_globe_full"] if only == "" else [only]
+	var kinds := ["compass", "pocket_watch", "music_box", "toy_car", "toy_car_sound", "lantern", "candlestick_phone", "camera", "camera_sound", "snow_globe", "snow_globe_full", "dog_bank"] if only == "" else [only]
 	var labels := []
 	for label: String in kinds:
 		var k := "toy_car" if label.begins_with("toy_car") else ("camera" if label.begins_with("camera") else ("snow_globe" if label.begins_with("snow_globe") else label))
@@ -135,7 +137,7 @@ func run() -> void:
 	for index in g.stock.size():
 		var st: Dictionary = g.stock[index]
 		var k: String = labels[index]
-		var car: bool = st["item"]["kind"] in ["toy_car", "lantern", "candlestick_phone", "camera", "snow_globe"]      ## (these get close-ups after each step)
+		var car: bool = st["item"]["kind"] in ["toy_car", "lantern", "candlestick_phone", "camera", "snow_globe", "dog_bank"]      ## (these get close-ups after each step)
 		shot_n = 0
 		g.start_restore(st)
 		await wait(1.5)

@@ -323,7 +323,7 @@ func run() -> void:
 	g.state = "idle"
 	g.tools_owned = BenchTools.KINDS.duplicate()             ## (every tool: these tests are about the tools; tests/progression.gd buys them)
 	g.bench_tools.set_owned(g.tools_owned)
-	var real: Dictionary = await buy(g, "dog_bank", false)    ## (rust and dirt and no works: once clean it goes back to its shelf)
+	var real: Dictionary = await buy(g, "jug", false)         ## (no works: once clean it goes back to its shelf)
 	check(float(real["item"]["grime"]) == 1.0, "a bought piece arrives grimy")
 	var v0 := int(real["item"]["value"])
 	g.start_restore(real)
