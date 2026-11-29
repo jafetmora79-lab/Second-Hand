@@ -851,7 +851,7 @@ const STOVE_YAW := 0.0                     ## the stove's door faces the room
 ## Its glass is made see-through by a shader (shaders/glass_case.gdshader). Returns the spots inside the case for the shop's collection.
 static func _glass_counter(shop: Node3D) -> Array:
 	var spots: Array = []
-	if ResourceLoader.exists("res://assets/shop/counter_u.glb"):
+	if ResourceLoader.exists("res://assets/shop/counter_u_shell.glb"):
 		return _u_counter(shop)
 	var n := _prop(shop, "shop/counter_glass", Vector3(0, 0, COUNTER_Z), 0.0, PI, 1, Vector3(2.4, 0, 0))
 	if n == null:

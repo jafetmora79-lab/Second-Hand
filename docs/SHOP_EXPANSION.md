@@ -143,6 +143,15 @@ New key `suspended`: the shelf index of the set-aside job (absent or -1 in older
 New key `craft`: kits delivered, orders on their way, money spent, tools tried. A save from the lessons gets the kits of its level;
 one from before them keeps every tool it had and may work on watches and cameras. Nobody pays again.
 
+## Download size
+
+The web download is about 38 MB compressed (the pack 30 MB, the engine 8 MB), from about 84 MB. The target is under 50 MB.
+
+- 3D art textures of 512 px and up import as lossy (0.9 for items, 0.85 elsewhere); textures outside `assets/items` are capped at 1024 px.
+- Models import without shadow meshes or tangents (none has a normal map); only outdoor models keep generated LODs.
+- Unused kit and shop pieces are left out by `exclude_filter` in `export_presets.cfg`. Remove a piece from that list before using it.
+- New art should follow the same import settings. `tests/size_shots.gd` (windowed, `-- before` / `-- after`) gives views to compare.
+
 ## Tests
 
 - `tests/interrupt.gd`: a ring at ten moments of a job, the door through to leaving and resuming, giving up, a robber, save and load,
