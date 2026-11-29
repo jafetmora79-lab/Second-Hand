@@ -350,7 +350,7 @@ func _build_hint() -> void:
 
 func _build_tip() -> void:
 	_tip = PanelContainer.new()
-	_tip.add_theme_stylebox_override("panel", UiStyle.parchment_box(9.0))
+	_tip.add_theme_stylebox_override("panel", UiStyle.parchment_box(15.0))      ## (inside its frame)
 	_tip.anchor_left = 0.5
 	_tip.anchor_right = 0.5
 	_tip.offset_left = -560
@@ -1197,9 +1197,8 @@ func _update_portrait() -> void:
 const PLAQUE_H := 44.0
 
 ## The baseline that puts a line of text in the middle of a plaque, up and down (a hair high: the plaque's frame is deeper at the bottom).
-static func _mid_y(font: Font, r: Rect2, size: int) -> float:
-	var fs := UiStyle.px(size)
-	return r.position.y + (r.size.y + font.get_ascent(fs) - font.get_descent(fs)) * 0.5 - 1.0
+static func _mid_y(_font: Font, r: Rect2, size: int) -> float:
+	return UiStyle.baseline_in(r.position.y, r.size.y - 2.0, UiStyle.px(size))     ## (the plaques' bottom edge is 2 px of shadow)
 func _plaque(r: Rect2) -> void:
 	draw_style_box(UiStyle.wood_box(0.0, "dark_long"), r)
 
@@ -1332,7 +1331,7 @@ func _draw() -> void:
 	if bench_progress >= 0.0:
 		var br := Rect2(Vector2(size.x * 0.5 - 170, 74), Vector2(340, 46))
 		draw_style_box(UiStyle.parchment_box(0.0, "parch_strip"), br)
-		draw_string(font, br.position + Vector2(16, 28), "Clean", HORIZONTAL_ALIGNMENT_LEFT, -1, UiStyle.px(13), UiStyle.INK)
+		draw_string(font, Vector2(br.position.x + 16, _mid_y(font, br, 13)), "Clean", HORIZONTAL_ALIGNMENT_LEFT, -1, UiStyle.px(13), UiStyle.INK)
 		var bar := Rect2(br.position + Vector2(76, 17), Vector2(244, 12))
 		draw_rect(bar, Color(UiStyle.INK, 0.25))
 		draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(bench_progress, 0.0, 1.0), bar.size.y)), UiStyle.GREEN)
@@ -1344,7 +1343,7 @@ func _draw() -> void:
 		var tsb := UiStyle.parchment_box(0.0, "parch_tag")
 		tsb.modulate_color = Color(1, 1, 1, _speech.modulate.a)
 		draw_style_box(tsb, tr)
-		draw_string(font, Vector2(tr.position.x + 17, tr.position.y + (tr.size.y + font.get_ascent(tfs) - font.get_descent(tfs)) * 0.5 - 1),
+		draw_string(font, Vector2(tr.position.x + 17, UiStyle.baseline_in(tr.position.y, tr.size.y - 2.0, tfs)),
 			_tag_text, HORIZONTAL_ALIGNMENT_LEFT, -1, tfs, Color(UiStyle.INK, _speech.modulate.a))
 	# a toast: a slip of paper at the top, in the free space between the tip card and the notes card, never over either
 	if _toast_t > 0.0:

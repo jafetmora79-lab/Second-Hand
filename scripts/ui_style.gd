@@ -21,7 +21,7 @@ const DANGER := Color(0.95, 0.42, 0.36)
 static var _pixel: FontFile = null
 
 ## The Veil's pixel font (assets/fonts/VeilPixel.ttf, square-pixel glyphs on a 13 px em), drawn without smoothing so every pixel stays
-## crisp. Characters it lacks (the cent and registered signs, the bullet) fall back to Godot's built-in font.
+## crisp.
 static func pixel_font() -> FontFile:
 	if _pixel == null:
 		_pixel = load("res://assets/fonts/VeilPixel.ttf") as FontFile
@@ -29,8 +29,23 @@ static func pixel_font() -> FontFile:
 		_pixel.hinting = TextServer.HINTING_NONE
 		_pixel.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
 		_pixel.generate_mipmaps = false
-		_pixel.fallbacks = [ThemeDB.fallback_font]
+		# The few characters it lacks come from Godot's built-in font, but Godot sizes every line for the tallest font in the chain,
+		# and the built-in font's taller ascent and descent pushed text off-centre in every label. So the fallback is told its lines
+		# are short (negative spacing): its letters still draw where they belong, but the pixel font alone sets each line's height.
+		var fb := (ThemeDB.fallback_font as FontFile).duplicate() as FontFile
+		for sz in range(6, 97):                              ## (every size text is drawn at, with room to spare)
+			fb.set_cache_ascent(0, sz, floorf(sz * 0.6))
+			fb.set_cache_descent(0, sz, floorf(sz * 0.15))
+		_pixel.fallbacks = [fb]
 	return _pixel
+
+## How tall a capital letter is at `size` (the font's capitals are 7 of its 13 grid pixels).
+static func cap_height(size: int) -> float:
+	return float(size) * 7.0 / 13.0
+
+## The baseline that puts a line of capitals in the middle of a box from `top`, `height` tall (for text drawn by hand: draw_string).
+static func baseline_in(top: float, height: float, size: int) -> float:
+	return round(top + (height + cap_height(size)) * 0.5)
 
 ## A text size snapped to a whole multiple of the pixel font's 13 px em, so it stays crisp: small print 13, text 26, titles 39 and 52.
 static func px(size: int) -> int:
@@ -95,6 +110,7 @@ static func menu_theme() -> Theme:
 	t.set_color("font_disabled_color", "Button", Color(1, 1, 1, 0.3))
 	t.set_constant("h_separation", "Button", 12)
 	t.set_color("font_color", "Label", CREAM)
+	t.set_stylebox("normal", "Label", label_box(px(13)))     ## (labels ignore the font's top spacing: centre them by their box)
 	t.set_color("font_color", "CheckButton", CREAM)
 	t.set_color("font_hover_color", "CheckButton", AMBER)
 	t.set_color("font_pressed_color", "CheckButton", CREAM)
@@ -129,9 +145,22 @@ static func menu_theme() -> Theme:
 	t.set_icon("grabber_highlight", "HSlider", knob)
 	return t
 
+## A label's box for text of `size` (tests/ui_align.gd measures that its capitals come out centred).
+static func label_box(size: int) -> StyleBoxEmpty:
+	var sb := StyleBoxEmpty.new()                            ## the same air above and below (the font centres on its own), so lines
+	sb.content_margin_top = round(float(size) * 0.2)          ## of a card don't crowd each other
+	sb.content_margin_bottom = sb.content_margin_top
+	return sb
+
+## Gives a label made with its own text size the box that centres that size.
+static func fit_label(l: Label, size: int) -> void:
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_stylebox_override("normal", label_box(size))
+
 static func title_label(text: String, size: int, col: Color = AMBER) -> Label:
 	var l := Label.new()
 	l.text = text
+	l.add_theme_stylebox_override("normal", label_box(px(size)))
 	l.add_theme_font_override("font", title_font())
 	l.add_theme_font_size_override("font_size", px(size))
 	l.add_theme_color_override("font_color", col)
@@ -188,16 +217,16 @@ static func style_button(b: Button, kind: String = "wood", size: int = 18) -> vo
 	var piece: String = _BUTTON_PIECE.get(kind, kind)
 	var arrow := piece.begins_with("arrow")
 	var normal := tex_box(piece, 6.0 if arrow else 11.0, 0.0)
-	normal.content_margin_left = 18
-	normal.content_margin_right = 18
-	normal.content_margin_top = 7
-	normal.content_margin_bottom = 9
+	normal.content_margin_left = 19                          ## (one more on the left: the font's letters carry a pixel of space after them)
+	normal.content_margin_right = 17
+	normal.content_margin_top = 10                           ## centred (tests/ui_align.gd measures it)
+	normal.content_margin_bottom = 10
 	var hover := normal.duplicate() as StyleBoxTexture
 	hover.modulate_color = Color(1.15, 1.12, 1.05)
 	var pressed := normal.duplicate() as StyleBoxTexture
 	pressed.modulate_color = Color(0.82, 0.8, 0.78)
-	pressed.content_margin_top = 9
-	pressed.content_margin_bottom = 7
+	pressed.content_margin_top = 11                          ## (pressed: down a pixel)
+	pressed.content_margin_bottom = 9
 	for st: Array in [["normal", normal], ["hover", hover], ["pressed", pressed], ["hover_pressed", pressed], ["focus", StyleBoxEmpty.new()]]:
 		b.add_theme_stylebox_override(st[0], st[1])
 	var text := INK if kind == "paper" else CREAM
@@ -295,5 +324,5 @@ static func key_cap(ci: CanvasItem, pos: Vector2, key: String, size: int) -> flo
 	sb.border_width_bottom = 3
 	sb.set_corner_radius_all(4)
 	ci.draw_style_box(sb, r)
-	ci.draw_string(f, Vector2(pos.x + (w - tw) * 0.5, pos.y + size * 0.36), key, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(0.12, 0.1, 0.08))
+	ci.draw_string(f, Vector2(pos.x + (w - tw) * 0.5, baseline_in(r.position.y, h - 3.0, size)), key, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(0.12, 0.1, 0.08))
 	return w
