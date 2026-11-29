@@ -1034,7 +1034,7 @@ static func _dress(shop: Node3D) -> void:
 		_kit_layer(shop, "HK_gable", Vector3((ROOM_L - 0.02) if gs < 0.0 else (ROOM_R + 0.02), 2.64, -1.5), gs * PI * 0.5, Vector3(span - 0.12, rise - 0.02, 0.4), 2)
 	# outside the door
 	_kit_layer(shop, "HK_porch", Vector3(DOOR.x, -0.2, -5.25), PI, Vector3(2.6, 2.75, 2.3), 2)      ## a covered porch at the door, its deck level with the floor
-	_prop(shop, "shop/HK_mailbox", Vector3(DOOR.x - 1.0, 0, -4.7), 1.1, PI, 2)
+	_prop(shop, "shop/HK_mailbox", Vector3(DOOR.x - 1.95, 0, -5.8), 1.1, -PI * 0.5, 2)      ## beside the porch steps, its door toward the lane
 	_prop(shop, "shop/HK_lantern", Vector3(DOOR.x + 0.75, 1.75, -4.12), 0.32, PI, 2)
 	var porch := OmniLight3D.new()                                   ## the porch lamp: lights whoever is waiting outside (outside layer only)
 	porch.position = Vector3(DOOR.x + 0.7, 1.9, -4.6)
