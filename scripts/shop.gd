@@ -276,13 +276,6 @@ static func build(root: Node3D) -> Dictionary:
 	return {"node": shop, "shelves": shelves, "decor": case_spots, "lamp": lamp, "door": hinge, "lock_led": lock_led, "sign": sign,
 		"desk_lamp": props["desk_lamp"], "clock_hands": props["clock_hands"]}
 
-static func _pane() -> StandardMaterial3D:
-	var m := _mat(Color(0.8, 0.9, 0.95, 0.07), 0.05)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.metallic_specular = 0.8
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	return m
-
 static func _wood(tone: Color) -> StandardMaterial3D:
 	var w := StandardMaterial3D.new()
 	w.albedo_texture = load("res://assets/shop/counter_wood.png") as Texture2D
@@ -294,33 +287,53 @@ static func _wood(tone: Color) -> StandardMaterial3D:
 	w.albedo_color = tone
 	return w
 
-## Locked glass doors across a shelving unit's front, which faces `out`: two brass-framed leaves and a lock.
+## Locked glass doors on a shelving unit's front, which faces `out`: two timber-framed leaves with a thin brass bead, hinged at the
+## outer edges, a pull each side of the meeting stiles and one small lock. Built onto the unit's face, one sheet of glass a leaf.
 static func _shelf_doors(shop: Node3D, name: String, box: AABB, out: Vector3) -> void:
-	var brass := _mat(Color(0.85, 0.65, 0.3), 0.35, 0.8)
+	var brass := Finish.brass()
+	var dark := Finish.joint()
+	var timber := _wood(Color(0.46, 0.38, 0.33))
 	var holder := Node3D.new()
 	holder.name = name
 	shop.add_child(holder)
 	var across := Vector3(0, 0, 1) if absf(out.x) > 0.5 else Vector3(1, 0, 0)
 	var mid := box.get_center()
-	var depth := absf(out.dot(box.size)) * 0.5 + 0.012                 ## just clear of the unit's front
-	var half := across.dot(box.size) * 0.5 - 0.06
-	var y0 := 0.18
-	var y1 := minf(box.end.y - 0.12, 2.12)
-	var t := 0.018
-	## a box `w` along the front, `h` high, `d` thick, `u` along from the middle, at height y, `o` further out
+	var face := absf(out.dot(box.size)) * 0.5                          ## the unit's front
+	var half := across.dot(box.size) * 0.5 - 0.075
+	var y0 := 0.17
+	var y1 := minf(box.end.y - 0.13, 2.1)
 	var part := func(u: float, y: float, w: float, h: float, d: float, o: float, m: Material) -> void:
-		var p := Vector3(mid.x, y, mid.z) + across * u + out * (depth + o)
-		_box(holder, p, across * w + Vector3(0, h, 0) + out.abs() * d, m)
-	for leaf: Array in [[-half, -0.004], [0.004, half]]:
+		var p := Vector3(mid.x, y, mid.z) + across * u + out * (face + o)
+		_box(holder, p, across.abs() * w + Vector3(0, h, 0) + out.abs() * d, m)
+	var stile := 0.05
+	for leaf: Array in [[-half, -0.002, -1.0], [0.002, half, 1.0]]:
 		var a: float = leaf[0]
 		var b: float = leaf[1]
-		part.call((a + b) * 0.5, (y0 + y1) * 0.5, b - a, y1 - y0, 0.003, 0.0, _pane())
-		for y: float in [y0, y1]:
-			part.call((a + b) * 0.5, y, b - a, t, t, 0.0, brass)
-		for u: float in [a + t * 0.5, b - t * 0.5]:
-			part.call(u, (y0 + y1) * 0.5, t, y1 - y0, t, 0.0, brass)
-	part.call(0.0, 1.0, 0.05, 0.07, 0.016, 0.014, brass)                                        ## the lock plate
-	part.call(0.0, 0.99, 0.008, 0.02, 0.006, 0.024, _mat(Color(0.05, 0.04, 0.03)))              ## its keyhole
+		var side: float = leaf[2]
+		var m := (a + b) * 0.5
+		for u: float in [a + stile * 0.5, b - stile * 0.5]:                 ## stiles and rails of the leaf, its back on the unit
+			part.call(u, (y0 + y1) * 0.5, stile, y1 - y0, 0.024, 0.008, timber)
+		for y: float in [y0 + 0.032, y1 - 0.026]:
+			part.call(m, y, b - a - stile * 2.0, 0.064 if y < 1.0 else 0.052, 0.024, 0.008, timber)
+		var gy0 := y0 + 0.064
+		var gy1 := y1 - 0.052
+		var gw := b - a - stile * 2.0
+		Finish.pane(holder, Vector3(mid.x, (gy0 + gy1) * 0.5, mid.z) + across * m + out * (face + 0.009), Vector2(gw, gy1 - gy0), out)
+		for y: float in [gy0 + 0.003, gy1 - 0.003]:                         ## the bead round the glass
+			part.call(m, y, gw, 0.006, 0.006, 0.021, brass)
+		for u: float in [a + stile + 0.003, b - stile - 0.003]:
+			part.call(u, (gy0 + gy1) * 0.5, 0.006, gy1 - gy0, 0.006, 0.021, brass)
+		var edge := a + 0.008 if side < 0.0 else b - 0.008
+		for y: float in [y0 + 0.16, (y0 + y1) * 0.5, y1 - 0.16]:            ## hinges: a barrel and its plate
+			part.call(edge, y, 0.012, 0.062, 0.012, 0.026, brass)
+			part.call(edge - side * 0.016, y, 0.02, 0.044, 0.003, 0.021, dark)
+		var pull := -side * -0.026
+		part.call(pull, 1.12, 0.018, 0.11, 0.003, 0.021, dark)              ## the pull on its backplate
+		part.call(pull, 1.12, 0.009, 0.07, 0.01, 0.035, brass)
+		for y: float in [1.085, 1.155]:
+			part.call(pull, y, 0.009, 0.01, 0.018, 0.027, brass)
+	part.call(0.027, 0.99, 0.03, 0.045, 0.006, 0.023, brass)                ## the lock
+	part.call(0.027, 0.986, 0.006, 0.016, 0.002, 0.027, dark)
 
 ## From each end of the counter to the side wall: panelled cupboards with a brass-framed glass screen above them; on the left run, the
 ## staff gate, barred and padlocked.
@@ -330,7 +343,7 @@ static func _barrier(shop: Node3D) -> void:
 	shop.add_child(holder)
 	var wood := _wood(Color.WHITE)
 	var dark := _wood(Color(0.62, 0.55, 0.5))
-	var brass := _mat(Color(0.85, 0.65, 0.3), 0.35, 0.8)
+	var brass: Material = Finish.brass()
 	var iron := _mat(Color(0.12, 0.11, 0.1), 0.5, 0.7)
 	var z := BARRIER_Z
 	var b := func(lo: Vector3, hi: Vector3, m: Material) -> void:
@@ -348,12 +361,15 @@ static func _barrier(shop: Node3D) -> void:
 			var a := x0 + w * i
 			for face: float in [-1.0, 1.0]:                                                      ## a raised panel each side
 				b.call(Vector3(a + 0.07, 0.17, z + face * 0.08 - 0.006), Vector3(a + w - 0.07, COUNTER_TOP - 0.15, z + face * 0.08 + 0.006), dark)
-			b.call(Vector3(a + 0.01, COUNTER_TOP + 0.03, z - 0.002), Vector3(a + w - 0.01, SCREEN_TOP, z + 0.002), _pane())
+			Finish.pane(holder, Vector3(a + w * 0.5, (COUNTER_TOP + 0.03 + SCREEN_TOP) * 0.5, z), Vector2(w - 0.02, SCREEN_TOP - COUNTER_TOP - 0.03), Vector3(0, 0, -1))
 		for i in bays + 1:                                                                       ## the screen's brass posts
 			var px := clampf(x0 + w * i, x0 + 0.018, x1 - 0.018)
-			b.call(Vector3(px - 0.014, COUNTER_TOP, z - 0.014), Vector3(px + 0.014, SCREEN_TOP + 0.03, z + 0.014), brass)
+			b.call(Vector3(px - 0.013, COUNTER_TOP, z - 0.013), Vector3(px + 0.013, SCREEN_TOP + 0.022, z + 0.013), brass)
+			for cy: float in [COUNTER_TOP + 0.008, SCREEN_TOP]:                       ## collars at the foot and the top, and a cap
+				b.call(Vector3(px - 0.018, cy - 0.012, z - 0.018), Vector3(px + 0.018, cy + 0.012, z + 0.018), Finish.joint())
+			b.call(Vector3(px - 0.009, SCREEN_TOP + 0.022, z - 0.009), Vector3(px + 0.009, SCREEN_TOP + 0.036, z + 0.009), brass)
 		for y: float in [COUNTER_TOP + 0.03, SCREEN_TOP]:                                        ## and rails
-			b.call(Vector3(x0, y - 0.011, z - 0.011), Vector3(x1, y + 0.011, z + 0.011), brass)
+			b.call(Vector3(x0, y - 0.008, z - 0.008), Vector3(x1, y + 0.008, z + 0.008), brass)
 	# the gate: a low wooden half door, iron bars above, a padlock on a hasp
 	var gx0: float = gate[0]
 	var gx1: float = gate[1]
@@ -368,18 +384,18 @@ static func _barrier(shop: Node3D) -> void:
 	b.call(Vector3(gx1 - 0.09, 0.74, z - 0.065), Vector3(gx1 - 0.02, 0.8, z - 0.045), iron)      ## hasp
 	b.call(Vector3(gx1 - 0.085, 0.66, z - 0.08), Vector3(gx1 - 0.035, 0.73, z - 0.05), brass)    ## padlock
 
-## The workbench: a thick plank top on square legs with a stretcher, a bank of drawers and a cupboard under it, a green mat where the
-## piece is worked, the parts tray, the jointed work lamp, and a tool board with jars on the wall behind. All plain boxes and cylinders.
+## The restorer's workbench: thick planks with worn, chamfered edges on square legs, recessed drawers and a hinged cupboard under
+## them, the bound green mat, the parts tray, the jointed work lamp, and a tool board with jars on the wall behind.
 static func _workstation(shop: Node3D) -> void:
 	var holder := Node3D.new()
 	holder.name = "Workstation"
 	shop.add_child(holder)
-	var wood := _wood(Color(0.82, 0.72, 0.62))
-	var dark := _wood(Color(0.52, 0.45, 0.4))
-	var brass := _mat(Color(0.85, 0.65, 0.3), 0.35, 0.8)
-	var iron := _mat(Color(0.12, 0.11, 0.1), 0.5, 0.7)
-	var green := _mat(Color(0.07, 0.2, 0.13), 0.95)
-	var enamel := _mat(Color(0.09, 0.26, 0.18), 0.35, 0.2)
+	var planks: Array = [Finish.bench_wood(Color(0.6, 0.5, 0.42)), Finish.bench_wood(Color(0.52, 0.44, 0.38)), Finish.bench_wood(Color(0.56, 0.45, 0.36))]
+	var wood: Material = planks[0]
+	var dark := Finish.bench_wood(Color(0.34, 0.28, 0.24))
+	var panel := Finish.bench_wood(Color(0.47, 0.39, 0.33))
+	var seam := Finish.joint()
+	var brass := Finish.brass()
 	var b := func(lo: Vector3, hi: Vector3, m: Material) -> void:
 		_box(holder, (lo + hi) * 0.5, hi - lo, m)
 	var x0 := WORK_BENCH.position.x
@@ -387,48 +403,152 @@ static func _workstation(shop: Node3D) -> void:
 	var z0 := WORK_BENCH.position.y
 	var z1 := WORK_BENCH.end.y
 	var top := COUNTER_TOP
-	b.call(Vector3(x0, top - 0.075, z0), Vector3(x1, top, z1), wood)                                       ## the top
-	b.call(Vector3(x0 - 0.008, top - 0.06, z0), Vector3(x0, top - 0.015, z1), dark)                         ## its worn front edge
+	# the top: a lipped front timber and four planks behind it, dark in the seams
+	b.call(Vector3(x0 + 0.01, top - 0.07, z0 + 0.006), Vector3(x1, top - 0.01, z1 - 0.006), seam)
+	var px := x0 - 0.01
+	var widths := [0.12, 0.2, 0.19, 0.185, 0.165]
+	for i in widths.size():
+		var w: float = widths[i]
+		Finish.bevel(holder, Vector3(px, top - (0.08 if i == 0 else 0.062), z0), Vector3(minf(px + w - 0.0025, x1), top, z1), 0.006, dark if i == 0 else planks[i % 3])
+		px += w
+	var scuffs := MeshInstance3D.new()                              ## the years' scratches and stains, laid over the planks
+	var sq := PlaneMesh.new()
+	sq.size = Vector2(x1 - x0 - 0.03, z1 - z0 - 0.02)
+	scuffs.mesh = sq
+	scuffs.material_override = Finish.wear()
+	scuffs.position = Vector3((x0 + x1) * 0.5, top + 0.0006, (z0 + z1) * 0.5)
+	scuffs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(scuffs)
+	for pz: float in [z0 + 0.035, z1 - 0.035]:                       ## pegs through the front timber
+		_cyl(holder, Vector3(x0 + 0.05, top + 0.001, pz), 0.009, 0.009, 0.002, seam)
 	for lx: float in [x0 + 0.02, x1 - 0.09]:
 		for lz: float in [z0 + 0.02, z1 - 0.09]:
-			b.call(Vector3(lx, 0.0, lz), Vector3(lx + 0.07, top - 0.075, lz + 0.07), dark)                  ## legs
-	b.call(Vector3(x0 + 0.04, 0.16, z0 + 0.05), Vector3(x1 - 0.04, 0.2, z1 - 0.05), wood)                   ## the bottom shelf
-	# under it, facing you: three drawers on the left, a cupboard with two doors on the right
+			Finish.bevel(holder, Vector3(lx, 0.0, lz), Vector3(lx + 0.07, top - 0.07, lz + 0.07), 0.008, dark)
+			b.call(Vector3(lx - 0.003, 0.14, lz - 0.003), Vector3(lx + 0.073, 0.155, lz + 0.073), seam)
+	Finish.bevel(holder, Vector3(x0 + 0.04, 0.16, z0 + 0.05), Vector3(x1 - 0.04, 0.2, z1 - 0.05), 0.006, wood)
+	# under it, facing you: a carcase framed in timber, three drawers set back in it, a cupboard of two panelled doors
 	var split := z0 + 0.46
-	b.call(Vector3(x0 + 0.09, 0.2, z0 + 0.09), Vector3(x1 - 0.06, top - 0.075, z1 - 0.09), dark)
+	b.call(Vector3(x0 + 0.095, 0.2, z0 + 0.09), Vector3(x1 - 0.06, top - 0.075, z1 - 0.09), dark)
+	var fx := x0 + 0.07
+	for rail: Array in [[z0 + 0.09, z0 + 0.115], [split - 0.015, split + 0.015], [z1 - 0.115, z1 - 0.09]]:
+		b.call(Vector3(fx, 0.2, rail[0]), Vector3(fx + 0.026, top - 0.075, rail[1]), wood)
+	for i in 4:
+		var ry := 0.222 + 0.231 * i
+		b.call(Vector3(fx, ry - 0.022, z0 + 0.11), Vector3(fx + 0.026, ry + 0.004, split - 0.01), wood)
 	for i in 3:
-		var y := 0.24 + 0.225 * i
-		b.call(Vector3(x0 + 0.07, y, z0 + 0.11), Vector3(x0 + 0.09, y + 0.2, split - 0.01), wood)
-		b.call(Vector3(x0 + 0.05, y + 0.12, z0 + 0.22), Vector3(x0 + 0.07, y + 0.145, z0 + 0.34), brass)     ## cup pulls
-	var dm := (split + z1 - 0.11) * 0.5
-	for door: Array in [[split + 0.01, dm - 0.005], [dm + 0.005, z1 - 0.11]]:
-		b.call(Vector3(x0 + 0.07, 0.24, door[0]), Vector3(x0 + 0.09, 0.9, door[1]), wood)
-	for kz: float in [dm - 0.035, dm + 0.035]:
-		b.call(Vector3(x0 + 0.05, 0.56, kz - 0.012), Vector3(x0 + 0.07, 0.6, kz + 0.012), brass)
-	# the green mat the piece is worked over, left of the tool roll
-	b.call(Vector3(x0 + 0.08, top, -0.08), Vector3(x0 + 0.54, top + 0.004, 0.35), green)
-	# the parts tray, with a few spare screws in it
-	var t := WORK_TRAY
-	b.call(t + Vector3(-0.075, 0.0, -0.07), t + Vector3(0.075, 0.006, 0.07), dark)
+		var y := 0.23 + 0.231 * i
+		Finish.bevel(holder, Vector3(fx + 0.012, y, z0 + 0.119), Vector3(fx + 0.03, y + 0.197, split - 0.019), 0.005, panel)
+		var hz := (z0 + 0.115 + split - 0.015) * 0.5
+		b.call(Vector3(fx + 0.009, y + 0.112, hz - 0.055), Vector3(fx + 0.012, y + 0.142, hz + 0.055), seam)
+		b.call(Vector3(fx - 0.008, y + 0.124, hz - 0.036), Vector3(fx, y + 0.134, hz + 0.036), brass)
+		for s: float in [-0.034, 0.034]:
+			b.call(Vector3(fx - 0.004, y + 0.124, hz + s - 0.005), Vector3(fx + 0.01, y + 0.134, hz + s + 0.005), brass)
+	var dm := (split + z1 - 0.1) * 0.5
+	for door: Array in [[split + 0.019, dm - 0.003, -1.0], [dm + 0.003, z1 - 0.119, 1.0]]:
+		var a: float = door[0]
+		var c: float = door[1]
+		b.call(Vector3(fx + 0.012, 0.23, a), Vector3(fx + 0.026, 0.895, c), panel)
+		for e: Array in [[a, a + 0.028], [c - 0.028, c]]:
+			b.call(Vector3(fx + 0.003, 0.23, e[0]), Vector3(fx + 0.013, 0.895, e[1]), wood)
+		for ey: float in [0.23, 0.545, 0.865]:
+			b.call(Vector3(fx + 0.003, ey, a + 0.028), Vector3(fx + 0.013, ey + 0.03, c - 0.028), wood)
+		var hinge := a + 0.004 if float(door[2]) < 0.0 else c - 0.004
+		for hy: float in [0.3, 0.8]:
+			b.call(Vector3(fx - 0.004, hy, hinge - 0.007), Vector3(fx + 0.004, hy + 0.05, hinge + 0.007), brass)
+	for kz: float in [dm - 0.028, dm + 0.028]:
+		_cyl(holder, Vector3(fx - 0.006, 0.6, kz), 0.011, 0.014, 0.018, brass).rotation.z = PI * 0.5
+	# the mat: a thin pad, woven, bound and stitched
+	var ma := Vector3(x0 + 0.08, top + 0.0008, -0.08)
+	var mb := Vector3(x0 + 0.54, top + 0.0046, 0.35)
+	b.call(ma, Vector3(mb.x, mb.y - 0.0004, mb.z), _mat(Color(0.03, 0.09, 0.06), 0.97))
+	var cloth := MeshInstance3D.new()
+	var cq := PlaneMesh.new()
+	cq.size = Vector2(mb.x - ma.x, mb.z - ma.z)
+	cloth.mesh = cq
+	cloth.material_override = Finish.mat_cloth()
+	cloth.position = Vector3((ma.x + mb.x) * 0.5, mb.y, (ma.z + mb.z) * 0.5)
+	holder.add_child(cloth)
+	_parts_tray(holder, WORK_TRAY)
+	_work_lamp(holder)
+	_tool_board(holder, z0, z1)
+
+## A shallow wooden tray in three compartments: screws, washers, and a few little brass pieces.
+static func _parts_tray(holder: Node3D, t: Vector3) -> void:
+	var rim := Finish.bench_wood(Color(0.66, 0.52, 0.38))
+	var floor_m := Finish.bench_wood(Color(0.36, 0.3, 0.25))
+	var brass := Finish.brass()
+	var steel := _mat(Color(0.55, 0.56, 0.58), 0.4, 0.6)
+	_box(holder, t + Vector3(0, 0.003, 0), Vector3(0.15, 0.006, 0.14), floor_m)
 	for s: float in [-1.0, 1.0]:
-		b.call(t + Vector3(-0.075, 0.0, s * 0.07 - 0.005), t + Vector3(0.075, 0.025, s * 0.07 + 0.005), wood)
-		b.call(t + Vector3(s * 0.075 - 0.005, 0.0, -0.07), t + Vector3(s * 0.075 + 0.005, 0.025, 0.07), wood)
-	for p: Vector2 in [Vector2(-0.035, -0.025), Vector2(0.02, 0.01), Vector2(0.04, -0.035), Vector2(-0.015, 0.035)]:
-		b.call(t + Vector3(p.x - 0.006, 0.006, p.y - 0.006), t + Vector3(p.x + 0.006, 0.012, p.y + 0.006), brass)
-	# the work lamp: a heavy foot, two jointed arms, an enamel shade turned down on the piece
+		Finish.bevel(holder, t + Vector3(-0.078, 0.0, s * 0.07 - 0.006), t + Vector3(0.078, 0.027, s * 0.07 + 0.006), 0.003, rim)
+		Finish.bevel(holder, t + Vector3(s * 0.072 - 0.006, 0.0, -0.064), t + Vector3(s * 0.072 + 0.006, 0.027, 0.064), 0.003, rim)
+	_box(holder, t + Vector3(0.0, 0.013, -0.008), Vector3(0.134, 0.016, 0.005), rim)      ## the dividers
+	_box(holder, t + Vector3(0.008, 0.013, 0.029), Vector3(0.005, 0.016, 0.07), rim)
+	for p: Array in [[-0.045, -0.042, 0.6], [-0.015, -0.03, 2.1], [0.02, -0.046, 1.2], [0.045, -0.027, -0.5], [0.0, -0.05, -1.4]]:     ## screws
+		var at := t + Vector3(p[0], 0.0085, p[1])
+		var dir := Vector3(cos(p[2]), 0, sin(p[2])) * 0.011
+		_rod(holder, at - dir, at + dir, 0.0017, steel)
+		_rod(holder, at + dir, at + dir * 1.3, 0.0042, steel)
+	for p: Vector2 in [Vector2(-0.043, 0.015), Vector2(-0.022, 0.033), Vector2(-0.047, 0.045), Vector2(-0.016, 0.052)]:   ## washers
+		var ring := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = 0.0035
+		tm.outer_radius = 0.0075
+		tm.rings = 10
+		tm.ring_segments = 5
+		ring.mesh = tm
+		ring.material_override = steel if p.y > 0.04 else brass
+		ring.position = t + Vector3(p.x, 0.008, p.y)
+		ring.scale.y = 0.5
+		holder.add_child(ring)
+	for p: Array in [[0.03, 0.014, 0.008], [0.048, 0.034, 0.005], [0.028, 0.048, 0.0065]]:                               ## little wheels
+		_cyl(holder, t + Vector3(p[0], 0.0085, p[1]), p[2], p[2], 0.004, brass)
+		_cyl(holder, t + Vector3(p[0], 0.012, p[1]), 0.0018, 0.0018, 0.005, steel)
+
+## The jointed lamp: a weighted foot, two pairs of arms with knurled knobs at the joints, and a spun shade, its paint rubbed.
+static func _work_lamp(holder: Node3D) -> void:
+	var paint := Finish.enamel(Color(0.1, 0.25, 0.18), 31)
+	var iron := Finish.enamel(Color(0.09, 0.09, 0.1), 9)
+	var brass := Finish.brass()
 	var foot := WORK_LAMP_BASE
 	var elbow := Vector3(foot.x + 0.04, 1.34, foot.z - 0.03)
 	var head := WORK_LAMP_HEAD
-	_cyl(holder, foot + Vector3(0, 0.015, 0), 0.06, 0.075, 0.03, iron)
-	_rod(holder, foot + Vector3(0, 0.03, 0), elbow, 0.009, brass)
-	_rod(holder, elbow, head, 0.009, brass)
-	_cyl(holder, elbow, 0.018, 0.018, 0.03, iron)
+	_cyl(holder, foot + Vector3(0, 0.011, 0), 0.07, 0.078, 0.022, iron)
+	_cyl(holder, foot + Vector3(0, 0.03, 0), 0.032, 0.06, 0.018, iron)
+	_cyl(holder, foot + Vector3(0, 0.046, 0), 0.014, 0.018, 0.016, brass)
+	for arm: Array in [[foot + Vector3(0, 0.05, 0), elbow], [elbow, head]]:
+		var along: Vector3 = ((arm[1] as Vector3) - arm[0]).normalized()
+		var off := along.cross(Vector3(0, 0, 1)).normalized() * 0.011
+		for s: float in [-1.0, 1.0]:
+			_rod(holder, (arm[0] as Vector3) + off * s, (arm[1] as Vector3) + off * s, 0.0045, iron)
+	for joint: Vector3 in [foot + Vector3(0, 0.055, 0), elbow, head]:
+		_rod(holder, joint + Vector3(0, 0, -0.02), joint + Vector3(0, 0, 0.02), 0.014, iron)
+		_rod(holder, joint + Vector3(0, 0, 0.02), joint + Vector3(0, 0, 0.032), 0.008, brass)
 	var aim := (WORK_SPOT + Vector3(0, 0.06, 0) - head).normalized()
-	var shade := _cyl(holder, head + aim * 0.025, 0.065, 0.025, 0.07, enamel)      ## wide toward the piece
-	shade.basis = Basis(Quaternion(Vector3.DOWN, aim))
+	aim = (aim + Vector3.DOWN * 1.1).normalized()                      ## the shade hoods the bulb: tipped down, its mouth out of your eye
+	var turn := Basis(Quaternion(Vector3.DOWN, aim))
+	for ring: Array in [[0.0, 0.018, 0.024, 0.022, iron], [0.022, 0.024, 0.044, 0.022, paint], [0.045, 0.044, 0.062, 0.024, paint],
+			[0.064, 0.062, 0.071, 0.014, paint]]:                                            ## back to front, widening toward the piece
+		_cyl(holder, head + aim * (float(ring[0]) + 0.004), ring[1], ring[2], ring[3], ring[4]).basis = turn
+	var mouth := head + aim * 0.076
+	var inner := _mat(Color(0.95, 0.88, 0.68), 0.7)                     ## the lit inside of the shade, and its rolled brass rim
+	inner.emission_enabled = true
+	inner.emission = Color(0.4, 0.32, 0.18)
+	_cyl(holder, mouth, 0.062, 0.062, 0.003, inner).basis = turn
+	var rim := MeshInstance3D.new()
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.065
+	torus.outer_radius = 0.074
+	torus.rings = 14
+	torus.ring_segments = 5
+	rim.mesh = torus
+	rim.material_override = brass
+	rim.position = mouth
+	rim.basis = turn
+	holder.add_child(rim)
 	var work := SpotLight3D.new()
 	work.name = "WorkLight"
-	work.position = head + aim * 0.07
+	work.position = head + aim * 0.085
 	work.look_at_from_position(work.position, WORK_SPOT + Vector3(0, 0.04, 0), Vector3.UP)
 	work.spot_angle = 48.0
 	work.spot_angle_attenuation = 0.6
@@ -444,29 +564,79 @@ static func _workstation(shop: Node3D) -> void:
 	fill.light_energy = 0.55
 	fill.light_color = Color(0.96, 0.95, 0.92)
 	holder.add_child(fill)
-	# on the wall behind, under the window: a tool board with spare tools hung on it, and jars on little shelves either side
+
+## On the wall behind, under the window: a board of tools on their hooks, and a shelf each side with a tin and a jar of screws.
+static func _tool_board(holder: Node3D, z0: float, z1: float) -> void:
 	var wall := ROOM_R - LogWall.HALF_D - 0.02
-	b.call(Vector3(wall - 0.025, 1.1, z0 + 0.12), Vector3(wall, 1.52, z1 - 0.16), _mat(Color(0.42, 0.33, 0.22), 0.9))
-	var hz := z0 + 0.22
-	for tool: Array in [[0.24, 0.014], [0.19, 0.035], [0.28, 0.01], [0.16, 0.05], [0.23, 0.018], [0.2, 0.012], [0.26, 0.014]]:
-		var h: float = tool[0]
-		var w: float = tool[1]
-		b.call(Vector3(wall - 0.045, 1.46 - h, hz - 0.006), Vector3(wall - 0.028, 1.4 - h * 0.45, hz + 0.006), iron)
-		b.call(Vector3(wall - 0.05, 1.4 - h * 0.45, hz - w * 0.5 - 0.004), Vector3(wall - 0.025, 1.48, hz + w * 0.5 + 0.004), wood)
-		hz += 0.125
-	var jars := [[0.04, 0.11, Color(0.45, 0.28, 0.1)], [0.032, 0.08, Color(0.55, 0.12, 0.08)], [0.045, 0.09, Color(0.5, 0.52, 0.5)],
-		[0.028, 0.13, Color(0.1, 0.22, 0.28)]]
-	var j := 0
-	for shelf: Vector2 in [Vector2(-0.36, -0.22), Vector2(0.76, 0.86)]:
-		b.call(Vector3(wall - 0.13, 1.7, shelf.x), Vector3(wall, 1.725, shelf.y), wood)
-		var jz := shelf.x + 0.045
-		while jz < shelf.y - 0.02 and j < jars.size():
-			var r: float = jars[j][0]
-			var jh: float = jars[j][1]
-			_cyl(holder, Vector3(wall - 0.07, 1.725 + jh * 0.5, jz), r, r, jh, _mat(jars[j][2], 0.35, 0.2))
-			_cyl(holder, Vector3(wall - 0.07, 1.725 + jh + 0.008, jz), r * 0.8, r * 0.8, 0.016, brass)
-			jz += 0.085
-			j += 1
+	var board := Finish.board()                                       ## an old pale board: the tools stand out against it
+	var frame := Finish.bench_wood(Color(0.4, 0.32, 0.27))
+	var brass := Finish.brass()
+	var steel := Finish.enamel(Color(0.3, 0.31, 0.34), 5)
+	var grip := Finish.enamel(Color(0.42, 0.09, 0.06), 17)
+	var a := z0 + 0.12
+	var c := z1 - 0.16
+	_box(holder, Vector3(wall - 0.012, 1.31, (a + c) * 0.5), Vector3(0.024, 0.42, c - a), board)
+	for y: float in [1.095, 1.525]:
+		_box(holder, Vector3(wall - 0.02, y, (a + c) * 0.5), Vector3(0.04, 0.022, c - a + 0.03), frame)
+	for z: float in [a - 0.004, c + 0.004]:
+		_box(holder, Vector3(wall - 0.02, 1.31, z), Vector3(0.04, 0.42, 0.022), frame)
+	var x := wall - 0.045                                          ## where the tools hang, just off the board
+	var hook := func(y: float, z: float) -> void:
+		_rod(holder, Vector3(wall - 0.024, y, z), Vector3(x - 0.012, y, z), 0.0028, brass)
+		_rod(holder, Vector3(x - 0.012, y, z), Vector3(x - 0.012, y + 0.014, z), 0.0028, brass)
+	var rod := func(p: Vector2, q: Vector2, r: float, m: Material) -> void:      ## in (z, y) on the board
+		_rod(holder, Vector3(x, p.y, p.x), Vector3(x, q.y, q.x), r, m)
+	# the spare screwdriver and rust brush: the bench's own models, hung up
+	for spare: Array in [["screwdriver", a + 0.07, 1.27, 1.35], ["rust_brush", a + 0.15, 1.25, 1.45]]:
+		var m := BenchTools._build(spare[0])
+		m.position = Vector3(x, spare[2], spare[1])
+		m.scale = Vector3.ONE * float(spare[3]) / BenchTools.SIZE
+		m.rotation.y = PI * 0.5
+		holder.add_child(m)
+		hook.call(float(spare[2]) + float(m.get_meta("length")) * m.scale.x - 0.03, spare[1])
+	# pliers: jaws up, crossed at the rivet, red grips below
+	var p := Vector2(a + 0.27, 1.34)
+	for s: float in [-1.0, 1.0]:
+		rod.call(p, p + Vector2(s * 0.008, 0.062), 0.005, steel)
+		rod.call(p, p + Vector2(-s * 0.016, -0.05), 0.0045, steel)
+		rod.call(p + Vector2(-s * 0.016, -0.05), p + Vector2(-s * 0.026, -0.125), 0.0065, grip)
+	_rod(holder, Vector3(x - 0.008, p.y, p.x), Vector3(x + 0.006, p.y, p.x), 0.008, brass)
+	hook.call(p.y - 0.012, p.x)
+	# a file: tang in a turned handle, the blade tapering
+	var f := a + 0.39
+	_box(holder, Vector3(x, 1.285, f), Vector3(0.006, 0.15, 0.017), steel)
+	rod.call(Vector2(f, 1.36), Vector2(f, 1.385), 0.0045, steel)
+	rod.call(Vector2(f, 1.382), Vector2(f, 1.392), 0.012, brass)
+	rod.call(Vector2(f, 1.392), Vector2(f, 1.465), 0.014, Finish.bench_wood(Color(0.7, 0.45, 0.28)))
+	hook.call(1.462, f)
+	# a small open-ended wrench
+	var w := a + 0.50
+	rod.call(Vector2(w, 1.2), Vector2(w, 1.37), 0.0075, steel)
+	for end: Array in [[1.39, 1.0, 0.024], [1.185, -1.0, 0.018]]:
+		var half: float = end[2]
+		_box(holder, Vector3(x, end[0], w), Vector3(0.01, 0.018, half * 2.0), steel)
+		for s: float in [-1.0, 1.0]:
+			_box(holder, Vector3(x, float(end[0]) + float(end[1]) * 0.019, w + s * (half - 0.006)), Vector3(0.01, 0.026, 0.011), steel)
+	hook.call(1.355, w)
+	# an oil tin with a long spout, and a jar of screws, on little shelves either side of the board
+	for shelf: Vector2 in [Vector2(-0.42, -0.23), Vector2(z1 - 0.12, z1 + 0.01)]:
+		_box(holder, Vector3(wall - 0.062, 1.7, (shelf.x + shelf.y) * 0.5), Vector3(0.125, 0.022, shelf.y - shelf.x), frame)
+		for z: float in [shelf.x + 0.025, shelf.y - 0.025]:
+			_rod(holder, Vector3(wall - 0.005, 1.62, z), Vector3(wall - 0.09, 1.69, z), 0.006, Finish.joint())
+	var tin := Vector3(wall - 0.065, 1.711, -0.34)
+	_cyl(holder, tin + Vector3(0, 0.035, 0), 0.037, 0.04, 0.07, Finish.enamel(Color(0.36, 0.27, 0.08), 41))
+	_cyl(holder, tin + Vector3(0, 0.082, 0), 0.008, 0.032, 0.024, brass)
+	_rod(holder, tin + Vector3(0, 0.09, 0.0), tin + Vector3(-0.015, 0.14, 0.075), 0.0035, brass)
+	var jar := Vector3(wall - 0.065, 1.711, z1 - 0.055)
+	var r := RandomNumberGenerator.new()
+	r.seed = 8
+	for i in 34:                                                   ## the screws in it
+		var s := jar + Vector3(r.randf_range(-0.025, 0.025), r.randf_range(0.006, 0.05), r.randf_range(-0.025, 0.025))
+		var d := Vector3(r.randf_range(-1, 1), r.randf_range(-0.4, 0.4), r.randf_range(-1, 1)).normalized() * 0.01
+		_rod(holder, s - d, s + d, 0.0022, brass if i % 3 == 0 else steel)
+	var jg := _cyl(holder, jar + Vector3(0, 0.048, 0), 0.04, 0.04, 0.096, Finish.glass())
+	jg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_cyl(holder, jar + Vector3(0, 0.103, 0), 0.034, 0.034, 0.016, Finish.enamel(Color(0.3, 0.2, 0.12), 53))
 
 static func _cyl(root: Node3D, pos: Vector3, top_r: float, bottom_r: float, h: float, m: Material) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
@@ -668,7 +838,7 @@ static func _u_cabinetry(shop: Node3D) -> void:
 	dark.albedo_color = Color(0.62, 0.55, 0.5)                 ## the plinth and the insides of compartments, in shadow
 	var door := wood.duplicate() as StandardMaterial3D
 	door.albedo_color = Color(1.08, 1.02, 0.96)
-	var brass := _mat(Color(0.85, 0.65, 0.3), 0.35, 0.8)
+	var brass: Material = Finish.brass()
 	var b := func(lo: Vector3, hi: Vector3, m: Material) -> void:
 		_box(shop, (lo + hi) * 0.5, hi - lo, m)
 	var t := 0.03                                             ## board thickness
@@ -751,7 +921,7 @@ static func _till(shop: Node3D, at: Vector3) -> void:
 	holder.rotation.y = 0.3
 	shop.add_child(holder)
 	var body := _mat(Color(0.24, 0.12, 0.07), 0.45, 0.4)
-	var brass := _mat(Color(0.85, 0.65, 0.3), 0.35, 0.8)
+	var brass: Material = Finish.brass()
 	var key := _mat(Color(0.9, 0.86, 0.74), 0.5)
 	_box(holder, Vector3(0, 0.025, 0), Vector3(0.2, 0.05, 0.24), body)                      ## the drawer
 	_box(holder, Vector3(-0.102, 0.025, 0), Vector3(0.008, 0.012, 0.06), brass)

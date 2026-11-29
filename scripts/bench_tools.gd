@@ -2,8 +2,8 @@ extends Node3D
 class_name BenchTools
 ## The restoration bench's six hand tools, laid out on a leather roll beside the piece, and the one in your hand.
 ##
-## Each tool is a handful of low-poly primitives in flat colours (no rig, no skeleton: a few MeshInstances), built so its local origin is
-## the working tip and +Y runs from the tip up the handle. Every frame the game hands update() where the eye's ray through the mouse
+## Each tool is a low-poly model (assets/tools, made by tools/make_workshop_tools.py; no rig, no skeleton: a few MeshInstances) whose
+## local origin is the working tip, +Y running from the tip up the handle. Every frame the game hands update() where the eye's ray through the mouse
 ## meets the piece; the tool's tip goes exactly there (hovering a hair above it until you press), its handle leaning back toward your
 ## hand, and it is never let through the piece: if the line up the handle would pass into the piece, the handle swings toward the eye
 ## (the eye's own ray to that spot is always clear, by definition).
@@ -57,6 +57,8 @@ var _clock := 0.0
 var _sound_t := 0.0
 var _twist := 0.0
 var _was_pressing := false
+var _pinch := 0.0                          ## how far the tweezers are closed, 0 open .. 1
+const PINCH_ANGLE := 0.05                  ## radians each arm turns about the joint to bring the tips together
 var fx: CPUParticles3D
 
 ## Lays the roll and the tools out on the bench: `at` the roll's middle on the countertop, tools pointing `along` (away from you), in a
@@ -88,6 +90,8 @@ func setup(at: Vector3, along: Vector3, across: Vector3) -> void:
 			x = -x
 			z = -z
 		rests[kind] = Transform3D(Basis(x, y, z), spot)
+		if kind == "cloth":                                  ## the cloth lies flat, as folded
+			rests[kind] = Transform3D(Basis(), at + across * ((float(i) - (KINDS.size() - 1) * 0.5) * ROLL_GAP) + along * 0.085 + Vector3(0, 0.0045, 0))
 		m.global_transform = rests[kind]
 	fx = CPUParticles3D.new()
 	fx.emitting = false
@@ -138,6 +142,7 @@ func pick(kind: String) -> void:
 			put_down()
 		return
 	held = kind
+	_pinch = 0.0
 	state = "pickup"
 	_t = 0.0
 	_from = (models[kind] as Node3D).global_transform
@@ -256,6 +261,11 @@ func _animate(m: Node3D, target: Transform3D, aim: Dictionary, press: bool, delt
 	var b := target.basis
 	var tip := target.origin
 	_reset_parts(m)
+	if held == "tweezers":                                  ## closing on what they're pressed to, held, and opening again as you let go
+		_pinch = move_toward(_pinch, 1.0 if press else 0.0, delta * (9.0 if press else 6.0))
+		var shut := smoothstep(0.0, 1.0, _pinch) * PINCH_ANGLE
+		_part(m, "arm_a").rotation.z = -shut
+		_part(m, "arm_b").rotation.z = shut
 	if not press:
 		var bob := sin(_clock * 2.3) * 0.0025
 		var n: Vector3 = aim.get("normal", b.y)
@@ -268,20 +278,25 @@ func _animate(m: Node3D, target: Transform3D, aim: Dictionary, press: bool, delt
 	match held:
 		"soft_brush", "rust_brush":
 			var fast := 22.0 if held == "rust_brush" else 14.0
-			var amp := (0.2 if held == "soft_brush" else 0.12) * (1.0 if moving else 0.35)
+			var amp := (0.2 if held == "soft_brush" else 0.1) * (1.0 if moving else 0.35)
 			b = b.rotated(b.x, sin(_clock * fast) * amp)
-			_squash(_part(m, "head"), 0.8, 1.15)
+			var give := absf(sin(_clock * fast)) * (1.0 if moving else 0.3)
+			if held == "soft_brush":                             ## soft hair gives much more than wire
+				_squash(_part(m, "head"), 0.8 - 0.08 * give, 1.16 + 0.12 * give)
+			else:
+				_squash(_part(m, "head"), 0.94 - 0.03 * give, 1.04 + 0.02 * give)
 		"cloth":
 			var r := 0.003 if moving else 0.001
 			var ang := _clock * TAU * 2.5
 			tip += (b.x * cos(ang) + b.z * sin(ang)) * r
-			_squash(_part(m, "pad"), 0.75, 1.08)
+			var rub := sin(_clock * TAU * 2.5) if moving else 0.0
+			_squash(_part(m, "pad"), 0.72, 1.09)
+			_squash(_part(m, "bunch"), 0.7 + 0.07 * rub, 1.1 - 0.05 * rub)
+			_squash(_part(m, "corner"), 0.75 - 0.08 * rub, 1.06)
 		"screwdriver":
 			_twist += delta * 7.0
+			b = _frame(b.y.slerp(n, 0.55), aim["right"])          ## stood up over the screw, turning about its own length
 			b = b.rotated(b.y, sin(_twist) * 0.9)
-		"tweezers":
-			_part(m, "arm_a").rotation.z = 0.035
-			_part(m, "arm_b").rotation.z = -0.035
 		"oiler":
 			_part(m, "body").position.y = float(_part(m, "body").get_meta("y")) - 0.003 * SIZE
 	tip = _onto(tip, n)
@@ -378,94 +393,42 @@ static func _mat(c: Color, rough: float = 0.6, metal: float = 0.0) -> StandardMa
 	m.metallic = metal
 	return m
 
-static func _cyl(rt: float, rb: float, h: float, segs: int = 8) -> CylinderMesh:
-	var c := CylinderMesh.new()
-	c.top_radius = rt
-	c.bottom_radius = rb
-	c.height = h
-	c.radial_segments = segs
-	c.rings = 1
-	return c
+static var _skins := {}
 
-static func _box(x: float, y: float, z: float) -> BoxMesh:
-	var b := BoxMesh.new()
-	b.size = Vector3(x, y, z)
-	return b
+## The two surfaces every tool shares: the pixel atlas, matte (wood, hair, cloth) or metal.
+static func _skin(metal: bool) -> StandardMaterial3D:
+	if not _skins.has(metal):
+		var m := StandardMaterial3D.new()
+		m.albedo_texture = load("res://assets/tools/tool_atlas.png") as Texture2D
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		m.roughness = 0.42 if metal else 0.82
+		m.metallic = 0.45 if metal else 0.0
+		_skins[metal] = m
+	return _skins[metal]
 
-static func _add(root: Node3D, pname: String, mesh: Mesh, y: float, mat: Material, rot := Vector3.ZERO, x := 0.0) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	mi.name = pname
-	mi.mesh = mesh
-	mi.material_override = mat
-	mi.position = Vector3(x, y, 0) * SIZE
-	mi.rotation = rot
-	mi.scale = Vector3.ONE * SIZE
-	mi.set_meta("y", y * SIZE)
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(mi)
-	return mi
+## [length up the handle, half thickness as it lies on the roll], metres before SIZE.
+const SHAPE := {"soft_brush": [0.15, 0.009], "rust_brush": [0.13, 0.0065], "cloth": [0.03, 0.001], "screwdriver": [0.125, 0.007],
+	"tweezers": [0.115, 0.004], "oiler": [0.09, 0.0155]}
 
 static func _build(kind: String) -> Node3D:
 	var r := Node3D.new()
-	var wood := _mat(Color(0.42, 0.2, 0.1), 0.7)
-	var brass := _mat(Color(0.78, 0.6, 0.28), 0.35, 0.8)
-	var steel := _mat(Color(0.72, 0.74, 0.76), 0.3, 0.9)
-	var length := 0.15
-	var lie := 0.008
-	match kind:
-		"soft_brush":
-			_add(r, "head", _cyl(0.0095, 0.002, 0.026, 8), 0.013, _mat(Color(0.86, 0.78, 0.6), 0.95))      ## a soft tuft, tapering to the tip
-			_add(r, "ferrule", _cyl(0.0085, 0.0095, 0.014, 8), 0.033, brass)
-			_add(r, "handle", _cyl(0.0045, 0.0075, 0.11, 6), 0.095, _mat(Color(0.5, 0.12, 0.08), 0.5))
-			length = 0.15
-			lie = 0.009
-		"rust_brush":
-			_add(r, "head", _cyl(0.006, 0.002, 0.014, 6), 0.007, _mat(Color(0.8, 0.62, 0.3), 0.4, 0.7))   ## stiff brass wire
-			_add(r, "ferrule", _cyl(0.006, 0.0065, 0.016, 6), 0.022, steel)
-			_add(r, "handle", _cyl(0.006, 0.0065, 0.1, 6), 0.08, _mat(Color(0.12, 0.11, 0.1), 0.6))
-			length = 0.13
-			lie = 0.0065
-		"cloth":
-			_add(r, "pad", _box(0.05, 0.01, 0.04), 0.005, _mat(Color(0.88, 0.76, 0.5), 1.0))                 ## a folded chamois pad
-			var bunch := SphereMesh.new()
-			bunch.radius = 0.017
-			bunch.height = 0.022
-			bunch.radial_segments = 8
-			bunch.rings = 4
-			_add(r, "bunch", bunch, 0.018, _mat(Color(0.84, 0.71, 0.46), 1.0))                                  ## gathered up where you hold it
-			_add(r, "corner", _box(0.018, 0.004, 0.014), 0.02, _mat(Color(0.8, 0.68, 0.44), 1.0), Vector3(0, 0, 0.6), 0.024)
-			length = 0.03
-			lie = 0.005
-		"screwdriver":
-			_add(r, "blade", _box(0.0026, 0.004, 0.0008), 0.002, steel)
-			_add(r, "shaft", _cyl(0.0012, 0.0012, 0.045, 6), 0.026, steel)
-			_add(r, "handle", _cyl(0.0055, 0.0055, 0.07, 6), 0.083, _mat(Color(0.62, 0.12, 0.1), 0.45))     ## six-sided, so it won't roll
-			_add(r, "cap", _cyl(0.004, 0.004, 0.006, 8), 0.121, steel)
-			length = 0.125
-			lie = 0.0055
-		"tweezers":
-			for side in [1.0, -1.0]:
-				var arm := Node3D.new()
-				arm.name = "arm_a" if side > 0.0 else "arm_b"
-				arm.position = Vector3(0, 0.11 * SIZE, 0)
-				arm.scale = Vector3.ONE * SIZE
-				arm.set_meta("open", 0.0)
-				r.add_child(arm)
-				var mi := MeshInstance3D.new()
-				mi.mesh = _box(0.0016, 0.11, 0.005)
-				mi.material_override = steel
-				mi.position = Vector3(side * 0.0025, -0.055, 0)
-				mi.rotation = Vector3(0, 0, side * 0.03)                                                           ## the tips spring apart
-				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				arm.add_child(mi)
-			length = 0.11
-			lie = 0.003
-		"oiler":
-			_add(r, "spout", _cyl(0.0022, 0.0009, 0.05, 6), 0.025, brass)
-			var body := _add(r, "body", _cyl(0.012, 0.016, 0.03, 8), 0.065, _mat(Color(0.55, 0.12, 0.08), 0.5, 0.3))
-			_add(r, "thumb", _cyl(0.008, 0.009, 0.006, 8), 0.083, brass)
-			length = 0.09
-			lie = 0.016
-	r.set_meta("length", length * SIZE)
-	r.set_meta("lie", lie * SIZE)
+	var src := (load("res://assets/tools/%s.glb" % kind) as PackedScene).instantiate()
+	for found in src.find_children("*", "MeshInstance3D", true, false):
+		var mi := found as MeshInstance3D
+		var part := mi.duplicate() as MeshInstance3D
+		part.name = mi.name
+		part.owner = null
+		for s in part.mesh.get_surface_count():
+			var from := part.mesh.surface_get_material(s)
+			part.set_surface_override_material(s, _skin(from != null and from.resource_name.begins_with("metal")))
+		part.position = mi.position * SIZE
+		part.scale = Vector3.ONE * SIZE
+		part.set_meta("y", mi.position.y * SIZE)
+		if String(part.name).begins_with("arm_"):
+			part.set_meta("open", 0.0)
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		r.add_child(part)
+	src.free()
+	r.set_meta("length", float(SHAPE[kind][0]) * SIZE)
+	r.set_meta("lie", float(SHAPE[kind][1]) * SIZE)
 	return r

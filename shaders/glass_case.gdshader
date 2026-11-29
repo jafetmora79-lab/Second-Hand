@@ -62,7 +62,13 @@ void fragment() {
 		ROUGHNESS = 0.55;
 		SPECULAR = 0.35;
 	} else {
-		ALBEDO = mix(c.rgb, vec3(0.82, 0.9, 0.95), glass * 0.3);
+		vec3 base = c.rgb;
+		if (mpos.y > screen_base - 0.004 && pane < 0.5) {            // the screens' brass above the counter: aged, brown-gold
+			float lum = dot(base, vec3(0.3, 0.55, 0.15));
+			float patch = fract(sin(dot(floor(mpos.xy * 90.0 + mpos.z * 40.0), vec2(12.99, 78.23))) * 43758.55);
+			base = mix(vec3(lum), base, 0.65) * vec3(0.6, 0.55, 0.46) * (0.9 + 0.2 * patch);
+		}
+		ALBEDO = mix(base, vec3(0.82, 0.9, 0.95), glass * 0.3);
 		ALPHA = mix(1.0, glass_alpha, glass);
 		ROUGHNESS = mix(0.75, 0.05, glass);
 		SPECULAR = mix(0.4, 0.8, glass);

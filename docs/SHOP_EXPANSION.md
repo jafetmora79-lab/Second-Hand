@@ -9,7 +9,8 @@ Work on branch `shop-expansion` (from `restoration-bench`), in the brief's order
 | 3. Opening hours and after hours | built |
 | 4. Secured expansion to the right | built, not yet play-tested |
 | 5. Workstation moved there | built, not yet play-tested |
-| 5.5. Architecture, camera and workstation polish | built, waiting for approval |
+| 5.5. Architecture, camera and workstation polish | approved |
+| 5.6. Workstation and glass visuals | built, waiting for approval |
 | 6. Restoration unlocks | not started |
 | 7. Television | done in 5.5 |
 | 8. Front wall | done in 5.5 |
@@ -101,6 +102,14 @@ one end and the wall behind you at the other. Places: `WORK_BENCH`, `WORK_EYE`, 
 The ragged screen baked into the model is cut out when it loads; a stepped bezel, a dark tube and a domed 4:3 glass are built into
 the opening. Same camera feed and shader, with a moment of snow as it comes on.
 
+## Visuals (5.6)
+
+- **Tools**: six GLBs in `assets/tools/` with one 128 px atlas, all made by `tools/make_workshop_tools.py`
+  (`blender -b -P tools/make_workshop_tools.py`, then reimport). 240-560 triangles each. Origin at the working tip, +Y up the handle;
+  the part names are the ones `scripts/bench_tools.gd` animates. The tweezers' arms pivot at the back and close when pressed.
+- **Surfaces** (`scripts/finish.gd`): aged brass, bevelled blocks, bench scratches and stains, the stitched mat, painted metal, the
+  tool board. **Glass** is one sheet per pane (`shaders/pane.gdshader`); the counter's own rails are toned in `glass_case.gdshader`.
+
 ## Saves
 
 New key `suspended`: the shelf index of the set-aside job (absent or -1 in older saves).
@@ -112,5 +121,6 @@ New key `suspended`: the shelf index of the set-aside job (absent or -1 in older
 - `tests/visit_shots.gd` (windowed): screenshots to `tools/shots/visit_*.png`.
 - `tests/layout.gd`: the walk, the passage, the security line, furniture and shelf places, E and Q.
 - `tests/polish_shots.gd` (windowed): the views asked for in 5.5, `tools/shots/p_*.png`.
+- `tests/visual_shots.gd` (windowed): cabinet glass, workstation, tools and tools at work, `tools/shots/v_*.png`.
 - `tests/workshop_shots.gd` (windowed): the walk to the bench and pieces on it, `tools/shots/work_*.png`.
 - `tests/expansion_shots.gd` (windowed): the wider shop from inside, above and the lane, `tools/shots/exp_*.png`.
