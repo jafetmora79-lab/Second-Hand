@@ -402,6 +402,10 @@ func _input(event: InputEvent) -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo and (event as InputEventKey).keycode == KEY_L:
 		toggle_ledger()
+	elif event is InputEventKey and (event as InputEventKey).pressed and (event as InputEventKey).keycode == KEY_ESCAPE and _supplies != null:
+		close_supplies()
+		game._bench_shown = false
+		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and (event as InputEventKey).pressed and (event as InputEventKey).keycode == KEY_ESCAPE and _ledger != null:
 		toggle_ledger()
 		get_viewport().set_input_as_handled()
@@ -515,9 +519,15 @@ func _fill_ledger() -> void:
 				var head := "Day %d%s" % [r["day"], " (so far)" if r.get("today", false) else ""]
 				_ledger_body.add_child(_ink(head, 18))
 				var robbed := ("   robbed of $%d" % r["robbed"]) if int(r["robbed"]) > 0 else ""
+				if int(r.get("equipment", 0)) > 0:
+					robbed += "   Restoration supplies $%d." % r["equipment"]
 				_ledger_body.add_child(_ink("Bought %d, sold %d.   Out $%d, in $%d.   Profit on sales $%d.%s   Till $%d." % [r["bought"], r["sold"], r["spent"], r["earned"], r["profit"], robbed, r["money"]], 13, UiStyle.INK_SOFT))
 				total += int(r["profit"])
 			_ledger_body.add_child(_rule())
+			if game.craft.spent > 0:
+				_ledger_body.add_child(_ink("Spent on restoration equipment: $%d." % game.craft.spent, 15))
+			for o: Dictionary in game.craft.orders:
+				_ledger_body.add_child(_ink("On its way: %s, ordered Day %d, due Day %d." % [Craft.kit(o["id"])["name"], o["ordered"], o["arrives"]], 13, UiStyle.INK_SOFT))
 			var nd: int = game.next_rent_day(game.day)
 			_ledger_body.add_child(_ink("Profit on sales so far: $%d.   Rent paid: $%d.   Rent of $%d due on day %d." % [total, game.rent_paid_total, game.rent_for(nd), nd], 18))
 
@@ -553,7 +563,6 @@ func say(who: String, text: String) -> void:
 
 ## Several pages of speech, perhaps from different people ([who, text] each): the first now, the rest as the player turns the page.
 func say_pages(pages: Array) -> void:
-	speaker_id = ""
 	_pages = pages.duplicate()
 	_page_total = 0
 	for pg: Array in pages:
@@ -570,9 +579,6 @@ func advance() -> bool:
 		return true
 	if not _pages.is_empty():
 		_next_page()
-		return true
-	if speaker_id != "":                       ## the lesson's last page read: it goes
-		hide_speech()
 		return true
 	return false
 
@@ -663,6 +669,8 @@ func speaking() -> bool:
 var actions_owner := ""                     ## whose buttons are in the column ("" none): nobody takes down another's
 
 func hide_actions() -> void:
+	if _note_panel != null:
+		_note_panel.visible = false
 	actions_owner = ""
 	for c in _actions.get_children():
 		c.queue_free()
@@ -722,19 +730,16 @@ func show_seller_actions() -> void:
 	_action("Not interested", func() -> void: game.decline(), "stop")
 	show_choices()
 
-## The restoration bench: the pieces on your shelves that want cleaning.
-func show_bench_choices(dirty: Array, ready: bool = true) -> void:
+## The workbench: the way back, the catalogue, any orders on their way, and (once there are tools) the pieces that want work.
+## `message` is a note, not a button.
+func show_bench_choices(dirty: Array, message: String = "", pending: bool = false) -> void:
 	hide_actions()
 	actions_owner = "bench"
 	_action("Back to the counter (Q)", func() -> void: game.to_counter(), "paper")
-	_action("What you've learned", func() -> void: game.show_techniques(), "paper")
-	if not ready:
-		_action("The bench isn't set up yet", func() -> void:
-			toast("The last keeper's bench, tools and all. Old Amos knew them, and means to show you once you've bought something."), "paper")
-		return
-	if dirty.is_empty():
-		_action("Nothing needs work", func() -> void: pass, "paper")
-		return
+	_action("Equipment Catalogue", func() -> void: game.open_catalogue(), "paper")
+	if pending:
+		_action("Equipment Orders", func() -> void: game.open_catalogue(true), "paper")
+	_show_note(message)
 	for st: Dictionary in dirty.slice(0, 4):
 		var it: Dictionary = st["item"]
 		var left := int(round(float(it.get("grime", 1.0)) * 100.0))
@@ -742,16 +747,160 @@ func show_bench_choices(dirty: Array, ready: bool = true) -> void:
 		_action(label, func() -> void:
 			game.start_restore(st), "wood")
 
-## The lessons: each one's name, and "learned" or what it still asks.
-func show_techniques(lines: Array) -> void:
-	hide_actions()
-	actions_owner = "bench"
-	for line: String in lines:
-		var learned := line.ends_with(": learned")
-		_action(line, func() -> void: toast(line), "go" if learned else "paper")
-	_action("Back", func() -> void:
-		hide_actions()
-		game._bench_shown = false, "paper")
+var _note_panel: PanelContainer
+var _note_label: Label
+func _show_note(text: String) -> void:
+	if _note_panel == null:
+		_note_panel = PanelContainer.new()
+		_note_panel.add_theme_stylebox_override("panel", UiStyle.parchment_box(16.0, "parch_strip"))
+		_note_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_note_panel.anchor_top = 1.0
+		_note_panel.anchor_bottom = 1.0
+		_note_panel.offset_left = 24
+		_note_panel.offset_right = 480
+		_note_panel.offset_bottom = -26
+		_note_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		_note_label = _ink("", 15)
+		_note_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_note_label.custom_minimum_size = Vector2(420, 0)
+		_note_panel.add_child(_note_label)
+		add_child(_note_panel)
+	_note_label.text = text
+	_note_panel.visible = text != ""
+
+## A parcel has come: what it is, and what it lets you do.
+var _delivery: PanelContainer
+func show_delivery(title: String, news: String) -> void:
+	if _delivery != null and is_instance_valid(_delivery):
+		_delivery.queue_free()
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", UiStyle.parchment_box(18.0, "parch_wide"))
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.anchor_left = 0.5
+	p.anchor_right = 0.5
+	p.offset_left = -300
+	p.offset_right = 300
+	p.offset_top = 112
+	var v := VBoxContainer.new()
+	p.add_child(v)
+	for line: Array in [[title, 20, UiStyle.INK], [news, 14, UiStyle.INK_SOFT]]:
+		var l := _ink(line[0], line[1], line[2])
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(l)
+	add_child(p)
+	_delivery = p
+	var tw := p.create_tween()
+	tw.tween_interval(8.0)
+	tw.tween_property(p, "modulate:a", 0.0, 0.8)
+	tw.tween_callback(p.queue_free)
+
+# ---- the mail-order catalogue ------------------------------------------------------------------------------------------------------
+
+var _supplies: Control = null
+var _supplies_orders := false
+var _confirming := ""
+
+func close_supplies() -> void:
+	if _supplies != null:
+		_supplies.queue_free()
+		_supplies = null
+	_confirming = ""
+
+## The catalogue (every kit, its state, and ordering), or just the orders on their way.
+func show_supplies(orders_only: bool = false) -> void:
+	close_supplies()
+	_supplies_orders = orders_only
+	Sound.play("page", -4.0)
+	_build_supplies()
+
+func _build_supplies() -> void:
+	var dim := ColorRect.new()                               ## the shop dims behind the page; clicks stop here
+	dim.color = Color(0, 0, 0, 0.5)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(dim)
+	_supplies = dim
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.add_child(center)
+	var page := PanelContainer.new()
+	page.add_theme_stylebox_override("panel", UiStyle.parchment_box(26.0, "parch_tall"))
+	page.custom_minimum_size = Vector2(780, 0)
+	center.add_child(page)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 7)
+	page.add_child(v)
+	var head := HBoxContainer.new()
+	var title := _ink("EQUIPMENT ORDERS" if _supplies_orders else "RESTORATION SUPPLIES", 26)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	var close := _page_button("Close", "paper", func() -> void:
+		close_supplies()
+		game._bench_shown = false)
+	head.add_child(close)
+	v.add_child(head)
+	v.add_child(_ink("%s      In the till: $%d      Today: Day %d" % [Craft.SUPPLIER, game.money, game.day], 13, UiStyle.INK_SOFT))
+	v.add_child(_rule())
+	for k: Dictionary in Craft.KITS:
+		var id: String = k["id"]
+		var state: String = game.craft.status(id, game.money)
+		if _supplies_orders and state != "transit":
+			continue
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		var col := VBoxContainer.new()
+		col.add_theme_constant_override("separation", 1)
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		col.add_child(_ink("%s   $%d" % [k["name"], k["price"]], 18))
+		col.add_child(_ink("%s %s." % [k["contents"], "Unlocks " + String(k["unlocks"]).to_lower()], 13, UiStyle.INK_SOFT))
+		if k.has("note") and state != "delivered":
+			col.add_child(_ink(k["note"], 12, UiStyle.INK_SOFT))
+		var line := ""
+		match state:
+			"delivered":
+				line = "Delivered."
+			"transit":
+				line = "In transit. Expected delivery: Day %d." % game.craft.order_of(id)["arrives"]
+			"locked":
+				line = "Requires previous kit: the %s." % Craft.kit(k["needs"])["name"]
+			"poor":
+				line = "Insufficient funds: $%d short." % (int(k["price"]) - game.money)
+			_:
+				line = "Available to order. Would arrive Day %d." % (game.day + int(k["days"]))
+		col.add_child(_ink(line, 13, Color(0.25, 0.45, 0.2) if state in ["delivered", "available"] else Color(0.55, 0.22, 0.12)))
+		row.add_child(col)
+		var buttons := HBoxContainer.new()
+		buttons.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		if state == "available" and _confirming == id:
+			buttons.add_child(_page_button("Pay $%d, arrives Day %d" % [k["price"], game.day + int(k["days"])], "go", func() -> void:
+				game.order_kit(id)
+				_confirming = ""
+				_redraw_supplies()))
+			buttons.add_child(_page_button("Cancel", "paper", func() -> void:
+				_confirming = ""
+				_redraw_supplies()))
+		elif state == "available":
+			buttons.add_child(_page_button("Order", "go", func() -> void:
+				_confirming = id
+				_redraw_supplies()))
+		row.add_child(buttons)
+		v.add_child(row)
+		v.add_child(_rule())
+	if _supplies_orders and game.craft.orders.is_empty():
+		v.add_child(_ink("Nothing on its way.", 15))
+
+func _redraw_supplies() -> void:
+	if _supplies != null:
+		_supplies.queue_free()
+		_supplies = null
+		_build_supplies()
+
+func _page_button(text: String, kind: String, cb: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	UiStyle.style_button(b, kind, 13)
+	b.pressed.connect(cb)
+	return b
 
 ## While a piece is on the bench.
 func show_restore_actions() -> void:
@@ -797,7 +946,7 @@ func update_status(st: Dictionary) -> void:
 			else:
 				game.resume_restore())
 	_status = st
-	var on: bool = st["show"] and not cinema and _ledger == null and (_summary == null or not is_instance_valid(_summary))
+	var on: bool = st["show"] and not cinema and _ledger == null and _supplies == null and (_summary == null or not is_instance_valid(_summary))
 	var hours := String(st["hours"])
 	_hours_row.visible = on and bool(st["can_change"])   ## (out of the way while someone is being seen to)
 	_hours_a.visible = hours != "closed"
@@ -815,7 +964,7 @@ func update_status(st: Dictionary) -> void:
 		_bench_prompt.text = "Work at the bench (E)"
 		_bench_prompt.pressed.connect(func() -> void: game.to_bench())
 	_bench_prompt.visible = on and bool(st.get("bench_prompt", false))
-	_bench_prompt.text = "Work at the bench (E)" if st.get("bench_ready", true) else "Look at the old bench (E)"
+	_bench_prompt.text = "Work at the bench (E)" if st.get("bench_ready", true) else "Go to the workbench (E)"
 	var door := int(st["door"])
 	var resume := String(st["resume"])
 	_notice.visible = on and (door >= 0 or resume != "")
@@ -847,15 +996,14 @@ func show_tools(kinds: Array, held: String, owned: Array = []) -> void:
 		c.queue_free()
 	for i in kinds.size():
 		var kind: String = kinds[i]
+		if not owned.is_empty() and not kind in owned:
+			continue                                     ## only what has arrived (its key stays its place in the set of six)
 		var b := Button.new()
-		var have := owned.is_empty() or kind in owned
-		b.text = "%d  %s%s" % [i + 1, BenchTools.INFO[kind]["short"], "" if have else " (locked)"]
+		b.text = "%d  %s" % [i + 1, BenchTools.INFO[kind]["short"]]
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.custom_minimum_size = Vector2(0, 36)
-		b.tooltip_text = String(BenchTools.INFO[kind]["name"]) if have else "%s: %s" % [BenchTools.INFO[kind]["name"], game.craft.requirement(Craft.level_of(kind))]
+		b.tooltip_text = String(BenchTools.INFO[kind]["name"])
 		UiStyle.style_button(b, "go" if kind == held else "paper", 15)
-		if not have:
-			b.modulate = Color(1, 1, 1, 0.55)
 		b.pressed.connect(func() -> void: game.select_tool(kind))
 		_tools.add_child(b)
 	_tools.visible = true
@@ -1044,7 +1192,6 @@ func hide_speech() -> void:
 	if _fade_tween != null and _fade_tween.is_valid():
 		_fade_tween.kill()
 	_speech.visible = false
-	speaker_id = ""
 	_tag_text = ""
 	_pages.clear()
 	_more.visible = false
@@ -1302,11 +1449,10 @@ func _process(delta: float) -> void:
 
 ## The portrait: the set picture of whoever is at the door or the counter; none when there's nobody (or no picture of them).
 var _portrait_of := ""
-var speaker_id := ""                        ## someone speaking who isn't at the door or counter (a morning lesson)
 func _update_portrait() -> void:
 	if not _speech.visible:
 		return
-	var id := speaker_id if speaker_id != "" else String(game.visitor.get("id", ""))
+	var id := String(game.visitor.get("id", ""))
 	if id != _portrait_of:
 		_portrait_of = id
 		_portrait.texture = load(PORTRAITS % id) if id != "" and ResourceLoader.exists(PORTRAITS % id) else null

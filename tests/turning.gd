@@ -50,8 +50,8 @@ func run() -> void:
 	root.add_child(g)
 	await frames(5)
 	g.skip_tutorial()
-	g.craft.level = 2
-	g._grant_tools()
+	g.craft.delivered = ["cleaning", "mechanical"]
+	g._equip()
 	g.queue.clear()
 	g.state = "idle"
 	var st: Dictionary = await buy("toy_car")

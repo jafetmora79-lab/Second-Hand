@@ -19,7 +19,7 @@ func run() -> void:
 	await wait(0.5)
 	g.ui.set_process_input(false)
 	g.skip_tutorial()
-	g.teach_all()
+	g.equip_all()
 	for k: String in ["jug", "music_box", "camera", "lantern", "carved_bear", "toy_car", "compass", "snow_globe"]:
 		g.visitor = {"type": "seller", "id": "widow", "info": People.FOLK["widow"]}
 		g.item = Items.make(k, g.rng, 0.0)

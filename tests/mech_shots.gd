@@ -103,7 +103,7 @@ func run() -> void:
 	await wait(0.5)
 	g.ui.set_process_input(false)
 	g.skip_tutorial()
-	g.teach_all()
+	g.equip_all()
 	g.money = 2000
 	g.queue = [{"type": "buyer", "id": "decorator"}]
 	var kinds := ["compass", "pocket_watch", "music_box", "toy_car", "toy_car_sound", "lantern", "candlestick_phone", "camera", "camera_sound", "snow_globe", "snow_globe_full", "dog_bank", "carved_bear", "duck_decoy", "jug"] if only == "" else [only]

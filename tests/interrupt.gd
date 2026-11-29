@@ -51,7 +51,7 @@ func new_game(seed_value: int) -> void:
 	g.queue.clear()
 	g.state = "idle"
 	g.visits.next_in = -1.0
-	g.teach_all()
+	g.equip_all()
 	g.money = 3000
 
 func buy(kind: String) -> Dictionary:

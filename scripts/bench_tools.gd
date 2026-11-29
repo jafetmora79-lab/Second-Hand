@@ -124,11 +124,14 @@ func setup(at: Vector3, along: Vector3, across: Vector3) -> void:
 func _flat(along: Vector3, across: Vector3) -> Basis:
 	return Basis(along, Vector3.UP, along.cross(Vector3.UP)).orthonormalized() if absf(along.dot(Vector3.UP)) < 0.9 else Basis()
 
-## Every tool lies on the roll from the start; which of them you can use is the game's business (scripts/craft.gd).
-func set_owned(_owned: Array) -> void:
+## Only the tools that have arrived lie on the roll, and with none there's no roll.
+func set_owned(owned: Array) -> void:
 	for k: String in KINDS:
 		if models.has(k):
-			(models[k] as Node3D).visible = true
+			(models[k] as Node3D).visible = k in owned
+	var roll := get_node_or_null("ToolRoll") as Node3D
+	if roll != null:
+		roll.visible = not owned.is_empty()
 
 ## Takes `kind` in hand (putting down whatever is held first).
 func pick(kind: String) -> void:

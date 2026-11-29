@@ -11,7 +11,7 @@ Work on branch `shop-expansion` (from `restoration-bench`), in the brief's order
 | 5. Workstation moved there | built, not yet play-tested |
 | 5.5. Architecture, camera and workstation polish | approved |
 | 5.6. Workstation and glass visuals | built, waiting for approval |
-| 6. Restoration unlocks | built, not yet play-tested |
+| 6. Restoration unlocks | replaced by equipment orders, not yet play-tested |
 | 7. Television | done in 5.5 |
 | 8. Front wall | done in 5.5 |
 | 9. Economy balance | not started |
@@ -110,24 +110,24 @@ the opening. Same camera feed and shader, with a moment of snow as it comes on.
 - **Surfaces** (`scripts/finish.gd`): aged brass, bevelled blocks, bench scratches and stains, the stitched mat, painted metal, the
   tool board. **Glass** is one sheet per pane (`shaders/pane.gdshader`); the counter's own rails are toned in `glass_case.gdshader`.
 
-## Lessons at the bench (`scripts/craft.gd`)
+## Restoration equipment (`scripts/craft.gd`)
 
-Nothing is bought. Old Amos teaches the first level as soon as the first piece you buy is on the shelf (day 2 at the latest), and each
-later one on a morning, before the first caller, so none can be missed.
+Bought from the catalogue at the workbench ("Restoration Supplies", Mountain County Hardware & Supply Co.), paid at once, delivered at
+the start of a later day. Prices, days and prerequisites are in `Craft.KITS`.
 
-| Level | Learned | From | Needs | Without the practice |
+| Kit | Price | Days | Needs | Brings |
 |---|---|---|---|---|
-| 0 | nothing: the bench isn't set up | start | | |
-| 1 | soft brush, cloth; a carved bear to practise on | first purchase | | day 2 |
-| 2 | screwdriver | day 5 | 2 pieces cleaned | day 8 |
-| 3 | tweezers, oiler, rust brush | day 8 | 4 pieces cleaned | day 12 |
-| 4 | pocket watch and camera works; a collector's commission (pocket watch, +30%, 10 days) | day 15 | 2 repairs | day 19 |
+| Basic Cleaning | $45 | 1 | | soft brush, cloth |
+| Mechanical Repair | $85 | 2 | cleaning delivered | screwdriver, precision oiler, repair supplies |
+| Advanced Restoration | $150 | 2 | mechanical delivered | tweezers, rust brush |
+| Precision Restoration | $250 | 3 | advanced delivered | watch and camera works, a collector's commission |
 
-A piece counts as cleaned when its dirt is down to 10%. Until level 4 a watch or camera can be cleaned but not repaired. All six tools
-lie on the roll from the start; unlearned ones show as locked, and **What you've learned** at the bench lists what each lesson needs.
-Parts and oil still cost money. The tool catalogue is gone.
+The bench, roll, board and tray show only what has arrived; a parcel sits on the bench that day. A new tool shows a short instruction
+on the bench's guide until it has been used. Old Amos's lessons and the practice bear are gone.
 
-Not built: legendary pieces, and any lesson about preserving historical markings beyond Amos's words.
+**Balance** (calculated, not played): average value added to a genuine piece, less materials, with the kits up to: cleaning +$39,
+mechanical +$38, advanced +$64, precision +$79. No repair can be finished with the screwdriver but without the advanced kit's tools, so
+the mechanical kit alone adds nothing. Restoration value comes from the piece's state, so redoing work pays nothing.
 
 ## Outdoors
 
@@ -140,16 +140,16 @@ one or two rabbits, or a raven, walking their patch (`scripts/wanderer.gd`). The
 
 New key `suspended`: the shelf index of the set-aside job (absent or -1 in older saves).
 
-New key `craft`: level, pieces cleaned and repaired. A save without it keeps every tool it had (bought ones too), counts as level 2
-or more by its day, and may work on watches and cameras.
+New key `craft`: kits delivered, orders on their way, money spent, tools tried. A save from the lessons gets the kits of its level;
+one from before them keeps every tool it had and may work on watches and cameras. Nobody pays again.
 
 ## Tests
 
 - `tests/interrupt.gd`: a ring at ten moments of a job, the door through to leaving and resuming, giving up, a robber, save and load,
   the timing ranges, the three kinds of hours.
 - `tests/visit_shots.gd` (windowed): screenshots to `tools/shots/visit_*.png`.
-- `tests/progression.gd`: the lessons, locked tools, precision work, new and older saves.
-- `tests/lesson_shots.gd` (windowed): the lessons on screen, `tools/shots/learn_*.png`.
+- `tests/progression.gd`: ordering, deliveries, the bench's contents, precision work, new and older saves.
+- `tests/supplies_shots.gd` (windowed): the catalogue, orders and the bench filling up, `tools/shots/supply_*.png`.
 - `tests/layout.gd`: the walk, the passage, the security line, furniture and shelf places, E and Q.
 - `tests/polish_shots.gd` (windowed): the views asked for in 5.5, `tools/shots/p_*.png`.
 - `tests/visual_shots.gd` (windowed): cabinet glass, workstation, tools and tools at work, `tools/shots/v_*.png`.

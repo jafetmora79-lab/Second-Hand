@@ -694,7 +694,7 @@ func run() -> void:
 	g.skip_tutorial()
 	g.queue.clear()
 	g.state = "idle"
-	g.teach_all()
+	g.equip_all()
 	g.money = 2000                                           ## (materials cost money: plenty, so nothing waits on the till)
 	# ---------------- the compass
 	var cp: Dictionary = await buy("compass")

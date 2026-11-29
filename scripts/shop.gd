@@ -507,6 +507,7 @@ static func _parts_tray(holder: Node3D, t: Vector3) -> void:
 		Finish.bevel(holder, t + Vector3(s * 0.072 - 0.006, 0.0, -0.064), t + Vector3(s * 0.072 + 0.006, 0.027, 0.064), 0.003, rim)
 	_box(holder, t + Vector3(0.0, 0.013, -0.008), Vector3(0.134, 0.016, 0.005), rim)      ## the dividers
 	_box(holder, t + Vector3(0.008, 0.013, 0.029), Vector3(0.005, 0.016, 0.07), rim)
+	var mark := holder.get_child_count()
 	for p: Array in [[-0.045, -0.042, 0.6], [-0.015, -0.03, 2.1], [0.02, -0.046, 1.2], [0.045, -0.027, -0.5], [0.0, -0.05, -1.4]]:     ## screws
 		var at := t + Vector3(p[0], 0.0085, p[1])
 		var dir := Vector3(cos(p[2]), 0, sin(p[2])) * 0.011
@@ -524,9 +525,12 @@ static func _parts_tray(holder: Node3D, t: Vector3) -> void:
 		ring.position = t + Vector3(p.x, 0.008, p.y)
 		ring.scale.y = 0.5
 		holder.add_child(ring)
+	_kit_group(holder, mark, "mechanical")
+	mark = holder.get_child_count()
 	for p: Array in [[0.03, 0.014, 0.008], [0.048, 0.034, 0.005], [0.028, 0.048, 0.0065]]:                               ## little wheels
 		_cyl(holder, t + Vector3(p[0], 0.0085, p[1]), p[2], p[2], 0.004, brass)
 		_cyl(holder, t + Vector3(p[0], 0.012, p[1]), 0.0018, 0.0018, 0.005, steel)
+	_kit_group(holder, mark, "precision")
 
 ## The jointed lamp: a weighted foot, two pairs of arms with knurled knobs at the joints, and a spun shade, its paint rubbed.
 static func _work_lamp(holder: Node3D) -> void:
@@ -610,6 +614,7 @@ static func _tool_board(holder: Node3D, z0: float, z1: float) -> void:
 	var rod := func(p: Vector2, q: Vector2, r: float, m: Material) -> void:      ## in (z, y) on the board
 		_rod(holder, Vector3(x, p.y, p.x), Vector3(x, q.y, q.x), r, m)
 	# the spare screwdriver and rust brush: the bench's own models, hung up
+	var mark := holder.get_child_count()
 	for spare: Array in [["screwdriver", a + 0.07, 1.27, 1.35], ["rust_brush", a + 0.15, 1.25, 1.45]]:
 		var m := BenchTools._build(spare[0])
 		m.position = Vector3(x, spare[2], spare[1])
@@ -617,6 +622,8 @@ static func _tool_board(holder: Node3D, z0: float, z1: float) -> void:
 		m.rotation.y = PI * 0.5
 		holder.add_child(m)
 		hook.call(float(spare[2]) + float(m.get_meta("length")) * m.scale.x - 0.03, spare[1])
+		_kit_group(holder, mark, "mechanical" if spare[0] == "screwdriver" else "advanced")
+		mark = holder.get_child_count()
 	# pliers: jaws up, crossed at the rivet, red grips below
 	var p := Vector2(a + 0.27, 1.34)
 	for s: float in [-1.0, 1.0]:
@@ -625,6 +632,8 @@ static func _tool_board(holder: Node3D, z0: float, z1: float) -> void:
 		rod.call(p + Vector2(-s * 0.016, -0.05), p + Vector2(-s * 0.026, -0.125), 0.0065, grip)
 	_rod(holder, Vector3(x - 0.008, p.y, p.x), Vector3(x + 0.006, p.y, p.x), 0.008, brass)
 	hook.call(p.y - 0.012, p.x)
+	_kit_group(holder, mark, "mechanical")
+	mark = holder.get_child_count()
 	# a file: tang in a turned handle, the blade tapering
 	var f := a + 0.39
 	_box(holder, Vector3(x, 1.285, f), Vector3(0.006, 0.15, 0.017), steel)
@@ -632,6 +641,8 @@ static func _tool_board(holder: Node3D, z0: float, z1: float) -> void:
 	rod.call(Vector2(f, 1.382), Vector2(f, 1.392), 0.012, brass)
 	rod.call(Vector2(f, 1.392), Vector2(f, 1.465), 0.014, Finish.bench_wood(Color(0.7, 0.45, 0.28)))
 	hook.call(1.462, f)
+	_kit_group(holder, mark, "advanced")
+	mark = holder.get_child_count()
 	# a small open-ended wrench
 	var w := a + 0.50
 	rod.call(Vector2(w, 1.2), Vector2(w, 1.37), 0.0075, steel)
@@ -641,15 +652,19 @@ static func _tool_board(holder: Node3D, z0: float, z1: float) -> void:
 		for s: float in [-1.0, 1.0]:
 			_box(holder, Vector3(x, float(end[0]) + float(end[1]) * 0.019, w + s * (half - 0.006)), Vector3(0.01, 0.026, 0.011), steel)
 	hook.call(1.355, w)
+	_kit_group(holder, mark, "mechanical")
 	# an oil tin with a long spout, and a jar of screws, on little shelves either side of the board
 	for shelf: Vector2 in [Vector2(-0.42, -0.23), Vector2(z1 - 0.12, z1 + 0.01)]:
 		_box(holder, Vector3(wall - 0.062, 1.7, (shelf.x + shelf.y) * 0.5), Vector3(0.125, 0.022, shelf.y - shelf.x), frame)
 		for z: float in [shelf.x + 0.025, shelf.y - 0.025]:
 			_rod(holder, Vector3(wall - 0.005, 1.62, z), Vector3(wall - 0.09, 1.69, z), 0.006, Finish.joint())
+	mark = holder.get_child_count()
 	var tin := Vector3(wall - 0.065, 1.711, -0.34)
 	_cyl(holder, tin + Vector3(0, 0.035, 0), 0.037, 0.04, 0.07, Finish.enamel(Color(0.36, 0.27, 0.08), 41))
 	_cyl(holder, tin + Vector3(0, 0.082, 0), 0.008, 0.032, 0.024, brass)
 	_rod(holder, tin + Vector3(0, 0.09, 0.0), tin + Vector3(-0.015, 0.14, 0.075), 0.0035, brass)
+	_kit_group(holder, mark, "mechanical")
+	mark = holder.get_child_count()
 	var jar := Vector3(wall - 0.065, 1.711, z1 - 0.055)
 	var r := RandomNumberGenerator.new()
 	r.seed = 8
@@ -660,6 +675,56 @@ static func _tool_board(holder: Node3D, z0: float, z1: float) -> void:
 	var jg := _cyl(holder, jar + Vector3(0, 0.048, 0), 0.04, 0.04, 0.096, Finish.glass())
 	jg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_cyl(holder, jar + Vector3(0, 0.103, 0), 0.034, 0.034, 0.016, Finish.enamel(Color(0.3, 0.2, 0.12), 53))
+	_kit_group(holder, mark, "mechanical")
+	# the restoration manuals, stacked at the back of the bench
+	mark = holder.get_child_count()
+	var y := COUNTER_TOP
+	for book: Array in [[0.026, Color(0.32, 0.1, 0.08), 0.0], [0.022, Color(0.1, 0.18, 0.24), 0.012], [0.018, Color(0.22, 0.2, 0.1), -0.008]]:
+		var th: float = book[0]
+		var at := Vector3(wall - 0.12 + float(book[2]) * 0.4, y + th * 0.5, 0.08 + float(book[2]))
+		_box(holder, at, Vector3(0.1, th, 0.14), _mat(book[1], 0.85))
+		_box(holder, at + Vector3(-0.002, 0, 0), Vector3(0.1, th - 0.006, 0.142), _mat(Color(0.82, 0.76, 0.6), 0.95))
+		y += th
+	_kit_group(holder, mark, "precision")
+	_parcel(holder, Vector3(wall - 0.16, COUNTER_TOP, 0.7))
+
+## Moves what was added to `holder` since it had `from` children into a group shown only when kit `id` has arrived.
+static func _kit_group(holder: Node3D, from: int, id: String) -> void:
+	var g := Node3D.new()
+	g.name = "Kit_%s_%d" % [id, from]
+	g.add_to_group("kit_" + id)
+	g.visible = false
+	var move: Array = holder.get_children().slice(from)
+	holder.add_child(g)
+	for n: Node in move:
+		holder.remove_child(n)
+		g.add_child(n)
+
+## What's on the bench for the kits that have arrived.
+static func show_equipment(shop: Node3D, delivered: Array) -> void:
+	for n in shop.find_children("Kit_*", "Node3D", true, false):
+		(n as Node3D).visible = String(n.name).get_slice("_", 1) in delivered
+
+## A cardboard parcel, taped and labelled: on the bench the day a delivery comes.
+static func _parcel(holder: Node3D, at: Vector3) -> void:
+	var p := Node3D.new()
+	p.name = "Parcel"
+	p.position = at
+	p.rotation.y = 0.35
+	p.visible = false
+	holder.add_child(p)
+	var card := _mat(Color(0.55, 0.39, 0.22), 0.95)
+	var tape := _mat(Color(0.74, 0.62, 0.4), 0.6)
+	_box(p, Vector3(0, 0.06, 0), Vector3(0.17, 0.12, 0.2), card)
+	_box(p, Vector3(0, 0.1215, 0), Vector3(0.035, 0.003, 0.202), tape)
+	for s: float in [-1.0, 1.0]:
+		_box(p, Vector3(0, 0.09, s * 0.101), Vector3(0.035, 0.062, 0.002), tape)
+	_box(p, Vector3(-0.0865, 0.065, 0.02), Vector3(0.002, 0.045, 0.07), _mat(Color(0.9, 0.86, 0.74), 0.9))
+
+static func show_parcel(shop: Node3D, on: bool) -> void:
+	var p := shop.find_child("Parcel", true, false) as Node3D
+	if p != null:
+		p.visible = on
 
 static func _cyl(root: Node3D, pos: Vector3, top_r: float, bottom_r: float, h: float, m: Material) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()

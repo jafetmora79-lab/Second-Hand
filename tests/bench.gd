@@ -329,7 +329,7 @@ func run() -> void:
 	g.skip_tutorial()
 	g.queue.clear()
 	g.state = "idle"
-	g.teach_all()
+	g.equip_all()
 	var real: Dictionary = await buy(g, "jug", false)
 	real["item"]["repair"] = {"done": Mechanism.steps_of(real["item"]).map(func(s: Dictionary) -> String: return s["id"]),
 		"dust": 0.0, "fixed": true}                           ## (its own jobs already done: once clean it goes back to its shelf)
