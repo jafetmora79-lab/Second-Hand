@@ -29,6 +29,9 @@ Bench tools (made by `python tools/make_audio.py tools`, from their own dice, so
   mech_creak    a seized hinge being worked
   mech_pop      a watch back snapping open or shut
   mech_ratchet  winding against a click
+  mech_match    a match struck for a lamp, flaring
+  mech_crackle  a telephone's broken line
+  mech_tone     ...and a clear one
 Music (originals)
   title         "Pinecrest, Winter 1956": a slow waltz in D minor on celesta and piano, strings under it (loops)
   shop          "Open Today": an easy folk tune in G for the shop day, clarinet and piano, pizzicato bass, brushes (loops)
@@ -649,6 +652,28 @@ def tools():
         c = bp(tnoise(0.03), 2000, 8000) * np.exp(-t * 300) + np.sin(2 * np.pi * 3600 * t) * np.exp(-t * 250) * 0.3
         place(x, c * trng.uniform(0.6, 1.0), k * 0.05)
     save(SFX, "mech_ratchet", x, 0.3)
+    # a match struck on its box, and the little flare as it catches
+    x = np.zeros(int(0.9 * SR))
+    t = T(0.14)
+    place(x, bp(tnoise(0.14), 2500, 9500) * np.sin(np.pi * t / 0.14) ** 0.5 * (0.5 + 0.5 * np.abs(np.sin(2 * np.pi * 70 * t))), 0.0)
+    t = T(0.7)
+    place(x, bp(tnoise(0.7), 250, 2200) * np.minimum(t / 0.06, 1.0) * np.exp(-t * 5.5) * 0.7, 0.13)
+    save(SFX, "mech_match", x, 0.32)
+    # a bad telephone line: hiss that cuts in and out, and sharp little crackles
+    t = T(2.0)
+    gate = (np.sin(2 * np.pi * 2.3 * t) + np.sin(2 * np.pi * 5.1 * t) > -0.2).astype(float)
+    x = bp(tnoise(2.0), 600, 3200) * 0.18 * (0.4 + 0.6 * gate)
+    for _ in range(55):
+        c = bp(tnoise(0.008), 1500, 6000) * np.exp(-T(0.008) * 500) * trng.uniform(0.3, 1.0)
+        place(x, c, trng.uniform(0.0, 1.9))
+    x *= np.minimum(1.0, np.minimum(t / 0.03, (2.0 - t) / 0.2))
+    save(SFX, "mech_crackle", x, 0.3)
+    # a clear line: the exchange's steady two-note hum through a small earpiece
+    t = T(1.6)
+    x = np.sin(2 * np.pi * 350 * t) + np.sin(2 * np.pi * 440 * t)
+    x = bp(x, 250, 2500) * np.minimum(1.0, np.minimum(t / 0.05, (1.6 - t) / 0.25))
+    x += bp(tnoise(1.6), 800, 3000) * 0.03
+    save(SFX, "mech_tone", x, 0.22)
 
 
 if __name__ == "__main__":

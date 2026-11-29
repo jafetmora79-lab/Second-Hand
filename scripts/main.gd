@@ -328,7 +328,8 @@ const TURN_RATE := 0.008                   ## radians the piece turns per pixel 
 const HOLD_LIFT := 0.08                    ## the piece is held this far above the bench spot, so turning it never meets the bench
 const BENCH_SCALE := 1.25                  ## the piece's size on the bench (room to turn it with every side in view)
 var restoring := false
-var _turning := false                      ## right button held: dragging turns the piece
+var _turning := false                      ## dragging turns the piece: the right button, or the left one pressed beside it
+var bench_q0 := Quaternion.IDENTITY        ## how the piece lay when it came to the bench (the Reset button)
 var bench_q := Quaternion.IDENTITY         ## the piece's turn on the bench
 var _bench_ready := false                  ## it has arrived on the bench (the turn applies from then on)
 var _rubbed := false                       ## grime came off this frame: the progress and the texture catch up once a frame
@@ -342,7 +343,7 @@ var _stroke_t := 0.0                       ## a little while after each stroke: 
 var _wire_warned := false                  ## told once a piece that the wire brush would scar it
 const BASE_TOOLS := ["soft_brush", "cloth", "screwdriver"]   ## what the bench starts with; the rest are ordered (the catalogue)
 const TOOL_PRICES := {"oiler": 45, "tweezers": 30, "rust_brush": 35}
-const TOOL_UNLOCKS := {"oiler": "oils hinges and watch jewels", "tweezers": "picks grit out of a music box's comb",
+const TOOL_UNLOCKS := {"oiler": "oils hinges, watch jewels, clockwork and switches, and fills lamps", "tweezers": "picks grit out of a comb, and old springs, wicks and cords out of what they're mending",
 	"rust_brush": "takes off rust and verdigris"}
 var tools_owned: Array = BASE_TOOLS.duplicate()
 const TOOL_ROLL := Vector3(0.99, 1.0, 0.56)  ## the tool roll's middle, on the bench's countertop to the right of the piece
@@ -381,6 +382,7 @@ func start_restore(st: Dictionary) -> void:
 	Dirt.show(n, st["item"])                             ## the item says how grimy (tarnished, rusty) it is, and where
 	_wire_warned = false
 	bench_q = n.quaternion
+	bench_q0 = bench_q
 	_bench_ready = false
 	var tw := create_tween()
 	tw.tween_property(n, "global_position", BENCH_SPOT + Vector3(0, HOLD_LIFT, 0), 0.6).set_trans(Tween.TRANS_SINE)
@@ -403,7 +405,7 @@ func start_restore(st: Dictionary) -> void:
 			mech.step_done.connect(_repair_step)
 		_windup_bench(n, st["item"])
 	_show_repair()
-	ui.toast("Hold the left button to work on the %s; drag with the right button to turn it. Keys 1-6 change tools." % String(st["item"]["name"]).to_lower())
+	ui.show_guide(bench_guide())                             ## what to do next, and how to turn the piece: up while it's here
 
 ## Takes up another of the bench's tools (keys 1-6, or the tool buttons).
 func select_tool(kind: String) -> void:
@@ -431,6 +433,7 @@ func stop_restore() -> void:
 	ui.hide_tools()
 	ui.hide_appraisal()
 	ui.hide_repair()
+	ui.hide_guide()
 	var mech0 := Mechanism.of(restore_st.get("node"))
 	if mech0 != null:
 		mech0.leave_bench()
@@ -524,6 +527,125 @@ func _turn_bench(drag: Vector2) -> void:
 	var b := cam.global_transform.basis
 	bench_q = (Quaternion(b.y, drag.x * TURN_RATE) * Quaternion(b.x, drag.y * TURN_RATE) * bench_q).normalized()
 
+## Turns the piece a step (the guide's buttons, and F and R): "left", "right", "up", "down", "flip", "reset".
+func bench_turn(how: String) -> void:
+	if not restoring:
+		return
+	var step := PI * 0.25 / TURN_RATE
+	match how:
+		"left":
+			_turn_bench(Vector2(-step, 0))
+		"right":
+			_turn_bench(Vector2(step, 0))
+		"up":
+			_turn_bench(Vector2(0, -step))
+		"down":
+			_turn_bench(Vector2(0, step))
+		"flip":
+			_turn_bench(Vector2(0, PI / TURN_RATE))
+		"reset":
+			bench_q = bench_q0
+
+## "Show me": turns toward the eye the side where the next thing is to be done: the repair step's place, or else the grimiest side.
+func bench_show() -> void:
+	if not restoring:
+		return
+	var n: Node3D = restore_st["node"]
+	var it: Dictionary = restore_st["item"]
+	var mech := Mechanism.of(n)
+	var side := Vector3.ZERO
+	var s := Mechanism.next_step(it) if mech != null else {}
+	match String(s.get("kind", "")):
+		"tool", "brush":
+			var at: Array = mech.step_targets()
+			if not at.is_empty():
+				side = mech.view_of(at[0])
+		"test":
+			side = Vector3.UP
+		"button":
+			pass
+		_:
+			var job := _cleaning_job(it)
+			if not job.is_empty():
+				var meshes: Array = s.get("meshes", [])
+				side = Vector3.UP if not meshes.is_empty() else Dirt.of(n, it, job[0]).worst_side()
+	if side != Vector3.ZERO:
+		bench_q = Quaternion(side.normalized(), (cam.global_position - n.global_position).normalized())
+
+const LAYER_TOOL := {"corrosion": "rust_brush", "tarnish": "cloth", "dirt": "soft_brush"}
+
+## The layer to clean next, [layer, tool]: rust first, then tarnish, then dirt, passing over any whose tool the bench hasn't got (unless
+## that's all there is left). [] when it's clean.
+func _cleaning_job(it: Dictionary) -> Array:
+	var missing: Array = []
+	for layer: String in ["corrosion", "tarnish", "dirt"]:
+		if not layer in Condition.layers(it) or Condition.amount(it, layer) <= CLEAN_ENOUGH:
+			continue
+		if LAYER_TOOL[layer] in tools_owned:
+			return [layer, LAYER_TOOL[layer]]
+		if missing.is_empty():
+			missing = [layer, LAYER_TOOL[layer]]
+	return missing
+
+static func _tool_name(kind: String) -> String:
+	return "%s (key %d)" % [String(BenchTools.INFO[kind]["name"]).to_lower(), BenchTools.KINDS.find(kind) + 1]
+
+## What to do now with the piece on the bench, in a sentence or two (the guide card).
+func bench_guide() -> String:
+	if not restoring:
+		return ""
+	var it: Dictionary = restore_st["item"]
+	var mech := Mechanism.of(restore_st["node"])
+	var s := Mechanism.next_step(it) if mech != null else {}
+	var kind := String(s.get("kind", ""))
+	if kind == "button":
+		return "%s: press \"%s\" on the repair card." % [s["text"], s["button"]]
+	if kind == "test":
+		return "Turn it with its face toward you, then leave it: the needle should settle on north."
+	if kind == "tool" or kind == "brush":
+		var tool := String(s["tool"])
+		if not tool in tools_owned:
+			return "%s: this needs the %s. Put it back and order it from the tool catalogue." % [s["text"], String(BenchTools.INFO[tool]["name"]).to_lower()]
+		if int(s.get("cost", 0)) > money:
+			return "%s: it needs $%d of %s, more than is in the till." % [s["text"], int(s["cost"]), s["uses"]]
+		if tool_kind != tool:
+			return "%s: take the %s." % [s["text"], _tool_name(tool)]
+		var touch := "click each glowing mark" if Mechanism.MULTI.has(s["target"]) else "click the glowing mark"
+		var how := "rub it over the glowing mark" if kind == "brush" else (touch if float(s["hold"]) <= 0.0 else "hold it on the glowing mark")
+		return "%s: %s with the left button. Can't see it? Press Show me." % [s["text"], how]
+	if s.has("meshes"):                                      ## a part to be cleared of its dirt (the compass's dial): the brush's work
+		var part: float = Dirt.of(restore_st["node"], it, "dirt").region_grime(s["meshes"])
+		return "%s: with the %s, hold the left button on it and rub. %d%% dirt left on it." % [s["text"],
+			_tool_name("soft_brush") if tool_kind != "soft_brush" else "soft brush", ceili(part * 100.0)]
+	var job := _cleaning_job(it)
+	if job.is_empty():
+		return "All done. Put it back when you're ready."
+	var layer: String = job[0]
+	var tool2: String = job[1]
+	var what: String = {"dirt": "dirt", "tarnish": "tarnish", "corrosion": "verdigris" if Condition.info(String(it["kind"])).get("verdigris", false) else "rust"}[layer]
+	if not tool2 in tools_owned:
+		return "The %s left needs the %s: put it back and order it from the tool catalogue." % [what, String(BenchTools.INFO[tool2]["name"]).to_lower()]
+	var head := String(s.get("text", "Clean it"))
+	var left := "%d%% %s left." % [ceili(Condition.amount(it, layer) * 100.0), what]
+	if tool_kind != tool2:
+		return "%s: take the %s. %s" % [head, _tool_name(tool2), left]
+	return "%s: with the %s, hold the left button on the piece and rub. %s" % [head, String(BenchTools.INFO[tool2]["name"]).to_lower(), left]
+
+## True if a press at screen point `sp` is meant for the piece (on it, or very nearly): beside it, a drag turns it instead.
+func _on_piece(sp: Vector2) -> bool:
+	var space := get_world_3d().direct_space_state
+	for k in 9:
+		var p := sp if k == 0 else sp + Vector2.from_angle(TAU * float(k) / 8.0) * GRAB_MARGIN
+		var from := cam.project_ray_origin(p)
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + cam.project_ray_normal(p) * 3.0))
+		if not hit.is_empty() and hit.get("collider") == bench_tools.item_body:
+			return true
+	return false
+
+const GRAB_MARGIN := 18.0                  ## pixels
+const STILL := 24.0                        ## ...and how far the mouse may stray from where it was pressed and still be holding there
+var _press_pos := Vector2.INF              ## where the button went down on the bench (INF: it's up)
+
 ## Each frame while a piece is on the bench: its turn, the grime's texture, the progress, and done once it's clean.
 ## The repair card (Mechanism's steps for this piece), up to date.
 func _show_repair() -> void:
@@ -545,11 +667,31 @@ func _show_repair() -> void:
 		lines.append([t, "done" if Mechanism.done(it, s["id"]) else ("now" if s == nxt else "todo")])
 	var mech := Mechanism.of(restore_st["node"])
 	var b: Array = mech.button() if mech != null else []
-	ui.show_repair(lines, String(b[0]) if not b.is_empty() else "", func() -> void:
+	ui.show_repair(_repair_rows(lines), String(b[0]) if not b.is_empty() else "", func() -> void:
 		var m2 := Mechanism.of(restore_st.get("node"))
 		if m2 != null:
 			m2.press()
 			_show_repair())
+
+const REPAIR_ROWS := 6                     ## more and the card would climb over the tool buttons
+
+## A long list of steps, cut to fit the card: what's done counted in one line, the step to do now and those after it, then how many more.
+static func _repair_rows(lines: Array) -> Array:
+	if lines.size() <= REPAIR_ROWS:
+		return lines
+	var done := 0
+	while done < lines.size() and lines[done][1] == "done":
+		done += 1
+	var out: Array = []
+	if done > 0:
+		out.append(["%d step%s done" % [done, "" if done == 1 else "s"], "done"])
+	var rest := lines.slice(done)
+	var room := REPAIR_ROWS - out.size()
+	if rest.size() > room:
+		var more := rest.size() - room + 1
+		rest = rest.slice(0, room - 1)
+		rest.append(["and %d more" % more, "todo"])
+	return out + rest
 
 ## Pays for a repair step's materials (clock oil, a click spring). False if the till can't cover it.
 func _pay_materials(cost: int, what: String) -> bool:
@@ -593,6 +735,8 @@ func _repair_step(id: String, text: String) -> void:
 		return
 	var it: Dictionary = restore_st["item"]
 	Condition.revalue(it)
+	if id == "new_spring":                                   ## it runs now: its sounds with it
+		_windup_bench(restore_st["node"], it)
 	Sound.play("found", -8.0)
 	if Mechanism.fixed(it):
 		ui.toast("Done: %s. The %s works as it should." % [text.to_lower(), String(it["name"]).to_lower()])
@@ -601,6 +745,10 @@ func _repair_step(id: String, text: String) -> void:
 			(rec["findings"] as Array).append("Repaired on the bench.")
 	else:
 		ui.toast("Done: %s." % text.to_lower())
+	if id == "listen":
+		for c: Dictionary in it["clues"]:
+			if c["id"] == "spring":
+				ui.found_clue(c)
 	_show_repair()
 	ui.show_appraisal(Condition.appraisal(it))
 	if Condition.clean(it, CLEAN_ENOUGH) and Mechanism.fixed(it) and not it.get("restored", false):
@@ -612,9 +760,15 @@ func _bench_frame() -> void:
 		return
 	if _bench_ready:
 		n.quaternion = n.quaternion.slerp(bench_q, 0.5)
+	ui.show_guide(bench_guide())
 	var it: Dictionary = restore_st["item"]
 	var mech := Mechanism.of(n)
 	if mech != null:
+		if not _scrubbing:
+			_press_pos = Vector2.INF
+		elif _press_pos == Vector2.INF:
+			_press_pos = bench_mouse
+		mech.still = _scrubbing and bench_mouse.distance_to(_press_pos) < STILL
 		mech.bench_update(get_process_delta_time(), bench_tools.held if bench_tools.in_hand() else "", bench_tools.tip_world,
 			bench_tools.touching, _stroke_t > 0.0)
 		if not restoring:
@@ -1747,8 +1901,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo 				and (event as InputEventKey).keycode >= KEY_1 and (event as InputEventKey).keycode < KEY_1 + BenchTools.KINDS.size():
 			select_tool(BenchTools.KINDS[(event as InputEventKey).keycode - KEY_1])
 			return
+		if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo \
+				and (event as InputEventKey).keycode in [KEY_F, KEY_R]:
+			bench_turn("flip" if (event as InputEventKey).keycode == KEY_F else "reset")
+			return
 		if event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
-			_scrubbing = (event as InputEventMouseButton).pressed
+			var down := (event as InputEventMouseButton).pressed
+			var beside := down and not _on_piece((event as InputEventMouseButton).position)
+			_scrubbing = down and not beside
+			_turning = beside
 		elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_RIGHT:
 			_turning = (event as InputEventMouseButton).pressed
 		elif event is InputEventMouseMotion and _turning:
@@ -1855,7 +2016,7 @@ func _windup() -> void:
 		ids.append(String(c["id"]))
 		if c.get("part", "") == "tin":
 			ids.append("tin")
-	lv.works = not "spring" in ids
+	lv.works = not "spring" in ids or Mechanism.done(item, "new_spring")
 	lv.wind_sound = load(SOUNDS + ("wind.wav" if lv.works else "wind_slip.wav"))
 	var run := "car_run.wav"
 	var tail := 0.2
@@ -1864,7 +2025,9 @@ func _windup() -> void:
 		tail = 2.3                                                    ## the last notes ring on after the drum stops
 	lv.run_sound = load(SOUNDS + run)
 	lv.run_len = maxf(1.0, (lv.run_sound as AudioStream).get_length() - tail) * Mechanism.run_share(item)
-	lv.wound.connect(func(_runs: bool) -> void: _heard())
+	lv.wound.connect(func(_runs: bool) -> void:
+		if lv == _living():                                  ## (the piece on the mat: winding one on the bench tells nothing about it)
+			_heard())
 
 ## The same for a piece on the bench (its own Living, its own item): whether it runs, its sounds, how long (a worn click: not long).
 func _windup_bench(n: Node3D, it: Dictionary) -> void:
@@ -1876,7 +2039,7 @@ func _windup_bench(n: Node3D, it: Dictionary) -> void:
 		ids.append(String(c["id"]))
 		if c.get("part", "") == "tin":
 			ids.append("tin")
-	lv.works = not "spring" in ids
+	lv.works = not "spring" in ids or Mechanism.done(it, "new_spring")
 	lv.wind_sound = load(SOUNDS + ("wind.wav" if lv.works else "wind_slip.wav"))
 	var run := "car_run.wav"
 	var tail := 0.2
@@ -1892,7 +2055,7 @@ func _heard() -> void:
 		return
 	var any := false
 	for c: Dictionary in item["clues"]:
-		if c.get("heard", false) and not c["id"] in item["found"]:
+		if c.get("heard", false) and not c["id"] in item["found"] and not (c["id"] == "spring" and Mechanism.done(item, "new_spring")):
 			item["found"].append(c["id"])
 			ui.found_clue(c)
 			any = true
@@ -2107,7 +2270,7 @@ func _seat(n: Node3D, slot: Vector3) -> Transform3D:
 	var box := AABB()
 	var first := true
 	for mi in n.find_children("*", "MeshInstance3D", true, false):
-		if (mi as MeshInstance3D).has_meta("clue"):
+		if (mi as MeshInstance3D).has_meta("clue") or (mi as MeshInstance3D).has_meta("marker"):
 			continue
 		var b := Models._rel(n, mi as Node3D) * (mi as MeshInstance3D).get_aabb()
 		box = b if first else box.merge(b)

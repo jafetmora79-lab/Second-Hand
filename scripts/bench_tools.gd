@@ -28,7 +28,7 @@ const INFO := {
 	"tweezers": {"name": "Tweezers", "short": "Tweezers", "cleans": 0.0, "reach": 0.0, "sound": "tool_tweeze", "every": 0.0, "lean": 0.55, "removes": {},
 		"fx": null, "tip": "Picks out small things. It cleans nothing."},
 	"oiler": {"name": "Oil applicator", "short": "Oiler", "cleans": 0.0, "reach": 0.0, "sound": "tool_oil", "every": 0.0, "lean": 0.5, "removes": {},
-		"fx": Color(0.55, 0.38, 0.08), "tip": "A drop of clock oil where it's wanted. It cleans nothing."},
+		"fx": Color(0.55, 0.38, 0.08), "tip": "A drop of oil where it's wanted. It cleans nothing."},
 	"rust_brush": {"name": "Rust brush", "short": "Rust brush", "cleans": 1.6, "reach": 0.6, "sound": "tool_rust", "every": 0.12, "lean": 0.6,
 		"removes": {"dirt": 1.6, "corrosion": 1.0, "tarnish": 0.4}, "needs": "corrosion",
 		"fx": Color(0.62, 0.32, 0.14), "tip": "Stiff brass wire for rust and verdigris, in a narrow line. Only where there's rust: it would scar anything else."},

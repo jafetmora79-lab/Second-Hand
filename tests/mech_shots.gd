@@ -1,7 +1,9 @@
 extends SceneTree
-## Phase 4 on screen: the three prototypes repaired on the bench, step by step, with the real tools at the real places.
+## Phase 4 on screen: the pieces with works repaired on the bench, step by step, with the real tools at the real places.
 ## Each step: the player's view, and a close-up of the part that moves. Run windowed: godot --path . -s tests/mech_shots.gd [kind]
 ## Shots go to tools/shots/mech_<kind>_<n>_<step>.png. (Cleaning steps are done instantly here; tests/bench.gd scrubs them for real.)
+## "toy_car" is one with a broken mainspring, "toy_car_sound" a sound one, "toy_car_screws" the copy with cross-head screws; each also
+## gets a close look at its underside after every step (..._under).
 var g: Node3D
 var side: Camera3D
 var shot_n := 0
@@ -53,9 +55,7 @@ func hold_on(mech: Mechanism, tn: String, t: float) -> void:
 	g._scrubbing = true
 	var end := Time.get_ticks_msec() + int(t * 1000.0)
 	while Time.get_ticks_msec() < end:
-		var tw2: Array = mech.target_world(tn)
-		g.bench_mouse = g.cam.unproject_position(tw2[0])
-		await process_frame
+		await process_frame                                   ## (the mouse held still, as a player's is)
 	g._scrubbing = false
 	await wait(0.15)
 func clean_all(st: Dictionary) -> void:
@@ -67,6 +67,18 @@ func clean_all(st: Dictionary) -> void:
 func item_dir(st: Dictionary, world_point: Vector3) -> Vector3:
 	var n: Node3D = st["node"]
 	return (n.global_transform.affine_inverse() * world_point).normalized()
+## The toy car's works, the lantern's burner or filler, or the phone's transmitter, cord or hook (by the step), close up.
+func under(st: Dictionary, label: String, n: String) -> void:
+	var mech := Mechanism.of(st["node"])
+	var tn := "movement"
+	match String(st["item"]["kind"]):
+		"lantern":
+			tn = "filler" if n in ["cap", "fill", "cap_on"] else "wick"
+		"candlestick_phone":
+			tn = {"old_cord": "end_ear", "new_cord": "end_base", "hook": "hook", "test": "hook", "hang": "hook"}.get(n, "carbon")
+	await face(st, mech.view_of(tn))
+	var at: Vector3 = mech.target_world(tn)[0]
+	await close(label, n + "_under", at, g.cam.global_position - at, 0.32)
 func run() -> void:
 	var only := ""
 	for a in OS.get_cmdline_user_args():
@@ -83,10 +95,16 @@ func run() -> void:
 	g.bench_tools.set_owned(g.tools_owned)
 	g.money = 2000
 	g.queue = [{"type": "buyer", "id": "decorator"}]
-	var kinds := ["compass", "pocket_watch", "music_box"] if only == "" else [only]
-	for k: String in kinds:
+	var kinds := ["compass", "pocket_watch", "music_box", "toy_car", "toy_car_sound", "lantern", "candlestick_phone"] if only == "" else [only]
+	var labels := []
+	for label: String in kinds:
+		var k := "toy_car" if label.begins_with("toy_car") else label
 		g.visitor = {"type": "seller", "id": "widow", "info": People.FOLK["widow"]}
-		g.item = Items.make(k, g.rng, 0.0, 0)
+		g.item = Items.make(k, g.rng, 0.0, 1 if label == "toy_car_screws" else 0)
+		if k == "toy_car":
+			while Mechanism.spring_broken(g.item) != (label != "toy_car_sound"):
+				g.item = Items.make(k, g.rng, 0.0, 1 if label == "toy_car_screws" else 0)
+		labels.append(label)
 		g._place_item()
 		g._buy(50)
 		await wait(0.5)
@@ -104,17 +122,21 @@ func run() -> void:
 	side.fov = 32.0
 	side.near = 0.005
 	g.add_child(side)
-	for st: Dictionary in g.stock:
-		var k: String = st["item"]["kind"]
+	for index in g.stock.size():
+		var st: Dictionary = g.stock[index]
+		var k: String = labels[index]
+		var car: bool = st["item"]["kind"] in ["toy_car", "lantern", "candlestick_phone"]      ## (these get close-ups after each step)
 		shot_n = 0
 		g.start_restore(st)
 		await wait(1.5)
 		var n: Node3D = st["node"]
 		var mech := Mechanism.of(n)
 		await snap(k, "start")
+		if car:
+			await under(st, k, "start")
 		var guard := 0
 		var tried := {}
-		while not Mechanism.next_step(st["item"]).is_empty() and guard < 20 and g.restoring:
+		while not Mechanism.next_step(st["item"]).is_empty() and guard < 30 and g.restoring:
 			guard += 1
 			var s: Dictionary = Mechanism.next_step(st["item"])
 			var id: String = s["id"]
@@ -136,8 +158,27 @@ func run() -> void:
 					var ok: bool = await reach(st, mech, tns[0])
 					print(k, " reach ", tns[0], " ", ok)
 					tw = mech.target_world(tns[0])
-					if s["kind"] == "brush":
-						var tw0: Array = mech.target_world("movement")
+					if s["kind"] != "brush" and Mechanism.MULTI.has(s["target"]):
+						var n_done := 0
+						while not Mechanism.done(st["item"], id) and not mech.step_targets().is_empty() and n_done < 8:
+							var tn: String = mech.step_targets()[0]
+							print(k, " reach ", tn, " ", await reach(st, mech, tn))
+							g.bench_mouse = g.cam.unproject_position(mech.target_world(tn)[0])
+							await wait(0.1)
+							g._scrubbing = true
+							await wait(float(s["hold"]) * 0.5 + 0.05)
+							if n_done == 0:
+								await snap(k, id + "_mid")
+								var tw4: Array = mech.target_world(tn)
+								await close(k, id + "_close", tw4[0], g.cam.global_position - tw4[0], 0.14)
+							var until := Time.get_ticks_msec() + 2000
+							while tn in mech.step_targets() and not Mechanism.done(st["item"], id) and Time.get_ticks_msec() < until:
+								await process_frame
+							g._scrubbing = false
+							await wait(0.25)
+							n_done += 1
+					elif s["kind"] == "brush":
+						var tw0: Array = mech.target_world(tns[0])
 						var c0: Vector2 = g.cam.unproject_position(tw0[0])
 						g._scrubbing = true
 						var end := Time.get_ticks_msec() + 3000
@@ -151,12 +192,6 @@ func run() -> void:
 							if i == 40:
 								await snap(k, id + "_mid")
 						g._scrubbing = false
-					elif s["target"] == "jewels":
-						var tries2 := 0
-						while not Mechanism.done(st["item"], id) and not mech.step_targets().is_empty() and tries2 < 8:
-							tries2 += 1
-							await reach(st, mech, mech.step_targets()[0])
-							await hold_on(mech, mech.step_targets()[0], 0.3)
 					else:
 						g.bench_mouse = g.cam.unproject_position(tw[0])
 						g._scrubbing = true
@@ -166,8 +201,6 @@ func run() -> void:
 						await close(k, id + "_close", tw2[0], g.cam.global_position - tw2[0], 0.12)
 						var deadline := Time.get_ticks_msec() + 4000
 						while g._scrubbing and not Mechanism.done(st["item"], id) and Time.get_ticks_msec() < deadline:
-							var tw3: Array = mech.target_world(tns[0])
-							g.bench_mouse = g.cam.unproject_position(tw3[0])
 							await process_frame
 							if Mechanism.done(st["item"], id):
 								break
@@ -175,9 +208,22 @@ func run() -> void:
 					await wait(0.4)
 					await snap(k, id)
 				"button":
+					if car:
+						var side_of := mech.view_of("movement") if st["item"]["kind"] == "toy_car" and id in ["plate", "shut"] else Vector3(0.25, 0.35, 1.0).normalized()
+						await face(st, side_of)
 					mech.press()
 					g._show_repair()
-					await wait(1.6)
+					if car and id in ["listen", "run"]:
+						await wait(0.9)
+						await snap(k, id + "_winding")
+						var wait_until := Time.get_ticks_msec() + 5000
+						while not Mechanism.done(st["item"], id) and Time.get_ticks_msec() < wait_until:
+							await process_frame
+						await wait(0.35)
+						await snap(k, id + "_after_a")
+						await wait(0.17)
+					else:
+						await wait(1.6)
 					await snap(k, id)
 				"test":
 					await face(st, Vector3.UP)                       ## the dial to the eye
@@ -194,6 +240,8 @@ func run() -> void:
 					await close(k, "needle_close_settled", card.global_position, up, 0.24)
 					await snap(k, "needle_settled")
 			print(k, " step ", id, " done=", Mechanism.done(st["item"], id))
+			if car and id != "case":
+				await under(st, k, id)
 		print(k, " fixed=", Mechanism.fixed(st["item"]), " value=", st["item"]["value"], " ", Condition.appraisal(st["item"]))
 		await wait(1.0)
 		await snap(k, "end")

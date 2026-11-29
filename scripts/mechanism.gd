@@ -1,9 +1,15 @@
 extends Node
 class_name Mechanism
-## The working insides of the three mechanical pieces, and how they are repaired on the bench (Phase 4's prototypes):
+## The working insides of the mechanical pieces, and how they are repaired on the bench (Phase 4's prototypes, then the toy car, lantern and phone):
 ##   compass       clean the dial, clean the case, back the hinge pin out, oil the hinge, seat the pin, work the lid, test the needle
 ##   pocket_watch  open the back, brush the movement clean, oil its three pivots, wind it, close the back
 ##   music_box     clean the case, open the lid, tighten the click spring's screw, wind it and listen
+##   toy_car       clean the tin, wind it and listen, open the base, then a new mainspring (a broken one) or a brush through the works
+##                 (a sound one), oil the arbors, close and fasten the base, wind it and watch it run
+##   lantern       clean it, tip the globe back, change the wick, free the wick wheel, unscrew the filler cap, fill it, cap it, lower
+##                 the globe and light it
+##   candlestick_phone  clean it, listen, unscrew the mouthpiece, brush the packed carbon out, screw it back, pull the frayed cord,
+##                 fit a new one at both ends, oil the switch hook, try the line, hang up
 ##
 ## The Meshy models weren't made to come apart, so their geometry is fixed first, every time a piece is built (Models.build, then
 ## Mechanism.attach, then Dirt.prepare):
@@ -12,7 +18,14 @@ class_name Mechanism
 ##   - the watch's back was a flat disc painted like the dial's paper: it is cut away, a hinged silver back takes its place (carrying
 ##     the hallmark struck on it), and behind it there is now a movement: a plate, a train of gears, a balance wheel, jewels, bridges;
 ##   - the music box gets the winding work it never had: a ratchet wheel on the key's arbor, the click that holds it, and the click
-##     spring's screw.
+##     spring's screw;
+##   - the toy car's underside was one flat sheet: a base plate is cut out of it, hinged at one end and held by tin tabs (cross-head
+##     screws on the copy that gives itself away with them), carrying whatever is printed there; behind it, a tray with a coil spring in
+##     its drum, a train of gears and the drive axle. Its wheels turn about their axles' true line (the model stands a little askew);
+##   - the lantern's globe (modelled as one with its tank) is cut free with its wire guard, made see-through and hinged to tip back over
+##     a new burner; its filler cap comes off a neck;
+##   - the phone's earpiece, switch hook, mouthpiece and cord come apart from the stand: the cord bends as the earpiece lifts, there
+##     is a transmitter behind the mouthpiece and a terminal box where the cord reaches the base.
 ## Every moving part turns about its own true pivot: the pin along the hinge's axis, the back about its hinge on the rim, each gear
 ## about its own arbor, the card about the dial's centre, the click about its stud, the screw along its own axis. New parts are low-poly
 ## primitives in flat colours, and each has a collision shape that follows it, so the tools and the loupe meet it where it is.
@@ -20,12 +33,14 @@ class_name Mechanism
 ## Progress lives in the item: item["repair"] = {"done": [step ids], "dust": the movement's dust, "fixed": all done}. It survives the
 ## doorbell and saving; a step half-held when someone rings simply starts again.
 
-const PROTOTYPES := ["compass", "pocket_watch", "music_box"]
-const FIX := {"compass": 0.14, "pocket_watch": 0.3, "music_box": 0.22}   ## a repaired mechanism's share of the price, by kind (a
-                                                                          ## running watch is worth far more than a freed lid), x quality
+const PROTOTYPES := ["compass", "pocket_watch", "music_box", "toy_car", "lantern", "candlestick_phone"]
+const FIX := {"compass": 0.14, "pocket_watch": 0.3, "music_box": 0.22, "toy_car": 0.1, "lantern": 0.18, "candlestick_phone": 0.2}   ## a repaired mechanism's share of the price,
+                                                          ## by kind (a running watch is worth far more than a freed lid), x quality
+const FIX_SPRING := 0.45                   ## ...and a toy car that didn't run at all, given a new mainspring
 
 ## Each step: what to do, how. "clean": the piece's grime (or the named meshes') is down to `below`; "tool": hold `tool` at `target`
-## for `hold` seconds (0: one touch); "brush": rub `target` with `tool` until the movement's dust is gone; "button": the card's button.
+## for `hold` seconds (0: one touch; a target named in MULTI is several places, each done in turn); "brush": rub `target` with `tool`
+## until the movement's dust is gone; "button": the card's button.
 const STEPS := {
 	"compass": [
 		{"id": "dial", "text": "Clean the dial", "kind": "clean", "meshes": ["Dial", "Card"], "below": 0.12},
@@ -50,10 +65,59 @@ const STEPS := {
 		{"id": "comb", "text": "Pick the grit out of the comb", "kind": "tool", "tool": "tweezers", "target": "comb", "hold": 0.8},
 		{"id": "play", "text": "Wind it and listen", "kind": "button", "button": "Wind it"},
 	],
+	"lantern": [
+		{"id": "case", "text": "Clean the lantern", "kind": "clean", "below": 0.15},
+		{"id": "tilt", "text": "Tip the glass back", "kind": "button", "button": "Tip it back"},
+		{"id": "old_wick", "text": "Pull out the old wick", "kind": "tool", "tool": "tweezers", "target": "wick", "hold": 0.8},
+		{"id": "new_wick", "text": "Fit a new wick", "kind": "tool", "tool": "tweezers", "target": "wick", "hold": 1.0, "cost": 3, "uses": "a new wick"},
+		{"id": "wheel", "text": "Free the wick wheel with a drop of oil", "kind": "tool", "tool": "oiler", "target": "wheel", "hold": 0.0},
+		{"id": "cap", "text": "Unscrew the filler cap", "kind": "tool", "tool": "screwdriver", "target": "cap", "hold": 1.0},
+		{"id": "fill", "text": "Fill it with lamp oil", "kind": "tool", "tool": "oiler", "target": "filler", "hold": 1.0, "cost": 5, "uses": "lamp oil"},
+		{"id": "cap_on", "text": "Screw the cap on", "kind": "button", "button": "Screw it on"},
+		{"id": "shut", "text": "Lower the glass", "kind": "button", "button": "Lower it"},
+		{"id": "light", "text": "Light it", "kind": "button", "button": "Strike a match"},
+	],
+	"candlestick_phone": [
+		{"id": "case", "text": "Clean the telephone", "kind": "clean", "below": 0.15},
+		{"id": "listen", "text": "Lift the earpiece and listen", "kind": "button", "button": "Listen"},
+		{"id": "mouth_off", "text": "Unscrew the mouthpiece", "kind": "tool", "tool": "screwdriver", "target": "mouthpiece", "hold": 1.0},
+		{"id": "carbon", "text": "Brush the packed carbon out", "kind": "brush", "tool": "soft_brush", "target": "carbon"},
+		{"id": "mouth_on", "text": "Screw the mouthpiece back", "kind": "tool", "tool": "screwdriver", "target": "seat", "hold": 1.0},
+		{"id": "old_cord", "text": "Pull out the frayed cord", "kind": "tool", "tool": "tweezers", "target": "cord_ear", "hold": 1.0},
+		{"id": "new_cord", "text": "Fit a new cord (screwdriver, both ends)", "kind": "tool", "tool": "screwdriver", "target": "cord_ends", "hold": 0.6, "cost": 6, "uses": "a cloth cord"},
+		{"id": "hook", "text": "Oil the switch hook", "kind": "tool", "tool": "oiler", "target": "hook", "hold": 0.0},
+		{"id": "test", "text": "Lift the earpiece again", "kind": "button", "button": "Try the line"},
+		{"id": "hang", "text": "Hang it up", "kind": "button", "button": "Hang up"},
+	],
 }
+## Targets that are several places.
+const MULTI := {"jewels": ["jewel0", "jewel1", "jewel2"], "tabs": ["tab0", "tab1", "tab2", "tab3"], "arbors": ["arbor0", "arbor1", "arbor2"],
+	"cord_ends": ["end_ear", "end_base"]}
+## The toy car's steps: what comes before the works are looked at, what a broken or a sound spring then needs, and the rest. Until it has
+## been wound and listened to, the card doesn't say which (it mustn't give away a fault you haven't found).
+const CAR_FIRST := [
+	{"id": "case", "text": "Clean the tin", "kind": "clean", "below": 0.15},
+	{"id": "listen", "text": "Wind it and listen", "kind": "button", "button": "Wind it"},
+	{"id": "tabs", "text": "Undo the base's fastenings (screwdriver, each one)", "kind": "tool", "tool": "screwdriver", "target": "tabs", "hold": 0.5},
+	{"id": "plate", "text": "Swing the base plate open", "kind": "button", "button": "Open the base"},
+]
+const CAR_UNKNOWN := [{"id": "works", "text": "See to what the works need", "kind": "later"}]
+const CAR_BROKEN := [
+	{"id": "old_spring", "text": "Hook out the broken spring", "kind": "tool", "tool": "tweezers", "target": "spring", "hold": 0.8},
+	{"id": "new_spring", "text": "Fit a new mainspring", "kind": "tool", "tool": "tweezers", "target": "spring", "hold": 1.0, "cost": 12, "uses": "a mainspring"},
+]
+const CAR_SOUND := [{"id": "brush", "text": "Brush the works clean", "kind": "brush", "tool": "soft_brush", "target": "movement"}]
+const CAR_LAST := [
+	{"id": "oil", "text": "Oil the three arbors", "kind": "tool", "tool": "oiler", "target": "arbors", "hold": 0.0, "cost": 4, "uses": "light oil"},
+	{"id": "shut", "text": "Close the base plate", "kind": "button", "button": "Close the base"},
+	{"id": "fold", "text": "Fasten the base again (screwdriver, each one)", "kind": "tool", "tool": "screwdriver", "target": "tabs", "hold": 0.5},
+	{"id": "run", "text": "Wind it and watch it run", "kind": "button", "button": "Wind it"},
+]
 ## What the appraisal says once it's done.
 const FIXED_TEXT := {"compass": "repaired: the lid swings free and the needle finds north", "pocket_watch": "serviced: it runs and keeps time",
-	"music_box": "repaired: it holds a full wind and plays"}
+	"music_box": "repaired: it holds a full wind and plays",
+	"lantern": "repaired: a new wick and fresh oil; it burns clean",
+	"candlestick_phone": "repaired: a new cord and a clean transmitter; the line is clear"}
 
 var root: Node3D
 var item: Dictionary
@@ -63,7 +127,10 @@ var targets := {}                          ## name -> [Node3D, local point, radi
 var views := {}                            ## name -> the side (item space) it's reached from: turn that side to the eye
 var _shapes := {}                          ## name -> CollisionShape3D in the piece's Hit body, following that part
 var _hold := 0.0                           ## how long the right tool has been held on the step's target
-var _was_touching := false
+var _holding := ""                         ## ...and which target that is
+var still := false                         ## the game sets this: the button still down where it was pressed. A hold once begun then
+                                           ## counts on, though the part moves out from under the tool (a pin backing out, a tab bending)
+var _dabbed_now := false                  ## this press has given its touch (a dab of oil): lift before the next
 var _mats: Array = []                      ## the movement's materials (dust dims them)
 var _clean_cols: Array = []
 var _run := 0.0                            ## the watch: seconds left running
@@ -77,7 +144,7 @@ var _turned := 0.0                         ## how far the compass has been turne
 var _prev_q := Quaternion.IDENTITY
 var _lid_jiggle := 0.0
 var _test_armed := false
-var _oiled := {}                           ## the watch's jewels oiled so far (this sitting)
+var _dabbed := {}                          ## the places of a several-place step done so far (this sitting): the jewels, tabs, arbors
 var on_bench := false                      ## the game sets this while the piece is on the bench
 signal step_done(id: String, text: String)
 
@@ -102,6 +169,12 @@ static func attach(item_root: Node3D, it: Dictionary) -> Mechanism:
 			m._build_watch()
 		"music_box":
 			m._build_box()
+		"toy_car":
+			m._build_car()
+		"lantern":
+			m._build_lantern()
+		"candlestick_phone":
+			m._build_phone()
 	m._apply_state()
 	return m
 
@@ -119,7 +192,29 @@ static func done(it: Dictionary, id: String) -> bool:
 	return id in ((it.get("repair", {}) as Dictionary).get("done", []) as Array)
 
 static func steps_of(it: Dictionary) -> Array:
-	return STEPS.get(String(it.get("kind", "")), [])
+	if String(it.get("kind", "")) != "toy_car":
+		return STEPS.get(String(it.get("kind", "")), [])
+	var middle: Array = CAR_UNKNOWN if not done(it, "listen") else (CAR_BROKEN if spring_broken(it) else CAR_SOUND)
+	return CAR_FIRST + middle + CAR_LAST
+
+## A toy car that came in with its mainspring broken (the clue you hear when you wind it).
+static func spring_broken(it: Dictionary) -> bool:
+	for c: Dictionary in it.get("clues", []):
+		if c["id"] == "spring":
+			return true
+	return false
+
+## The repair's share of the price. `known`: from what the player has found (a spring not yet heard isn't counted).
+static func worth(it: Dictionary, known := false) -> float:
+	var k := String(it.get("kind", ""))
+	if k == "toy_car" and spring_broken(it) and (not known or "spring" in (it.get("found", []) as Array)):
+		return FIX_SPRING
+	return float(FIX.get(k, 0.0))
+
+static func fixed_text(it: Dictionary) -> String:
+	if String(it.get("kind", "")) == "toy_car":
+		return "repaired: a new mainspring, and it runs" if spring_broken(it) else "serviced: it runs freely"
+	return FIXED_TEXT[it["kind"]]
 
 ## The step to do next ({} when it's all done).
 static func next_step(it: Dictionary) -> Dictionary:
@@ -672,6 +767,1053 @@ static func run_share(it: Dictionary) -> float:
 		return 1.0
 	return 1.0 if done(it, "click") else 0.3
 
+# ---- the toy car ----------------------------------------------------------------------------------------------------------------------
+
+## The base plate, in the Meshy body's own units: the underside's height, the plate's middle (x, z), the car's length axis (the model
+## stands a little askew), and half the plate's length and width. It lies between the two axles.
+const CAR_BASE := {"y": -0.15, "mid": Vector2(-0.0229, -0.019), "along": Vector2(0.983, 0.181), "half": Vector2(0.2, 0.1)}
+const CAR_SWING := 2.0                     ## how far the plate swings open about its end (radians)
+const TAB_SWING := 1.75                    ## ...and how far a tab is bent up, to stand clear of it
+var _frame_car := Transform3D()            ## the plate's frame in the body: x along the car, y out of the underside, z across
+var _base: Node3D
+var _base_a := 0.0                         ## the plate: 0 shut .. 1 open
+var _fast: Array = []                      ## per fastening: [node, rest Transform3D, side (+1/-1)]
+var _screwed := false                      ## fastened with cross-head screws, not tin tabs
+var _old_spring: Node3D
+var _new_spring: Node3D
+
+func _build_car() -> void:
+	var body := root.find_child("Body", true, false) as MeshInstance3D
+	var lv := root.get_node_or_null("Living") as Living
+	if body == null:
+		return
+	var a := Vector3(CAR_BASE["along"].x, 0, CAR_BASE["along"].y).normalized()
+	var out := Vector3.DOWN
+	var across := a.cross(out)
+	_frame_car = Transform3D(Basis(a, out, across), Vector3(CAR_BASE["mid"].x, CAR_BASE["y"], CAR_BASE["mid"].y))
+	var s := _rel(root, body).basis.get_scale().x
+	var half: Vector2 = CAR_BASE["half"]
+	if lv != null:
+		for p: Dictionary in lv.parts:
+			if p["type"] == "spin" and p["role"] == "wheel":      ## each about its own axle (Meshy didn't set them quite alike)
+				p["axis"] = (p["rest"] as Basis) * disc_axis((p["node"] as MeshInstance3D).mesh, across)
+	var sheet := _cut_hatch(body, _frame_car, half)
+	if sheet == null:
+		return
+	# the plate: the cut piece of the underside, on a hinge at one end, with a thickness of dark tin behind it
+	_base = Node3D.new()
+	_base.name = "Base"
+	body.add_child(_base)
+	var hinge := _frame_car * Transform3D(Basis(), Vector3(half.x, 0, 0))
+	_base.transform = hinge
+	var plate := _mesh_node("Plate", sheet, null, _base, hinge.affine_inverse())
+	plate.material_override = body.material_override
+	var back := _mesh_node("Backing", _box(half.x * 1.98, 0.004, half.y * 1.96), _mat(Color(0.16, 0.15, 0.14), 0.6, 0.5), _base,
+		Transform3D(Basis(), Vector3(-half.x, -0.014, 0)))
+	back.set_meta("no_dirt", true)
+	parts["base"] = _base
+	_collide("base", plate)
+	_carry_onto_base(plate, half)
+	# what holds it: four tin tabs bent over its edges, or (the copy that has them) cross-head screws
+	for c: Dictionary in item.get("clues", []):
+		_screwed = _screwed or c.get("part", "") == "screws"
+	var bright := _mat(Color(0.66, 0.63, 0.57), 0.4, 0.7)
+	var dark := _mat(Color(0.1, 0.09, 0.08), 0.8)
+	var k := 0
+	for sx: float in [-0.12, 0.12]:
+		for side: float in [1.0, -1.0]:
+			var n := Node3D.new()
+			n.name = "Fastening%d" % k
+			body.add_child(n)
+			var head: MeshInstance3D
+			var at := Vector3.ZERO
+			if _screwed:
+				n.transform = _frame_car * Transform3D(Basis(), Vector3(sx, 0.007, side * (half.y - 0.018)))
+				head = _mesh_node("Head", _cyl(0.017, 0.01, 12), bright, n)
+				for turn: float in [0.0, PI * 0.5]:
+					_mesh_node("Cross", _box(0.026, 0.003, 0.005), dark, n, Transform3D(Basis(Vector3.UP, turn), Vector3(0, 0.0055, 0))).set_meta("no_dirt", true)
+				at = Vector3(0, 0.008, 0)
+			else:
+				n.transform = _frame_car * Transform3D(Basis(), Vector3(sx, 0.006, side * (half.y + 0.008)))
+				head = _mesh_node("Tab", _box(0.022, 0.006, 0.04), bright, n, Transform3D(Basis(), Vector3(0, 0.002, -side * 0.02)))
+				var tip := _mesh_node("Tip", _cyl(0.011, 0.006, 10), bright, n, Transform3D(Basis(), Vector3(0, 0.002, -side * 0.04)))
+				tip.set_meta("no_dirt", true)
+				var fold := _mesh_node("Fold", _box(0.034, 0.01, 0.009), dark, n, Transform3D(Basis(), Vector3(0, 0.0, side * 0.002)))
+				fold.set_meta("no_dirt", true)                  ## the slot it comes through
+				at = Vector3(0, 0.006, -side * 0.026)
+			head.set_meta("no_dirt", true)
+			_fast.append([n, n.transform, side])
+			_collide("tab%d" % k, head)
+			targets["tab%d" % k] = [n, at, 0.034 * s]
+			views["tab%d" % k] = Vector3.DOWN
+			k += 1
+	_build_works(body, s, half)
+
+## The line a wheel stands across: the direction most of its faces' normals agree on (starting near `near`).
+static func disc_axis(mesh: Mesh, near: Vector3) -> Vector3:
+	var faces := mesh.get_faces()
+	var ax := near.normalized()
+	for pass_n in 8:
+		var sum := Vector3.ZERO
+		for i in range(0, faces.size() - 2, 3):
+			var n := (faces[i + 1] - faces[i]).cross(faces[i + 2] - faces[i])
+			sum += n * n.dot(ax) / maxf(n.length(), 1e-12)
+		if sum.length() < 1e-12:
+			break
+		ax = sum.normalized()
+	return ax
+
+## Cuts the plate's rectangle out of the underside, splitting the triangles along its edges (so the cut is straight and the texture
+## stays where it was), and clears the shallow space above it for the works. Returns the underside's cut-out piece.
+func _cut_hatch(body: MeshInstance3D, frame: Transform3D, half: Vector2) -> ArrayMesh:
+	var inv := frame.affine_inverse()
+	var keep := ArrayMesh.new()
+	var cut := ArrayMesh.new()
+	for si in body.mesh.get_surface_count():
+		var arr := body.mesh.surface_get_arrays(si)
+		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var nrm: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+		var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+		var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] is PackedInt32Array else PackedInt32Array()
+		if idx.is_empty():
+			idx.resize(v.size())
+			for i in v.size():
+				idx[i] = i
+		var stay: Array = []                                    ## triangle corners, three at a time: [position, normal, uv]
+		var gone: Array = []
+		for i in range(0, idx.size() - 2, 3):
+			var tri: Array = []
+			var low := INF                                      ## depth in the plate's frame: + out of the underside, - into the car
+			var high := -INF
+			for j in 3:
+				var q := idx[i + j]
+				tri.append([v[q], nrm[q], uv[q]])
+				var d := (inv * v[q]).y
+				low = minf(low, d)
+				high = maxf(high, d)
+			if high > 0.02 or low < -0.095:                      ## not on the underside, nor in the space above the plate
+				stay.append_array(tri)
+				continue
+			var under := low > -0.015 and (nrm[idx[i]] + nrm[idx[i + 1]] + nrm[idx[i + 2]]).normalized().y < -0.5
+			var poly := tri
+			var outside: Array = []
+			for plane: Array in [[0, 1.0], [0, -1.0], [2, 1.0], [2, -1.0]]:
+				var sides := _split(poly, inv, int(plane[0]), float(plane[1]), half.x if plane[0] == 0 else half.y)
+				_fan(sides[1], outside)
+				poly = sides[0]
+				if poly.is_empty():
+					break
+			if poly.is_empty():
+				stay.append_array(tri)                           ## wholly beside the hatch: left as it was
+				continue
+			stay.append_array(outside)
+			if under:
+				_fan(poly, gone)
+		for pair: Array in [[keep, stay], [cut, gone]]:
+			var list: Array = pair[1]
+			if list.is_empty():
+				continue
+			var pv := PackedVector3Array()
+			var pn := PackedVector3Array()
+			var pu := PackedVector2Array()
+			for q: Array in list:
+				pv.append(q[0])
+				pn.append(q[1])
+				pu.append(q[2])
+			var a2 := []
+			a2.resize(Mesh.ARRAY_MAX)
+			a2[Mesh.ARRAY_VERTEX] = pv
+			a2[Mesh.ARRAY_NORMAL] = pn
+			a2[Mesh.ARRAY_TEX_UV] = pu
+			var mesh := pair[0] as ArrayMesh
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a2)
+			var mat := body.get_surface_override_material(si)
+			if mat == null:
+				mat = body.mesh.surface_get_material(si)
+			mesh.surface_set_material(mesh.get_surface_count() - 1, mat)
+	if cut.get_surface_count() == 0:
+		return null
+	body.mesh = keep
+	for si in body.get_surface_override_material_count():
+		body.set_surface_override_material(si, null)
+	_recollide(body)
+	return cut
+
+## Splits a polygon at the plane where its coordinate `axis` (in the plate's frame) times `sgn` equals `lim`: [inside, outside].
+static func _split(poly: Array, inv: Transform3D, axis: int, sgn: float, lim: float) -> Array:
+	var inside: Array = []
+	var outside: Array = []
+	for i in poly.size():
+		var p: Array = poly[i]
+		var q: Array = poly[(i + 1) % poly.size()]
+		var dp: float = (inv * (p[0] as Vector3))[axis] * sgn - lim
+		var dq: float = (inv * (q[0] as Vector3))[axis] * sgn - lim
+		(inside if dp <= 0.0 else outside).append(p)
+		if (dp <= 0.0) != (dq <= 0.0):
+			var t := dp / (dp - dq)
+			var m := [(p[0] as Vector3).lerp(q[0], t), (p[1] as Vector3).lerp(q[1], t), (p[2] as Vector2).lerp(q[2], t)]
+			inside.append(m)
+			outside.append(m)
+	return [inside, outside]
+
+## A convex polygon as triangles.
+static func _fan(poly: Array, into: Array) -> void:
+	for i in range(1, poly.size() - 1):
+		var a: Vector3 = poly[0][0]
+		if ((poly[i][0] as Vector3) - a).cross((poly[i + 1][0] as Vector3) - a).length() > 1e-9:
+			into.append_array([poly[0], poly[i], poly[i + 1]])
+
+## Whatever is printed or worn on the plate's part of the underside goes with the plate.
+func _carry_onto_base(plate: MeshInstance3D, half: Vector2) -> void:
+	var body := _base.get_parent() as Node3D
+	var to_plate := (_rel(root, body) * _frame_car).affine_inverse()
+	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m == plate or not m.has_meta("clue") or not m.visible:
+			continue
+		var holder: Node3D = m if m.get_parent() == root else m.get_parent() as Node3D
+		if holder == null or holder.get_parent() != root:
+			continue
+		var p := to_plate * (_rel(root, m) * m.get_aabb()).get_center()
+		if absf(p.x) < half.x and absf(p.z) < half.y and absf(p.y) < 0.04:
+			var xf_root := _rel(root, holder)
+			root.remove_child(holder)
+			_base.add_child(holder)
+			holder.transform = _rel(root, _base).affine_inverse() * xf_root
+
+## A flat coil spring: a steel ribbon wound from `r0` out to `r1` in `turns`, drawn from share `t0` to `t1` of its length.
+static func coil_mesh(r0: float, r1: float, turns: float, t0: float, t1: float, tall: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := int(turns * 24.0 * (t1 - t0)) + 1
+	var wide := (r1 - r0) / turns * 0.38
+	var ring := func(i: int) -> Array:
+		var f := lerpf(t0, t1, float(i) / float(n))
+		var d := Vector3(cos(f * turns * TAU), 0, sin(f * turns * TAU))
+		var r := lerpf(r0, r1, f)
+		var h := Vector3(0, tall * 0.5, 0)
+		return [d * r + h, d * (r + wide) + h, d * (r + wide) - h, d * r - h, d]
+	for i in n:
+		var a: Array = ring.call(i)
+		var b: Array = ring.call(i + 1)
+		var d: Vector3 = a[4]
+		for face: Array in [[0, 1, Vector3.UP], [1, 2, d], [2, 3, Vector3.DOWN], [3, 0, -d]]:
+			st.set_normal(face[2])
+			var q: Array = [a[face[0]], b[face[0]], b[face[1]], a[face[1]]]
+			var flip: bool = ((q[1] as Vector3) - q[0]).cross((q[2] as Vector3) - q[0]).dot(face[2]) > 0.0   ## (fronts wind clockwise)
+			for j: int in ([0, 2, 1, 0, 3, 2] if flip else [0, 1, 2, 0, 2, 3]):
+				st.add_vertex(q[j])
+	return st.commit()
+
+## The works behind the plate: a tray, the spring in its drum, a train of three wheels and the drive axle.
+func _build_works(body: MeshInstance3D, s: float, half: Vector2) -> void:
+	var mv := Node3D.new()
+	mv.name = "Works"
+	body.add_child(mv)
+	mv.transform = _frame_car
+	parts["works"] = mv
+	var tray := _mat(Color(0.2, 0.18, 0.15), 0.75, 0.3)
+	var brass := _mat(Color(0.92, 0.74, 0.32), 0.35, 0.4)
+	var steel := _mat(Color(0.8, 0.82, 0.85), 0.3, 0.4)
+	var floor_mi := _mesh_node("Floor", _box(half.x * 2.0, 0.004, half.y * 2.0), tray, mv, Transform3D(Basis(), Vector3(0, -0.084, 0)))
+	_collide("floor", floor_mi)
+	for side: float in [1.0, -1.0]:
+		_mesh_node("WallLong", _box(half.x * 2.0, 0.07, 0.004), tray, mv, Transform3D(Basis(), Vector3(0, -0.049, side * (half.y + 0.001))))
+		_mesh_node("WallEnd", _box(0.004, 0.07, half.y * 2.0), tray, mv, Transform3D(Basis(), Vector3(side * (half.x + 0.001), -0.049, 0)))   ## (below the sheet's unevenness)
+	# the spring in its drum
+	var drum_at := Vector3(-0.108, 0, 0)
+	var drum := _mesh_node("Drum", _cyl(0.083, 0.006, 24), _mat(Color(0.34, 0.26, 0.13), 0.6, 0.3), mv, Transform3D(Basis(), drum_at + Vector3(0, -0.066, 0)))
+	_collide("drum", drum)
+	var rim := TorusMesh.new()
+	rim.inner_radius = 0.077
+	rim.outer_radius = 0.086
+	rim.rings = 28
+	rim.ring_segments = 6
+	_mesh_node("DrumRim", rim, brass, mv, Transform3D(Basis(), drum_at + Vector3(0, -0.052, 0)))
+	var worn := _mat(Color(0.62, 0.55, 0.5), 0.5, 0.4)
+	_old_spring = Node3D.new()
+	_old_spring.name = "OldSpring"
+	_old_spring.position = drum_at + Vector3(0, -0.047, 0)
+	mv.add_child(_old_spring)
+	if spring_broken(item):                                   ## snapped: the inner coil, and the outer length sprung loose across the drum
+		_mesh_node("Inner", coil_mesh(0.014, 0.07, 4.0, 0.0, 0.5, 0.024), worn, _old_spring)
+		_mesh_node("Loose", coil_mesh(0.014, 0.07, 4.0, 0.68, 0.9, 0.018), worn, _old_spring,
+			Transform3D(Basis(Vector3(1, 0, 0.4).normalized(), 0.3), Vector3(0.022, 0.016, -0.012)))
+		_mesh_node("End", _box(0.08, 0.008, 0.01), worn, _old_spring,
+			Transform3D(Basis(Vector3.UP, 0.7) * Basis(Vector3.BACK, 0.22), Vector3(0.04, 0.025, 0.026)))
+	else:
+		_mesh_node("Coil", coil_mesh(0.014, 0.07, 4.0, 0.0, 1.0, 0.024), steel, _old_spring)
+	_new_spring = Node3D.new()
+	_new_spring.name = "NewSpring"
+	_new_spring.position = _old_spring.position
+	mv.add_child(_new_spring)
+	_mesh_node("Coil", coil_mesh(0.014, 0.07, 4.0, 0.0, 1.0, 0.024), _mat(Color(0.62, 0.74, 0.92), 0.25, 0.4), _new_spring)
+	_mesh_node("DrumArbor", _cyl(0.012, 0.06, 10), steel, mv, Transform3D(Basis(), drum_at + Vector3(0, -0.04, 0)))
+	var grip := _mesh_node("SpringHit", _cyl(0.06, 0.004, 12), steel, mv, Transform3D(Basis(), drum_at + Vector3(0, -0.05, 0)))
+	grip.visible = false                                     ## the tweezers meet the coil (and the gaps between its turns)
+	_collide("spring", grip)
+	targets["spring"] = [mv, drum_at + Vector3(0, -0.046, 0), 0.075 * s]
+	# the train: three wheels, each on its arbor, the last on the drive axle
+	var train := [[Vector3(0.02, -0.05, 0.028), 0.05, 26, -1.2], [Vector3(0.088, -0.038, -0.037), 0.044, 22, 3.0],
+		[Vector3(0.152, -0.055, 0.03), 0.034, 16, -7.0]]
+	for i in train.size():
+		var g: Array = train[i]
+		var at: Vector3 = g[0]
+		var gn := Node3D.new()
+		gn.name = "Cog%d" % i
+		gn.position = at
+		mv.add_child(gn)
+		var w := _mesh_node("Gear", gear_mesh(float(g[1]), int(g[2]), 0.01), brass if i != 1 else steel, gn)
+		_collide("gear%d" % i, w)
+		_gears.append([gn, float(g[3])])
+		var top := Vector3(at.x, -0.018, at.z)
+		var arbor := _mesh_node("Arbor%d" % i, _cyl(0.01, top.y - at.y + 0.02, 8), steel, mv,
+			Transform3D(Basis(), Vector3(at.x, (top.y + at.y - 0.02) * 0.5, at.z)))
+		_collide("arbor%d" % i, arbor)
+		targets["arbor%d" % i] = [mv, top, 0.034 * s]
+	_mesh_node("Axle", _cyl(0.008, half.y * 2.0, 8), steel, mv, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.152, -0.068, 0)))
+	targets["movement"] = [mv, Vector3(0.0, -0.045, 0), 0.2 * s]
+	var to_item := _rel(root, body).basis
+	var open_view := (to_item * (_frame_car.basis * Vector3(-0.35, 1.0, 0.0))).normalized()    ## away from the open plate
+	for tn in ["spring", "movement", "arbor0", "arbor1", "arbor2"]:
+		views[tn] = open_view
+	for mi in mv.find_children("*", "MeshInstance3D", true, false):
+		mi.set_meta("no_dirt", true)                          ## their dust is their own (shut away inside the car)
+		var m := (mi as MeshInstance3D).material_override as StandardMaterial3D
+		if m != null and not m in _mats:
+			_mats.append(m)
+			_clean_cols.append(m.albedo_color)
+
+func _car_frame(delta: float) -> void:
+	if _base == null:
+		return
+	var s := next_step(item)
+	var sid := String(s.get("id", ""))
+	var open := done(item, "plate") and not done(item, "shut")
+	_base_a = move_toward(_base_a, 1.0 if open else 0.0, delta / 0.5)
+	var e := _base_a * _base_a * (3.0 - 2.0 * _base_a)
+	var hinge := _frame_car * Transform3D(Basis(), Vector3(CAR_BASE["half"].x, 0, 0))
+	_base.transform = hinge * Transform3D(Basis(Vector3.BACK, -CAR_SWING * e), Vector3.ZERO)
+	# the fastenings: undone one by one, then done up one by one
+	var undone := done(item, "tabs") and not done(item, "fold")
+	for k in _fast.size():
+		var tn := "tab%d" % k
+		var at := 1.0 if undone else 0.0
+		var working := _hold / float(s["hold"]) if (sid == "tabs" or sid == "fold") and _holding == tn else 0.0
+		if sid == "tabs":
+			at = 1.0 if _dabbed.has(tn) else working
+		elif sid == "fold":
+			at = 0.0 if _dabbed.has(tn) else 1.0 - working
+		var n: Node3D = _fast[k][0]
+		var rest: Transform3D = _fast[k][1]
+		if _screwed:
+			n.transform = rest * Transform3D(Basis(Vector3.UP, -at * TAU * 2.0), Vector3(0, at * 0.03, 0))
+			n.visible = at < 0.99                              ## (taken right out, set aside)
+		else:
+			n.transform = rest * Transform3D(Basis(Vector3.RIGHT, float(_fast[k][2]) * TAB_SWING * at), Vector3.ZERO)
+	# the spring: the old one drawn out, the new one set in
+	var broken := spring_broken(item)
+	if broken:
+		var lift := 1.0 if done(item, "old_spring") else (_hold / float(s["hold"]) if sid == "old_spring" else 0.0)
+		_old_spring.position.y = -0.047 + lift * 0.12
+		_old_spring.visible = lift < 0.99
+		var seat := 1.0 if done(item, "new_spring") else (_hold / float(s["hold"]) if sid == "new_spring" else 0.0)
+		_new_spring.position.y = -0.047 + (1.0 - seat) * 0.12
+		_new_spring.visible = seat > 0.0
+	else:
+		_new_spring.visible = false
+	var dust := float(item["repair"].get("dust", 1.0)) * (0.5 if broken else 1.0)
+	for i in _mats.size():
+		var cc: Color = _clean_cols[i]
+		(_mats[i] as StandardMaterial3D).albedo_color = cc.lerp(Color(0.33, 0.29, 0.24), dust * 0.7)
+	# running: the train turns with the wheels
+	var lv := root.get_node_or_null("Living") as Living
+	if lv != null and lv.running > 0.0:
+		var k2 := sqrt(lv.running / maxf(lv.run_len, 0.01))
+		for g: Array in _gears:
+			(g[0] as Node3D).rotate_object_local(Vector3.UP, float(g[1]) * delta * k2)
+
+## The car's buttons: winding it (to listen, and at the end to watch it go), and the plate.
+func _press_car(s: Dictionary) -> void:
+	match String(s["id"]):
+		"listen", "run":
+			var lv := root.get_node_or_null("Living") as Living
+			if lv == null:
+				return
+			lv.works = not spring_broken(item) or done(item, "new_spring")
+			if lv.wind():
+				lv.wound.connect(func(_runs: bool) -> void: _complete(s), CONNECT_ONE_SHOT)    ## done once you've heard it
+		"plate", "shut":
+			Sound.play("mech_pop", -6.0)
+			_complete(s)
+
+# ---- the lantern ----------------------------------------------------------------------------------------------------------------------
+
+## Where things are in the Meshy lantern, in its mesh's own units (it is one mesh of loose pieces).
+const LAMP := {"glass_from": -0.243, "glass_to": 0.027,           ## the globe's height on the tank
+	"hinge": Vector3(0.0, 0.02, -0.09),                              ## it tips back about its top, behind
+	"burner": Vector3(0.0, -0.245, 0.0),                             ## where the burner sits, inside the globe
+	"cap": Vector3(0.0025, -0.297, 0.133)}                           ## the filler cap's middle, on the tank's front
+const GLASS_TILT := 0.9                    ## how far the globe tips back (radians), lifted GLASS_LIFT on the way
+const GLASS_LIFT := 0.05
+var _glass: Node3D
+var _glass_a := 0.0
+var _cap: Node3D
+var _cap_rest := Transform3D()
+var _cap_axis := Vector3.UP
+var _old_wick: Node3D
+var _new_wick: Node3D
+var _wheel: Node3D
+var _wheel_a := 0.0
+var _oil: MeshInstance3D
+var _flame: Node3D
+var _light: OmniLight3D
+var _flicker := 0.0
+
+## The mesh's separate pieces: per triangle the piece it belongs to (corners at the same place join them), and each piece's box.
+static func pieces(v: PackedVector3Array, idx: PackedInt32Array) -> Array:
+	var parent := PackedInt32Array()
+	var at := {}
+	var of_vert := PackedInt32Array()
+	of_vert.resize(v.size())
+	for i in v.size():
+		var key := Vector3i((v[i] * 20000.0).round())
+		if not at.has(key):
+			at[key] = parent.size()
+			parent.append(parent.size())
+		of_vert[i] = at[key]
+	for i in range(0, idx.size() - 2, 3):
+		for j in [1, 2]:
+			var a: int = of_vert[idx[i]]
+			var b: int = of_vert[idx[i + j]]
+			while parent[a] != a:
+				parent[a] = parent[parent[a]]
+				a = parent[a]
+			while parent[b] != b:
+				parent[b] = parent[parent[b]]
+				b = parent[b]
+			if a != b:
+				parent[a] = b
+	var roots := PackedInt32Array()
+	var boxes := {}
+	for i in range(0, idx.size() - 2, 3):
+		var r: int = of_vert[idx[i]]
+		while parent[r] != r:
+			r = parent[r]
+		roots.append(r)
+		for j in 3:
+			var p := v[idx[i + j]]
+			boxes[r] = (boxes[r] as AABB).expand(p) if boxes.has(r) else AABB(p, Vector3.ZERO)
+	return [roots, boxes]
+
+func _build_lantern() -> void:
+	var body := root.find_child("geometry_0", true, false) as MeshInstance3D
+	if body == null:
+		return
+	var s := _rel(root, body).basis.get_scale().x
+	var cut := _take_lantern_parts(body)
+	if cut.is_empty():
+		return
+	var skin := body.get_surface_override_material(0) if body.get_surface_override_material_count() > 0 else null
+	if skin == null:
+		skin = (cut[0] as ArrayMesh).surface_get_material(0)
+	# the globe and its wire guard, on a hinge: the glass see-through, so the burner shows inside it
+	_glass = Node3D.new()
+	_glass.name = "Glass"
+	_glass.position = LAMP["hinge"]
+	body.add_child(_glass)
+	var globe := _mesh_node("Globe", cut[0], null, _glass, Transform3D(Basis(), -(LAMP["hinge"] as Vector3)))
+	var pane := (skin as BaseMaterial3D).duplicate() as BaseMaterial3D
+	pane.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
+	pane.albedo_color = pane.albedo_color * Color(1, 1, 1, 0.42)
+	pane.cull_mode = BaseMaterial3D.CULL_BACK
+	globe.material_override = pane
+	globe.set_meta("bare", true)                                ## glass takes dirt, never rust
+	_collide("globe", globe)
+	if cut[1] != null:
+		var guard := _mesh_node("Guard", cut[1], null, _glass, Transform3D(Basis(), -(LAMP["hinge"] as Vector3)))
+		guard.material_override = skin
+		_collide("guard", guard)
+	parts["glass"] = _glass
+	_carry_onto_glass(globe)
+	_build_burner(body, s)
+	_build_filler(body, cut[2], skin, s)
+
+## Cuts the globe, its wire guard and the filler cap out of the lantern's mesh: [globe, guard, cap] (null where nothing was found).
+func _take_lantern_parts(body: MeshInstance3D) -> Array:
+	var arr := body.mesh.surface_get_arrays(0)
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] is PackedInt32Array else PackedInt32Array()
+	if idx.is_empty():
+		idx.resize(v.size())
+		for i in v.size():
+			idx[i] = i
+	var pc := pieces(v, idx)
+	var roots: PackedInt32Array = pc[0]
+	var boxes: Dictionary = pc[1]
+	var cap_piece := -1
+	var tank := -1
+	for r: int in boxes:
+		var b: AABB = boxes[r]
+		if b.position.y < -0.45 and b.size.x > 0.3 and b.size.z > 0.3:
+			tank = r
+		elif b.get_center().distance_to(LAMP["cap"]) < 0.03 and b.size.x < 0.1:
+			cap_piece = r
+	var lists: Array = [[], [], [], []]                          ## corner indices: kept, globe, guard, cap
+	for t in roots.size():
+		var r := roots[t]
+		var b: AABB = boxes[r]
+		var which := 0
+		if r == cap_piece:
+			which = 3
+		elif r == tank:                                          ## the globe was modelled as one with the tank
+			var y := (v[idx[t * 3]].y + v[idx[t * 3 + 1]].y + v[idx[t * 3 + 2]].y) / 3.0
+			if y > float(LAMP["glass_from"]):
+				which = 1
+		elif b.position.y >= -0.295 and b.end.y <= 0.0:           ## the guard's wires and their knots
+			which = 2
+		(lists[which] as Array).append_array([idx[t * 3], idx[t * 3 + 1], idx[t * 3 + 2]])
+	if (lists[1] as Array).is_empty():
+		return []
+	var mat := body.get_surface_override_material(0) if body.get_surface_override_material_count() > 0 else null
+	if mat == null:
+		mat = body.mesh.surface_get_material(0)
+	var meshes: Array = []
+	for list: Array in lists:
+		if list.is_empty():
+			meshes.append(null)
+			continue
+		var a2 := arr.duplicate()
+		a2[Mesh.ARRAY_INDEX] = PackedInt32Array(list)
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a2)
+		m.surface_set_material(0, mat)
+		meshes.append(m)
+	body.mesh = meshes[0]
+	for si in body.get_surface_override_material_count():
+		body.set_surface_override_material(si, null)
+	_recollide(body)
+	return [meshes[1], meshes[2], meshes[3]]
+
+## Marks and tells on the glass go with it.
+func _carry_onto_glass(globe: MeshInstance3D) -> void:
+	var body := _glass.get_parent() as Node3D
+	var to_body := _rel(root, body).affine_inverse()
+	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m == globe or not m.has_meta("clue") or not m.visible:
+			continue
+		var holder: Node3D = m if m.get_parent() == root else m.get_parent() as Node3D
+		if holder == null or holder.get_parent() != root:
+			continue
+		var p := to_body * (_rel(root, m) * m.get_aabb()).get_center()
+		if p.y > float(LAMP["glass_from"]) and p.y < float(LAMP["glass_to"]) and Vector2(p.x, p.z).length() < 0.17:
+			var xf_root := _rel(root, holder)
+			root.remove_child(holder)
+			_glass.add_child(holder)
+			holder.transform = _rel(root, _glass).affine_inverse() * xf_root
+
+## The burner under the globe: a deck, the collar and cone, the wick in its tube, the wheel that raises it, and the flame.
+func _build_burner(body: MeshInstance3D, s: float) -> void:
+	var b := Node3D.new()
+	b.name = "Burner"
+	b.position = LAMP["burner"]
+	body.add_child(b)
+	parts["burner"] = b
+	var brass := _mat(Color(0.74, 0.55, 0.26), 0.4, 0.6)
+	var dull := _mat(Color(0.36, 0.28, 0.17), 0.6, 0.4)
+	var deck := _mesh_node("Deck", _cyl(0.078, 0.014, 20), dull, b, Transform3D(Basis(), Vector3(0, -0.003, 0)))
+	_collide("deck", deck)
+	var collar := _mesh_node("Collar", _cyl(0.042, 0.03, 14), brass, b, Transform3D(Basis(), Vector3(0, 0.019, 0)))
+	_collide("collar", collar)
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.022
+	cone.bottom_radius = 0.042
+	cone.height = 0.028
+	cone.radial_segments = 14
+	cone.rings = 1
+	_mesh_node("Cone", cone, brass, b, Transform3D(Basis(), Vector3(0, 0.048, 0)))
+	_mesh_node("Tube", _box(0.05, 0.016, 0.016), brass, b, Transform3D(Basis(), Vector3(0, 0.068, 0)))
+	# the old wick: burnt short, ragged and black; the new one: clean cotton, cut square
+	_old_wick = Node3D.new()
+	_old_wick.name = "OldWick"
+	_old_wick.position = Vector3(0, 0.084, 0)
+	b.add_child(_old_wick)
+	var char_m := _mat(Color(0.09, 0.07, 0.06), 0.95)
+	var brown := _mat(Color(0.36, 0.24, 0.14), 0.95)
+	_mesh_node("Stub", _box(0.034, 0.016, 0.007), brown, _old_wick, Transform3D(Basis(Vector3.BACK, 0.16), Vector3.ZERO))
+	_mesh_node("TagA", _box(0.01, 0.014, 0.008), char_m, _old_wick, Transform3D(Basis(Vector3.BACK, 0.5), Vector3(-0.011, 0.012, 0)))
+	_mesh_node("TagB", _box(0.007, 0.022, 0.008), char_m, _old_wick, Transform3D(Basis(Vector3.BACK, -0.35), Vector3(0.012, 0.012, 0)))
+	_new_wick = Node3D.new()
+	_new_wick.name = "NewWick"
+	_new_wick.position = _old_wick.position
+	b.add_child(_new_wick)
+	_mesh_node("Cotton", _box(0.038, 0.032, 0.007), _mat(Color(0.93, 0.88, 0.74), 0.9), _new_wick, Transform3D(Basis(), Vector3(0, 0.004, 0)))
+	var grip := _mesh_node("WickHit", _box(0.05, 0.03, 0.02), brass, b, Transform3D(Basis(), Vector3(0, 0.084, 0)))
+	grip.visible = false                                      ## the tweezers meet the wick, however short
+	_collide("wick", grip)
+	targets["wick"] = [b, Vector3(0, 0.092, 0), 0.045 * s]
+	# the wick wheel, on its stem out to the side
+	_mesh_node("Stem", _cyl(0.005, 0.075, 8), dull, b, Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(0.066, 0.024, 0.022)))
+	_wheel = Node3D.new()
+	_wheel.name = "Wheel"
+	_wheel.position = Vector3(0.108, 0.024, 0.022)
+	b.add_child(_wheel)
+	var disc := _mesh_node("Knurl", gear_mesh(0.024, 18, 0.01), brass, _wheel, Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3.ZERO))
+	_collide("wheel", disc)
+	targets["wheel"] = [_wheel, Vector3.ZERO, 0.04 * s]
+	# the flame, and the light it gives (only once it's lit)
+	_flame = Node3D.new()
+	_flame.name = "Flame"
+	_flame.position = Vector3(0, 0.1, 0)
+	b.add_child(_flame)
+	for layer: Array in [[0.024, 0.095, Color(1.0, 0.45, 0.05), 0.034, 0.0], [0.013, 0.055, Color(1.0, 0.95, 0.65), 0.018, 0.019]]:
+		var drop := SphereMesh.new()
+		drop.radius = layer[0]
+		drop.height = layer[1]
+		drop.radial_segments = 10
+		drop.rings = 6
+		var fm := _mat(layer[2])
+		fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_mesh_node("Tongue", drop, fm, _flame, Transform3D(Basis(), Vector3(0, layer[3], layer[4])))   ## (the bright heart in front)
+	_light = OmniLight3D.new()
+	_light.light_color = Color(1.0, 0.68, 0.32)
+	_light.omni_range = 0.8
+	_light.omni_attenuation = 1.6
+	_light.position = Vector3(0, 0.05, 0)
+	_flame.add_child(_light)
+	_flame.visible = false
+	var front := Vector3(0.1, 0.42, 1.0).normalized()           ## from the front, a little above: under the tipped globe
+	views["wick"] = front
+	views["wheel"] = Vector3(0.65, 0.3, 0.7).normalized()
+	for mi in b.find_children("*", "MeshInstance3D", true, false):
+		mi.set_meta("no_dirt", true)
+
+## The filler cap on its own thread, and the neck under it.
+func _build_filler(body: MeshInstance3D, cap_mesh: ArrayMesh, skin: Material, s: float) -> void:
+	if cap_mesh == null:
+		return
+	var at: Vector3 = LAMP["cap"]
+	_cap_axis = Vector3(0, 0.87, 0.49).normalized()            ## square to the tank's slope
+	_cap = Node3D.new()
+	_cap.name = "Cap"
+	_cap.position = at
+	body.add_child(_cap)
+	_cap_rest = _cap.transform
+	var lid := _mesh_node("CapSkin", cap_mesh, null, _cap, Transform3D(Basis(), -at))
+	lid.material_override = skin
+	_collide("cap", lid)
+	parts["cap"] = _cap
+	var neck := Node3D.new()
+	neck.name = "Neck"
+	neck.transform = Transform3D(_frame(_cap_axis), at - _cap_axis * 0.018)
+	body.add_child(neck)
+	var ring := _mesh_node("Ring", _cyl(0.027, 0.022, 14), _mat(Color(0.7, 0.52, 0.25), 0.45, 0.6), neck)
+	_mesh_node("Hole", _cyl(0.019, 0.002, 14), _mat(Color(0.05, 0.03, 0.02), 1.0), neck, Transform3D(Basis(), Vector3(0, 0.012, 0)))
+	_oil = _mesh_node("Oil", _cyl(0.018, 0.002, 14), _mat(Color(0.86, 0.56, 0.12), 0.1, 0.2), neck, Transform3D(Basis(), Vector3(0, 0.0135, 0)))
+	_collide("neck", ring)
+	for mi in neck.find_children("*", "MeshInstance3D", true, false):
+		mi.set_meta("no_dirt", true)
+	targets["cap"] = [_cap, _cap_axis * 0.035, 0.05 * s]
+	targets["filler"] = [neck, Vector3(0, 0.016, 0), 0.04 * s]
+	views["cap"] = (_cap_axis + Vector3(0, -0.1, 0.35)).normalized()
+	views["filler"] = views["cap"]
+
+func _lantern_frame(delta: float) -> void:
+	if _glass == null:
+		return
+	var s := next_step(item)
+	var sid := String(s.get("id", ""))
+	var progress := _hold / float(s["hold"]) if float(s.get("hold", 0.0)) > 0.0 else 0.0
+	var open := done(item, "tilt") and not done(item, "shut")
+	_glass_a = move_toward(_glass_a, 1.0 if open else 0.0, delta / 0.6)
+	var e := _glass_a * _glass_a * (3.0 - 2.0 * _glass_a)
+	_glass.transform = Transform3D(Basis(Vector3.RIGHT, GLASS_TILT * e), (LAMP["hinge"] as Vector3) + Vector3(0, GLASS_LIFT * e, 0))
+	# the wick: the old one drawn up and out, the new one let down into the tube
+	var out := 1.0 if done(item, "old_wick") else (progress if sid == "old_wick" else 0.0)
+	_old_wick.position.y = 0.084 + out * 0.09
+	_old_wick.visible = out < 0.99
+	var seat := 1.0 if done(item, "new_wick") else (progress if sid == "new_wick" else 0.0)
+	_new_wick.position.y = 0.084 + (1.0 - seat) * 0.09
+	_new_wick.visible = seat > 0.0
+	# the wheel: freed by its drop of oil, it runs round
+	var want := (TAU * 1.5 if done(item, "wheel") else 0.0) + (TAU * 0.5 if done(item, "light") else 0.0)
+	_wheel_a = move_toward(_wheel_a, want, delta * 8.0)
+	_wheel.basis = Basis(Vector3.RIGHT, _wheel_a)
+	if _cap != null:
+		var off := 1.0 if done(item, "cap") and not done(item, "cap_on") else (progress if sid == "cap" else 0.0)
+		_cap.transform = _cap_rest * Transform3D(Basis(_cap_axis, off * TAU * 3.0), _cap_axis * off * 0.06)
+		_cap.visible = off < 0.99                               ## (off its thread, set aside)
+		if _shapes.has("cap"):                                 ## ...and out of the oiler's way
+			(_shapes["cap"][0] as CollisionShape3D).disabled = done(item, "cap") and not done(item, "cap_on")   ## (only once it is off)
+		var full := 1.0 if done(item, "fill") else (progress if sid == "fill" else 0.0)
+		_oil.visible = full > 0.0
+		_oil.scale = Vector3(full, 1.0, full)
+	var lit := on_bench and done(item, "light")
+	_flame.visible = lit
+	if lit:
+		_flicker += delta
+		var f := 1.0 + 0.09 * sin(_flicker * 13.0) + 0.06 * sin(_flicker * 31.0)
+		_flame.scale = Vector3(1.0, f, 1.0)
+		_light.light_energy = 0.28 * f                       ## a warm glow on the counter, not a flood
+
+## The lantern's buttons: tipping the globe back and down, capping the tank, striking a match.
+func _press_lantern(s: Dictionary) -> void:
+	match String(s["id"]):
+		"tilt", "shut":
+			Sound.play("mech_creak" if s["id"] == "tilt" else "mech_pop", -8.0)
+		"cap_on":
+			Sound.play("tool_screw", -6.0)
+		"light":
+			Sound.play("mech_match", -4.0)
+	_complete(s)
+
+# ---- the candlestick telephone --------------------------------------------------------------------------------------------------------
+
+## Where things are in the Meshy phone, in its mesh's own units (one mesh of loose pieces; the mouthpiece looks along +z).
+const PHONE := {"ferrule": Vector3(-0.1425, 0.129, 0.0025),       ## where the cord goes into the top of the earpiece
+	"mouth": Vector3(0.057, 0.349, 0.165),                           ## the transmitter's face, which the mouthpiece screws on to
+	"hook": Vector3(0.002, 0.078, 0.004),                            ## the switch hook's pivot, in the stand
+	"column": Vector2(0.056, 0.009)}
+const EAR_LIFT := Vector3(-0.13, 0.15, 0.09)                         ## the earpiece off its hook, held to the ear
+const EAR_TILT := -0.5
+const HOOK_RISE := -0.24                   ## radians the freed hook springs up once the earpiece is off it
+var _ear: Node3D
+var _ear_a := 0.0
+var _listen := 0.0                         ## seconds the earpiece is still held up, listening
+var _hook: Node3D
+var _hook_a := 0.0
+var _horn: Node3D
+var _cord: MeshInstance3D
+var _cord_arrays: Array = []
+var _cord_w := PackedFloat32Array()        ## per cord vertex: how far it follows the earpiece (1 at the earpiece, 0 at the base)
+var _cord_old: Material
+var _cord_new: Material
+var _fray: Node3D
+var _grit: Node3D
+var _capsule: Node3D
+
+func _build_phone() -> void:
+	var body := root.find_child("geometry_0", true, false) as MeshInstance3D
+	if body == null:
+		return
+	var s := _rel(root, body).basis.get_scale().x
+	var cut := _take_phone_parts(body)
+	if cut.is_empty():
+		return
+	var skin := body.get_surface_override_material(0) if body.get_surface_override_material_count() > 0 else null
+	if skin == null:
+		skin = (cut["ear"] as ArrayMesh).surface_get_material(0)
+	# each loose part on its own pivot
+	_ear = _phone_part(body, "Earpiece", PHONE["ferrule"], cut["ear"], skin)
+	_hook = _phone_part(body, "Hook", PHONE["hook"], cut["hook"], skin)
+	_horn = _phone_part(body, "Mouthpiece", PHONE["mouth"], cut["horn"], skin)
+	parts["earpiece"] = _ear
+	parts["hook"] = _hook
+	parts["mouthpiece"] = _horn
+	# the cord, which bends as the earpiece is lifted
+	_cord = _mesh_node("Cord", cut["cord"], null, body)
+	_cord.material_override = skin
+	_cord_old = skin
+	_cord_new = _mat(Color(0.2, 0.3, 0.22), 0.9)               ## new green cloth-covered flex
+	_collide("cord", _cord)
+	parts["cord"] = _cord
+	_weigh_cord()
+	for pair: Array in [["ear", _ear], ["horn", _horn]]:
+		_carry_onto(pair[1], (cut[pair[0]] as ArrayMesh).get_aabb().grow(0.02))
+	_build_phone_works(body, s)
+
+func _phone_part(body: MeshInstance3D, pname: String, at: Vector3, mesh: ArrayMesh, skin: Material) -> Node3D:
+	var n := Node3D.new()
+	n.name = pname
+	n.position = at
+	body.add_child(n)
+	var mi := _mesh_node(pname + "Skin", mesh, null, n, Transform3D(Basis(), -at))
+	mi.material_override = skin
+	_collide(pname.to_lower(), mi)
+	return n
+
+## Takes the earpiece, the switch hook, the mouthpiece (with its pierced plate) and the cord out of the phone's mesh.
+func _take_phone_parts(body: MeshInstance3D) -> Dictionary:
+	var arr := body.mesh.surface_get_arrays(0)
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var nrm: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] is PackedInt32Array else PackedInt32Array()
+	if idx.is_empty():
+		idx.resize(v.size())
+		for i in v.size():
+			idx[i] = i
+	var pc := pieces(v, idx)
+	var roots: PackedInt32Array = pc[0]
+	var boxes: Dictionary = pc[1]
+	var lists := {"body": [], "ear": [], "hook": [], "horn": [], "cord": []}     ## triangle corners, [position, normal, uv]
+	var mouth: Vector3 = PHONE["mouth"]
+	for t in roots.size():
+		var b: AABB = boxes[roots[t]]
+		var c := b.get_center()
+		var tri: Array = []
+		for j in 3:
+			var q := idx[t * 3 + j]
+			tri.append([v[q], nrm[q], uv[q]])
+		if b.size.y > 0.5 and c.x < -0.05 and b.end.y < 0.2:
+			(lists["cord"] as Array).append_array(tri)
+		elif c.x < 0.0 and c.y > 0.05 and c.y < 0.1 and b.size.y < 0.07:
+			(lists["hook"] as Array).append_array(tri)
+		elif c.x < -0.1 and b.end.y <= 0.135:
+			(lists["ear"] as Array).append_array(tri)
+		elif b.size.z < 0.03 and c.z > 0.2 and c.y > 0.3:         ## the pierced plate
+			(lists["horn"] as Array).append_array(tri)
+		elif b.size.z > 0.3 and b.end.y > 0.4:                    ## the mouthpiece was modelled as one with the neck: cut at its seat
+			var sides := _split(tri, Transform3D.IDENTITY, 2, 1.0, mouth.z)
+			_fan(sides[0], lists["body"])
+			_fan(sides[1], lists["horn"])
+		else:
+			(lists["body"] as Array).append_array(tri)
+	for k: String in lists:
+		if (lists[k] as Array).is_empty():
+			return {}
+	var mat := body.get_surface_override_material(0) if body.get_surface_override_material_count() > 0 else null
+	if mat == null:
+		mat = body.mesh.surface_get_material(0)
+	var out := {}
+	for k: String in lists:
+		var pv := PackedVector3Array()
+		var pn := PackedVector3Array()
+		var pu := PackedVector2Array()
+		for q: Array in lists[k]:
+			pv.append(q[0])
+			pn.append(q[1])
+			pu.append(q[2])
+		var a2 := []
+		a2.resize(Mesh.ARRAY_MAX)
+		a2[Mesh.ARRAY_VERTEX] = pv
+		a2[Mesh.ARRAY_NORMAL] = pn
+		a2[Mesh.ARRAY_TEX_UV] = pu
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a2)
+		m.surface_set_material(0, mat)
+		out[k] = m
+	body.mesh = out["body"]
+	for si in body.get_surface_override_material_count():
+		body.set_surface_override_material(si, null)
+	_recollide(body)
+	return out
+
+## Marks and tells lying on a part that moves go with it (`box`: the part's own, in the mesh's units).
+func _carry_onto(part: Node3D, box: AABB) -> void:
+	var body := part.get_parent() as Node3D
+	var to_body := _rel(root, body).affine_inverse()
+	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if not m.has_meta("clue") or not m.visible:
+			continue
+		var holder: Node3D = m if m.get_parent() == root else m.get_parent() as Node3D
+		if holder == null or holder.get_parent() != root:
+			continue
+		if box.has_point(to_body * (_rel(root, m) * m.get_aabb()).get_center()):
+			var xf_root := _rel(root, holder)
+			root.remove_child(holder)
+			part.add_child(holder)
+			holder.transform = _rel(root, part).affine_inverse() * xf_root
+
+## How far each part of the cord follows the earpiece: by how far along the cord it lies from the earpiece end.
+func _weigh_cord() -> void:
+	_cord_arrays = _cord.mesh.surface_get_arrays(0)
+	var v: PackedVector3Array = _cord_arrays[Mesh.ARRAY_VERTEX]
+	var spot := {}
+	var at: Array[Vector3] = []
+	var of_vert := PackedInt32Array()
+	for p in v:
+		var key := Vector3i((p * 20000.0).round())
+		if not spot.has(key):
+			spot[key] = at.size()
+			at.append(p)
+		of_vert.append(spot[key])
+	var links: Array = []
+	for i in at.size():
+		links.append({})
+	for i in range(0, of_vert.size() - 2, 3):
+		for j in 3:
+			var a := of_vert[i + j]
+			var b := of_vert[i + (j + 1) % 3]
+			links[a][b] = true
+			links[b][a] = true
+	var far := PackedFloat32Array()
+	far.resize(at.size())
+	far.fill(INF)
+	var open: Array = []
+	for i in at.size():
+		if at[i].distance_to(PHONE["ferrule"]) < 0.035:
+			far[i] = 0.0
+			open.append(i)
+	while not open.is_empty():                                  ## shortest way along the cord from the earpiece
+		var a: int = open.pop_front()
+		for b: int in links[a]:
+			var d := far[a] + at[a].distance_to(at[b])
+			if d < far[b] - 0.0001:
+				far[b] = d
+				open.append(b)
+	var longest := 0.001
+	for d in far:
+		if d != INF:
+			longest = maxf(longest, d)
+	_cord_w.resize(v.size())
+	for i in v.size():
+		var d := far[of_vert[i]]
+		_cord_w[i] = 0.0 if d == INF else pow(1.0 - d / longest, 1.6)
+
+func _bend_cord(delta_at_ear: Vector3) -> void:
+	var a2 := _cord_arrays.duplicate()
+	var v: PackedVector3Array = (_cord_arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).duplicate()
+	for i in v.size():
+		v[i] += delta_at_ear * _cord_w[i]
+	a2[Mesh.ARRAY_VERTEX] = v
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a2)
+	_cord.mesh = m
+
+## The transmitter behind the mouthpiece, the cord's two screws, its frayed end, and the terminal box at the base.
+func _build_phone_works(body: MeshInstance3D, s: float) -> void:
+	var mouth: Vector3 = PHONE["mouth"]
+	var brass := _mat(Color(0.76, 0.57, 0.27), 0.4, 0.6)
+	var steel := _mat(Color(0.78, 0.76, 0.7), 0.35, 0.7)
+	var dark := _mat(Color(0.08, 0.07, 0.06), 0.9)
+	var capsule := Node3D.new()
+	capsule.name = "Transmitter"
+	capsule.position = mouth
+	body.add_child(capsule)
+	_capsule = capsule
+	var face := _mesh_node("Face", _cyl(0.062, 0.008, 22), brass, capsule, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 0, 0.002)))
+	_collide("transmitter", face)
+	_mesh_node("Diaphragm", _cyl(0.046, 0.003, 22), _mat(Color(0.62, 0.62, 0.66), 0.35, 0.5), capsule, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 0, 0.008)))
+	for k in 4:
+		var a := TAU * float(k) / 4.0 + PI * 0.25
+		_mesh_node("Stud%d" % k, _cyl(0.006, 0.006, 8), steel, capsule, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(cos(a) * 0.052, sin(a) * 0.052, 0.008)))
+	_grit = Node3D.new()
+	_grit.name = "Grit"
+	capsule.add_child(_grit)
+	var r := RandomNumberGenerator.new()
+	r.seed = 11
+	var clump := _mat(Color(0.04, 0.035, 0.03), 1.0)
+	var pale := _mat(Color(0.42, 0.34, 0.24), 1.0)
+	for k in 34:
+		var q := Vector2.from_angle(r.randf() * TAU) * sqrt(r.randf()) * 0.044
+		var sz := r.randf_range(0.006, 0.014)
+		_mesh_node("Clump%d" % k, _box(sz, sz * 0.8, sz * 0.5), clump if k % 3 != 0 else pale, _grit,
+			Transform3D(Basis(Vector3.BACK, r.randf() * PI), Vector3(q.x, q.y, 0.011 + r.randf() * 0.004)))
+	targets["carbon"] = [capsule, Vector3(0, 0, 0.014), 0.11 * s]             ## (room to brush round it)
+	targets["seat"] = [capsule, Vector3(0, 0.052, 0.012), 0.045 * s]
+	targets["mouthpiece"] = [_horn, Vector3(0, 0, 0.062), 0.055 * s]      ## on its axis: it stays put as it turns
+	var front := Vector3(0.28, 0.25, 1.0).normalized()
+	for tn in ["carbon", "seat", "mouthpiece"]:
+		views[tn] = front
+	# the cord's screw at the earpiece, and the strands showing where it has frayed
+	var top := Vector3.ZERO                                    ## (the earpiece's pivot is the ferrule)
+	var screw := _mesh_node("EarScrew", _cyl(0.014, 0.012, 10), steel, _ear, Transform3D(Basis(), top + Vector3(0.022, 0.006, 0.0)))
+	_mesh_node("Slot", _box(0.02, 0.002, 0.004), dark, screw, Transform3D(Basis(), Vector3(0, 0.0065, 0)))
+	_collide("ear_screw", screw)
+	targets["end_ear"] = [_ear, Vector3(0.022, 0.014, 0.0), 0.04 * s]
+	targets["cord_ear"] = [_ear, Vector3(-0.002, 0.018, 0.0), 0.045 * s]
+	views["end_ear"] = Vector3(-0.15, 0.75, 0.65).normalized()
+	views["cord_ear"] = views["end_ear"]
+	_fray = Node3D.new()
+	_fray.name = "Fray"
+	_ear.add_child(_fray)
+	for k in 6:
+		_mesh_node("Strand%d" % k, _box(0.003, 0.034, 0.003), _mat(Color(0.82, 0.55, 0.28) if k % 2 == 0 else Color(0.55, 0.45, 0.32), 0.7), _fray,
+			Transform3D(Basis(Vector3(cos(k * 1.9), 0, sin(k * 1.9)).normalized(), 0.65 + 0.1 * k), Vector3(sin(k * 2.2) * 0.012, 0.026, cos(k * 1.4) * 0.012)))
+	var knot := _mesh_node("CordHit", _box(0.03, 0.03, 0.03), steel, _ear, Transform3D(Basis(), Vector3(-0.002, 0.012, 0)))
+	knot.visible = false                                       ## the tweezers meet the cord's end
+	_collide("cord_end", knot)
+	# the terminal box where the cord reaches the base
+	var v: PackedVector3Array = _cord_arrays[Mesh.ARRAY_VERTEX]
+	var end := Vector3.ZERO
+	var n := 0
+	for i in v.size():
+		if _cord_w[i] < 0.004:
+			end += v[i]
+			n += 1
+	end = end / float(maxi(1, n))
+	var col: Vector2 = PHONE["column"]
+	var out := Vector3(end.x - col.x, 0, end.z - col.y)
+	var reach := out.length()
+	out = out.normalized()
+	var inner := 0.2
+	var block := Node3D.new()
+	block.name = "Terminal"
+	block.transform = Transform3D(Basis(Vector3.UP, atan2(out.x, out.z)), Vector3(col.x, end.y, col.y) + out * (inner + reach) * 0.5)
+	body.add_child(block)
+	var wood := _mesh_node("Box", _box(0.075, 0.04, maxf(0.05, reach - inner + 0.02)), _mat(Color(0.2, 0.12, 0.07), 0.6), block)
+	_collide("terminal", wood)
+	var bs := _mesh_node("BaseScrew", _cyl(0.016, 0.012, 10), steel, block, Transform3D(Basis(), Vector3(0, 0.026, 0.0)))
+	_mesh_node("Slot", _box(0.024, 0.002, 0.004), dark, bs, Transform3D(Basis(), Vector3(0, 0.0065, 0)))
+	_collide("base_screw", bs)
+	targets["end_base"] = [block, Vector3(0, 0.034, 0), 0.045 * s]
+	views["end_base"] = (Vector3(0, 0.8, 0) + out * 0.65).normalized()
+	targets["hook"] = [_hook, Vector3(-0.012, 0.016, 0.0), 0.045 * s]
+	views["hook"] = Vector3(-0.25, 0.55, 0.8).normalized()
+	for node: Node3D in [capsule, block, _fray]:
+		for mi in node.find_children("*", "MeshInstance3D", true, false):
+			mi.set_meta("no_dirt", true)
+	screw.set_meta("no_dirt", true)
+	knot.set_meta("no_dirt", true)
+
+func _phone_frame(delta: float) -> void:
+	if _ear == null:
+		return
+	var s := next_step(item)
+	var sid := String(s.get("id", ""))
+	var progress := _hold / float(s["hold"]) if float(s.get("hold", 0.0)) > 0.0 else 0.0
+	# the earpiece: held to the ear for a listen, and while the line is tried; otherwise on its hook
+	_listen = maxf(0.0, _listen - delta)
+	var up := _listen > 0.0 or (on_bench and done(item, "test") and not done(item, "hang"))
+	var before := _ear_a
+	_ear_a = move_toward(_ear_a, 1.0 if up else 0.0, delta / 0.6)
+	var e := _ear_a * _ear_a * (3.0 - 2.0 * _ear_a)
+	_ear.transform = Transform3D(Basis(Vector3.BACK, EAR_TILT * e), (PHONE["ferrule"] as Vector3) + EAR_LIFT * e)
+	if before != _ear_a:
+		_bend_cord(EAR_LIFT * e)
+	# the hook springs up once it's free; stiff, it barely stirs
+	_hook_a = move_toward(_hook_a, (1.0 if done(item, "hook") else 0.12) * e, delta * 4.0)
+	_hook.basis = Basis(Vector3.BACK, HOOK_RISE * _hook_a)
+	# the mouthpiece, off its thread and back
+	var off := 0.0
+	if done(item, "mouth_off") and not done(item, "mouth_on"):
+		off = 1.0 - progress if sid == "mouth_on" else 1.0
+	elif sid == "mouth_off":
+		off = progress
+	_horn.transform = Transform3D(Basis(Vector3.BACK, off * TAU * 2.0), (PHONE["mouth"] as Vector3) + Vector3(0, 0, off * 0.09))
+	_horn.visible = off < 0.99
+	_capsule.visible = off > 0.02                              ## (shut away until the mouthpiece starts off)
+	if _shapes.has("mouthpiece"):
+		(_shapes["mouthpiece"][0] as CollisionShape3D).disabled = done(item, "mouth_off") and not done(item, "mouth_on")
+	var dust := float(item["repair"].get("dust", 1.0))
+	_grit.visible = dust > 0.02 and not done(item, "carbon")
+	_grit.scale = Vector3(1.0, 1.0, 1.0) * (0.35 + 0.65 * dust)
+	# the cord: frayed, drawn out, and the new one fastened end by end
+	var pulled := done(item, "old_cord") and not done(item, "new_cord")
+	var fastening := sid == "new_cord" and not _dabbed.is_empty()
+	_cord.visible = not pulled or fastening
+	_cord.material_override = _cord_new if done(item, "new_cord") or fastening else _cord_old
+	var drawing := progress if sid == "old_cord" else 0.0
+	_cord.position = Vector3(-0.1, 0.03, 0) * drawing
+	_fray.visible = not done(item, "old_cord")
+	_fray.position = _cord.position
+
+## The phone's buttons: lifting the earpiece to listen, trying the line, and hanging up.
+func _press_phone(s: Dictionary) -> void:
+	match String(s["id"]):
+		"listen":
+			_listen = 2.4
+			Sound.play("mech_crackle", -6.0)
+		"test":
+			Sound.play("mech_pop", -12.0)
+			Sound.play("mech_tone", -8.0)
+		"hang":
+			Sound.play("tool_down", -6.0, 0.8)
+	_complete(s)
+
 # ---- each frame, and the bench's steps ------------------------------------------------------------------------------------------------
 
 var _marker: MeshInstance3D
@@ -697,6 +1839,7 @@ func _apply_state() -> void:
 	_marker.visible = false
 	_marker.top_level = true
 	_marker.set_meta("no_dirt", true)                       ## (no grime on it; it isn't a mark on the piece either)
+	_marker.set_meta("marker", true)                        ## ...nor part of its size: it mustn't count when the piece is stood on a shelf
 	add_child(_marker)
 
 ## The faint ring of light at where the next step wants a tool (only on the bench).
@@ -726,6 +1869,12 @@ func _process(delta: float) -> void:
 			_watch_frame(delta)
 		"music_box":
 			_box_frame(delta)
+		"toy_car":
+			_car_frame(delta)
+		"lantern":
+			_lantern_frame(delta)
+		"candlestick_phone":
+			_phone_frame(delta)
 	if _lid_jiggle > 0.0:
 		_lid_jiggle = maxf(0.0, _lid_jiggle - delta)
 		var lv := root.get_node_or_null("Living") as Living
@@ -752,17 +1901,13 @@ func target_world(tname: String) -> Array:
 func view_of(tname: String) -> Vector3:
 	return views.get(tname, Vector3.UP)
 
-## The targets the next step wants a tool at (the watch's jewels: those not yet oiled).
+## The targets the next step wants a tool at (a several-place step: those not yet done).
 func step_targets() -> Array:
 	var s := next_step(item)
 	if s.get("kind", "") != "tool" and s.get("kind", "") != "brush":
 		return []
-	if s["target"] == "jewels":
-		var out := []
-		for k in 3:
-			if not _oiled.has(k):
-				out.append("jewel%d" % k)
-		return out
+	if MULTI.has(s["target"]):
+		return (MULTI[s["target"]] as Array).filter(func(tn: String) -> bool: return not _dabbed.has(tn))
 	return [s["target"]]
 
 ## Each frame on the bench: is the next step done? `tip` is where the tool's tip is (INF if none), `tool` the one in hand, `touching`
@@ -771,8 +1916,8 @@ func bench_update(delta: float, tool: String, tip: Vector3, touching: bool, movi
 	var s := next_step(item)
 	if s.is_empty():
 		return
-	var started := touching and not _was_touching
-	_was_touching = touching
+	if not touching:
+		_dabbed_now = false
 	match String(s["kind"]):
 		"clean":
 			if _clean_enough(s):
@@ -784,17 +1929,26 @@ func bench_update(delta: float, tool: String, tip: Vector3, touching: bool, movi
 			if needle_settled():
 				_complete(s)
 		"tool", "brush":
+			if s["kind"] == "tool" and tool == s["tool"] and _hold > 0.0 and still and _holding in step_targets():
+				_count_hold(s, delta)
+				return
 			if tool != s["tool"] or not touching:
 				_hold = 0.0
 				return
 			var near := ""
 			for tn: String in step_targets():
 				var tw := target_world(tn)
-				if not tw.is_empty() and tip.distance_to(tw[0]) <= float(tw[1]):
+				if tw.is_empty():
+					continue
+				var there := tip.distance_to(tw[0]) <= float(tw[1])
+				if there:
 					near = tn
 			if near == "":
 				_hold = 0.0
 				return
+			if near != _holding:                                 ## (moved to another place: that one starts afresh)
+				_holding = near
+				_hold = 0.0
 			if s["kind"] == "brush":
 				if moving:
 					item["repair"]["dust"] = maxf(0.0, float(item["repair"]["dust"]) - delta * 0.45)
@@ -803,20 +1957,33 @@ func bench_update(delta: float, tool: String, tip: Vector3, touching: bool, movi
 					_complete(s)
 				return
 			if float(s["hold"]) <= 0.0:
-				if started:
-					if s["target"] == "jewels":
-						_oiled[int(near.trim_prefix("jewel"))] = true
-						if _oiled.size() >= 3:
-							_complete(s)
-					else:
-						_complete(s)
+				if not _dabbed_now:                              ## (once the tip is there: it may take a frame or two to come down)
+					_dabbed_now = true
+					_place_done(s, near)
 				return
-			_hold += delta
-			if _hold >= float(s["hold"]):
-				_hold = 0.0
-				if s["id"] == "open":
-					set_back(true)
-				_complete(s)
+			_count_hold(s, delta)
+
+## Another moment of the tool held on `_holding`.
+func _count_hold(s: Dictionary, delta: float) -> void:
+	_hold += delta
+	if _hold >= float(s["hold"]):
+		_hold = 0.0
+		if s["id"] == "open":
+			set_back(true)
+		_place_done(s, _holding)
+
+## The tool has done its work at `tn`: a several-place step is done once every place is.
+func _place_done(s: Dictionary, tn: String) -> void:
+	if not MULTI.has(s["target"]):
+		_complete(s)
+		return
+	_dabbed[tn] = true
+	if kind == "toy_car":
+		Sound.play("tool_screw" if s["tool"] == "screwdriver" else "tool_oil", -8.0)
+	if step_targets().is_empty():
+		_complete(s)
+		if not done(item, s["id"]):                          ## (no money for it: do the last place again)
+			_dabbed.erase(tn)
 
 func _clean_enough(s: Dictionary) -> bool:
 	var below := float(s["below"])
@@ -841,6 +2008,15 @@ func button() -> Array:
 func press() -> void:
 	var s := next_step(item)
 	if s.get("kind", "") != "button":
+		return
+	if kind == "toy_car":
+		_press_car(s)
+		return
+	if kind == "lantern":
+		_press_lantern(s)
+		return
+	if kind == "candlestick_phone":
+		_press_phone(s)
 		return
 	match String(s["id"]):
 		"lid":
@@ -871,6 +2047,11 @@ func _complete(s: Dictionary) -> void:
 		return
 	(rep["done"] as Array).append(s["id"])
 	_hold = 0.0
+	_dabbed.clear()
+	if s["id"] == "listen" and spring_broken(item) and not "spring" in item["found"]:
+		item["found"].append("spring")                       ## hearing it is finding it
+	if s["id"] == "new_spring" or s["id"] == "brush":
+		rep["dust"] = 0.0
 	if s["id"] == "dial":
 		_turned = 0.0
 		_prev_q = root.global_transform.basis.get_rotation_quaternion()
@@ -885,5 +2066,19 @@ func leave_bench() -> void:
 	if kind == "pocket_watch" and done(item, "open") and not done(item, "close"):
 		_back_want = 0.0                                     ## (it shuts on the shelf; open it again next time)
 		item["repair"]["done"].erase("open")
-	_oiled.clear()
+	if kind == "toy_car" and done(item, "plate") and not done(item, "shut"):
+		item["repair"]["done"].erase("tabs")                 ## (shut and fastened for the shelf; open it again next time)
+		item["repair"]["done"].erase("plate")
+	if kind == "lantern":
+		if done(item, "cap") and not done(item, "cap_on"):      ## (not left open on the shelf: the cap goes on, the glass down)
+			item["repair"]["done"].erase("cap")
+		if done(item, "tilt") and not done(item, "shut"):
+			item["repair"]["done"].erase("tilt")
+	if kind == "candlestick_phone":
+		_listen = 0.0
+		if done(item, "mouth_off") and not done(item, "mouth_on"):
+			item["repair"]["done"].erase("mouth_off")
+		if done(item, "test") and not done(item, "hang"):       ## (hung up for the shelf; try it again next time)
+			item["repair"]["done"].erase("test")
+	_dabbed.clear()
 	_test_armed = false

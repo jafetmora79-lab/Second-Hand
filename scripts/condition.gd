@@ -38,8 +38,8 @@ const BLOTCH := {"dirt": 0.0, "tarnish": 0.25, "corrosion": 1.0}         ## how 
 const KINDS := {
 	"compass": {"layers": ["dirt", "tarnish", "corrosion"], "metal": "brass", "verdigris": true, "mech": "needle", "patina": "rubbed brass at the rim"},
 	"pocket_watch": {"layers": ["dirt", "tarnish"], "metal": "silver", "mech": "movement", "patina": "fine wear on the case back"},
-	"lantern": {"layers": ["dirt", "corrosion"], "metal": "tinplate", "patina": "worn paint on the guards"},
-	"candlestick_phone": {"layers": ["dirt", "tarnish"], "metal": "nickel and brass", "patina": "brass showing through at the edges"},
+	"lantern": {"layers": ["dirt", "corrosion"], "metal": "tinplate", "mech": "burner", "patina": "worn paint on the guards"},
+	"candlestick_phone": {"layers": ["dirt", "tarnish"], "metal": "nickel and brass", "mech": "line", "patina": "brass showing through at the edges"},
 	"camera": {"layers": ["dirt", "tarnish"], "metal": "nickel fittings", "mech": "bellows", "patina": "rubbed leather corners"},
 	"snow_globe": {"layers": ["dirt", "tarnish"], "metal": "brass plate", "patina": "a mellowed base"},
 	"toy_car": {"layers": ["dirt", "corrosion"], "metal": "tinplate", "mech": "spring", "patina": "play wear on the print"},
@@ -116,7 +116,7 @@ static func damage_factor(item: Dictionary, known := false) -> float:
 
 ## What the repair adds, as a share of the price: its kind's worth (Mechanism.FIX) by quality.
 static func fix_gain(item: Dictionary, known := false) -> float:
-	return float(Mechanism.FIX.get(String(item.get("kind", "")), 0.0)) * quality(item, known)
+	return Mechanism.worth(item, known) * quality(item, known)
 
 ## The price rise from what has been done so far: 1 as found; then the layers gone (by their weights, by quality, held back by damage)
 ## and the repair if it's done.
@@ -192,7 +192,7 @@ static func appraisal(item: Dictionary) -> Array:
 			if MECH_CLUES.has(c["id"]) and c["id"] in item["found"]:
 				m = MECH_CLUES[c["id"]][0]
 		if Mechanism.fixed(item):
-			m = Mechanism.FIXED_TEXT[item["kind"]]
+			m = Mechanism.fixed_text(item)
 		elif not ((item.get("repair", {}) as Dictionary).get("done", []) as Array).is_empty():
 			m = "under repair (%d of %d steps)" % [(item["repair"]["done"] as Array).size(), Mechanism.steps_of(item).size()]
 		out.append(["Works", m])

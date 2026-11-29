@@ -430,3 +430,23 @@ func hit_at(hit: Dictionary, ray_dir: Vector3) -> Array:
 	if n.dot(ray_dir) > 0.0:
 		n = -n
 	return [to_rest * (hit["position"] as Vector3), (to_rest.basis * n).normalized()]
+
+## The side (item space, one of the six) with the most of this layer left on it.
+func worst_side() -> Vector3:
+	var sides: Array[Vector3] = [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN, Vector3.BACK, Vector3.FORWARD]
+	var sum := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+	for i in _samples.size():
+		if layer != "dirt" and _sbare[i] != 0:
+			continue
+		var w := _sweights[i]
+		for axis in 3:
+			if w[axis] == 0.0:
+				continue
+			var bin := axis * 2 + (0 if w[axis] > 0.0 else 1)
+			var v := amount if cells.is_empty() else float(cells[_samples[i] + bin * (H / 6) * W]) / 255.0
+			sum[bin] += v * absf(w[axis])
+	var best := 0
+	for k in 6:
+		if sum[k] > sum[best]:
+			best = k
+	return sides[best]

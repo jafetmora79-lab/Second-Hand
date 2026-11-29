@@ -870,6 +870,8 @@ func show_repair(lines: Array, button_text: String, cb: Callable) -> void:
 		var st := String(row[1])
 		l.text = ("[x] " if st == "done" else ("> " if st == "now" else "    ")) + String(row[0])
 		l.add_theme_font_size_override("font_size", UiStyle.px(12))
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART       ## (a long step wraps: the guide card sits beside this one)
+		l.custom_minimum_size = Vector2(354, 0)
 		l.add_theme_color_override("font_color", Color(UiStyle.INK, 0.45) if st == "done" else (UiStyle.RED if st == "now" else Color(UiStyle.INK, 0.8)))
 		_repair_box.add_child(l)
 	if button_text != "":
@@ -885,6 +887,62 @@ func show_repair(lines: Array, button_text: String, cb: Callable) -> void:
 func hide_repair() -> void:
 	if _repair != null:
 		_repair.visible = false
+
+## The bench's guide, a card along the bottom while a piece is on the bench: what to do now (it stays up, and keeps pace), how to turn
+## the piece, and buttons that turn it, with "Show me" bringing the place to work round to the eye.
+var _guide: PanelContainer
+var _guide_task: Label
+func show_guide(task: String) -> void:
+	if _guide == null:
+		_guide = PanelContainer.new()
+		_guide.add_theme_stylebox_override("panel", UiStyle.parchment_box(12.0))
+		_guide.anchor_top = 1.0
+		_guide.anchor_bottom = 1.0
+		_guide.offset_left = 414
+		_guide.offset_right = 764
+		_guide.offset_bottom = -18
+		_guide.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		var box := VBoxContainer.new()
+		box.add_theme_constant_override("separation", 5)
+		_guide.add_child(box)
+		_guide_task = _guide_label(box, 13, UiStyle.RED)
+		_guide_label(box, 11, Color(UiStyle.INK, 0.8)).text = "Turn it: drag beside it, right-drag, or WASD. F flips, R resets."
+		for row: Array in [[["Left", "left"], ["Right", "right"], ["Up", "up"], ["Down", "down"]], [["Flip", "flip"], ["Reset", "reset"], ["Show me", ""]]]:
+			var line := HBoxContainer.new()
+			line.add_theme_constant_override("separation", 5)
+			box.add_child(line)
+			for pair: Array in row:
+				var b := Button.new()
+				b.text = pair[0]
+				b.name = String(pair[0]).replace(" ", "")
+				b.focus_mode = Control.FOCUS_NONE
+				b.custom_minimum_size = Vector2(0, 30)
+				b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				var how: String = pair[1]
+				UiStyle.style_button(b, "go" if how == "" else "paper", 13)
+				if how == "":
+					b.pressed.connect(func() -> void: game.bench_show())
+				else:
+					b.pressed.connect(func() -> void: game.bench_turn(how))
+				line.add_child(b)
+		add_child(_guide)
+	if _guide_task.text != task or not _guide.visible:
+		_guide_task.text = task
+		_guide.visible = true
+		_guide.offset_top = _guide.offset_bottom             ## (it grows upward to fit)
+
+func _guide_label(box: VBoxContainer, px: int, col: Color) -> Label:
+	var l := Label.new()
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(320, 0)
+	l.add_theme_font_size_override("font_size", UiStyle.px(px))
+	l.add_theme_color_override("font_color", col)
+	box.add_child(l)
+	return l
+
+func hide_guide() -> void:
+	if _guide != null:
+		_guide.visible = false
 
 func hide_appraisal() -> void:
 	if _appraisal != null:

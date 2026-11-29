@@ -13,7 +13,7 @@ Turn the shop's restoration bench into a physical antique-restoration system, in
 | 2 | Six first-person tools with pickup/idle/contact/put-down animation, on the surface, sounds, small effects | done |
 | 3 | Condition: dirt, tarnish, rust/verdigris where they fit; patina and clue marks never touched; appraisal; pay once | done |
 | 4 | Mechanical repairs, three prototypes: compass, pocket watch, music box | done |
-| 4b | Extend repairs to the other antiques (lantern, camera, toy car, phone, dog bank, snow globe, bear, decoy, jug) | **not started** |
+| 4b | Extend repairs to the other antiques (camera, dog bank, snow globe, bear, decoy, jug) | toy car, lantern and phone done; the rest **not started** |
 | 5 | Progression: tool catalogue (tools unlock operations), material costs, value by condition/authenticity/quality/damage/kind | done |
 | 6 | Integration: discoveries feed the ledger, a collection encyclopedia, NPC dialogue (doorbell interruption already works) | **not started** |
 
@@ -31,8 +31,14 @@ Turn the shop's restoration bench into a physical antique-restoration system, in
   fixes the Meshy geometry at build time (no asset changes): cuts the compass card onto its own pivot, cuts the watch's painted back
   and adds a hinged back over a procedural movement, adds the music box's ratchet/click/screw. `STEPS` per kind; state in
   `item["repair"]`; each target has a `view` (the side to turn toward the eye).
+  The toy car's base plate is cut out of the underside at build time (`_cut_hatch` splits triangles along the edges); its steps
+  depend on whether the spring is broken (`steps_of`), and `MULTI` names targets that are several places.
+  The lantern is one mesh of loose pieces (`Mechanism.pieces`): its globe, guard and filler cap are taken off at build time.
+  A hold, once begun on its mark, counts on while the mouse stays put (`Mechanism.still`), since parts move as they're worked.
 - `scripts/main.gd`, bench section (search "restoration bench"): `start_restore`, `stop_restore`, `_scrub`, `_bench_frame`,
   `_tool_aim`, `select_tool`, `buy_tool`, `show_catalogue`, `_pay_materials`, `_show_repair`, `_restored(st, stay)`.
+- The bench's controls: a left-drag on the piece works it, beside it (or the right button, or WASD) turns it; the guide card
+  (`ShopUi.show_guide`, text from `main.bench_guide`) has turn buttons and "Show me" (`bench_show`). `tests/turning.gd`.
 - `scripts/shop_ui.gd`: `show_tools`, `show_appraisal`, `show_repair`, `show_catalogue`. `scripts/ui_style.gd`: the font
   (VeilPixel, sizes 13/26/39/52; its fallback has tamed line metrics so text centres), `baseline_in`, `label_box`, button padding.
 - Sounds: `tools/make_audio.py` (`python tools/make_audio.py tools` makes only the tool/mechanism sounds; add new ones at the END of
@@ -79,7 +85,8 @@ Godot: `C:/Users/Themo/Documents/godot43/Godot_v4.3-stable_win64_console.exe` (o
 
 ## Next steps, in order
 
-1. **Phase 4b**: repairs for the other antiques, one at a time, same pattern as `mechanism.gd` (fix its geometry first, steps with
+1. **Phase 4b**: repairs for the other antiques (suggested order: camera, snow globe, dog bank, then
+   bear, decoy and jug, which probably need a glue or filler tool), one at a time, same pattern as `mechanism.gd` (fix its geometry first, steps with
    real tools at real pivots, a `view` per target, `FIX` worth per kind, tests in `repairs.gd`, shots in `mech_shots.gd`). Needs
    the local machine (Blender for model repairs: see `tools/repair_antiques.py`; visual checks).
 2. **Phase 6**: bench discoveries into the ledger's findings (once each), a collection encyclopedia (new script, saved with a

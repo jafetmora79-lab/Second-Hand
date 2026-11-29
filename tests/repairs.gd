@@ -1,11 +1,18 @@
 extends SceneTree
 ## Phase 4: the mechanical repairs (scripts/mechanism.gd), headless, done with the real tools on the bench.
-## For the compass, the pocket watch and the music box:
+## For the compass, the pocket watch, the music box, the toy car, the lantern and the telephone:
 ##   - the model was fixed first: the compass's card cut out of its body onto its own pivot, the watch's painted back cut away with a
 ##     hinged back and a movement in its place (the hallmark carried onto the back), the box given its winding work;
 ##   - every step done with its tool at its place, in order (a step out of turn does nothing), each part moving about its true pivot:
 ##     the pin along the hinge's axis, the back about its hinge, the wheels about their arbors, the card about the dial's centre, the
 ##     screw along its own axis;
+##   - the toy car (a broken mainspring, a sound one, the copy with cross-head screws): its base plate cut out and carrying its print,
+##     the card silent about the spring until it's been heard, each fastening bent about its own fold, the plate swung about its end,
+##     the spring changed (paid for once), and, run, its wheels turning about their axles;
+##   - the lantern: its globe cut free and tipped about its hinge over a new burner, the wick changed and paid for, the wheel turning
+##     on its stem, the cap turned off along its thread, filled, and the flame burning only once it's lit and only on the bench;
+##   - the telephone: earpiece, hook, mouthpiece and cord apart from the stand; the cord bending with the earpiece and staying put at
+##     the base; the packed carbon brushed out; the new cord paid for; the oiled hook springing up about its pivot; hung up after;
 ##   - a caller at the door mid-repair keeps what's done; so does saving the week; a half-held step starts again;
 ##   - the repair raises the price once; a music box with a worn click runs short until it's put right; the needle settles on north.
 ## Run: godot --headless -s tests/repairs.gd
@@ -44,14 +51,13 @@ func reach(st: Dictionary, mech: Mechanism, tn: String) -> bool:
 	var from: Vector3 = g.cam.project_ray_origin(sp)
 	var hit: Dictionary = g.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + g.cam.project_ray_normal(sp) * 3.0))
 	return not hit.is_empty() and hit.get("collider") == (st["node"] as Node3D).get_node("Hit") and (hit["position"] as Vector3).distance_to(tw[0]) < float(tw[1])
-## The tool in hand pressed on target `tn` for `t` seconds.
+## The tool in hand pressed on target `tn` for `t` seconds, the mouse held still (as a player's is, though the part may move).
 func hold_on(mech: Mechanism, tn: String, t: float) -> void:
 	g.bench_mouse = g.cam.unproject_position(mech.target_world(tn)[0])
 	await frames(3)
 	g._scrubbing = true
 	var end := Time.get_ticks_msec() + int(t * 1000.0)
 	while Time.get_ticks_msec() < end:
-		g.bench_mouse = g.cam.unproject_position(mech.target_world(tn)[0])
 		await process_frame
 	g._scrubbing = false
 	await frames(3)
@@ -102,15 +108,17 @@ func do_step(st: Dictionary) -> void:
 		"tool":
 			await take(s["tool"])
 			var guard := 0
-			while not Mechanism.done(it, s["id"]) and guard < 4:
+			while not Mechanism.done(it, s["id"]) and guard < 6:
 				guard += 1
 				var tn: String = mech.step_targets()[0]
 				check(await reach(st, mech, tn), "%s: %s can be reached from its side" % [it["kind"], tn])
 				await hold_on(mech, tn, float(s["hold"]) + 0.25)
+				if guard >= 5:
+					print("  (", tn, " not taken: held ", g.bench_tools.held, ", ", g.bench_tools.state, ", ready ", g._bench_ready, ", money ", g.money, ", next ", Mechanism.next_step(it).get("id", ""), ")")
 		"brush":
 			await take(s["tool"])
-			await reach(st, mech, "movement")
-			var c0: Vector2 = g.cam.unproject_position(mech.target_world("movement")[0])
+			await reach(st, mech, String(s["target"]))
+			var c0: Vector2 = g.cam.unproject_position(mech.target_world(s["target"])[0])
 			g._scrubbing = true
 			var i := 0
 			while not Mechanism.done(it, s["id"]) and i < 600:
@@ -123,6 +131,9 @@ func do_step(st: Dictionary) -> void:
 		"button":
 			mech.press()
 			await wait(1.4)
+			var t1 := Time.get_ticks_msec()
+			while not Mechanism.done(it, s["id"]) and Time.get_ticks_msec() - t1 < 3000:    ## (winding is heard out)
+				await process_frame
 		"test":
 			await face(st, Vector3.UP)
 			await wait(1.0)
@@ -135,6 +146,268 @@ func do_step(st: Dictionary) -> void:
 func start(st: Dictionary) -> void:
 	g.start_restore(st)
 	await wait(1.0)
+## A toy car as bought: with its spring broken or sound, `variant` 0 the real one (1: the copy with cross-head screws).
+func buy_car(broken: bool, variant := 0) -> Dictionary:
+	g.visitor = {"type": "seller", "id": "drifter", "info": People.FOLK["drifter"]}
+	g.item = Items.make("toy_car", g.rng, 0.0, variant)
+	while Mechanism.spring_broken(g.item) != broken:
+		g.item = Items.make("toy_car", g.rng, 0.0, variant)
+	g.item["seller"] = "drifter"
+	g._place_item()
+	g._buy(50)
+	await frames(3)
+	return g.stock[-1]
+func ids(it: Dictionary) -> Array:
+	return Mechanism.steps_of(it).map(func(s: Dictionary) -> String: return s["id"])
+## The line a wheel's disc stands across, in the piece's space.
+func wheel_line(piece: Node3D, wheel: Node3D) -> Vector3:
+	var ax := Mechanism.disc_axis((wheel as MeshInstance3D).mesh, Vector3(0.18, 0, -0.98))
+	return (piece.global_transform.basis.inverse() * (wheel.global_transform.basis * ax)).normalized()
+func test_car_broken() -> void:
+	var tp: Dictionary = await buy_car(true)
+	var tn: Node3D = tp["node"]
+	var it: Dictionary = tp["item"]
+	var tm := Mechanism.of(tn)
+	check(tm != null and tm.parts.has("base") and tm.parts.has("works") and tm._gears.size() == 3 and tm._fast.size() == 4 and not tm._screwed,
+		"toy car: a base plate cut out of the underside, four tin tabs, and works behind it (a spring, three wheels)")
+	var base := tm.parts["base"] as Node3D
+	var printed := false
+	for mi in base.find_children("*", "MeshInstance3D", true, false):
+		printed = printed or mi.has_meta("clue")
+	check(printed, "toy car: the maker's print is on the base plate, so it goes with it")
+	check("works" in ids(it) and not "old_spring" in ids(it) and not "brush" in ids(it), "toy car: before it's heard, the card doesn't say what the spring needs")
+	check(is_equal_approx(Mechanism.worth(it, true), Mechanism.FIX["toy_car"]), "toy car: ...nor does the appraisal's forecast count a fault you haven't found")
+	var v0 := int(it["value"])
+	await start(tp)
+	var rows: Array = g._repair_rows(Mechanism.steps_of(it).map(func(s: Dictionary) -> Array: return [s["text"], "todo"]))
+	check(rows.size() == g.REPAIR_ROWS and String(rows[-1][0]).begins_with("and "), "toy car: its long list of steps is cut to fit the card (%d rows)" % rows.size())
+	await do_step(tp)                                        ## clean
+	await do_step(tp)                                        ## wind it and listen
+	var lv := tn.get_node("Living") as Living
+	check("spring" in it["found"] and "old_spring" in ids(it) and "new_spring" in ids(it) and not lv.works and lv.running == 0.0,
+		"toy car: wound, the key slips: the broken spring is found, and the card asks for a new one")
+	# a caller rings, half-way through a tab
+	await take("screwdriver")
+	await reach(tp, tm, "tab0")
+	await hold_on(tm, "tab0", 0.2)
+	g.stop_restore()
+	await wait(0.8)
+	check(not Mechanism.done(it, "tabs") and Mechanism.done(it, "listen"), "toy car: taken off the bench mid-step, it keeps what's done")
+	await start(tp)
+	var tab := tm._fast[0][0] as Node3D
+	var tab0: Transform3D = tab.transform
+	check(tab.transform.is_equal_approx(tm._fast[0][1]), "toy car: ...and the half-bent tab is flat again")
+	await do_step(tp)                                        ## the tabs
+	await frames(3)
+	check(tab.transform.origin.distance_to(tab0.origin) < 0.0001 and not tab.transform.basis.is_equal_approx(tab0.basis), "toy car: each tab is bent up about its own fold")
+	var hinge0 := base.position
+	var free0 := base.transform * Vector3(-0.4, 0, 0)
+	await do_step(tp)                                        ## open
+	await wait(0.7)
+	var swung := base.transform * Vector3(-0.4, 0, 0) - free0
+	check(base.position.distance_to(hinge0) < 0.0001 and swung.y < -0.2, "toy car: the plate swings out about its end")
+	# put back on the shelf with it open: it's shut and fastened there, and opened again next time
+	g.stop_restore()
+	await wait(0.8)
+	check(not Mechanism.done(it, "plate") and not Mechanism.done(it, "tabs") and (base.transform * Vector3(-0.4, 0, 0)).distance_to(free0) < 0.001,
+		"toy car: left on the shelf, its base is shut again")
+	await start(tp)
+	await do_step(tp)
+	await do_step(tp)
+	await do_step(tp)                                        ## the old spring out
+	await frames(3)
+	check(not tm._old_spring.visible and not tm._new_spring.visible, "toy car: the broken spring is out")
+	var m0: int = g.money
+	await do_step(tp)                                        ## the new one in
+	await frames(3)
+	check(tm._new_spring.visible and g.money == m0 - 12 and lv.works, "toy car: a new mainspring is seated, paid for ($12), and it will run")
+	var m1: int = g.money
+	await do_step(tp)                                        ## oil
+	check(g.money == m1 - 4, "toy car: the arbors oiled, the oil paid for ($4)")
+	await do_step(tp)                                        ## shut
+	await wait(0.7)
+	check((base.transform * Vector3(-0.4, 0, 0)).distance_to(free0) < 0.001, "toy car: the plate shuts where it was")
+	await do_step(tp)                                        ## fasten
+	await frames(3)
+	check(tab.transform.is_equal_approx(tab0), "toy car: the tabs are folded flat again")
+	var wheel := tn.find_child("Wheel0", true, false) as Node3D
+	var gear := tm._gears[0][0] as Node3D
+	var ax0 := wheel_line(tn, wheel)
+	var w0 := wheel.transform.basis
+	var gpos := gear.position                                 ## (in the works: the little car buzzes as it runs)
+	var grot := gear.transform.basis
+	await do_step(tp)                                        ## wind it and watch it run
+	await wait(0.4)
+	check(lv.running > 0.0 and not wheel.transform.basis.is_equal_approx(w0) and not gear.transform.basis.is_equal_approx(grot) and gear.position.distance_to(gpos) < 0.0001,
+		"toy car: wound, it runs: the wheels and the train turn")
+	var wobble := rad_to_deg(wheel_line(tn, wheel).angle_to(ax0))
+	check(wobble < 0.5, "toy car: a running wheel turns about its axle, without wobbling (%.1f degrees)" % wobble)
+	check(Mechanism.fixed(it) and Mechanism.fixed_text(it).begins_with("repaired"), "toy car: repaired")
+	var vfix := int(it["value"])
+	check(vfix == roundi(float(it["as_found"]) * Condition.gain(it)) and Condition.fix_gain(it) > 0.3 and vfix > v0, "toy car: with a new spring it's worth much more ($%d -> $%d)" % [v0, vfix])
+	if g.restoring:
+		g.stop_restore()
+	await wait(0.8)
+func test_lantern() -> void:
+	var lp: Dictionary = await buy("lantern")
+	var ln: Node3D = lp["node"]
+	var it: Dictionary = lp["item"]
+	var lm := Mechanism.of(ln)
+	check(lm != null and lm.parts.has("glass") and lm.parts.has("burner") and lm.parts.has("cap"), "lantern: its globe cut free, a burner under it, a filler cap that comes off")
+	var body := ln.find_child("geometry_0", true, false) as MeshInstance3D
+	var globe := (lm.parts["glass"] as Node3D).get_node("Globe") as MeshInstance3D
+	check(globe.mesh.get_faces().size() / 3 > 200 and (lm.parts["glass"] as Node3D).has_node("Guard") and body.mesh.get_aabb().end.y > 0.4 and body.mesh.get_aabb().position.y < -0.45,
+		"lantern: the tank, tubes and chimney stay; the globe and its wire guard are their own")
+	check(not lm._flame.visible, "lantern: unlit as bought")
+	var v0 := int(it["value"])
+	await start(lp)
+	await do_step(lp)                                        ## clean
+	var glass := lm.parts["glass"] as Node3D
+	var at0 := glass.transform
+	var low0: Vector3 = glass.transform * (Vector3(0, -0.2, 0) - Mechanism.LAMP["hinge"])
+	await do_step(lp)                                        ## tip back
+	await wait(0.8)
+	var low1: Vector3 = glass.transform * (Vector3(0, -0.2, 0) - Mechanism.LAMP["hinge"])
+	check(low1.z - low0.z < -0.1, "lantern: the globe tips back, clear of the burner")
+	# a caller rings half-way through pulling the wick
+	await take("tweezers")
+	await reach(lp, lm, "wick")
+	await hold_on(lm, "wick", 0.3)
+	g.stop_restore()
+	await wait(1.0)
+	check(not Mechanism.done(it, "old_wick") and not Mechanism.done(it, "tilt") and glass.transform.is_equal_approx(at0), "lantern: put back mid-step, the glass is lowered and the wick still in")
+	await start(lp)
+	await do_step(lp)                                        ## tip again
+	await do_step(lp)                                        ## old wick
+	var m0: int = g.money
+	await do_step(lp)                                        ## new wick
+	await frames(3)
+	check(g.money == m0 - 3 and lm._new_wick.visible and not lm._old_wick.visible, "lantern: a new wick in, paid for ($3)")
+	var wheel := lm._wheel
+	var wpos := wheel.position
+	var wrot := wheel.basis
+	await do_step(lp)                                        ## the wheel
+	await wait(0.3)
+	check(wheel.position.distance_to(wpos) < 0.0001 and not wheel.basis.is_equal_approx(wrot) and absf(wheel.basis.x.dot(Vector3.RIGHT)) > 0.999, "lantern: freed, the wick wheel turns about its stem")
+	var cap := lm.parts["cap"] as Node3D
+	var cap0 := cap.position
+	await take("screwdriver")
+	await reach(lp, lm, "cap")
+	g.bench_mouse = g.cam.unproject_position(lm.target_world("cap")[0])
+	await frames(3)
+	g._scrubbing = true
+	await wait(0.5)
+	var off := cap.position - cap0
+	check(off.length() > 0.005 and off.normalized().dot(lm._cap_axis) > 0.99, "lantern: the cap comes off along its thread")
+	g._scrubbing = false
+	await frames(3)
+	await do_step(lp)                                        ## cap off
+	var m1: int = g.money
+	await do_step(lp)                                        ## fill
+	check(g.money == m1 - 5 and lm._oil.visible, "lantern: filled with oil, paid for ($5)")
+	await do_step(lp)                                        ## cap on
+	await frames(3)
+	check(cap.visible and cap.position.distance_to(cap0) < 0.0001, "lantern: the cap is screwed on where it was")
+	await do_step(lp)                                        ## lower
+	await wait(0.8)
+	check(glass.transform.is_equal_approx(at0) and not lm._flame.visible, "lantern: the glass is lowered, not yet lit")
+	await do_step(lp)                                        ## light
+	await frames(3)
+	check(lm._flame.visible and Mechanism.fixed(it), "lantern: lit, it burns")
+	check(int(it["value"]) == roundi(float(it["as_found"]) * Condition.gain(it)) and Condition.fix_gain(it) > 0.1 and int(it["value"]) > v0, "lantern: repaired, worth more ($%d -> $%d)" % [v0, int(it["value"])])
+	if g.restoring:
+		g.stop_restore()
+	await wait(0.8)
+	check(not lm._flame.visible, "lantern: blown out on the shelf")
+## The cord's corner nearest `at` as it was modelled, where it is now (mesh units).
+func cord_at(m: Mechanism, at: Vector3) -> Vector3:
+	var rest: PackedVector3Array = m._cord_arrays[Mesh.ARRAY_VERTEX]
+	var best := 0
+	for i in rest.size():
+		if rest[i].distance_to(at) < rest[best].distance_to(at):
+			best = i
+	return (m._cord.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array)[best]
+func test_phone() -> void:
+	var pp: Dictionary = await buy("candlestick_phone")
+	var pn: Node3D = pp["node"]
+	var it: Dictionary = pp["item"]
+	var pm := Mechanism.of(pn)
+	check(pm != null and pm.parts.has("earpiece") and pm.parts.has("hook") and pm.parts.has("mouthpiece") and pm.parts.has("cord"), "phone: earpiece, switch hook, mouthpiece and cord apart from the stand")
+	check(not pm._capsule.visible, "phone: the transmitter is shut away behind the mouthpiece")
+	var v0 := int(it["value"])
+	await start(pp)
+	await do_step(pp)                                        ## clean
+	var ear := pm.parts["earpiece"] as Node3D
+	var ear0 := ear.transform
+	var top: Vector3 = Mechanism.PHONE["ferrule"]
+	var rest: PackedVector3Array = pm._cord_arrays[Mesh.ARRAY_VERTEX]
+	var base_end := rest[0]
+	for i in rest.size():
+		if pm._cord_w[i] < pm._cord_w[rest.find(base_end)]:
+			base_end = rest[i]
+	var c_top := cord_at(pm, top)
+	var c_base := cord_at(pm, base_end)
+	await do_step(pp)                                        ## listen
+	check(ear.position.distance_to(ear0.origin) > 0.15, "phone: listening, the earpiece comes off its hook")
+	check(cord_at(pm, top).distance_to(c_top) > 0.12 and cord_at(pm, base_end).distance_to(c_base) < 0.01, "phone: the cord bends after it, and stays put at the base")
+	await wait(1.8)
+	check(ear.transform.is_equal_approx(ear0) and cord_at(pm, top).distance_to(c_top) < 0.001, "phone: heard, it goes back, cord and all")
+	var horn := pm.parts["mouthpiece"] as Node3D
+	var horn0 := horn.transform
+	await do_step(pp)                                        ## mouthpiece off
+	await frames(3)
+	check(not horn.visible and pm._capsule.visible and pm._grit.visible, "phone: the mouthpiece comes off: the transmitter, packed with carbon")
+	g.stop_restore()
+	await wait(0.8)
+	check(not Mechanism.done(it, "mouth_off") and horn.transform.is_equal_approx(horn0) and horn.visible, "phone: put back open, the mouthpiece is screwed on again")
+	await start(pp)
+	await do_step(pp)
+	await do_step(pp)                                        ## brush
+	await frames(3)
+	check(not pm._grit.visible and float(it["repair"]["dust"]) == 0.0, "phone: the carbon brushed out")
+	await do_step(pp)                                        ## on
+	await frames(3)
+	check(horn.transform.is_equal_approx(horn0) and not pm._capsule.visible, "phone: screwed back where it was")
+	await do_step(pp)                                        ## old cord
+	await frames(3)
+	check(not pm._cord.visible and not pm._fray.visible, "phone: the frayed cord is out")
+	var m0: int = g.money
+	await do_step(pp)                                        ## new cord, both ends
+	await frames(3)
+	check(g.money == m0 - 6 and pm._cord.visible and pm._cord.material_override == pm._cord_new, "phone: a new cord fastened at both ends, paid for once ($6)")
+	var hook := pm.parts["hook"] as Node3D
+	var hpos := hook.position
+	await do_step(pp)                                        ## oil
+	await do_step(pp)                                        ## try the line
+	await wait(1.0)
+	check(hook.position.distance_to(hpos) < 0.0001 and hook.basis.get_euler().z < -0.2 and ear.position.distance_to(ear0.origin) > 0.15, "phone: the freed hook springs up about its pivot as the earpiece lifts")
+	await do_step(pp)                                        ## hang up
+	await wait(1.0)
+	check(ear.transform.is_equal_approx(ear0) and absf(hook.basis.get_euler().z) < 0.01 and Mechanism.fixed(it), "phone: hung up, repaired")
+	check(int(it["value"]) == roundi(float(it["as_found"]) * Condition.gain(it)) and Condition.fix_gain(it) > 0.1 and int(it["value"]) > v0, "phone: worth more for it ($%d -> $%d)" % [v0, int(it["value"])])
+	if g.restoring:
+		g.stop_restore()
+	await wait(0.8)
+func test_car_other(broken: bool, variant: int) -> void:
+	var tp: Dictionary = await buy_car(broken, variant)
+	var it: Dictionary = tp["item"]
+	var tm := Mechanism.of(tp["node"])
+	var v0 := int(it["value"])
+	check(tm._screwed == (variant == 1), "toy car %s: held by %s" % ["copy" if variant else "sound", "cross-head screws" if tm._screwed else "tin tabs"])
+	await start(tp)
+	var m0: int = g.money
+	var guard := 0
+	while not Mechanism.next_step(it).is_empty() and guard < 14:
+		guard += 1
+		await do_step(tp)
+	if variant == 0:
+		check("brush" in ids(it) and not "new_spring" in ids(it) and g.money == m0 - 4 and float(it["repair"]["dust"]) == 0.0, "toy car sound: no spring to buy: its works brushed and oiled ($4)")
+		check(Mechanism.fixed(it) and is_equal_approx(Mechanism.worth(it), Mechanism.FIX["toy_car"]) and int(it["value"]) > v0, "toy car sound: serviced, worth a little more ($%d -> $%d)" % [v0, int(it["value"])])
+	else:
+		check(Mechanism.fixed(it) and int(it["value"]) == v0, "toy car copy: it can be mended, but a copy is worth no more for it ($%d)" % v0)
+	if g.restoring:
+		g.stop_restore()
+	await wait(0.8)
 func run() -> void:
 	g = (load("res://main.tscn") as PackedScene).instantiate()
 	g.cinematics = false
@@ -189,8 +462,9 @@ func run() -> void:
 	await wait(0.8)
 	check(not g.restoring and (cp["item"]["repair"]["done"] as Array) == done_before and not Mechanism.done(cp["item"], "pin_out"), "compass: taken off the bench mid-step, it keeps what's done (%s) and the half-done step starts again" % ", ".join(done_before))
 	await start(cp)
-	while Mechanism.next_step(cp["item"])["id"] != "lid":
-		await do_step(cp)
+	for k in 8:
+		if Mechanism.next_step(cp["item"])["id"] != "lid":
+			await do_step(cp)
 	check(pin.global_position.distance_to(cn.global_transform * cm._pin_rest.origin) < 0.0005, "compass: the pin is seated again, exactly where it was")
 	# the lid swings free now, shut and open again
 	await do_step(cp)
@@ -270,6 +544,24 @@ func run() -> void:
 	check(Mechanism.fixed(mp["item"]) and lv.running + lv.winding > 0.0, "music box: the comb picked clean and wound, it plays")
 	g.stop_restore()
 	await wait(0.8)
+	# ---------------- the toy car
+	await test_car_broken()
+	await test_car_other(false, 0)
+	await test_car_other(true, 1)
+	# ---------------- the lantern
+	await test_lantern()
+	# ---------------- the telephone
+	await test_phone()
+	# ---------------- back on their shelves, they stand on them (the bench's target mark is no part of a piece's size)
+	var standing := 0
+	var worst := 0.0
+	for st: Dictionary in g.stock:
+		var bare := Models.build(st["item"])
+		var want: float = g._seat(bare, st["slot"]).origin.y
+		worst = maxf(worst, absf((st["node"] as Node3D).global_position.y - want))
+		standing += 1
+		bare.free()
+	check(standing >= 7 and worst < 0.02, "all %d repaired pieces stand on their shelves, none floating (off by %.0f mm at most)" % [standing, worst * 1000.0])
 	# ---------------- saved and loaded: the repairs come back
 	g.cinematics = true
 	g.save_game()
@@ -281,7 +573,7 @@ func run() -> void:
 	h.seed_override = 4
 	root.add_child(h)
 	await frames(5)
-	check(h.load_game(), "the week with three repaired pieces loads")
+	check(h.load_game(), "the week with the repaired pieces loads")
 	h.delete_save()
 	var all_fixed := true
 	for st: Dictionary in h.stock:
