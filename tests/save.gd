@@ -51,11 +51,11 @@ func run() -> void:
 	check(h.load_game(), "the saved week loads")
 	await frames(2)
 	check(h.day == 4 and h.money == money and h.standing == 73, "day, money and standing come back")
-	check(h.stock.size() == 2, "both pieces are back on the shelves (got %d)" % h.stock.size())
+	check(h.stock.size() == 3 and h.craft.level == 1, "both pieces and the practice bear are back, with the lesson learned (got %d)" % h.stock.size())
 	for st: Dictionary in h.stock:
 		check(st["node"] != null and is_instance_valid(st["node"]) and st["slot"] != Vector3.INF, "a saved piece sits in a shelf slot")
 		check(not (st["record"] as Dictionary).is_empty(), "a saved piece keeps its ledger line")
-	check(h.purchases.size() == 2 and String(h.purchases[0]["kind"]) == "compass", "the ledger's antiques come back")
+	check(h.purchases.size() == 3 and String(h.purchases[0]["kind"]) == "compass", "the ledger's antiques come back")
 	check("I'm nearly halfway to the sled!" in h._rec("kid")["notes"], "what callers told you comes back")
 	check(int(h.town["jo_sales"]) == 2 and h.accounts.size() == 1, "the story and the accounts come back")
 	check(h.rng.state == dice, "the dice come back: the day plays as it would have")

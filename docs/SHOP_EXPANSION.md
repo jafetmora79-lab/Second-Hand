@@ -112,12 +112,13 @@ the opening. Same camera feed and shader, with a moment of snow as it comes on.
 
 ## Lessons at the bench (`scripts/craft.gd`)
 
-Nothing is bought. Old Amos teaches one level on a morning, before the first caller, so it can't be missed.
+Nothing is bought. Old Amos teaches the first level as soon as the first piece you buy is on the shelf (day 2 at the latest), and each
+later one on a morning, before the first caller, so none can be missed.
 
 | Level | Learned | From | Needs | Without the practice |
 |---|---|---|---|---|
 | 0 | nothing: the bench isn't set up | start | | |
-| 1 | soft brush, cloth; a carved bear to practise on | day 4 | | day 4 |
+| 1 | soft brush, cloth; a carved bear to practise on | first purchase | | day 2 |
 | 2 | screwdriver | day 5 | 2 pieces cleaned | day 8 |
 | 3 | tweezers, oiler, rust brush | day 8 | 4 pieces cleaned | day 12 |
 | 4 | pocket watch and camera works; a collector's commission (pocket watch, +30%, 10 days) | day 15 | 2 repairs | day 19 |

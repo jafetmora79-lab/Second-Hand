@@ -62,19 +62,23 @@ func run() -> void:
 	check(g.craft.level == 0 and g.tools_owned.is_empty(), "a new week starts with nothing learned")
 	var shown: Array = BenchTools.KINDS.filter(func(k: String) -> bool: return (g.bench_tools.models[k] as Node3D).visible)
 	check(shown == BenchTools.KINDS, "all six tools lie on the roll from the start")
-	var early: Dictionary = await buy("jug")
-	g.start_restore(early)
-	check(not g.restoring, "the bench can't be used yet")
-	check(g.craft.due(3) == 0 and g.craft.due(4) == 1, "the first lesson comes on day 4, whatever you've done")
+	check(g.craft.due(1) == 0 and g.craft.due(2) == 1, "with nothing bought, the first lesson waits for day 2")
 	var money0: int = g.money
-	var stock0: int = g.stock.size()
-	g.day = 4
-	g._teach_morning()
+	var early: Dictionary = await buy("jug")
 	await frames(5)
-	check(g.craft.level == 1 and g.tools_owned == ["soft_brush", "cloth"] and g.money == money0, "taught: brush and cloth, free (%s)" % ", ".join(g.tools_owned))
-	check(g.stock.size() == stock0 + 1 and g.stock[-1]["item"]["kind"] == "carved_bear" and g.ui._speech.visible and g.ui.speaker_id == "trapper", "Old Amos speaks, and leaves a bear to practise on")
+	var spent: int = money0 - g.money
+	check(g.craft.level == 1 and g.tools_owned == ["soft_brush", "cloth"] and spent == 50, "your first purchase brings it, on day 1: brush and cloth, free (%s)" % ", ".join(g.tools_owned))
+	check(g.stock.size() == 2 and g.stock[-1]["item"]["kind"] == "carved_bear" and g.ui._speech.visible and g.ui.speaker_id == "trapper", "Old Amos speaks, and leaves a bear to practise on")
 	var needs: Array = Mechanism.steps_of(g.stock[-1]["item"]).filter(func(s: Dictionary) -> bool: return s.has("tool") and not String(s["tool"]) in g.tools_owned)
 	check(needs.is_empty(), "the practice bear can be finished with what you've just learned")
+	var second: Dictionary = await buy("toy_car")
+	await frames(5)
+	check(g.craft.level == 1 and g.stock.size() == 3, "it's taught once: no second bear")
+	g.start_restore(early)
+	await wait(0.5)
+	check(g.restoring, "and the bench can be used")
+	g.stop_restore()
+	await wait(0.8)
 	# ---------------- later lessons: practice brings them sooner, time brings them anyway
 	check(g.craft.due(5) == 0, "the screwdriver isn't taught on day 5 with nothing cleaned")
 	g.craft.cleaned = 2

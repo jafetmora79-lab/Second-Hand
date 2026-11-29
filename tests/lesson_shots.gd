@@ -30,10 +30,12 @@ func run() -> void:
 	await snap("2_what_you_learned")
 	g.to_counter()
 	await wait(2.0)
-	g.day = 4
-	g._start_day()
+	g.visitor = {"type": "seller", "id": "widow", "info": People.FOLK["widow"]}
+	g.item = Items.make("jug", g.rng, 0.0)
+	g._place_item()
+	g._buy(20)                                               ## the first purchase brings the lesson
 	g.visits.next_in = 999.0
-	await wait(5.0)
+	await wait(3.0)
 	await snap("3_lesson")
 	g.ui.hide_speech()
 	g.to_bench()

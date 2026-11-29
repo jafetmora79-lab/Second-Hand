@@ -230,7 +230,7 @@ func _start_day() -> void:
 	walk_t = 0.0
 	visits.open_day(bool(queue[0].get("tutorial", false)))
 	_show_sign()
-	_teach_morning()
+	_teach_due()
 
 ## The day's subtitle: what's happening in town today, and the rent.
 func _day_line() -> String:
@@ -344,6 +344,9 @@ func _encounter_over() -> void:
 		_trading_done()
 	else:
 		visits.schedule(true)
+	if craft.level == 0 and not stock.is_empty():
+		_teach(1)                                             ## your first piece is on the shelf: time to learn to clean it
+		return
 	if _can_resume():
 		ui.toast("The %s is where you left it: take it up again when you like." % String(suspended["item"]["name"]).to_lower())
 
@@ -614,7 +617,7 @@ func start_restore(st: Dictionary) -> void:
 	if restoring or not st in stock:
 		return
 	if tools_owned.is_empty():
-		ui.toast("The bench isn't set up yet. Old Amos means to show you, on day %d." % Craft.NEEDS[1]["day"])
+		ui.toast("The bench isn't set up yet. Old Amos means to show you once you've bought something.")
 		return
 	if st == suspended:
 		suspended = {}
@@ -993,10 +996,13 @@ func _grant_tools() -> void:
 	bench_tools.set_owned(tools_owned)
 
 ## The morning's lesson, if one has come due: Old Amos, before the first caller. It can't be missed.
-func _teach_morning() -> void:
+func _teach_due() -> void:
 	var l := craft.due(day)
-	if l == 0:
-		return
+	if l != 0:
+		_teach(l)
+
+## Old Amos teaches level `l`, and the next caller holds off while you hear him out.
+func _teach(l: int) -> void:
 	craft.level = l
 	_grant_tools()
 	var who := String(People.FOLK[Craft.MENTOR]["name"])
@@ -1007,7 +1013,8 @@ func _teach_morning() -> void:
 		_give_practice_piece()
 	if l == 4:
 		_add_request("collector_b", {"kind": "pocket_watch", "bonus": 0.3, "days": 10})
-	visits.next_in = maxf(visits.next_in, 35.0 * visits.scale)          ## time to hear them out
+	if visits.next_in >= 0.0:
+		visits.next_in = maxf(visits.next_in, 45.0 * visits.scale)      ## time to hear him out, and try it
 	ui.say_pages(pages)
 	ui.speaker_id = Craft.MENTOR
 	ui.toast("Learned at the bench: %s." % String(Craft.NAMES[l]).to_lower())

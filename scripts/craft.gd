@@ -1,7 +1,8 @@
 extends RefCounted
 class_name Craft
-## What the shopkeeper has learned at the restoration bench: five levels, each taught of a morning (by Old Amos) once its day has come
-## and the practice is behind you, or later without the practice, so nobody is ever shut out. Nothing is bought; materials still cost.
+## What the shopkeeper has learned at the restoration bench: five levels, taught by Old Amos. The first comes as soon as you've bought
+## your first piece (or on day 2 if you haven't); each later one of a morning, once its day has come and the practice is behind you, or
+## later without the practice, so nobody is ever shut out. Nothing is bought; materials still cost.
 ##
 ##   0  the bench isn't set up          1  soft brush, cloth          2  screwdriver
 ##   3  tweezers, oiler, rust brush     4  precision work (watch movements, camera shutters) and a collector's commission
@@ -10,7 +11,7 @@ const MENTOR := "trapper"                   ## who teaches
 const PRECISION := ["pocket_watch", "camera"]
 ## Level -> from `day` with `cleaned` pieces cleaned and `repaired` pieces repaired; or from day `late` whatever you've done.
 const NEEDS := {
-	1: {"day": 4, "cleaned": 0, "repaired": 0, "late": 4},
+	1: {"day": 2, "cleaned": 0, "repaired": 0, "late": 2},       ## (sooner with your first purchase: main.gd _encounter_over)
 	2: {"day": 5, "cleaned": 2, "repaired": 0, "late": 8},
 	3: {"day": 8, "cleaned": 4, "repaired": 0, "late": 12},
 	4: {"day": 15, "cleaned": 0, "repaired": 2, "late": 19},
@@ -18,7 +19,7 @@ const NEEDS := {
 const TOOLS := {1: ["soft_brush", "cloth"], 2: ["screwdriver"], 3: ["tweezers", "oiler", "rust_brush"], 4: []}
 const NAMES := {1: "Brush and cloth", 2: "Screwdriver: covers and hinges", 3: "Tweezers, oil and rust", 4: "Precision work and commissions"}
 const LESSONS := {
-	1: ["Morning. I knew the last keeper of this shop, so I've set that old bench of theirs to rights for you.",
+	1: ["Before you get on: I knew the last keeper of this shop, so I've set that old bench of theirs to rights for you.",
 		"The soft brush lifts loose dirt and hurts nothing. The cloth takes off tarnish, and buffs up wood.",
 		"Here's a bear my brother carved, for practice. Look right, press E and pick him out. Brush him all over, then wax him with the cloth."],
 	2: ["You've a patient hand. Time you had the screwdriver: covers, hinge pins, backs.",
@@ -59,6 +60,8 @@ func requirement(l: int) -> String:
 	if l <= level:
 		return "learned"
 	var n: Dictionary = NEEDS[l]
+	if l == 1:
+		return "your first purchase, or day %d" % n["late"]
 	if int(n["day"]) == int(n["late"]):
 		return "day %d" % n["day"]
 	var what := "%d cleaned" % n["cleaned"] if int(n["cleaned"]) > 0 else "%d repaired" % n["repaired"]

@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<!-- The web build's page: Second Hand's own loading screen. Edit this, then run tools/make_web_shell.py (it writes shell.html,
+     the file the export uses, with the picture, the font and the frame built in). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+<title>$GODOT_PROJECT_NAME</title>
+<style>
+@font-face { font-family: 'Veil'; src: url(@@FONT@@) format('truetype'); }
+html, body, #canvas { margin: 0; padding: 0; border: 0; }
+body { background: #1b1420; overflow: hidden; touch-action: none; color: #f6e7c4; font-family: 'Veil', monospace; }
+#canvas { display: block; }
+#canvas:focus { outline: none; }
+#status { position: fixed; inset: 0; background: #1b1420 url(@@PICTURE@@) center / cover no-repeat; transition: opacity .6s; }
+#status.gone { opacity: 0; pointer-events: none; }
+#shade { position: absolute; inset: 0; background: linear-gradient(rgba(16,10,22,.62), rgba(16,10,22,0) 40%, rgba(16,10,22,0) 55%, rgba(16,10,22,.9)); }
+#snow { position: absolute; inset: 0; width: 100%; height: 100%; }
+#title { position: absolute; top: 6vh; left: 0; right: 0; text-align: center; }
+#title h1 { margin: 0; font-weight: normal; font-size: min(10vw, 15vh); letter-spacing: .08em; color: #ffe9b8;
+	text-shadow: 0 .07em 0 #6b3414, 0 .13em 0 #2a1208, 0 0 .5em rgba(255,166,72,.45); }
+#title p { margin: .9em 1em 0; font-size: min(2.3vw, 2.8vh); color: #f3d9c4; text-shadow: 0 2px 0 #1b1420; }
+#foot { position: absolute; left: 0; right: 0; bottom: 3vh; display: flex; flex-direction: column; align-items: center; gap: 1.6vh; }
+#bar { width: min(560px, 76vw); box-sizing: border-box; border: 16px solid transparent; border-image: url(@@FRAME@@) 18 fill / 16px stretch;
+	image-rendering: pixelated; padding: 2px; }
+#track { height: 16px; background: #1a0d07; box-shadow: inset 0 2px 0 #000; overflow: hidden; }
+#fill { height: 100%; width: 0; background: linear-gradient(#f6cf7a, #c98f35 45%, #8e5a1d); transition: width .25s; }
+#fill.busy { width: 30% !important; animation: slide 1.2s ease-in-out infinite alternate; }
+@keyframes slide { from { margin-left: 0; } to { margin-left: 70%; } }
+#percent { font-size: 16px; text-shadow: 0 2px 0 #000; min-height: 1.2em; }
+#tip { font-size: min(18px, 3.6vw); color: #ffe3ae; text-align: center; padding: 0 4vw; min-height: 1.4em; text-shadow: 0 2px 0 #000; transition: opacity .4s; }
+#credit { font-size: 11px; color: #b9a7ad; text-align: center; padding: 0 4vw; }
+#status-notice { display: none; max-width: 34em; margin: 0 2rem; background: #3b1c18; border: 2px solid #c98f35; padding: 1rem;
+	font: 15px/1.5 sans-serif; text-align: center; }
+</style>
+$GODOT_HEAD_INCLUDE
+</head>
+<body>
+<canvas id="canvas">Your browser does not support the canvas tag.</canvas>
+<noscript>Your browser does not support JavaScript.</noscript>
+
+<div id="status">
+	<div id="shade"></div>
+	<canvas id="snow" aria-hidden="true"></canvas>
+	<div id="title">
+		<h1>SECOND HAND</h1>
+		<p>A second-hand shop in a snowed-in mountain town</p>
+	</div>
+	<div id="foot">
+		<div id="status-notice" role="alert"></div>
+		<div id="tip"></div>
+		<div id="bar" role="progressbar" aria-label="Loading"><div id="track"><div id="fill" class="busy"></div></div></div>
+		<div id="percent">Opening up the shop...</div>
+		<div id="credit">Made with Godot Engine, &copy; Godot Engine contributors, MIT licence</div>
+	</div>
+</div>
+
+<script src="$GODOT_URL"></script>
+<script>
+const GODOT_CONFIG = $GODOT_CONFIG;
+const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
+const engine = new Engine(GODOT_CONFIG);
+
+(function () {
+	const el = (id) => document.getElementById(id);
+	const overlay = el('status');
+	const fill = el('fill');
+	let loading = true;
+
+	const tips = [
+		'Turn a piece over: makers stamp the underside.',
+		'Rest the loupe on anything that catches your eye.',
+		'Someone at the door? Press C to check the porch camera.',
+		'At the till, look right and press E to work at the bench. Q brings you back.',
+		'Clean a copy and it gives itself away.',
+		'Rent falls due every seventh day.',
+	];
+	let tipAt = 0;
+	el('tip').textContent = tips[0];
+	const turn = setInterval(() => {
+		el('tip').style.opacity = 0;
+		setTimeout(() => {
+			tipAt = (tipAt + 1) % tips.length;
+			el('tip').textContent = tips[tipAt];
+			el('tip').style.opacity = 1;
+		}, 400);
+	}, 5000);
+
+	// snow, drifting down over the picture (still, if the player asks the browser for less motion)
+	const snow = el('snow');
+	const pen = snow.getContext('2d');
+	const flakes = Array.from({ length: 140 }, () => ({ x: Math.random(), y: Math.random(), s: 1 + Math.floor(Math.random() * 3), p: Math.random() * 6.28 }));
+	const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+	let last = 0;
+	function fall(t) {
+		if (!loading) return;
+		const dt = Math.min(0.05, (t - last) / 1000 || 0);
+		last = t;
+		if (snow.width !== window.innerWidth || snow.height !== window.innerHeight) {
+			snow.width = window.innerWidth;
+			snow.height = window.innerHeight;
+		}
+		pen.clearRect(0, 0, snow.width, snow.height);
+		for (const f of flakes) {
+			f.y = (f.y + dt * (0.015 + f.s * 0.016)) % 1;
+			pen.fillStyle = 'rgba(255,255,255,' + (0.25 + f.s * 0.18) + ')';
+			pen.fillRect(Math.round((f.x + Math.sin(t / 1400 + f.p) * 0.008) * snow.width), Math.round(f.y * snow.height), f.s, f.s);
+		}
+		if (!still) requestAnimationFrame(fall);
+	}
+	requestAnimationFrame(fall);
+
+	function finish() {
+		loading = false;
+		clearInterval(turn);
+		overlay.classList.add('gone');
+		setTimeout(() => overlay.remove(), 700);
+	}
+
+	function fail(err) {
+		console.error(err);
+		const text = err instanceof Error ? err.message : (typeof err === 'string' ? err : 'An unknown error occurred');
+		el('status-notice').textContent = text;
+		el('status-notice').style.display = 'block';
+		el('bar').style.display = el('percent').style.display = el('tip').style.display = 'none';
+	}
+
+	const missing = Engine.getMissingFeatures({ threads: GODOT_THREADS_ENABLED });
+	if (missing.length !== 0) {
+		fail('This browser cannot run the game. Missing: ' + missing.join(', '));
+		return;
+	}
+	engine.startGame({
+		'onProgress': function (current, total) {
+			if (current > 0 && total > 0) {
+				const part = Math.min(1, current / total);
+				fill.classList.remove('busy');
+				fill.style.width = (part * 100) + '%';
+				el('percent').textContent = part >= 1 ? 'Lighting the stove...' : 'Loading ' + Math.floor(part * 100) + '%';
+			}
+		},
+	}).then(finish, fail);
+}());
+</script>
+</body>
+</html>

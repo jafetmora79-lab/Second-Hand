@@ -730,7 +730,7 @@ func show_bench_choices(dirty: Array, ready: bool = true) -> void:
 	_action("What you've learned", func() -> void: game.show_techniques(), "paper")
 	if not ready:
 		_action("The bench isn't set up yet", func() -> void:
-			toast("The last keeper's bench, tools and all. Old Amos knew them, and means to show you on day %d." % Craft.NEEDS[1]["day"]), "paper")
+			toast("The last keeper's bench, tools and all. Old Amos knew them, and means to show you once you've bought something."), "paper")
 		return
 	if dirty.is_empty():
 		_action("Nothing needs work", func() -> void: pass, "paper")
