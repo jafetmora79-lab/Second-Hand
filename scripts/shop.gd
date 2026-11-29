@@ -231,10 +231,10 @@ static func build(root: Node3D) -> Dictionary:
 	var shelves: Array = []
 	var left := _prop(shop, "shop/shelves", Vector3(-SHELF_X, 0, -2.1), 2.3, PI * 0.5)
 	if left != null:
-		_shelf_doors(shop, "ShelfDoorsL", prop_box(left), Vector3(1, 0, 0))
+		_shelf_doors(shop, "ShelfDoorsL", left, 2.3)
 	var front := _prop(shop, "shop/shelves", SHELF_FRONT, SHELF_FRONT_H, 0.0)
 	if front != null:
-		_shelf_doors(shop, "ShelfDoorsR", prop_box(front), Vector3(0, 0, 1))
+		_shelf_doors(shop, "ShelfDoorsR", front, SHELF_FRONT_H)
 	var cabinet_light := OmniLight3D.new()                   ## so the stock on the front unit reads from across the room
 	cabinet_light.position = SHELF_FRONT + Vector3(-0.35, 2.0, 0.8)
 	cabinet_light.omni_range = 1.9
@@ -287,53 +287,76 @@ static func _wood(tone: Color) -> StandardMaterial3D:
 	w.albedo_color = tone
 	return w
 
-## Locked glass doors on a shelving unit's front, which faces `out`: two timber-framed leaves with a thin brass bead, hinged at the
-## outer edges, a pull each side of the meeting stiles and one small lock. Built onto the unit's face, one sheet of glass a leaf.
-static func _shelf_doors(shop: Node3D, name: String, box: AABB, out: Vector3) -> void:
-	var brass := Finish.brass()
-	var dark := Finish.joint()
-	var timber := _wood(Color(0.46, 0.38, 0.33))
+## The shelving unit's front opening, measured on the model standing 2.3 m tall facing +z (its crown, feet and outer posts lie
+## outside it): half the width, the base board's top, the crown's underside, and the depth the doors' mounting frame is built out from.
+const DOOR_HALF := 0.745
+const DOOR_Y := Vector2(0.215, 2.195)
+const DOOR_Z := Vector2(0.165, 0.258)       ## the mounting frame's back (inside the posts) and its front (clear of them)
+
+## Locked glass doors on `unit`: a timber mounting frame in the unit's opening and two hinged leaves in it, each four timbers round a
+## recessed sheet of glass. No two faces share a plane. Brass only for the hinges, the handles and the lock.
+static func _shelf_doors(shop: Node3D, name: String, unit: Node3D, h: float) -> void:
 	var holder := Node3D.new()
 	holder.name = name
+	holder.transform = Transform3D(Basis(Vector3.UP, unit.rotation.y).scaled(Vector3.ONE * (h / 2.3)), unit.position)
 	shop.add_child(holder)
-	var across := Vector3(0, 0, 1) if absf(out.x) > 0.5 else Vector3(1, 0, 0)
-	var mid := box.get_center()
-	var face := absf(out.dot(box.size)) * 0.5                          ## the unit's front
-	var half := across.dot(box.size) * 0.5 - 0.075
-	var y0 := 0.17
-	var y1 := minf(box.end.y - 0.13, 2.1)
-	var part := func(u: float, y: float, w: float, h: float, d: float, o: float, m: Material) -> void:
-		var p := Vector3(mid.x, y, mid.z) + across * u + out * (face + o)
-		_box(holder, p, across.abs() * w + Vector3(0, h, 0) + out.abs() * d, m)
-	var stile := 0.05
-	for leaf: Array in [[-half, -0.002, -1.0], [0.002, half, 1.0]]:
-		var a: float = leaf[0]
-		var b: float = leaf[1]
-		var side: float = leaf[2]
-		var m := (a + b) * 0.5
-		for u: float in [a + stile * 0.5, b - stile * 0.5]:                 ## stiles and rails of the leaf, its back on the unit
-			part.call(u, (y0 + y1) * 0.5, stile, y1 - y0, 0.024, 0.008, timber)
-		for y: float in [y0 + 0.032, y1 - 0.026]:
-			part.call(m, y, b - a - stile * 2.0, 0.064 if y < 1.0 else 0.052, 0.024, 0.008, timber)
-		var gy0 := y0 + 0.064
-		var gy1 := y1 - 0.052
-		var gw := b - a - stile * 2.0
-		Finish.pane(holder, Vector3(mid.x, (gy0 + gy1) * 0.5, mid.z) + across * m + out * (face + 0.009), Vector2(gw, gy1 - gy0), out)
-		for y: float in [gy0 + 0.003, gy1 - 0.003]:                         ## the bead round the glass
-			part.call(m, y, gw, 0.006, 0.006, 0.021, brass)
-		for u: float in [a + stile + 0.003, b - stile - 0.003]:
-			part.call(u, (gy0 + gy1) * 0.5, 0.006, gy1 - gy0, 0.006, 0.021, brass)
-		var edge := a + 0.008 if side < 0.0 else b - 0.008
-		for y: float in [y0 + 0.16, (y0 + y1) * 0.5, y1 - 0.16]:            ## hinges: a barrel and its plate
-			part.call(edge, y, 0.012, 0.062, 0.012, 0.026, brass)
-			part.call(edge - side * 0.016, y, 0.02, 0.044, 0.003, 0.021, dark)
-		var pull := -side * -0.026
-		part.call(pull, 1.12, 0.018, 0.11, 0.003, 0.021, dark)              ## the pull on its backplate
-		part.call(pull, 1.12, 0.009, 0.07, 0.01, 0.035, brass)
-		for y: float in [1.085, 1.155]:
-			part.call(pull, y, 0.009, 0.01, 0.018, 0.027, brass)
-	part.call(0.027, 0.99, 0.03, 0.045, 0.006, 0.023, brass)                ## the lock
-	part.call(0.027, 0.986, 0.006, 0.016, 0.002, 0.027, dark)
+	var frame := _cabinet_wood(Color(0.86, 0.84, 0.82))
+	var leaf_wood := _cabinet_wood(Color(1.0, 0.97, 0.94))
+	var glass := _cabinet_glass()
+	var brass := Finish.brass()
+	var b := func(x0: float, x1: float, y0: float, y1: float, z0: float, z1: float, m: Material) -> void:
+		_box(holder, Vector3((x0 + x1) * 0.5, (y0 + y1) * 0.5, (z0 + z1) * 0.5), Vector3(x1 - x0, y1 - y0, z1 - z0), m)
+	var w := 0.045                                                  ## the timbers' width
+	var lo := DOOR_Y.x
+	var hi := DOOR_Y.y
+	var back := DOOR_Z.x
+	var front := DOOR_Z.y
+	for s: float in [-1.0, 1.0]:                                     ## the mounting frame: two uprights, head and sill between them
+		b.call(minf(s * DOOR_HALF, s * (DOOR_HALF - w)), maxf(s * DOOR_HALF, s * (DOOR_HALF - w)), lo, hi, back, front, frame)
+	var inner := DOOR_HALF - w
+	b.call(-inner, inner, hi - w, hi, back, front, frame)
+	b.call(-inner, inner, lo, lo + w, back, front, frame)
+	var z1 := front - 0.005                                          ## the leaves sit a little back in the frame, 30 mm thick
+	var z0 := z1 - 0.03
+	var y0 := lo + w + 0.003
+	var y1 := hi - w - 0.003
+	for s: float in [-1.0, 1.0]:
+		var x0 := minf(s * 0.002, s * (inner - 0.003))
+		var x1 := maxf(s * 0.002, s * (inner - 0.003))
+		b.call(x0, x0 + w, y0, y1, z0, z1, leaf_wood)
+		b.call(x1 - w, x1, y0, y1, z0, z1, leaf_wood)
+		b.call(x0 + w, x1 - w, y1 - w, y1, z0, z1, leaf_wood)
+		b.call(x0 + w, x1 - w, y0, y0 + w * 1.5, z0, z1, leaf_wood)      ## (the bottom rail a bit deeper, as a joiner makes it)
+		var pane := MeshInstance3D.new()
+		var q := QuadMesh.new()
+		q.size = Vector2(x1 - x0 - w * 2.0 + 0.008, y1 - y0 - w * 2.5 + 0.008)     ## its edges let into the timbers
+		pane.mesh = q
+		pane.material_override = glass
+		pane.position = Vector3((x0 + x1) * 0.5, (y0 + w * 1.5 + y1 - w) * 0.5, z0 + 0.008)
+		pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		holder.add_child(pane)
+		for hy: float in [y0 + 0.17, (y0 + y1) * 0.5, y1 - 0.17]:          ## hinges over the seam at the outer edge
+			_cyl(holder, Vector3(s * (inner - 0.0015), hy, front + 0.004), 0.009, 0.009, 0.062, brass)
+		var hx := s * 0.027                                          ## a handle on each meeting stile
+		for py: float in [1.09, 1.17]:
+			b.call(hx - 0.007, hx + 0.007, py - 0.007, py + 0.007, z1, z1 + 0.024, brass)
+		_cyl(holder, Vector3(hx, 1.13, z1 + 0.028), 0.0085, 0.0085, 0.115, brass)
+	b.call(0.012, 0.042, 0.955, 1.01, z1, z1 + 0.006, brass)                ## the lock under the right-hand handle
+	b.call(0.024, 0.030, 0.968, 0.992, z1 + 0.006, z1 + 0.0075, Finish.joint())
+
+## The shelving unit's own wood (a plank cut from its texture).
+static func _cabinet_wood(tone: Color) -> StandardMaterial3D:
+	var m := _wood(tone)
+	m.albedo_texture = load("res://assets/shop/cabinet_wood.png") as Texture2D
+	m.uv1_scale = Vector3.ONE * 1.3
+	return m
+
+## Old clear glass: nearly colourless, faint, with a soft highlight from the lamps.
+static func _cabinet_glass() -> StandardMaterial3D:
+	var m := _mat(Color(0.86, 0.91, 0.9, 0.06), 0.2)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.metallic_specular = 0.35
+	return m
 
 ## From each end of the counter to the side wall: panelled cupboards with a brass-framed glass screen above them; on the left run, the
 ## staff gate, barred and padlocked.
