@@ -20,6 +20,26 @@ const CUSTOMER_SPOT := Vector3(0.0, 0.0, -1.45)
 const DOOR := Vector3(-2.2, 0.0, -3.9)
 const DOOR_W := 0.92                       ## the opening in the kit's doorway wall, at 3 m wide and 2.95 m tall
 const DOOR_H := 2.38
+## The room: the walls' middles. The right wall stands EXT further out than it once did, making room for the workshop corner.
+const ROOM_L := -3.0
+const EXT := 1.75
+const ROOM_R := 3.0 + EXT
+const ROOM_MID := (ROOM_L + ROOM_R) * 0.5
+const ROOM_W := ROOM_R - ROOM_L
+const SHELF_X := 2.6                       ## a shelving unit's distance out from the middle (left); the right one is EXT further
+## The line between the customers' side (beyond it, -z) and yours: the counter, and from its ends to the side walls, cupboards with a
+## brass-framed glass screen over them and a locked gate. Nobody walks round.
+const BARRIER_Z := -0.45
+const BARRIER_END := 1.27                  ## where each run meets the counter
+const SCREEN_TOP := 1.7
+## The restoration workstation, against the right wall. Every place on it is set here; you face +x there, so +z is on your right.
+const WORK_BENCH := Rect2(3.62, -0.36, 0.8, 1.18)       ## its top, seen from above: x, z, width (x), length (z)
+const WORK_EYE := Vector3(2.97, 1.62, 0.35)             ## where you stand to work (the camera leans in from here)
+const WORK_SPOT := Vector3(3.95, 1.17, 0.24)            ## where a piece sits; it turns about a point just above this
+const WORK_TOOL_ROLL := Vector3(3.96, COUNTER_TOP, 0.56)  ## the tool roll's middle, to the right of the piece
+const WORK_TRAY := Vector3(3.8, COUNTER_TOP, -0.22)     ## the tray for screws and small parts, to the left
+const WORK_LAMP_BASE := Vector3(4.28, COUNTER_TOP, -0.24)
+const WORK_LAMP_HEAD := Vector3(4.17, 1.5, -0.05)       ## the work lamp's shade: its light falls from here on the piece
 
 static func _mat(c: Color, rough: float = 0.8, metal: float = 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -55,22 +75,29 @@ static func build(root: Node3D) -> Dictionary:
 	root.add_child(shop)
 	var dark := _mat(Color(0.25, 0.17, 0.11))
 	var trim := _mat(Color(0.3, 0.2, 0.13))
-	# room: 6 m wide, 5 m deep, 2.9 m high, built from Timberline's house kit (assets/kit)
+	# room: 7.75 m wide, 5 m deep, 2.9 m high, built from Timberline's house kit (assets/kit)
 	for fx: float in [-1.5, 1.5]:                              ## plank floor
 		for fz: float in [-2.75, -0.25]:
 			_kit(shop, "HK_floor_finished", Vector3(fx, -0.06, fz), 0.0, Vector3(3.02, 0.06, 2.52))
+	var ext_x := 3.0 + EXT * 0.5                                  ## the middle of the new bay
+	for fz: float in [-2.75, -0.25]:
+		_kit(shop, "HK_floor_finished", Vector3(ext_x, -0.06, fz), 0.0, Vector3(EXT + 0.02, 0.06, 2.52))
+		var c2 := _kit(shop, "HK_floor_finished", Vector3(ext_x, 2.96, fz), 0.0, Vector3(EXT + 0.02, 0.06, 2.52))
+		if c2 != null:
+			c2.rotation.x = PI
 	for fx: float in [-1.5, 1.5]:                              ## plank ceiling: the kit's floorboards, face down
 		for fz: float in [-2.75, -0.25]:
 			var c := _kit(shop, "HK_floor_finished", Vector3(fx, 2.96, fz), 0.0, Vector3(3.02, 0.06, 2.52))
 			if c != null:
 				c.rotation.x = PI
-	_box(shop, Vector3(0, 3.0, -1.5), Vector3(6.4, 0.06, 5.4), dark)          ## the roof boards above it, so no sky shows between planks
+	_box(shop, Vector3(ROOM_MID, 3.0, -1.5), Vector3(ROOM_W + 0.4, 0.06, 5.4), dark)          ## the roof boards above it, so no sky shows between planks
 	# behind every wall, a dark backing: the rounded logs and the joints between kit pieces never show daylight
 	# (one-sided planes facing into the room: from outside they vanish and the logs' own outer face shows)
 	var back := _mat(Color(0.16, 0.11, 0.08))
 	_backing(shop, Vector3(-3.16, 1.45, -1.5), Vector2(5.4, 3.0), PI * 0.5, back)
-	_backing(shop, Vector3(3.16, 1.45, -1.5), Vector2(5.4, 3.0), -PI * 0.5, back)
-	_backing(shop, Vector3(0, 1.45, 1.16), Vector2(6.4, 3.0), PI, back)
+	_backing(shop, Vector3(ROOM_R + 0.16, 1.45, -1.5), Vector2(5.4, 3.0), -PI * 0.5, back)
+	_backing(shop, Vector3(ROOM_MID, 1.45, 1.16), Vector2(ROOM_W + 0.4, 3.0), PI, back)
+	_backing(shop, Vector3(3.16 + EXT * 0.5, 1.45, -4.16), Vector2(EXT + 0.02, 3.0), 0.0, back)
 	_backing(shop, Vector3(-0.72, 1.45, -4.16), Vector2(2.04, 3.0), 0.0, back)                  ## back wall, round the door and the window
 	_backing(shop, Vector3(-2.91, 1.45, -4.16), Vector2(0.5, 3.0), 0.0, back)
 	_backing(shop, Vector3(DOOR.x, 2.7, -4.16), Vector2(DOOR_W + 0.1, 0.6), 0.0, back)
@@ -83,16 +110,20 @@ static func build(root: Node3D) -> Dictionary:
 	# side walls and the wall behind you: log walls with plank wainscot
 	for side: float in [-1.0, 1.0]:
 		for z: float in [-2.75, -0.25]:
-			_kit(shop, "HK_wall_interior", Vector3(side * 3.0, -0.05, z), -side * PI * 0.5, Vector3(2.52, 2.95, 0.2))
+			_kit(shop, "HK_wall_interior", Vector3(ROOM_L if side < 0.0 else ROOM_R, -0.05, z), -side * PI * 0.5, Vector3(2.52, 2.95, 0.2))
 	for x: float in [-1.5, 1.5]:
 		_kit(shop, "HK_wall_interior", Vector3(x, -0.05, 1.0), PI, Vector3(3.02, 2.95, 0.2))
+	_kit(shop, "HK_wall_interior", Vector3(ext_x, -0.05, 1.0), PI, Vector3(EXT + 0.02, 2.95, 0.2))
+	_kit(shop, "HK_wall_interior", Vector3(3.3 + (EXT - 0.2) * 0.5, -0.05, -4.0), 0.0, Vector3(EXT - 0.18, 2.95, 0.2))    ## the back wall, on past the window's
 	# beams
 	for z in [-3.0, -1.5, 0.0]:
 		for x: float in [-2.0, 0.0, 2.0]:
 			if _prop(shop, "shop/beam", Vector3(x, 2.7, z), 0.0, 0.0, 1, Vector3(2.02, 0.2, 0.22)) == null:
 				_box(shop, Vector3(x, 2.8, z), Vector3(2.0, 0.16, 0.18), dark)
+		if _prop(shop, "shop/beam", Vector3(ext_x, 2.7, z), 0.0, 0.0, 1, Vector3(EXT + 0.02, 0.2, 0.22)) == null:
+			_box(shop, Vector3(ext_x, 2.8, z), Vector3(EXT, 0.16, 0.18), dark)
 	# posts: over the joint in the back wall and in the four corners
-	for p: Vector3 in [Vector3(-0.53, 0, -3.84), Vector3(-2.82, 0, -3.84), Vector3(2.82, 0, -3.84), Vector3(-2.82, 0, 0.82), Vector3(2.82, 0, 0.82)]:
+	for p: Vector3 in [Vector3(-0.53, 0, -3.84), Vector3(-2.82, 0, -3.84), Vector3(3.22, 0, -3.84), Vector3(ROOM_R - 0.18, 0, -3.84), Vector3(-2.82, 0, 0.82), Vector3(ROOM_R - 0.18, 0, 0.82)]:
 		var wide := 0.46 if p.x == -0.53 else 0.3                ## the joint in the back wall is wider than a corner: cover it all
 		if _prop(shop, "shop/post", p, 0.0, 0.0, 1, Vector3(wide, 2.95, 0.28)) == null:
 			_box(shop, p + Vector3(0, 1.425, 0), Vector3(0.3, 2.95, 0.3), dark)
@@ -105,7 +136,7 @@ static func build(root: Node3D) -> Dictionary:
 	# the warm light on the mat, from your right so nothing stands between you and the customer; a wall lantern by the window
 	_prop(shop, "shop/HK_lantern", Vector3(0.05, 1.75, -3.72), 0.36, -PI * 0.5)       ## plate on the back wall beside the window
 	for side: float in [-1.0, 1.0]:                                                     ## one on each side wall, by the counter
-		_prop(shop, "shop/HK_lantern", Vector3(side * 2.7, 1.85, -0.55), 0.4, 0.0 if side < 0.0 else PI)
+		_prop(shop, "shop/HK_lantern", Vector3(-2.7 if side < 0.0 else ROOM_R - 0.3, 1.85, -0.75), 0.4, 0.0 if side < 0.0 else PI)
 	var lamp := SpotLight3D.new()                       ## the banker's lamp's light: out from under its shade, onto the middle of the mat
 	lamp.position = LAMP_SHADE
 	lamp.look_at_from_position(LAMP_SHADE, Vector3(-0.07, COUNTER_TOP, MAT.z), Vector3.UP)
@@ -127,6 +158,14 @@ static func build(root: Node3D) -> Dictionary:
 	for z: float in [-3.0, -1.5]:
 		for x: float in [-2.0, 0.0, 2.0]:
 			_prop(shop, "shop/HK_string_lights", Vector3(x, 2.4, z), 0.0, 0.0, 1, Vector3(1.9, 0.0, 0.0))
+	for z: float in [-3.0, -1.5]:
+		_prop(shop, "shop/HK_string_lights", Vector3(ext_x, 2.4, z), 0.0, 0.0, 1, Vector3(EXT - 0.1, 0.0, 0.0))
+	var side_light := OmniLight3D.new()                     ## the new bay's own warm light
+	side_light.position = Vector3(ext_x, 2.3, -0.9)
+	side_light.omni_range = 3.4
+	side_light.light_energy = 0.55
+	side_light.light_color = Color(1.0, 0.84, 0.66)
+	shop.add_child(side_light)
 	# glass in the shop window: you see the town through it (Outside builds the view), cold light coming in
 	var glass := _mat(Color(0.8, 0.88, 0.95, 0.05), 0.05)
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -168,11 +207,13 @@ static func build(root: Node3D) -> Dictionary:
 	# a shelving unit on each side wall (Meshy), four shelves of stock each
 	var shelves: Array = []
 	for side: float in [-1.0, 1.0]:
-		_prop(shop, "shop/shelves", Vector3(side * 2.6, 0, -2.1), 2.3, side * -PI * 0.5)
+		var unit := _prop(shop, "shop/shelves", Vector3(_shelf_x(side, SHELF_X), 0, -2.1), 2.3, side * -PI * 0.5)
+		if unit != null:
+			_shelf_doors(shop, prop_box(unit), side)
 	for y: float in [0.81, 1.28, 1.73, 0.29]:                ## eye level first, then the top, then the bottom
 		for dz: float in [0.0, -0.55, 0.55]:
 			for side: float in [-1.0, 1.0]:                  ## left and right in turn
-				shelves.append(Vector3(side * 2.58, y, -2.1 + dz))
+				shelves.append(Vector3(_shelf_x(side, SHELF_X - 0.02), y, -2.1 + dz))
 	# a wood stove in the corner (Timberline's), glowing, a log pile by it
 	if _prop(shop, "shop/FURN_stove", Vector3(-0.77, 0, -3.55), 1.0, STOVE_YAW) == null:
 		_box(shop, Vector3(-0.77, 0.45, -3.55), Vector3(0.6, 0.9, 0.6), _mat(Color(0.1, 0.1, 0.11), 0.6, 0.4))
@@ -197,9 +238,218 @@ static func build(root: Node3D) -> Dictionary:
 	we.environment = env
 	root.add_child(we)
 	_dress(shop)
+	_barrier(shop)
+	_workstation(shop)
 	var props := _furnish(shop)
 	return {"node": shop, "shelves": shelves, "decor": case_spots, "lamp": lamp, "door": hinge, "lock_led": lock_led, "sign": sign,
 		"desk_lamp": props["desk_lamp"], "clock_hands": props["clock_hands"]}
+
+## `d` out from the middle of the room as first built, on `side`; the right side is EXT further out.
+static func _shelf_x(side: float, d: float) -> float:
+	return -d if side < 0.0 else d + EXT
+
+static func _pane() -> StandardMaterial3D:
+	var m := _mat(Color(0.8, 0.9, 0.95, 0.07), 0.05)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.metallic_specular = 0.8
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return m
+
+static func _wood(tone: Color) -> StandardMaterial3D:
+	var w := StandardMaterial3D.new()
+	w.albedo_texture = load("res://assets/shop/counter_wood.png") as Texture2D
+	w.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	w.uv1_triplanar = true
+	w.uv1_world_triplanar = true
+	w.uv1_scale = Vector3.ONE * 1.7
+	w.roughness = 0.75
+	w.albedo_color = tone
+	return w
+
+## Locked glass doors across a shelving unit's front (it stands on the customers' side): two brass-framed leaves and a lock.
+static func _shelf_doors(shop: Node3D, box: AABB, side: float) -> void:
+	var brass := _mat(Color(0.85, 0.65, 0.3), 0.35, 0.8)
+	var holder := Node3D.new()
+	holder.name = "ShelfDoorsL" if side < 0.0 else "ShelfDoorsR"
+	shop.add_child(holder)
+	var x := (box.end.x + 0.012) if side < 0.0 else (box.position.x - 0.012)      ## just clear of the unit's front
+	var z0 := box.position.z + 0.06
+	var z1 := box.end.z - 0.06
+	var y0 := 0.2
+	var y1 := minf(box.end.y - 0.12, 2.12)
+	var t := 0.018
+	var zm := (z0 + z1) * 0.5
+	for leaf: Array in [[z0, zm - 0.004], [zm + 0.004, z1]]:
+		var a: float = leaf[0]
+		var b: float = leaf[1]
+		_box(holder, Vector3(x, (y0 + y1) * 0.5, (a + b) * 0.5), Vector3(0.003, y1 - y0, b - a), _pane())
+		for y: float in [y0, y1]:
+			_box(holder, Vector3(x, y, (a + b) * 0.5), Vector3(t, t, b - a), brass)
+		for z: float in [a + t * 0.5, b - t * 0.5]:
+			_box(holder, Vector3(x, (y0 + y1) * 0.5, z), Vector3(t, y1 - y0, t), brass)
+	_box(holder, Vector3(x - side * 0.014, 1.05, zm), Vector3(0.016, 0.07, 0.05), brass)                          ## the lock plate
+	_box(holder, Vector3(x - side * 0.024, 1.04, zm), Vector3(0.006, 0.02, 0.008), _mat(Color(0.05, 0.04, 0.03)))  ## its keyhole
+
+## From each end of the counter to the side wall: panelled cupboards with a brass-framed glass screen above them; on the left run, the
+## staff gate, barred and padlocked.
+static func _barrier(shop: Node3D) -> void:
+	var holder := Node3D.new()
+	holder.name = "Barrier"
+	shop.add_child(holder)
+	var wood := _wood(Color.WHITE)
+	var dark := _wood(Color(0.62, 0.55, 0.5))
+	var brass := _mat(Color(0.85, 0.65, 0.3), 0.35, 0.8)
+	var iron := _mat(Color(0.12, 0.11, 0.1), 0.5, 0.7)
+	var z := BARRIER_Z
+	var b := func(lo: Vector3, hi: Vector3, m: Material) -> void:
+		_box(holder, (lo + hi) * 0.5, hi - lo, m)
+	var gate := [-2.4, -1.65]                                      ## the staff gate's opening, on the left run
+	for run: Array in [[ROOM_L + 0.08, gate[0]], [gate[1], -BARRIER_END], [BARRIER_END, ROOM_R - 0.08]]:
+		var x0: float = run[0]
+		var x1: float = run[1]
+		b.call(Vector3(x0, 0.0, z - 0.06), Vector3(x1, 0.07, z + 0.06), dark)                     ## plinth
+		b.call(Vector3(x0, 0.07, z - 0.08), Vector3(x1, COUNTER_TOP - 0.05, z + 0.08), wood)      ## cupboards
+		b.call(Vector3(x0, COUNTER_TOP - 0.05, z - 0.11), Vector3(x1, COUNTER_TOP, z + 0.11), wood)  ## top
+		var bays := maxi(1, roundi((x1 - x0) / 0.62))
+		var w := (x1 - x0) / bays
+		for i in bays:
+			var a := x0 + w * i
+			for face: float in [-1.0, 1.0]:                                                      ## a raised panel each side
+				b.call(Vector3(a + 0.07, 0.17, z + face * 0.08 - 0.006), Vector3(a + w - 0.07, COUNTER_TOP - 0.15, z + face * 0.08 + 0.006), dark)
+			b.call(Vector3(a + 0.01, COUNTER_TOP + 0.03, z - 0.002), Vector3(a + w - 0.01, SCREEN_TOP, z + 0.002), _pane())
+		for i in bays + 1:                                                                       ## the screen's brass posts
+			var px := clampf(x0 + w * i, x0 + 0.018, x1 - 0.018)
+			b.call(Vector3(px - 0.014, COUNTER_TOP, z - 0.014), Vector3(px + 0.014, SCREEN_TOP + 0.03, z + 0.014), brass)
+		for y: float in [COUNTER_TOP + 0.03, SCREEN_TOP]:                                        ## and rails
+			b.call(Vector3(x0, y - 0.011, z - 0.011), Vector3(x1, y + 0.011, z + 0.011), brass)
+	# the gate: a low wooden half door, iron bars above, a padlock on a hasp
+	var gx0: float = gate[0]
+	var gx1: float = gate[1]
+	b.call(Vector3(gx0, 0.04, z - 0.035), Vector3(gx1, COUNTER_TOP - 0.05, z + 0.035), dark)
+	for y: float in [0.16, 0.52, COUNTER_TOP - 0.14]:
+		b.call(Vector3(gx0 + 0.02, y - 0.025, z - 0.045), Vector3(gx1 - 0.02, y + 0.025, z + 0.045), wood)
+	for i in 7:
+		var bx := lerpf(gx0 + 0.04, gx1 - 0.04, i / 6.0)
+		b.call(Vector3(bx - 0.008, COUNTER_TOP - 0.05, z - 0.008), Vector3(bx + 0.008, SCREEN_TOP, z + 0.008), iron)
+	for y: float in [COUNTER_TOP - 0.03, SCREEN_TOP]:
+		b.call(Vector3(gx0, y - 0.015, z - 0.015), Vector3(gx1, y + 0.015, z + 0.015), iron)
+	b.call(Vector3(gx1 - 0.09, 0.74, z - 0.065), Vector3(gx1 - 0.02, 0.8, z - 0.045), iron)      ## hasp
+	b.call(Vector3(gx1 - 0.085, 0.66, z - 0.08), Vector3(gx1 - 0.035, 0.73, z - 0.05), brass)    ## padlock
+
+## The workbench: a thick plank top on square legs with a stretcher, a bank of drawers and a cupboard under it, a green mat where the
+## piece is worked, the parts tray, the jointed work lamp, and a tool board with jars on the wall behind. All plain boxes and cylinders.
+static func _workstation(shop: Node3D) -> void:
+	var holder := Node3D.new()
+	holder.name = "Workstation"
+	shop.add_child(holder)
+	var wood := _wood(Color(0.82, 0.72, 0.62))
+	var dark := _wood(Color(0.52, 0.45, 0.4))
+	var brass := _mat(Color(0.85, 0.65, 0.3), 0.35, 0.8)
+	var iron := _mat(Color(0.12, 0.11, 0.1), 0.5, 0.7)
+	var green := _mat(Color(0.07, 0.2, 0.13), 0.95)
+	var enamel := _mat(Color(0.09, 0.26, 0.18), 0.35, 0.2)
+	var b := func(lo: Vector3, hi: Vector3, m: Material) -> void:
+		_box(holder, (lo + hi) * 0.5, hi - lo, m)
+	var x0 := WORK_BENCH.position.x
+	var x1 := WORK_BENCH.end.x
+	var z0 := WORK_BENCH.position.y
+	var z1 := WORK_BENCH.end.y
+	var top := COUNTER_TOP
+	b.call(Vector3(x0, top - 0.075, z0), Vector3(x1, top, z1), wood)                                       ## the top
+	b.call(Vector3(x0 - 0.008, top - 0.06, z0), Vector3(x0, top - 0.015, z1), dark)                         ## its worn front edge
+	for lx: float in [x0 + 0.02, x1 - 0.09]:
+		for lz: float in [z0 + 0.02, z1 - 0.09]:
+			b.call(Vector3(lx, 0.0, lz), Vector3(lx + 0.07, top - 0.075, lz + 0.07), dark)                  ## legs
+	b.call(Vector3(x0 + 0.04, 0.16, z0 + 0.05), Vector3(x1 - 0.04, 0.2, z1 - 0.05), wood)                   ## the bottom shelf
+	# under it, facing you: three drawers on the left, a cupboard with two doors on the right
+	var split := z0 + 0.46
+	b.call(Vector3(x0 + 0.09, 0.2, z0 + 0.09), Vector3(x1 - 0.06, top - 0.075, z1 - 0.09), dark)
+	for i in 3:
+		var y := 0.24 + 0.225 * i
+		b.call(Vector3(x0 + 0.07, y, z0 + 0.11), Vector3(x0 + 0.09, y + 0.2, split - 0.01), wood)
+		b.call(Vector3(x0 + 0.05, y + 0.12, z0 + 0.22), Vector3(x0 + 0.07, y + 0.145, z0 + 0.34), brass)     ## cup pulls
+	var dm := (split + z1 - 0.11) * 0.5
+	for door: Array in [[split + 0.01, dm - 0.005], [dm + 0.005, z1 - 0.11]]:
+		b.call(Vector3(x0 + 0.07, 0.24, door[0]), Vector3(x0 + 0.09, 0.9, door[1]), wood)
+	for kz: float in [dm - 0.035, dm + 0.035]:
+		b.call(Vector3(x0 + 0.05, 0.56, kz - 0.012), Vector3(x0 + 0.07, 0.6, kz + 0.012), brass)
+	# the green mat the piece is worked over, left of the tool roll
+	b.call(Vector3(x0 + 0.08, top, -0.06), Vector3(x0 + 0.58, top + 0.004, 0.35), green)
+	# the parts tray, with a few spare screws in it
+	var t := WORK_TRAY
+	b.call(t + Vector3(-0.075, 0.0, -0.07), t + Vector3(0.075, 0.006, 0.07), dark)
+	for s: float in [-1.0, 1.0]:
+		b.call(t + Vector3(-0.075, 0.0, s * 0.07 - 0.005), t + Vector3(0.075, 0.025, s * 0.07 + 0.005), wood)
+		b.call(t + Vector3(s * 0.075 - 0.005, 0.0, -0.07), t + Vector3(s * 0.075 + 0.005, 0.025, 0.07), wood)
+	for p: Vector2 in [Vector2(-0.035, -0.025), Vector2(0.02, 0.01), Vector2(0.04, -0.035), Vector2(-0.015, 0.035)]:
+		b.call(t + Vector3(p.x - 0.006, 0.006, p.y - 0.006), t + Vector3(p.x + 0.006, 0.012, p.y + 0.006), brass)
+	# the work lamp: a heavy foot, two jointed arms, an enamel shade turned down on the piece
+	var foot := WORK_LAMP_BASE
+	var elbow := Vector3(foot.x + 0.06, 1.38, foot.z - 0.02)
+	var head := WORK_LAMP_HEAD
+	_cyl(holder, foot + Vector3(0, 0.015, 0), 0.06, 0.075, 0.03, iron)
+	_rod(holder, foot + Vector3(0, 0.03, 0), elbow, 0.009, brass)
+	_rod(holder, elbow, head, 0.009, brass)
+	_cyl(holder, elbow, 0.018, 0.018, 0.03, iron)
+	var aim := (WORK_SPOT + Vector3(0, 0.06, 0) - head).normalized()
+	var shade := _cyl(holder, head + aim * 0.025, 0.065, 0.025, 0.07, enamel)      ## wide toward the piece
+	shade.basis = Basis(Quaternion(Vector3.DOWN, aim))
+	var work := SpotLight3D.new()
+	work.name = "WorkLight"
+	work.position = head + aim * 0.07
+	work.look_at_from_position(work.position, WORK_SPOT + Vector3(0, 0.04, 0), Vector3.UP)
+	work.spot_angle = 48.0
+	work.spot_angle_attenuation = 0.6
+	work.spot_attenuation = 0.5
+	work.spot_range = 1.4
+	work.light_energy = 1.6
+	work.light_color = Color(1.0, 0.93, 0.8)
+	holder.add_child(work)
+	var fill := OmniLight3D.new()                           ## a soft fill from your side, so the face toward you isn't in shadow
+	fill.name = "WorkFill"
+	fill.position = WORK_SPOT + Vector3(-0.5, 0.35, 0.18)
+	fill.omni_range = 1.2
+	fill.light_energy = 0.55
+	fill.light_color = Color(0.96, 0.95, 0.92)
+	holder.add_child(fill)
+	# on the wall behind: a tool board with spare tools hung on it, and a shelf of jars and tins
+	var wall := ROOM_R - 0.12
+	b.call(Vector3(wall - 0.025, 1.14, z0 + 0.1), Vector3(wall, 1.68, z1 - 0.32), dark)
+	var hz := z0 + 0.2
+	for tool: Array in [[0.26, 0.014], [0.2, 0.035], [0.3, 0.01], [0.17, 0.05], [0.24, 0.018], [0.22, 0.012]]:
+		var h: float = tool[0]
+		var w: float = tool[1]
+		b.call(Vector3(wall - 0.045, 1.58 - h, hz - 0.006), Vector3(wall - 0.028, 1.52 - h * 0.45, hz + 0.006), iron)
+		b.call(Vector3(wall - 0.05, 1.52 - h * 0.45, hz - w * 0.5 - 0.004), Vector3(wall - 0.025, 1.6, hz + w * 0.5 + 0.004), wood)
+		hz += 0.115
+	b.call(Vector3(wall - 0.15, 1.74, z0 + 0.08), Vector3(wall, 1.765, z1 - 0.3), wood)
+	var jz := z0 + 0.17
+	for jar: Array in [[0.04, 0.11, Color(0.45, 0.28, 0.1)], [0.032, 0.08, Color(0.55, 0.12, 0.08)], [0.045, 0.09, Color(0.5, 0.52, 0.5)],
+			[0.028, 0.13, Color(0.1, 0.22, 0.28)], [0.038, 0.07, Color(0.6, 0.45, 0.2)]]:
+		var r: float = jar[0]
+		var jh: float = jar[1]
+		_cyl(holder, Vector3(wall - 0.08, 1.765 + jh * 0.5, jz), r, r, jh, _mat(jar[2], 0.35, 0.2))
+		_cyl(holder, Vector3(wall - 0.08, 1.765 + jh + 0.008, jz), r * 0.8, r * 0.8, 0.016, brass)
+		jz += 0.14
+
+static func _cyl(root: Node3D, pos: Vector3, top_r: float, bottom_r: float, h: float, m: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var c := CylinderMesh.new()
+	c.top_radius = top_r
+	c.bottom_radius = bottom_r
+	c.height = h
+	c.radial_segments = 10
+	c.rings = 1
+	mi.mesh = c
+	mi.material_override = m
+	mi.position = pos
+	root.add_child(mi)
+	return mi
+
+## A straight rod from `a` to `b`.
+static func _rod(root: Node3D, a: Vector3, b: Vector3, r: float, m: Material) -> void:
+	var mi := _cyl(root, (a + b) * 0.5, r, r, a.distance_to(b), m)
+	mi.basis = Basis(Quaternion(Vector3.UP, (b - a).normalized()))
 
 ## A prop's bounding box in its parent's space (for placing things on its face: the clock's hands, the monitor's screen).
 static func prop_box(holder: Node3D) -> AABB:
@@ -516,14 +766,14 @@ static func _prop(root: Node3D, file: String, pos: Vector3, h: float, yaw: float
 ## Furnishes the shop with Timberline's own props: a barrel of odds and ends, an axe; outside, steps,
 ## a mailbox and a lantern by the door.
 static func _dress(shop: Node3D) -> void:
-	_prop(shop, "shop/HK_barrel_crate", Vector3(2.55, 0, -0.85), 0.8, 0.4)
-	_prop(shop, "shop/TOOL_axe", Vector3(2.85, 0, -0.55), 0.85, 0.3)
+	_prop(shop, "shop/HK_barrel_crate", Vector3(2.55 + EXT, 0, -0.95), 0.8, 0.4)
+	_prop(shop, "shop/TOOL_axe", Vector3(2.88 + EXT, 0, -0.75), 0.85, 0.3)
 	# a pitched roof like the town's cabins (Timberline's roof section and log gables), sitting on the walls; the plank ceiling hides it inside
 	var span := 6.0
 	var rise := span * 0.38
-	_kit_layer(shop, "HK_roof_section", Vector3(0, 2.62, -1.5), PI * 0.5, Vector3(span, rise, 6.8), 2)
+	_kit_layer(shop, "HK_roof_section", Vector3(ROOM_MID, 2.62, -1.5), PI * 0.5, Vector3(span, rise, ROOM_W + 0.8), 2)
 	for gs: float in [-1.0, 1.0]:
-		_kit_layer(shop, "HK_gable", Vector3(gs * 3.02, 2.64, -1.5), gs * PI * 0.5, Vector3(span - 0.12, rise - 0.02, 0.4), 2)
+		_kit_layer(shop, "HK_gable", Vector3((ROOM_L - 0.02) if gs < 0.0 else (ROOM_R + 0.02), 2.64, -1.5), gs * PI * 0.5, Vector3(span - 0.12, rise - 0.02, 0.4), 2)
 	# outside the door
 	_kit_layer(shop, "HK_porch", Vector3(DOOR.x, -0.2, -5.25), PI, Vector3(2.6, 2.75, 2.3), 2)      ## a covered porch at the door, its deck level with the floor
 	_prop(shop, "shop/HK_mailbox", Vector3(DOOR.x - 1.0, 0, -4.7), 1.1, PI, 2)

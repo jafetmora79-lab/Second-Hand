@@ -38,7 +38,6 @@ func run() -> void:
 	await wait(1.0)
 	g.ui.hide_speech()
 	g.ui.hide_actions()
-	g.ui.hide_feed()
 	g.ui.set_tag("")
 	g.state = "idle"
 	g.talk_focus = false

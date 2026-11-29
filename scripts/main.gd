@@ -53,7 +53,9 @@ var dragging := false
 # frame their face and narrows a little, as The Veil's conversation camera does (world.gd talk camera: FOV x0.9, ~0.4 s to settle)
 const SHOP_EYE := Vector3(0, 1.62, 0.35)
 const SHOP_LOOK := Vector3(0, 1.3, -2.2)
-const SHOP_FOV := 60.0
+const SHOP_FOV := 66.0                     ## the view from behind the counter
+const INSPECT_FOV := 60.0                  ## a piece held up to look at (as before: the loupe's distances are set by it)
+const MONITOR_FOV := 37.0                  ## leaning in on the porch camera's monitor
 const TALK_FOV_SCALE := 0.86               ## the zoom on a speaker: a touch tighter than The Veil's 0.9, the shop is small
 const TALK_EASE := 7.0                     ## ~0.4 s to settle on the speaker
 const LOOK_EASE := 10.0
@@ -62,6 +64,10 @@ var look_pitch := 0.0
 const EDGE := 0.07                         ## the band round the screen's edge, as a share of its size, where the mouse turns the view
 const EDGE_SPEED := 1.2                    ## radians a second with the mouse right at the edge
 var talk_focus := false                    ## a customer is talking: frame them (until the player looks away)
+var visits: Visits                         ## when callers come, how long they wait, and the shop's hours (scripts/visits.gd)
+var door_engaged := false                  ## you are answering the caller on the step (until then they wait while you finish up)
+var visit_n := 0                           ## which encounter this is: a delayed reply meant for an earlier one is dropped
+var suspended: Dictionary = {}             ## the shelf entry of a job set aside for a caller, to take up again ({} none)
 const VIEW_STATES := ["idle", "walking", "at_door", "talk", "sell", "robbery", "refused"]
 const MONITOR_SNAP := 0.26                 ## look within this angle (radians) of the monitor and the view zooms in to it
 var want_q := Quaternion.IDENTITY          ## where the held object is turning to (drags and the turn buttons set it; it eases there)
@@ -103,13 +109,14 @@ func _ready() -> void:
 	rng.seed = game_seed
 	fx_rng.seed = game_seed + 1
 	events = TownEvents.new(game_seed)
+	visits = Visits.new(game_seed)
 	shop = Shop.build(self)
 	shelf_slots = shop["shelves"]
 	_build_feed()
 	_decorate()
 	_animal_loop()
 	cam = Camera3D.new()
-	cam.fov = 60.0
+	cam.fov = SHOP_FOV
 	cam.near = 0.02
 	add_child(cam)
 	cam.current = true
@@ -219,7 +226,8 @@ func _start_day() -> void:
 	state = "idle"
 	day_total = maxi(1, queue.size())
 	_set_time(0.0, 0.1)
-	get_tree().create_timer(2.2).timeout.connect(_next_visitor)
+	visits.open_day(bool(queue[0].get("tutorial", false)))
+	_show_sign()
 
 ## The day's subtitle: what's happening in town today, and the rent.
 func _day_line() -> String:
@@ -247,11 +255,14 @@ static func rent_for(d: int) -> int:
 static func next_rent_day(d: int) -> int:
 	return ((maxi(d, 1) - 1) / RENT_EVERY + 1) * RENT_EVERY
 
+## Brings the day's next caller up the lane now (the countdown in visits normally calls it; so do tests).
 func _next_visitor() -> void:
 	if queue.is_empty():
-		_set_time(1.0, 3.0)
-		get_tree().create_timer(3.2).timeout.connect(_end_day)
+		_trading_done()
 		return
+	visits.next_in = -1.0
+	visit_n += 1
+	door_engaged = false
 	_set_time(0.85 * float(day_total - queue.size()) / float(day_total), 4.0)      ## the day wears on with each caller; dusk by the last
 	visitor = queue.pop_front()
 	if visitor["type"] == "buyer" and not visitor.get("many", false) and not _wants_any(visitor["id"]):
@@ -310,14 +321,196 @@ func _turn(f: Node3D, yaw: float) -> void:
 		if is_instance_valid(f):
 			f.rotation = Vector3(0, lerp_angle(y0, yaw, t), 0), 0.0, 1.0, TURN_TIME).set_trans(Tween.TRANS_SINE)
 
+# ---- callers' timing and the shop's hours ------------------------------------------------------------------------------------------
+
+## Nobody else is coming today. The shop is shut and the bench is yours; the day ends when you say.
+func _trading_done() -> void:
+	visits.hours = "closed"
+	visits.next_in = -1.0
+	state = "idle"
+	_set_time(1.0, 3.0)
+	_show_sign()
+	ui.toast("That was the day's last caller. Work at the bench as long as you like, then finish the day.")
+
+## A caller has been seen to and is on their way: the wait for the next one starts now.
+func _encounter_over() -> void:
+	state = "idle"
+	item = {}
+	door_engaged = false
+	if queue.is_empty():
+		_trading_done()
+	else:
+		visits.schedule(true)
+	if _can_resume():
+		ui.toast("The %s is where you left it: take it up again when you like." % String(suspended["item"]["name"]).to_lower())
+
+## Does `what` after `secs`, unless that encounter is over by then (or the day is).
+func _later(secs: float, what: Callable) -> void:
+	var n := visit_n
+	get_tree().create_timer(secs).timeout.connect(func() -> void:
+		if n == visit_n and state != "day_end" and state != "over":
+			what.call())
+
+## Each frame: the countdown to the next caller, and the patience of the one on the step.
+func _visits_frame(delta: float) -> void:
+	if state == "idle" and visits.tick_next(delta):
+		if visits.hours == "paused":
+			_missed_caller()
+		else:
+			_next_visitor()
+	elif state == "at_door" and visits.tick_wait(delta):
+		_caller_gives_up("Whoever was at the door has given up waiting and gone.")
+	ui.update_status(_status())
+
+## Closed for a while, and someone would have come: they find the door shut and are lost to the day. (Rent day's buyers and the guided
+## first caller come back later instead.)
+func _missed_caller() -> void:
+	for i in queue.size():
+		var v: Dictionary = queue[i]
+		if not v.get("many", false) and not v.get("tutorial", false):
+			queue.remove_at(i)
+			ui.toast("Someone tried the door, found the shop shut and went away.")
+			break
+	if queue.is_empty():
+		_trading_done()
+	else:
+		visits.schedule(true)
+
+## What the status buttons at the top show.
+func _status() -> Dictionary:
+	var playing := state in ["idle", "walking", "at_door", "talk", "inspect", "haggle", "sell", "robbery", "refused"] and not ui.cinema
+	var free := state == "idle" or state == "at_door"
+	return {"show": playing, "hours": visits.hours, "can_change": free,
+		"door": ceili(visits.wait_left / maxf(visits.scale, 0.001)) if state == "at_door" and not door_engaged else -1,
+		"resume": String(suspended["item"]["name"]) if _can_resume() else ""}
+
+## Opens the shop, shuts it for a while, or closes it for the day.
+func set_hours(to: String) -> void:
+	if not to in Visits.HOURS or to == visits.hours or not (state == "idle" or state == "at_door"):
+		return
+	if visits.hours == "closed":
+		return                                            ## closed for the day stays closed: the day is finished instead
+	if state == "at_door" and to != "open":
+		_caller_gives_up("They read the sign you've turned, and go.")
+	visits.hours = to
+	match to:
+		"open":
+			if visits.next_in < 0.0 and state == "idle" and not queue.is_empty():
+				visits.schedule(true)
+			ui.toast("Open again.")
+		"paused":
+			ui.toast("Closed for a while. Whoever calls now will find the door shut.")
+		"closed":
+			queue.clear()
+			visits.next_in = -1.0
+			_set_time(1.0, 4.0)
+			ui.toast("Closed for the day. The bench is yours; finish the day when you're ready.")
+	_show_sign()
+
+## Ends the day when you choose: after closing for the day (or with nobody else coming).
+func finish_day() -> void:
+	if state != "idle" or visits.hours != "closed":
+		return
+	if restoring:
+		suspend_restore()
+	ui.hide_actions()
+	_bench_shown = false
+	_end_day()
+
+func _show_sign() -> void:
+	Shop.set_sign(shop.get("sign"), 1.0 if visits.hours == "open" else 0.0)
+
+## Turns to the caller on the step: the job on the bench is set aside, the view goes to the monitor, the door's choices come up.
+func answer_door() -> void:
+	if state != "at_door" or door_engaged:
+		return
+	if restoring:
+		suspend_restore()
+	door_engaged = true
+	_bench_shown = false
+	ui.hide_actions()
+	talk_focus = false
+	_aim_at(monitor_screen)                                ## turn to the monitor to see who it is
+	var id: String = visitor["id"]
+	var r: Dictionary = rep.get(id, {})
+	var title := String(visitor["info"]["name"]) if int(r.get("visits", 0)) > 0 else "Someone at the door"
+	ui.show_door(title, "*Bzzz.*  " + _line(id, "porch"), _memory(id))
+	_tip(1)
+
+## The caller on the step goes away unanswered.
+func _caller_gives_up(why: String) -> void:
+	if state != "at_door":
+		return
+	var engaged := door_engaged
+	_porch_off()
+	if engaged:
+		_aim_at(Vector3.ZERO)
+		ui.hide_actions()
+	ui.hide_speech()
+	ui.toast(why)
+	if visitor["type"] != "robber":
+		NpcMemory.end_visit(_rec(visitor["id"]), "turned_away", "", day)
+	_walk_off()
+
+func _porch_off() -> void:
+	visits.answered()
+	door_engaged = false
+	feed.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	screen_mat.set_shader_parameter("on", 0.0)
+
+## The caller leaves the step, back down the path and up the lane; then the encounter is over.
+func _walk_off() -> void:
+	state = "walking"
+	var f := figure
+	People.play(f, "walk")
+	f.look_at(LANE + Vector3(0, 0, 0.001), Vector3.UP, true)
+	var tw := create_tween()
+	tw.tween_interval(0.8)
+	tw.tween_property(f, "position", LANE, LANE.distance_to(PORCH) / WALK_SPEED)
+	tw.tween_callback(func() -> void: f.look_at(STREET + Vector3(0, 0, 0.001), Vector3.UP, true))
+	tw.tween_property(f, "position", STREET, STREET.distance_to(LANE) / WALK_SPEED)
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(f):
+			f.queue_free()
+		_encounter_over())
+
+# ---- jobs set aside ------------------------------------------------------------------------------------------------------------------
+
+## Sets the job on the bench aside just as it stands (a lid left open stays open), to be taken up again.
+func suspend_restore() -> void:
+	if not restoring:
+		return
+	var st := restore_st
+	var n: Node3D = st.get("node")
+	stop_restore(true)
+	suspended = st
+	ui.toast("The %s is set aside on its shelf, just as it was." % String(st["item"]["name"]).to_lower())
+
+func _can_resume() -> bool:
+	return not suspended.is_empty() and suspended in stock and not restoring and (state == "idle" or (state == "at_door" and not door_engaged))
+
+func resume_restore() -> void:
+	if _can_resume():
+		start_restore(suspended)
+
+## May your eye take you to the workstation? Not once a caller is on the way in or at the counter.
+func _bench_open() -> bool:
+	if state == "walking":
+		return figure == null or not is_instance_valid(figure) or figure.global_position.z <= -3.9
+	return bench_free()
+
+## True while nobody needs you and the bench may be used.
+func bench_free() -> bool:
+	return state == "idle" or (state == "at_door" and not door_engaged)
+
 # ---- the restoration bench: something to do between customers ---------------------------------------------------------------------
-## On your right behind the counter. Look at it while nobody needs you and you can bring a piece down off the shelves and scrub the
+## The workstation on the right, behind the barrier (scripts/shop.gd places it). Look toward it while nobody needs you and you can bring a piece down off the shelves and scrub the
 ## grime off it: hold the left mouse button and rub over the piece, and only the part under the brush comes clean (scripts/dirt.gd keeps
 ## the grime on the surface itself); drag with the right button (or the arrow keys / WASD) to turn it and reach every side. A genuine
 ## piece, cleaned, is worth more (RESTORE_GAIN, once); a copy, cleaned, gives itself away: its tell shows through. If someone rings, the
 ## piece goes back on its shelf, keeping exactly what was cleaned, through saving too.
-const BENCH := Vector3(1.0, 0.0, 0.22)       ## the counter's right wing, beside you
-const BENCH_SPOT := Vector3(0.98, 1.17, 0.24)  ## where a piece sits on the bench to be cleaned
+const BENCH_SPOT := Shop.WORK_SPOT           ## the workstation's places are all in Shop
+const TRAVEL_EASE := 4.5                     ## the walk between the counter and the workstation
 const BENCH_SNAP := 0.3                    ## look within this angle (radians) of the bench and the view leans over it
 const RESTORE_GAIN := 1.12                 ## a cleaned genuine piece's value
 const BRUSH := 0.08                        ## the brush's radius, as a fraction of the piece's size
@@ -346,7 +539,7 @@ const TOOL_PRICES := {"oiler": 45, "tweezers": 30, "rust_brush": 35}
 const TOOL_UNLOCKS := {"oiler": "oils hinges, watch jewels, clockwork, switches and camera rails, and fills lamps", "tweezers": "picks grit out of a comb, and old springs, wicks and cords out of what they're mending",
 	"rust_brush": "takes off rust and verdigris"}
 var tools_owned: Array = BASE_TOOLS.duplicate()
-const TOOL_ROLL := Vector3(0.99, 1.0, 0.56)  ## the tool roll's middle, on the bench's countertop to the right of the piece
+const TOOL_ROLL := Shop.WORK_TOOL_ROLL
 
 ## Grime on a piece: a dark, blotchy film, only where the item's dirt says (scripts/dirt.gd).
 func _grime(node: Node3D, item: Dictionary) -> void:
@@ -354,9 +547,10 @@ func _grime(node: Node3D, item: Dictionary) -> void:
 
 ## The bench's choices, while you look at it and nobody needs you.
 func _bench_offer() -> void:
-	var looking := (not talk_focus or state in ["idle", "walking"]) and (-cam.global_transform.basis.z).angle_to((BENCH_SPOT - cam.global_position).normalized()) < 0.35
-	var free := state in ["idle", "walking"] and not restoring
-	if looking and free and not _bench_shown:
+	## The bench only ever puts up (and takes down) its own buttons: never a caller's.
+	var looking := (not talk_focus or state == "idle") and (-cam.global_transform.basis.z).angle_to((BENCH_SPOT - cam.global_position).normalized()) < 0.35
+	var free := bench_free() and not restoring
+	if looking and free and not _bench_shown and ui.actions_owner in ["", "bench"]:
 		_bench_shown = true
 		var dirty: Array = []
 		for st: Dictionary in stock:
@@ -365,14 +559,18 @@ func _bench_offer() -> void:
 		ui.show_bench_choices(dirty)
 	elif _bench_shown and (not looking or not free):
 		_bench_shown = false
-		if not restoring:
+		if ui.actions_owner == "bench":
 			ui.hide_actions()
 
 ## Brings a piece from its shelf to the bench.
 func start_restore(st: Dictionary) -> void:
 	if restoring or not st in stock:
 		return
+	if st == suspended:
+		suspended = {}
+		visits.resumed()                                  ## some peace to work in
 	restoring = true
+	talk_focus = false
 	restore_st = st
 	_turning = false
 	_scrubbing = false
@@ -421,7 +619,7 @@ func select_tool(kind: String) -> void:
 		ui.toast("%s: %s" % [BenchTools.INFO[kind]["name"], BenchTools.INFO[kind]["tip"]])
 
 ## Puts the piece back on its shelf (progress kept).
-func stop_restore() -> void:
+func stop_restore(keep_open: bool = false) -> void:
 	if not restoring:
 		return
 	restoring = false
@@ -436,7 +634,7 @@ func stop_restore() -> void:
 	ui.hide_guide()
 	var mech0 := Mechanism.of(restore_st.get("node"))
 	if mech0 != null:
-		mech0.leave_bench()
+		mech0.leave_bench(keep_open)
 	bench_tools.put_down()                               ## the tool goes back on its roll (a caller at the door, or you're done)
 	_bench_shown = false
 	var st := restore_st
@@ -937,7 +1135,7 @@ func confront() -> void:
 	_say(info["name"], "\"%s\"" % _line(id, "fake"))
 	ui.hide_actions()
 	state = "refused"
-	get_tree().create_timer(2.8).timeout.connect(func() -> void: _leave(_line(id, "leave")))
+	_later(2.8, func() -> void: _leave(_line(id, "leave")))
 
 # ---- the ledger: only what you've found out --------------------------------------------------------------------------------------
 
@@ -1051,25 +1249,27 @@ func skip_tutorial() -> void:
 	tutorial = -1
 	ui.hide_tip()
 
-## They ring. The porch camera comes on and shows them, with what the shop remembers about them.
+## They ring. The porch camera comes on and shows them. At the bench you're told, and left to finish what you're doing; otherwise
+## you turn to the monitor.
 func _at_door() -> void:
-	if restoring:
-		stop_restore()
-	_bench_shown = false                                  ## the bench's choices give way to the door's (and mustn't take them down with them)
 	figure.look_at(PORCH + Vector3(0, 0, 1.0), Vector3.UP, true)
 	if not People.play(figure, "idle"):
 		People.stop(figure)
 	Sound.play("buzzer", -2.0)                           ## the porch intercom
 	state = "at_door"
+	door_engaged = false
+	visits.ring()
 	feed.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	screen_mat.set_shader_parameter("on", 1.0)
-	talk_focus = false
-	_aim_at(monitor_screen)                                ## turn to the monitor to see who it is
-	var id: String = visitor["id"]
-	var r: Dictionary = rep.get(id, {})
-	var title := String(visitor["info"]["name"]) if int(r.get("visits", 0)) > 0 else "Someone at the door"
-	ui.show_door(title, "*Bzzz.*  " + _line(id, "porch"), _memory(id), feed.get_texture())
-	_tip(1)
+	if restoring:
+		_scrubbing = false                                ## the stroke stops where it is; what it did is kept
+		_turning = false
+		_keep_dirt(restore_st)
+		ui.toast("Someone's at the door. Finish what you're doing, then check the monitor (C).")
+		_tip(1)
+		return
+	_bench_shown = false
+	answer_door()
 
 ## What the shop remembers about a caller, for the camera.
 func _memory(id: String) -> String:
@@ -1111,11 +1311,14 @@ func _note(id: String, text: String) -> void:
 		notes.append(text)
 
 func buzz_in() -> void:
+	if state != "at_door":
+		return
+	if restoring:
+		suspend_restore()
+	ui.hide_actions()
 	ui.hide_speech()                                     ## the porch camera's picture and words go as they come in
-	feed.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	screen_mat.set_shader_parameter("on", 0.0)
+	_porch_off()
 	_aim_at(Vector3.ZERO)
-	ui.hide_feed()
 	_remember(visitor["id"], "visits")
 	state = "walking"
 	_door(true)
@@ -1132,10 +1335,13 @@ func buzz_in() -> void:
 	tw.tween_callback(_arrived)
 
 func turn_away() -> void:
-	feed.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	screen_mat.set_shader_parameter("on", 0.0)
+	if state != "at_door":
+		return
+	if restoring:
+		suspend_restore()
+	ui.hide_actions()
+	_porch_off()
 	_aim_at(Vector3.ZERO)
-	ui.hide_feed()
 	var vid: String = visitor["id"]
 	var said := _line(vid, "door_reject")
 	var reject := said if said.begins_with("\"") or visitor["type"] == "robber" and vid == "robber" else "\"%s\" They trudge off up the lane." % said
@@ -1149,18 +1355,7 @@ func turn_away() -> void:
 	var r: Dictionary = rep.get(String(visitor["id"]), {})
 	if visitor["type"] != "robber" and int(r.get("robbed", 0)) == 0 and int(r.get("fakes", 0)) == 0:
 		_standing(-2, "refused")
-	state = "walking"
-	var f := figure
-	People.play(f, "walk")
-	f.look_at(LANE + Vector3(0, 0, 0.001), Vector3.UP, true)
-	var tw := create_tween()
-	tw.tween_interval(0.8)
-	tw.tween_property(f, "position", LANE, LANE.distance_to(PORCH) / WALK_SPEED)
-	tw.tween_callback(func() -> void: f.look_at(STREET + Vector3(0, 0, 0.001), Vector3.UP, true))
-	tw.tween_property(f, "position", STREET, STREET.distance_to(LANE) / WALK_SPEED)
-	tw.tween_callback(func() -> void:
-		f.queue_free()
-		_next_visitor())
+	_walk_off()
 
 ## Swings the electric door open (in toward the shop) or shut; the lock light goes green while it is open.
 func _door(open: bool) -> void:
@@ -1324,6 +1519,10 @@ func _leave(text: String, hurry: bool = false) -> void:
 		create_tween().tween_property(pivot, "scale", Vector3.ONE * 0.01, 0.25).finished.connect(n.queue_free)
 	_shop_view()
 	var f := figure
+	if f == null or not is_instance_valid(f):              ## nobody to walk out (a test bought straight off the mat)
+		item = {}
+		_encounter_over()
+		return
 	var k := 0.5 if hurry else 1.0
 	var tw := create_tween()
 	tw.tween_interval(1.2 * k)
@@ -1339,9 +1538,9 @@ func _leave(text: String, hurry: bool = false) -> void:
 		ui.fade_speech(2.0))
 	_walk(tw, f, PORCH, [LANE, STREET], WALK_SPEED / k)
 	tw.tween_callback(func() -> void:
-		f.queue_free()
-		item = {}
-		get_tree().create_timer(0.8).timeout.connect(_next_visitor))
+		if is_instance_valid(f):
+			f.queue_free()
+		_encounter_over())
 
 ## A fake is found out (by your loupe, or by a buyer who won't touch it): whoever brought it in is remembered for it, once per object.
 func _caught_fake(it: Dictionary) -> void:
@@ -1400,6 +1599,10 @@ func rob_alarm() -> void:
 	_leave("%s (The %s.)" % [_line(id, "grab"), String(best["item"]["name"]).to_lower()], true)
 
 func _end_day() -> void:
+	if restoring:
+		suspend_restore()
+	visits.next_in = -1.0
+	visits.answered()
 	state = "day_end"
 	Sound.music("closing", 2.5)
 	Sound.room(false)
@@ -1542,7 +1745,8 @@ func save_game() -> void:
 		shelf.append({"item": st["item"], "paid": st["paid"], "record": purchases.find(st.get("record", {}))})
 	var data := {"version": SAVE_VERSION, "day": day, "money": money, "standing": standing, "week_profit": week_profit, "rep": rep,
 		"town": town, "purchases": purchases, "accounts": accounts, "tutorial": tutorial, "seed": game_seed, "rng_state": rng.state,
-		"stock": shelf, "rent_paid_total": rent_paid_total, "ending": ending, "tools": tools_owned}
+		"stock": shelf, "rent_paid_total": rent_paid_total, "ending": ending, "tools": tools_owned,
+		"suspended": stock.find(suspended) if not suspended.is_empty() else -1}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f == null:
 		push_warning("couldn't save the week: %s" % FileAccess.get_open_error())
@@ -1615,6 +1819,8 @@ func load_game() -> bool:
 		stock.append({"item": e["item"], "paid": int(e["paid"]), "node": node, "slot": slot, "record": purchases[ri] if ri >= 0 and ri < purchases.size() else {}})
 		Condition.ensure(e["item"])
 		_grime(node, e["item"])
+	var si := int(d.get("suspended", -1))
+	suspended = stock[si] if si >= 0 and si < stock.size() else {}
 	return true
 
 ## Clears the shelves (before a saved week's pieces go back on them).
@@ -1734,13 +1940,15 @@ func _view(delta: float) -> void:
 		# looking at the monitor: lean in and zoom until its screen fills the middle of the view
 		eye = SHOP_EYE + to_mon * maxf(0.0, SHOP_EYE.distance_to(monitor_screen) - 0.9)    ## near enough to read, the whole set in view
 		want = Basis.looking_at(monitor_screen - Vector3(0, 0.045, 0) - eye)    ## a little low, so the screen sits above the speech box
-		fov = 30.0
+		fov = MONITOR_FOV
 		rate = TALK_EASE
 		at_monitor = true
-	elif (not talk_focus or state in ["idle", "walking"]) and (restoring or (-want.z).angle_to((BENCH_SPOT - SHOP_EYE).normalized()) < BENCH_SNAP):
-		# looking at the restoration bench: lean over it
-		var to_bench := (BENCH_SPOT - SHOP_EYE).normalized()
-		eye = SHOP_EYE + to_bench * (0.3 if restoring else 0.4)
+		if state == "at_door" and not door_engaged:        ## looking at them is answering
+			answer_door()
+	elif restoring or _bench_open() and (-want.z).angle_to((BENCH_SPOT - SHOP_EYE).normalized()) < BENCH_SNAP:
+		# looking toward the workstation: step over to it and lean in
+		var to_bench := (BENCH_SPOT - Shop.WORK_EYE).normalized()
+		eye = Shop.WORK_EYE + to_bench * (0.3 if restoring else 0.4)
 		want = Basis.looking_at(BENCH_SPOT + Vector3(0, HOLD_LIFT if restoring else -0.02, 0) - eye)
 		fov = 44.0 if restoring else 42.0
 		rate = TALK_EASE
@@ -1750,6 +1958,8 @@ func _view(delta: float) -> void:
 		want = Basis.looking_at(face - SHOP_EYE)
 		fov = SHOP_FOV * TALK_FOV_SCALE
 		rate = TALK_EASE
+	if cam.position.distance_to(eye) > 0.7:
+		rate = minf(rate, TRAVEL_EASE)                    ## a few steps, not a jump
 	var k := 1.0 - exp(-rate * delta)
 	cam.transform = Transform3D(cam.transform.basis.slerp(want.orthonormalized(), k).orthonormalized(), cam.position.lerp(eye, k))
 	cam.fov = lerpf(cam.fov, fov, k)
@@ -1764,7 +1974,7 @@ func _process(delta: float) -> void:
 		var target := pivot.global_position
 		var want := Transform3D(Basis.looking_at(-dir), target + dir * zoom)
 		cam.transform = cam.transform.interpolate_with(want, clampf(delta * 8.0, 0.0, 1.0))
-		cam.fov = lerpf(cam.fov, SHOP_FOV, clampf(delta * 8.0, 0.0, 1.0))
+		cam.fov = lerpf(cam.fov, INSPECT_FOV, clampf(delta * 8.0, 0.0, 1.0))
 	elif state in VIEW_STATES:
 		var keys := Vector2(float(Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D)) - float(Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A)),
 			float(Input.is_key_pressed(KEY_UP) or Input.is_key_pressed(KEY_W)) - float(Input.is_key_pressed(KEY_DOWN) or Input.is_key_pressed(KEY_S)))
@@ -1781,6 +1991,7 @@ func _process(delta: float) -> void:
 		_bench_offer()
 	if restoring:
 		_bench_frame()
+	_visits_frame(delta)
 	_stroke_t -= delta
 	if bench_tools != null:
 		bench_tools.update(delta, _tool_aim())
@@ -1901,7 +2112,7 @@ func _look(dyaw: float, dpitch: float) -> void:
 		var bf := -base.z
 		look_yaw = atan2(-f.x, -f.z) - atan2(-bf.x, -bf.z)
 		look_pitch = asin(clampf(f.y, -1.0, 1.0)) - asin(clampf(bf.y, -1.0, 1.0))
-	look_yaw = clampf(wrapf(look_yaw + dyaw, -PI, PI), -1.35, 1.35)
+	look_yaw = clampf(wrapf(look_yaw + dyaw, -PI, PI), -1.6, 1.35)     ## further to the right: the workstation
 	look_pitch = clampf(look_pitch + dpitch, -0.55, 0.6)
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1912,6 +2123,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo \
 			and (event as InputEventKey).keycode == KEY_E and not state in ["inspect", "haggle"]:
 		pull_lamp()
+		return
+	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo \
+			and (event as InputEventKey).keycode == KEY_C and state == "at_door" and not door_engaged:
+		answer_door()
 		return
 	if restoring:
 		if event is InputEventMouse:
@@ -2328,7 +2543,7 @@ func _buyer_arrived(info: Dictionary) -> void:
 	if choices.is_empty():
 		visitor["tx"] = "declined"
 		_say(info["name"], text + "\n\"%s\"" % _line(id, "empty"))
-		get_tree().create_timer(2.5 + text.length() * 0.03).timeout.connect(func() -> void: _leave("\"%s\"" % _line(id, "farewell")))
+		_later(2.5 + text.length() * 0.03, func() -> void: _leave("\"%s\"" % _line(id, "farewell")))
 		return
 	_say(info["name"], text + "\n\"%s\"" % _line(id, "browse"))
 	ui.show_present_choices(choices)
@@ -2348,10 +2563,10 @@ func present(st: Dictionary) -> void:
 		seen.append(st)
 		visitor["seen"] = seen
 		if visitor.get("many", false) and not _rent_choices().is_empty():
-			get_tree().create_timer(3.0).timeout.connect(func() -> void: _offer_more("\"%s\"" % _line(visitor["id"], "more")))
+			_later(3.0, func() -> void: _offer_more("\"%s\"" % _line(visitor["id"], "more")))
 			return                                       ## rent day: they turn that one down, not the whole shop
 		visitor["tx"] = "declined"
-		get_tree().create_timer(3.5).timeout.connect(func() -> void: _leave("\"%s\"" % _line(visitor["id"], "farewell")))
+		_later(3.5, func() -> void: _leave("\"%s\"" % _line(visitor["id"], "farewell")))
 		return
 	visitor["deal"] = st
 	var worth := float(it["value"]) if not it["fake"] else float(it["base"])     ## a copy that fools them is priced as a plain example

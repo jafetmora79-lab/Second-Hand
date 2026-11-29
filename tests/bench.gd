@@ -87,7 +87,7 @@ func scrub_all(g: Node, st: Dictionary) -> void:
 func tools_check(h: Node) -> void:
 	var tp: Dictionary = await buy(h, "lantern", false)
 	h.start_restore(tp)
-	await wait(0.9)
+	await wait(1.8)                                       ## (the walk over to the workstation, from wherever the view was)
 	var bt: BenchTools = h.bench_tools
 	check(bt.held == h.tool_kind and bt.state == "idle", "a tool comes to hand with the piece (%s, %s)" % [bt.held, bt.state])
 	var on_roll := true
@@ -149,6 +149,7 @@ func tools_check(h: Node) -> void:
 	while h.state != "at_door" and Time.get_ticks_msec() - t0 < 8000:
 		await process_frame
 	Engine.time_scale = 1.0
+	h.answer_door()                                       ## (you check the monitor)
 	await wait(0.6)
 	var all_back := bt.held == "" and bt.state == "rest"
 	for k: String in BenchTools.KINDS:
@@ -156,6 +157,13 @@ func tools_check(h: Node) -> void:
 			all_back = false
 	check(not h.restoring and all_back, "the doorbell: the tool is laid back on its roll (%s, %s)" % [bt.held, bt.state])
 	check(h.tool_kind == "rust_brush", "and the bench remembers which tool you had")
+	Engine.time_scale = 6.0
+	h.turn_away()                                         ## (answer them, so the next check starts with the shop empty)
+	t0 = Time.get_ticks_msec()
+	while h.state != "idle" and Time.get_ticks_msec() - t0 < 12000:
+		await process_frame
+	Engine.time_scale = 1.0
+	check(h.state == "idle", "sent off, the shop is quiet again (%s)" % h.state)
 
 ## Clue and wear meshes on a piece: [count, all visible and with no overlay, their transforms].
 func marks(n: Node3D) -> Array:
@@ -365,7 +373,9 @@ func run() -> void:
 	while g.state != "at_door" and Time.get_ticks_msec() - t0 < 8000:
 		await process_frame
 	Engine.time_scale = 1.0
-	check(g.state == "at_door" and not g.restoring, "the doorbell takes you off the bench")
+	check(g.state == "at_door" and g.restoring and not g.door_engaged, "the doorbell leaves you at the bench, to finish what you're doing")
+	g.answer_door()
+	check(g.door_engaged and not g.restoring and g.suspended == real, "checking the door sets the job aside")
 	await wait(0.8)
 	check((real["node"] as Node3D).global_position.distance_to(real["slot"] + Vector3(0, 0.12, 0)) < 0.05, "put back: it's on its shelf again")
 	check(absf(float(real["item"]["grime"]) - part) < 0.002 and real["item"].get("dirt") is PackedByteArray, "the piece keeps what was cleaned (%.3f)" % float(real["item"]["grime"]))
@@ -375,6 +385,7 @@ func run() -> void:
 		g.figure.queue_free()
 	g.state = "idle"
 	g.visitor = {}
+	g.ui.hide_actions()                                   ## (the door's buttons go with the caller)
 	# a caller rings while the bench's choices are up (nothing on it): the door's choices must survive
 	g._aim_at(g.BENCH_SPOT)
 	await wait(1.5)

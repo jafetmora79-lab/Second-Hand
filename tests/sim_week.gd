@@ -55,6 +55,7 @@ func run_week(sd: int, pol: String) -> String:
 	g.cinematics = false                 ## the game seeds itself from this in _ready, before day 1 starts
 	root.add_child(g)
 	await frames(2)
+	g.visits.scale = 0.2                  ## (the callers' timing: tests/interrupt.gd tests it)
 	var bot := RandomNumberGenerator.new()
 	bot.seed = sd * 31 + (7 if pol == "average" else 3)
 	var earned := 0
@@ -166,6 +167,8 @@ func run_week(sd: int, pol: String) -> String:
 			else:
 				g.rob_pay()
 				spent += m2 - g.money
+		elif st == "idle" and g.visits.hours == "closed":
+			g.finish_day()
 		elif st == "day_end" or st == "over":
 			var d: int = g.day
 			var expect: int = g.START_MONEY + earned - spent - int(g.rent_paid_total)

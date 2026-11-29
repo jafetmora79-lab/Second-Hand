@@ -2775,8 +2775,9 @@ func _jug_frame(delta: float) -> void:
 var _marker: MeshInstance3D
 
 func _apply_state() -> void:
-	_back = 0.0
-	_back_want = 0.0
+	var open_back := kind == "pocket_watch" and done(item, "open") and not done(item, "close")      ## (set aside open)
+	_back = 1.0 if open_back else 0.0
+	_back_want = _back
 	_marker = MeshInstance3D.new()
 	_marker.name = "Marker"
 	var sm := SphereMesh.new()
@@ -3042,10 +3043,14 @@ func _complete(s: Dictionary) -> void:
 		rep["fixed"] = true
 	step_done.emit(s["id"], s["text"])
 
-## Done for this sitting: the watch's back shuts, a half-held step lets go.
-func leave_bench() -> void:
+## Done for this sitting: the watch's back shuts, a half-held step lets go. `keep_open`: set aside for a caller, so everything stays
+## just as it is (open covers stay open, places already done stay done).
+func leave_bench(keep_open: bool = false) -> void:
 	_hold = 0.0
 	on_bench = false
+	if keep_open:
+		_test_armed = false
+		return
 	if kind == "pocket_watch" and done(item, "open") and not done(item, "close"):
 		_back_want = 0.0                                     ## (it shuts on the shelf; open it again next time)
 		item["repair"]["done"].erase("open")

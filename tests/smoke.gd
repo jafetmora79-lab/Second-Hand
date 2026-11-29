@@ -40,6 +40,7 @@ func run() -> void:
 	# a day in the shop
 	var g: Node3D = (load("res://main.tscn") as PackedScene).instantiate()
 	root.add_child(g)
+	g.visits.scale = 0.1                                   ## (callers sooner than in play)
 	if not await wait_state(g, "at_door", 30.0):
 		fails += 1
 		print("FAIL: nobody rang at the door (state ", g.state, ")")
@@ -73,7 +74,7 @@ func run() -> void:
 			fails += 1
 			print("FAIL: the shop did not remember the visit: ", g._memory(g.visitor["id"]))
 	# a robbery: next caller is the masked man
-	if not await wait_state(g, "at_door", 40.0):
+	if not await wait_state(g, "at_door", 60.0):
 		fails += 1
 		print("FAIL: the next caller never rang (state ", g.state, ")")
 	else:

@@ -2,16 +2,18 @@ extends Control
 class_name ShopUi
 ## Everything on screen in the shop, in a period look kept out of the way of the antique and the customer:
 ## - two small plaques at the top (the day and the rent; the stock and the cash);
-## - the speech box in dark wood and brass, with a live portrait of whoever is talking (their face, or the porch camera at the door);
+## - the speech box in dark wood and brass, with a set portrait of whoever is talking (assets/ui/portraits, tools/make_portraits.gd);
 ## - the appraisal notes, a parchment notebook page: the piece's name, each finding (a tick, a warning or a cross, a title, the detail),
 ##   the estimate, the asking price, and the two choices;
 ## - the negotiation card: the asking price and your estimate, your offer with arrows, and the choices;
 ## - the buttons for what you can do, a strip of controls while you inspect, the loupe, the day title, toasts and the summary.
 
 var game: Node
-const SPEECH_TOP := -176.0                 ## where the speech box rests (offsets from the bottom of the screen)
-const SPEECH_BOTTOM := -26.0
-const SPEECH_W := 720.0
+const SPEECH_TOP := -128.0                 ## where the speech box rests (offsets from the bottom of the screen); it grows upward to fit
+const SPEECH_BOTTOM := -14.0
+const SPEECH_W := 610.0
+const PORTRAIT := 76.0                     ## the speaker's picture, square
+const PORTRAITS := "res://assets/ui/portraits/%s.png"
 var loupe_at := Vector2.ZERO
 var loupe_on := false
 var loupe_progress := 0.0
@@ -33,10 +35,8 @@ var _tactic_row: HFlowContainer            ## the haggle's arguments
 var _fade_tween: Tween
 var _veil: ColorRect
 var cinema := false                        ## the camera is outside for the day's opening or closing shot: no HUD
-var _portrait: TextureRect                 ## the speaker's face (or the porch camera)
+var _portrait: TextureRect                 ## the speaker's picture
 var _portrait_frame: PanelContainer
-var _portrait_view: SubViewport
-var _portrait_cam: Camera3D
 var _actions: VBoxContainer
 var _inspect: PanelContainer
 var _notes_title: Label
@@ -54,7 +54,6 @@ var _hint: PanelContainer                  ## the controls strip while inspectin
 var _hint_label: Label
 const HINT := "Drag: turn    Scroll: zoom    F: flip    R: reset"
 var _summary: Control = null
-var _feed_tex: Texture2D = null            ## the porch camera's picture: the portrait while someone is at the door
 var _tip: PanelContainer                   ## the guided first customer's tips, top left
 var _tip_text: Label
 var _title: Label
@@ -130,7 +129,7 @@ func _ready() -> void:
 
 func _build_speech() -> void:
 	_speech = PanelContainer.new()
-	_speech.add_theme_stylebox_override("panel", UiStyle.wood_box(12.0))
+	_speech.add_theme_stylebox_override("panel", UiStyle.wood_box(9.0))
 	_speech.anchor_left = 0.5
 	_speech.anchor_right = 0.5
 	_speech.anchor_top = 1.0
@@ -139,35 +138,28 @@ func _build_speech() -> void:
 	_speech.offset_right = SPEECH_W * 0.5
 	_speech.offset_top = SPEECH_TOP
 	_speech.offset_bottom = SPEECH_BOTTOM
+	_speech.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_speech.visible = false
 	add_child(_speech)
 	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 14)
+	h.add_theme_constant_override("separation", 12)
 	_speech.add_child(h)
-	# the portrait: a little window onto the speaker's face, in a brass frame
+	# the portrait: the speaker's picture, in a brass frame
 	_portrait_frame = PanelContainer.new()
-	var pf := UiStyle.wood_box(7.0, "dark_square")
+	var pf := UiStyle.wood_box(8.0, "dark_square")
 	_portrait_frame.add_theme_stylebox_override("panel", pf)
 	_portrait_frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(_portrait_frame)
 	_portrait = TextureRect.new()
-	_portrait.custom_minimum_size = Vector2(104, 104)
+	_portrait.custom_minimum_size = Vector2(PORTRAIT, PORTRAIT)
 	_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_portrait_frame.add_child(_portrait)
-	_portrait_view = SubViewport.new()
-	_portrait_view.size = Vector2i(128, 128)
-	_portrait_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	add_child(_portrait_view)
-	_portrait_cam = Camera3D.new()
-	_portrait_cam.fov = 28.0
-	_portrait_cam.near = 0.05
-	_portrait_view.add_child(_portrait_cam)
-	_portrait_cam.current = true
 	# the name on its plaque, and the line
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 6)
+	v.add_theme_constant_override("separation", 3)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(v)
 	_speech_name = UiStyle.text_label("", 18, UiStyle.AMBER)
 	v.add_child(_speech_name)
@@ -611,7 +603,7 @@ func _fits(t: String) -> bool:
 	var font := UiStyle.ui_font()
 	var fs := UiStyle.px(18)
 	var box_w := _speech.size.x if _speech.size.x > 300.0 else SPEECH_W      ## the box's own width (the label's is its minimum until laid out)
-	var w := box_w - _portrait.custom_minimum_size.x - 14.0 - 64.0           ## less the portrait, the gap, the margins and a little to spare
+	var w := box_w - PORTRAIT - 12.0 - 52.0                                  ## less the portrait, the gap, the margins and a little to spare
 	return font.get_multiline_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, w, fs).y <= font.get_height(fs) * PAGE_LINES + 2.0
 
 ## True while there's more of the line to read.
@@ -664,7 +656,10 @@ func _say_now(who: String, text: String, counter: String = "") -> void:
 func speaking() -> bool:
 	return _speech.visible and not _hop.done(_speech_text.get_total_character_count())
 
+var actions_owner := ""                     ## whose buttons are in the column ("" none): nobody takes down another's
+
 func hide_actions() -> void:
+	actions_owner = ""
 	for c in _actions.get_children():
 		c.queue_free()
 	_inspect.visible = false
@@ -680,9 +675,8 @@ func _action(text: String, cb: Callable, kind: String = "wood") -> void:
 	b.pressed.connect(cb)
 	_actions.add_child(b)
 
-## Someone rang: what you can tell about them (their picture is on the desk monitor, and in the portrait), and the two choices.
-func show_door(title: String, look: String, note: String, tex: Texture2D) -> void:
-	_feed_tex = tex
+## Someone rang: what you can tell about them (they're on the desk monitor, and their picture in the box), and the two choices.
+func show_door(title: String, look: String, note: String) -> void:
 	say(title, look)
 	set_tag(note)                                            ## what the shop remembers about them: a tag above their portrait
 	show_door_actions(false)
@@ -690,6 +684,7 @@ func show_door(title: String, look: String, note: String, tex: Texture2D) -> voi
 ## The door's choices; you can ask a caller what they want once.
 func show_door_actions(can_ask: bool) -> void:
 	hide_actions()
+	actions_owner = "door"
 	_action("Let them in", func() -> void:
 		hide_actions()
 		game.buzz_in(), "go")
@@ -699,11 +694,9 @@ func show_door_actions(can_ask: bool) -> void:
 		hide_actions()
 		game.turn_away(), "stop")
 
-func hide_feed() -> void:
-	_feed_tex = null
-
 func show_robbery_actions() -> void:
 	hide_actions()
+	actions_owner = "robbery"
 	_action("Hand over the cash", func() -> void:
 		hide_actions()
 		game.rob_pay(), "wood")
@@ -713,6 +706,7 @@ func show_robbery_actions() -> void:
 
 func show_seller_actions() -> void:
 	hide_actions()
+	actions_owner = "seller"
 	_action("Take a closer look", func() -> void:
 		hide_actions()
 		game.start_inspect(), "go")
@@ -727,6 +721,7 @@ func show_seller_actions() -> void:
 ## The restoration bench: the pieces on your shelves that want cleaning.
 func show_bench_choices(dirty: Array) -> void:
 	hide_actions()
+	actions_owner = "bench"
 	_action("Tool catalogue", func() -> void: game.show_catalogue(), "paper")
 	if dirty.is_empty():
 		_action("Nothing needs work", func() -> void: pass, "paper")
@@ -741,6 +736,7 @@ func show_bench_choices(dirty: Array) -> void:
 ## The tool catalogue: [kind, label, affordable] for each tool not yet on the bench; `buy` is called with the kind.
 func show_catalogue(entries: Array, buy: Callable) -> void:
 	hide_actions()
+	actions_owner = "bench"
 	if entries.is_empty():
 		_action("Every tool is on the bench", func() -> void: pass, "paper")
 	for e: Array in entries:
@@ -756,9 +752,64 @@ func show_catalogue(entries: Array, buy: Callable) -> void:
 ## While a piece is on the bench.
 func show_restore_actions() -> void:
 	hide_actions()
+	actions_owner = "restore"
 	_action("Put it back", func() -> void: game.stop_restore(), "stop")
 
 var bench_progress := -1.0                 ## 0..1 while a piece is being cleaned, -1 otherwise
+
+## The shop's hours and what's waiting for you, along the top: shut for a while or reopen, close for the day, finish the day; and
+## under the till, the caller on the step (with the seconds they'll still wait) or the job you set aside.
+var _hours_row: HBoxContainer
+var _hours_a: Button
+var _hours_b: Button
+var _notice: Button
+var _status := {}
+func update_status(st: Dictionary) -> void:
+	if _hours_row == null:
+		_hours_row = HBoxContainer.new()
+		_hours_row.offset_left = 26                         ## under the day's plate, clear of the money and the shelf count
+		_hours_row.offset_top = 66
+		_hours_row.add_theme_constant_override("separation", 6)
+		add_child(_hours_row)
+		_hours_a = _status_button(_hours_row, "paper")
+		_hours_a.pressed.connect(func() -> void: game.set_hours("paused" if _status.get("hours") == "open" else "open"))
+		_hours_b = _status_button(_hours_row, "paper")
+		_hours_b.pressed.connect(func() -> void:
+			if _status.get("hours") == "closed":
+				game.finish_day()
+			else:
+				game.set_hours("closed"))
+		_notice = _status_button(self, "go")
+		_notice.anchor_left = 1.0
+		_notice.anchor_right = 1.0
+		_notice.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		_notice.offset_right = -24
+		_notice.offset_left = -24
+		_notice.offset_top = 70
+		_notice.pressed.connect(func() -> void:
+			if int(_status.get("door", -1)) >= 0:
+				game.answer_door()
+			else:
+				game.resume_restore())
+	_status = st
+	var on: bool = st["show"] and not cinema and _ledger == null and (_summary == null or not is_instance_valid(_summary))
+	var hours := String(st["hours"])
+	_hours_row.visible = on and bool(st["can_change"])   ## (out of the way while someone is being seen to)
+	_hours_a.visible = hours != "closed"
+	_hours_a.text = "Close a while" if hours == "open" else "Reopen"
+	_hours_b.text = "Finish the day" if hours == "closed" else "Close for today"
+	var door := int(st["door"])
+	var resume := String(st["resume"])
+	_notice.visible = on and (door >= 0 or resume != "")
+	_notice.text = "Someone at the door: check (C)  %ds" % door if door >= 0 else "Resume the %s" % resume.to_lower()
+
+func _status_button(into: Node, kind: String) -> Button:
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(0, 34)
+	UiStyle.style_button(b, kind, 13)
+	into.add_child(b)
+	return b
 
 ## The bench's tools, a column of buttons down the left while a piece is on the bench: the one in hand lit, the number key beside each.
 var _tools: VBoxContainer
@@ -988,6 +1039,7 @@ func hide_choices() -> void:
 ## A buyer is here: show them one of the pieces they collect (what you paid is beside each), or nothing.
 func show_present_choices(choices: Array) -> void:
 	hide_actions()
+	actions_owner = "present"
 	for st: Dictionary in choices.slice(0, 4):
 		var it: Dictionary = st["item"]
 		_action("Show the %s ($%d)" % [String(it["name"]).to_lower(), st["paid"]], func() -> void:
@@ -1000,6 +1052,7 @@ func show_present_choices(choices: Array) -> void:
 
 func show_buyer_actions(price: int) -> void:
 	hide_actions()
+	actions_owner = "buyer"
 	for t: Array in game.tactics():                          ## the arguments for a better price, each once
 		var kind := String(t[0])
 		_action(String(t[1]), func() -> void: game.use_tactic(kind), "paper")
@@ -1228,29 +1281,16 @@ func _process(delta: float) -> void:
 	_shown_money = lerpf(_shown_money, float(game.money), clampf(delta * 6.0, 0.0, 1.0))
 	queue_redraw()
 
-## The portrait: at the door, the porch camera; at the counter, a little camera on the customer's face; otherwise no portrait.
+## The portrait: the set picture of whoever is at the door or the counter; none when there's nobody (or no picture of them).
+var _portrait_of := ""
 func _update_portrait() -> void:
 	if not _speech.visible:
-		_portrait_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		return
-	if game.state == "at_door" and _feed_tex != null:
-		_portrait.texture = _feed_tex
-		_portrait_frame.visible = true
-		_portrait_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
-		return
-	var fo: Variant = game.figure
-	var f: Node3D = fo as Node3D if is_instance_valid(fo) else null    ## the customer may have just left (freed)
-	if f != null and f.global_position.z > -3.9:
-		var info: Dictionary = game.visitor.get("info", {})
-		var face := f.global_position + Vector3(0, float(info.get("height", 1.7)) * 0.9 - 0.04, 0)
-		var eye := face + Vector3(0.12, 0.03, 0.75)
-		_portrait_cam.transform = Transform3D(Basis.looking_at(face - eye), eye)
-		_portrait_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-		_portrait.texture = _portrait_view.get_texture()
-		_portrait_frame.visible = true
-	else:
-		_portrait_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
-		_portrait_frame.visible = false
+	var id := String(game.visitor.get("id", ""))
+	if id != _portrait_of:
+		_portrait_of = id
+		_portrait.texture = load(PORTRAITS % id) if id != "" and ResourceLoader.exists(PORTRAITS % id) else null
+	_portrait_frame.visible = _portrait.texture != null
 
 const PLAQUE_H := 44.0
 

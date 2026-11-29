@@ -122,7 +122,7 @@ static func build(root: Node3D) -> Node3D:
 	var back := PlaneMesh.new()
 	back.size = Vector2(300, 90)
 	_mesh(out, back, Vector3(0, -0.02, 40.8), snow)                ## from the shop's front wall back; the shop's floor covers it inside
-	for p2: Vector3 in [Vector3(-6.5, 0, -2.0), Vector3(-9.0, 0, 4.0), Vector3(-5.0, 0, 9.0), Vector3(6.0, 0, -1.0), Vector3(8.5, 0, 5.5),
+	for p2: Vector3 in [Vector3(-6.5, 0, -2.0), Vector3(-9.0, 0, 4.0), Vector3(-5.0, 0, 9.0), Vector3(8.0, 0, -1.0), Vector3(9.5, 0, 5.5),
 			Vector3(4.0, 0, 11.0), Vector3(-1.5, 0, 14.0), Vector3(-13.0, 0, 12.0), Vector3(12.0, 0, 14.0), Vector3(-18.0, 0, 3.0),
 			Vector3(17.0, 0, 2.0), Vector3(2.5, 0, 22.0), Vector3(-8.0, 0, 24.0)]:
 		_place(out, "TREE_meshy_pine", p2, rng.randf_range(7.0, 11.0), rng.randf() * TAU)
