@@ -727,14 +727,31 @@ func show_seller_actions() -> void:
 ## The restoration bench: the pieces on your shelves that want cleaning.
 func show_bench_choices(dirty: Array) -> void:
 	hide_actions()
+	_action("Tool catalogue", func() -> void: game.show_catalogue(), "paper")
 	if dirty.is_empty():
-		_action("Nothing needs cleaning", func() -> void: pass, "paper")
+		_action("Nothing needs work", func() -> void: pass, "paper")
 		return
-	for st: Dictionary in dirty.slice(0, 5):
+	for st: Dictionary in dirty.slice(0, 4):
 		var it: Dictionary = st["item"]
 		var left := int(round(float(it.get("grime", 1.0)) * 100.0))
-		_action("Clean the %s%s" % [String(it["name"]).to_lower(), "" if left >= 100 else " (%d%% left)" % left], func() -> void:
+		var label := ("Repair the %s" % String(it["name"]).to_lower()) if left <= 0 else ("Clean the %s%s" % [String(it["name"]).to_lower(), "" if left >= 100 else " (%d%% left)" % left])
+		_action(label, func() -> void:
 			game.start_restore(st), "wood")
+
+## The tool catalogue: [kind, label, affordable] for each tool not yet on the bench; `buy` is called with the kind.
+func show_catalogue(entries: Array, buy: Callable) -> void:
+	hide_actions()
+	if entries.is_empty():
+		_action("Every tool is on the bench", func() -> void: pass, "paper")
+	for e: Array in entries:
+		var k: String = e[0]
+		_action(String(e[1]), func() -> void:
+			buy.call(k), "go" if e[2] else "stop")
+		if not e[2]:
+			(_actions.get_child(_actions.get_child_count() - 1) as Button).disabled = true
+	_action("Back", func() -> void:
+		hide_actions()
+		game._bench_shown = false, "paper")
 
 ## While a piece is on the bench.
 func show_restore_actions() -> void:
@@ -742,6 +759,136 @@ func show_restore_actions() -> void:
 	_action("Put it back", func() -> void: game.stop_restore(), "stop")
 
 var bench_progress := -1.0                 ## 0..1 while a piece is being cleaned, -1 otherwise
+
+## The bench's tools, a column of buttons down the left while a piece is on the bench: the one in hand lit, the number key beside each.
+var _tools: VBoxContainer
+func show_tools(kinds: Array, held: String, owned: Array = []) -> void:
+	if _tools == null:
+		_tools = VBoxContainer.new()
+		_tools.anchor_top = 0.5
+		_tools.anchor_bottom = 0.5
+		_tools.offset_left = 18
+		_tools.offset_right = 196
+		_tools.offset_top = -150
+		_tools.offset_bottom = 150
+		_tools.alignment = BoxContainer.ALIGNMENT_CENTER
+		_tools.add_theme_constant_override("separation", 5)
+		add_child(_tools)
+	for c in _tools.get_children():
+		c.queue_free()
+	for i in kinds.size():
+		var kind: String = kinds[i]
+		var b := Button.new()
+		var have := owned.is_empty() or kind in owned
+		b.text = "%d  %s%s" % [i + 1, BenchTools.INFO[kind]["short"], "" if have else " (order)"]
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.custom_minimum_size = Vector2(0, 36)
+		b.tooltip_text = String(BenchTools.INFO[kind]["name"])
+		UiStyle.style_button(b, "go" if kind == held else "paper", 15)
+		if not have:
+			b.modulate = Color(1, 1, 1, 0.55)
+		b.pressed.connect(func() -> void: game.select_tool(kind))
+		_tools.add_child(b)
+	_tools.visible = true
+
+func hide_tools() -> void:
+	if _tools != null:
+		_tools.visible = false
+
+## The bench's appraisal, a parchment card on the right while a piece is on the bench: what you thought it was worth when you bought it,
+## what it's worth now and once it's done (your estimate, from what you've found), and its condition, line by line (Condition.appraisal).
+var _appraisal: PanelContainer
+var _appraisal_rows: GridContainer
+func show_appraisal(lines: Array) -> void:
+	if _appraisal == null:
+		_appraisal = PanelContainer.new()
+		_appraisal.add_theme_stylebox_override("panel", UiStyle.parchment_box(14.0))
+		_appraisal.anchor_left = 1.0
+		_appraisal.anchor_right = 1.0
+		_appraisal.offset_left = -372
+		_appraisal.offset_right = -18
+		_appraisal.offset_top = 226                    ## under the tip slip, so a tip never covers it
+		_appraisal.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var box := VBoxContainer.new()
+		box.add_theme_constant_override("separation", 6)
+		_appraisal.add_child(box)
+		var title := Label.new()
+		title.text = "Appraisal"
+		title.add_theme_font_size_override("font_size", UiStyle.px(15))
+		title.add_theme_color_override("font_color", UiStyle.INK)
+		box.add_child(title)
+		_appraisal_rows = GridContainer.new()
+		_appraisal_rows.columns = 2
+		_appraisal_rows.add_theme_constant_override("h_separation", 10)
+		_appraisal_rows.add_theme_constant_override("v_separation", 3)
+		box.add_child(_appraisal_rows)
+		add_child(_appraisal)
+	for c in _appraisal_rows.get_children():
+		_appraisal_rows.remove_child(c)
+		c.queue_free()
+	for row: Array in lines:
+		for i in 2:
+			var l := Label.new()
+			l.text = String(row[i])
+			l.add_theme_font_size_override("font_size", UiStyle.px(12))
+			l.add_theme_color_override("font_color", Color(UiStyle.INK, 0.7) if i == 0 else UiStyle.INK)
+			if i == 1:
+				l.custom_minimum_size = Vector2(228, 0)
+				l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			_appraisal_rows.add_child(l)
+	_appraisal.visible = true
+	_appraisal.reset_size()
+
+## The repair card, bottom left while a mechanical piece is on the bench: its steps (done, next, to come) and, when the next step is
+## something you do by hand (work the lid, wind it), its button.
+var _repair: PanelContainer
+var _repair_box: VBoxContainer
+func show_repair(lines: Array, button_text: String, cb: Callable) -> void:
+	if _repair == null:
+		_repair = PanelContainer.new()
+		_repair.add_theme_stylebox_override("panel", UiStyle.parchment_box(12.0))
+		_repair.anchor_top = 1.0
+		_repair.anchor_bottom = 1.0
+		_repair.offset_left = 18
+		_repair.offset_right = 400
+		_repair.offset_bottom = -18
+		_repair.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		_repair_box = VBoxContainer.new()
+		_repair_box.add_theme_constant_override("separation", 3)
+		_repair.add_child(_repair_box)
+		add_child(_repair)
+	for c in _repair_box.get_children():
+		_repair_box.remove_child(c)
+		c.queue_free()
+	var title := Label.new()
+	title.text = "Repair"
+	title.add_theme_font_size_override("font_size", UiStyle.px(15))
+	title.add_theme_color_override("font_color", UiStyle.INK)
+	_repair_box.add_child(title)
+	for row: Array in lines:
+		var l := Label.new()
+		var st := String(row[1])
+		l.text = ("[x] " if st == "done" else ("> " if st == "now" else "    ")) + String(row[0])
+		l.add_theme_font_size_override("font_size", UiStyle.px(12))
+		l.add_theme_color_override("font_color", Color(UiStyle.INK, 0.45) if st == "done" else (UiStyle.RED if st == "now" else Color(UiStyle.INK, 0.8)))
+		_repair_box.add_child(l)
+	if button_text != "":
+		var b := Button.new()
+		b.text = button_text
+		b.custom_minimum_size = Vector2(0, 34)
+		UiStyle.style_button(b, "go", 15)
+		b.pressed.connect(cb)
+		_repair_box.add_child(b)
+	_repair.visible = true
+	_repair.offset_top = _repair.offset_bottom                ## (it grows upward to fit, from the bottom edge)
+
+func hide_repair() -> void:
+	if _repair != null:
+		_repair.visible = false
+
+func hide_appraisal() -> void:
+	if _appraisal != null:
+		_appraisal.visible = false
 
 ## What you could say to whoever is at the counter: up to three things, numbered, each once a visit. Saying nothing is always fine.
 func show_choices() -> void:

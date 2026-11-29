@@ -16,6 +16,19 @@ Sounds
   found_bad     ...or a flaw: two muted low notes, falling
   chain         the banker's lamp: the bead chain and the switch
   room          the shop's room tone, a loop: the stove ticking and crackling, the wind outside
+Bench tools (made by `python tools/make_audio.py tools`, from their own dice, so the rest never changes when these do)
+  tool_pick     a tool lifted off the leather roll: a soft wooden knock and a little slide
+  tool_down     ...and laid back down on it
+  tool_brush    the soft brush's bristles swept over a surface: a short airy swish
+  tool_cloth    the polishing cloth rubbed on: a soft, low, papery hush
+  tool_rust     the wire brush scrubbing: a bright, gritty scratch
+  tool_screw    the precision screwdriver turning in a slot: a small metal tick
+  tool_tweeze   the tweezers' tips meeting: a tiny steel tink
+  tool_oil      the oiler's drop: a small wet tap
+  mech_tick     a watch movement's tick
+  mech_creak    a seized hinge being worked
+  mech_pop      a watch back snapping open or shut
+  mech_ratchet  winding against a click
 Music (originals)
   title         "Pinecrest, Winter 1956": a slow waltz in D minor on celesta and piano, strings under it (loops)
   shop          "Open Today": an easy folk tune in G for the shop day, clarinet and piano, pizzicato bass, brushes (loops)
@@ -554,7 +567,95 @@ def room():
     save(SFX, "room", x, 0.5)
 
 
+# ---- the bench's tools (their own dice: tools() can be rerun on its own without changing a single other sound) -------------------
+
+trng = np.random.default_rng(1957)
+
+
+def tnoise(dur):
+    return trng.uniform(-1, 1, int(dur * SR))
+
+
+def tool_knock(dur, f, vel):
+    t = T(dur)
+    x = bp(tnoise(dur), 300, 2500) * np.exp(-t * 70)
+    x += np.sin(2 * np.pi * f * t) * np.exp(-t * 45) * 0.5 + np.sin(2 * np.pi * f * 2.3 * t) * np.exp(-t * 70) * 0.25
+    return x * vel
+
+
+def tools():
+    # lifted: a slide on the leather, then the knock of the handle leaving it
+    x = np.zeros(int(0.3 * SR))
+    t = T(0.12)
+    place(x, bp(tnoise(0.12), 400, 2500) * np.sin(np.pi * t / 0.12) * 0.25, 0.0)
+    place(x, tool_knock(0.12, 520, 0.6), 0.08)
+    save(SFX, "tool_pick", x, 0.35)
+    # laid down: the knock first, a smaller one as it settles
+    x = np.zeros(int(0.32 * SR))
+    place(x, tool_knock(0.12, 430, 0.8), 0.0)
+    place(x, tool_knock(0.1, 470, 0.3), 0.07)
+    save(SFX, "tool_down", x, 0.4)
+    # the soft brush: an airy swish that rises and falls
+    t = T(0.22)
+    sw = np.sin(np.pi * t / 0.22) ** 1.5
+    x = bp(tnoise(0.22), 2500, 9000) * sw * (1 + 0.3 * np.sin(2 * np.pi * 37 * t))
+    save(SFX, "tool_brush", x, 0.3)
+    # the cloth: lower and softer, a hush
+    t = T(0.3)
+    sw = np.sin(np.pi * t / 0.3) ** 2
+    x = bp(tnoise(0.3), 500, 2600) * sw
+    save(SFX, "tool_cloth", x, 0.28)
+    # the wire brush: many tiny scratches over a gritty band
+    t = T(0.2)
+    x = bp(tnoise(0.2), 3000, 10000) * np.sin(np.pi * t / 0.2) * 0.4
+    for _ in range(40):
+        c = bp(tnoise(0.004), 4000, 10000) * np.exp(-T(0.004) * 900) * trng.uniform(0.3, 1.0)
+        place(x, c, trng.uniform(0.0, 0.19))
+    save(SFX, "tool_rust", x, 0.32)
+    # the screwdriver: a small tick of steel on brass
+    t = T(0.06)
+    x = bp(tnoise(0.06), 2000, 8000) * np.exp(-t * 220) + np.sin(2 * np.pi * 3200 * t) * np.exp(-t * 160) * 0.4
+    save(SFX, "tool_screw", x, 0.3)
+    # the tweezers: a tiny bright tink, two partials ringing briefly
+    t = T(0.12)
+    x = (np.sin(2 * np.pi * 5200 * t) + 0.5 * np.sin(2 * np.pi * 7900 * t)) * np.exp(-t * 60)
+    x += bp(tnoise(0.12), 4000, 9000) * np.exp(-t * 300) * 0.3
+    save(SFX, "tool_tweeze", x, 0.22)
+    # the oil drop: a falling pitch, a small wet tap
+    t = T(0.14)
+    f = 1400 * np.exp(-t * 18) + 500
+    x = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 35)
+    x += lp(tnoise(0.14), 1500) * np.exp(-t * 80) * 0.3
+    save(SFX, "tool_oil", x, 0.3)
+    # (the mechanisms' sounds come after the tools', so the tools' dice stay as they were)
+    # a watch's tick: a small hard click with a little ring
+    t = T(0.05)
+    x = bp(tnoise(0.05), 2500, 9000) * np.exp(-t * 400) + np.sin(2 * np.pi * 4100 * t) * np.exp(-t * 220) * 0.35
+    save(SFX, "mech_tick", x, 0.25)
+    # a seized hinge worked: a dry grating creak
+    t = T(0.45)
+    f = 180 + 60 * np.sin(2 * np.pi * 3 * t)
+    saw = 2 * ((np.cumsum(f) / SR) % 1.0) - 1
+    x = bp(saw * (0.6 + 0.4 * np.sign(np.sin(2 * np.pi * 23 * t))), 400, 3500) * np.sin(np.pi * t / 0.45) ** 0.5
+    save(SFX, "mech_creak", x, 0.3)
+    # a watch back snapping open (or shut): a small bright pop
+    t = T(0.1)
+    x = bp(tnoise(0.1), 1500, 7000) * np.exp(-t * 120) + np.sin(2 * np.pi * 2300 * t) * np.exp(-t * 90) * 0.5
+    save(SFX, "mech_pop", x, 0.35)
+    # winding against a click: a quick run of ratchet ticks
+    x = np.zeros(int(0.5 * SR))
+    for k in range(9):
+        t = T(0.03)
+        c = bp(tnoise(0.03), 2000, 8000) * np.exp(-t * 300) + np.sin(2 * np.pi * 3600 * t) * np.exp(-t * 250) * 0.3
+        place(x, c * trng.uniform(0.6, 1.0), k * 0.05)
+    save(SFX, "mech_ratchet", x, 0.3)
+
+
 if __name__ == "__main__":
+    import sys
+    if sys.argv[1:] == ["tools"]:
+        tools()
+        sys.exit(0)
     buzzer()
     door_unlock()
     door_open()
@@ -573,3 +674,4 @@ if __name__ == "__main__":
     closing()
     ending_good()
     ending_bad()
+    tools()
