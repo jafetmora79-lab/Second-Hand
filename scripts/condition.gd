@@ -43,9 +43,9 @@ const KINDS := {
 	"camera": {"layers": ["dirt", "tarnish"], "metal": "nickel fittings", "mech": "bellows", "patina": "rubbed leather corners"},
 	"snow_globe": {"layers": ["dirt", "tarnish"], "metal": "brass plate", "mech": "dome", "patina": "a mellowed base"},
 	"toy_car": {"layers": ["dirt", "corrosion"], "metal": "tinplate", "mech": "spring", "patina": "play wear on the print"},
-	"dog_bank": {"layers": ["dirt", "corrosion"], "metal": "cast iron", "mech": "slot", "patina": "paint worn to the iron on the high spots"},
+	"dog_bank": {"layers": ["dirt", "corrosion"], "metal": "cast iron", "mech": "slot", "mech_label": "Coin slot", "patina": "paint worn to the iron on the high spots"},
 	"music_box": {"layers": ["dirt"], "mech": "comb", "patina": "softened edges on the lid"},
-	"carved_bear": {"layers": ["dirt"], "patina": "darkened wood where hands held it"},
+	"carved_bear": {"layers": ["dirt"], "mech": "finish", "mech_label": "Finish", "patina": "darkened wood where hands held it"},
 	"duck_decoy": {"layers": ["dirt"], "patina": "hunting wear on the paint"},
 	"jug": {"layers": ["dirt"], "patina": "crazing in the glaze"},
 }
@@ -196,7 +196,7 @@ static func appraisal(item: Dictionary) -> Array:
 			m = Mechanism.fixed_text(item)
 		elif not ((item.get("repair", {}) as Dictionary).get("done", []) as Array).is_empty():
 			m = "under repair (%d of %d steps)" % [(item["repair"]["done"] as Array).size(), Mechanism.steps_of(item).size()]
-		out.append(["Works", m])
+		out.append([String(inf.get("mech_label", "Works")), m])
 	var dmg: Array = []
 	for c: Dictionary in item["clues"]:
 		if c.get("damage", false) and not MECH_CLUES.has(c["id"]) and c["id"] in item["found"]:

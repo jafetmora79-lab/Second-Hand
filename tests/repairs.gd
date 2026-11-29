@@ -1,7 +1,7 @@
 extends SceneTree
 ## Phase 4: the mechanical repairs (scripts/mechanism.gd), headless, done with the real tools on the bench.
-## For the compass, the pocket watch, the music box, the toy car, the lantern, the telephone, the camera, the snow globe and
-## the dog bank:
+## For the compass, the pocket watch, the music box, the toy car, the lantern, the telephone, the camera, the snow globe,
+## the dog bank and the carved bear:
 ##   - the model was fixed first: the compass's card cut out of its body onto its own pivot, the watch's painted back cut away with a
 ##     hinged back and a movement in its place (the hallmark carried onto the back), the box given its winding work;
 ##   - every step done with its tool at its place, in order (a step out of turn does nothing), each part moving about its true pivot:
@@ -19,6 +19,7 @@ extends SceneTree
 ##   - the snow globe (leaking, and full): the felt cut out and swung about its edge, nothing showing through it when shut; the water
 ##     topped up and a new stopper paid for, or the old one brushed and refitted; the air gap gone; shaken, then upright again;
 ##   - the dog bank: rust caked in its coin slot, brushed out with the rust brush (no other), nothing to pay;
+##   - the carved bear: waxed with the cloth (no other), the wood deepening and taking a shine, on this carving only;
 ##   - a caller at the door mid-repair keeps what's done; so does saving the week; a half-held step starts again;
 ##   - the repair raises the price once; a music box with a worn click runs short until it's put right; the needle settles on north.
 ## Run: godot --headless -s tests/repairs.gd
@@ -582,6 +583,31 @@ func test_bank() -> void:
 	if g.restoring:
 		g.stop_restore()
 	await wait(0.8)
+func test_bear() -> void:
+	var bp: Dictionary = await buy("carved_bear")
+	var it: Dictionary = bp["item"]
+	var m := Mechanism.of(bp["node"])
+	check(m != null and not m._wax.is_empty() and ids(it) == ["case", "wax"], "carved bear: two jobs, cleaning and waxing")
+	var wood := m._wax[0][0] as BaseMaterial3D
+	var came: Color = m._wax[0][1]
+	var rough: float = m._wax[0][2]
+	var v0 := int(it["value"])
+	var m0: int = g.money
+	await start(bp)
+	await do_step(bp)                                        ## clean
+	await frames(3)
+	check(wood.albedo_color.is_equal_approx(came) and is_equal_approx(wood.roughness, rough), "carved bear: clean, the wood is as it came: no wax yet")
+	await do_step(bp)                                        ## wax
+	await frames(3)
+	check(wood.albedo_color.r < came.r and wood.roughness < rough - 0.1, "carved bear: waxed and buffed, the wood is deeper and shines")
+	var other := Models.build(it)
+	var fresh := (other.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).get_active_material(0) as BaseMaterial3D
+	check(fresh.albedo_color.is_equal_approx(came) and is_equal_approx(fresh.roughness, rough), "carved bear: only this carving was waxed")
+	other.free()
+	check(Mechanism.fixed(it) and g.money == m0 and int(it["value"]) == roundi(float(it["as_found"]) * Condition.gain(it)) and int(it["value"]) > v0, "carved bear: restored, worth more, nothing to buy ($%d -> $%d)" % [v0, int(it["value"])])
+	if g.restoring:
+		g.stop_restore()
+	await wait(0.8)
 func test_car_other(broken: bool, variant: int) -> void:
 	var tp: Dictionary = await buy_car(broken, variant)
 	var it: Dictionary = tp["item"]
@@ -754,6 +780,8 @@ func run() -> void:
 	await test_globe(false)
 	# ---------------- the dog bank
 	await test_bank()
+	# ---------------- the carved bear
+	await test_bear()
 	# ---------------- back on their shelves, they stand on them (the bench's target mark is no part of a piece's size)
 	var standing := 0
 	var worst := 0.0
@@ -763,7 +791,7 @@ func run() -> void:
 		worst = maxf(worst, absf((st["node"] as Node3D).global_position.y - want))
 		standing += 1
 		bare.free()
-	check(standing >= 12 and worst < 0.02, "all %d repaired pieces stand on their shelves, none floating (off by %.0f mm at most)" % [standing, worst * 1000.0])
+	check(standing >= 13 and worst < 0.02, "all %d repaired pieces stand on their shelves, none floating (off by %.0f mm at most)" % [standing, worst * 1000.0])
 	# ---------------- saved and loaded: the repairs come back
 	g.cinematics = true
 	g.save_game()

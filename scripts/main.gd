@@ -751,7 +751,8 @@ func _repair_step(id: String, text: String) -> void:
 		_windup_bench(restore_st["node"], it)
 	Sound.play("found", -8.0)
 	if Mechanism.fixed(it):
-		ui.toast("Done: %s. The %s works as it should." % [text.to_lower(), String(it["name"]).to_lower()])
+		var how := "is restored" if it["kind"] in ["dog_bank", "carved_bear"] else "works as it should"    ## (no works in a bank or a carving)
+		ui.toast("Done: %s. The %s %s." % [text.to_lower(), String(it["name"]).to_lower(), how])
 		var rec: Dictionary = restore_st.get("record", {})
 		if rec.has("findings") and not "Repaired on the bench." in rec["findings"]:
 			(rec["findings"] as Array).append("Repaired on the bench.")

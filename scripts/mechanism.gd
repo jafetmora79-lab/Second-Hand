@@ -1,6 +1,7 @@
 extends Node
 class_name Mechanism
-## The working insides of the mechanical pieces, and how they are repaired on the bench (Phase 4's prototypes, then the toy car, lantern, phone, camera, snow globe and dog bank):
+## The working insides of the mechanical pieces, and how they are repaired on the bench (Phase 4's prototypes, then the toy car, lantern, phone, camera, snow globe,
+## dog bank and carved bear):
 ##   compass       clean the dial, clean the case, back the hinge pin out, oil the hinge, seat the pin, work the lid, test the needle
 ##   pocket_watch  open the back, brush the movement clean, oil its three pivots, wind it, close the back
 ##   music_box     clean the case, open the lid, tighten the click spring's screw, wind it and listen
@@ -15,6 +16,7 @@ class_name Mechanism
 ##   snow_globe    clean it, hold the dome to the light, peel the felt back, draw the stopper, then (a leaking one) top up the water
 ##                 and fit a new stopper, or (a full one) brush the old stopper and refit it; press the felt down, shake it
 ##   dog_bank      an old coin bank: clean the rust off it, then brush out the coin slot
+##   carved_bear   a carving: clean it, then wax and buff the wood with the cloth
 ##
 ## The Meshy models weren't made to come apart, so their geometry is fixed first, every time a piece is built (Models.build, then
 ## Mechanism.attach, then Dirt.prepare):
@@ -41,8 +43,8 @@ class_name Mechanism
 ## Progress lives in the item: item["repair"] = {"done": [step ids], "dust": the movement's dust, "fixed": all done}. It survives the
 ## doorbell and saving; a step half-held when someone rings simply starts again.
 
-const PROTOTYPES := ["compass", "pocket_watch", "music_box", "toy_car", "lantern", "candlestick_phone", "camera", "snow_globe", "dog_bank"]
-const FIX := {"compass": 0.14, "pocket_watch": 0.3, "music_box": 0.22, "toy_car": 0.1, "lantern": 0.18, "candlestick_phone": 0.2, "camera": 0.12, "snow_globe": 0.06, "dog_bank": 0.08}   ## a repaired mechanism's share of the price,
+const PROTOTYPES := ["compass", "pocket_watch", "music_box", "toy_car", "lantern", "candlestick_phone", "camera", "snow_globe", "dog_bank", "carved_bear"]
+const FIX := {"compass": 0.14, "pocket_watch": 0.3, "music_box": 0.22, "toy_car": 0.1, "lantern": 0.18, "candlestick_phone": 0.2, "camera": 0.12, "snow_globe": 0.06, "dog_bank": 0.08, "carved_bear": 0.06}   ## a repaired mechanism's share of the price,
                                                           ## by kind (a running watch is worth far more than a freed lid), x quality
 const FIX_SPRING := 0.45                   ## ...and a toy car that didn't run at all, given a new mainspring
 const FIX_PATCH := 0.3                     ## ...and a camera whose leaking bellows are patched
@@ -90,6 +92,10 @@ const STEPS := {
 	"dog_bank": [
 		{"id": "case", "text": "Clean the rust off the bank", "kind": "clean", "below": 0.15},
 		{"id": "slot", "text": "Brush the rust out of the coin slot", "kind": "brush", "tool": "rust_brush", "target": "slot", "meter": "slot"},
+	],
+	"carved_bear": [
+		{"id": "case", "text": "Clean the carving", "kind": "clean", "below": 0.15},
+		{"id": "wax", "text": "Wax and buff the wood with the cloth", "kind": "brush", "tool": "cloth", "target": "flank", "meter": "wax"},
 	],
 	"candlestick_phone": [
 		{"id": "case", "text": "Clean the telephone", "kind": "clean", "below": 0.15},
@@ -168,7 +174,8 @@ const FIXED_TEXT := {"compass": "repaired: the lid swings free and the needle fi
 	"music_box": "repaired: it holds a full wind and plays",
 	"lantern": "repaired: a new wick and fresh oil; it burns clean",
 	"candlestick_phone": "repaired: a new cord and a clean transmitter; the line is clear",
-	"dog_bank": "restored: the coin slot is clear again"}
+	"dog_bank": "restored: the coin slot is clear again",
+	"carved_bear": "restored: waxed and buffed to a soft shine"}
 
 var root: Node3D
 var item: Dictionary
@@ -232,6 +239,8 @@ static func attach(item_root: Node3D, it: Dictionary) -> Mechanism:
 			m._build_globe()
 		"dog_bank":
 			m._build_bank()
+		"carved_bear":
+			m._build_bear()
 	m._apply_state()
 	return m
 
@@ -2536,6 +2545,53 @@ func _bank_frame() -> void:
 	for i in n:                                              ## brushed out a flake at a time, here and there along the slot
 		(_crust.get_child(i) as Node3D).visible = float((i * 37) % n) < left * n
 
+# ---- the carved bear ------------------------------------------------------------------------------------------------------------------
+
+const WAXED := Color(0.86, 0.76, 0.68)     ## wax warms the wood and deepens it a little...
+const WAXED_ROUGH := 0.62                  ## ...and buffed, it takes a soft shine: far short of a resin copy's gloss
+const WAXED_SPECULAR := 0.32
+var _wax: Array = []                       ## per surface of the carving: [its own material, its colour, its roughness] as it came
+var _waxed := -1.0
+
+## A carving has no works: once clean, it is waxed and buffed. The wood's own materials (a copy of them, for this piece alone) take the
+## wax as the cloth works it in. The cloth goes anywhere on the broad of its side.
+func _build_bear() -> void:
+	var body: MeshInstance3D
+	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		if not mi.has_meta("clue"):
+			body = mi as MeshInstance3D
+			break
+	if body == null:
+		return
+	for si in body.mesh.get_surface_count():
+		var mat := body.get_active_material(si) as BaseMaterial3D
+		if mat == null:
+			continue
+		var own := mat.duplicate() as BaseMaterial3D
+		body.set_surface_override_material(si, own)
+		_wax.append([own, own.albedo_color, own.roughness, own.metallic_specular])
+	var xf := _rel(root, body)
+	var s := xf.basis.get_scale().x
+	var box := body.mesh.get_aabb()
+	var at := box.get_center() + Vector3(0, box.size.y * 0.1, 0)
+	var tris := body.mesh.get_faces()
+	var hit := Models._ray(tris, at + Vector3(box.size.x, 0, 0), Vector3.LEFT)      ## on its flank
+	if hit == Vector3.INF:
+		hit = at + Vector3(box.size.x * 0.4, 0, 0)
+	targets["flank"] = [body, hit, box.size.z * 0.28 * s]
+	views["flank"] = Vector3(1.0, 0.3, 0.2).normalized()
+
+func _bear_frame() -> void:
+	var k := 1.0 if done(item, "wax") else 1.0 - float(item["repair"].get("wax", 1.0))
+	if k == _waxed:
+		return
+	_waxed = k
+	for w: Array in _wax:
+		var m := w[0] as BaseMaterial3D
+		m.albedo_color = (w[1] as Color) * Color.WHITE.lerp(WAXED, k)
+		m.roughness = lerpf(float(w[2]), minf(WAXED_ROUGH, float(w[2])), k)
+		m.metallic_specular = lerpf(float(w[3]), minf(WAXED_SPECULAR, float(w[3])), k)
+
 # ---- each frame, and the bench's steps ------------------------------------------------------------------------------------------------
 
 var _marker: MeshInstance3D
@@ -2603,6 +2659,8 @@ func _process(delta: float) -> void:
 			_globe_frame(delta)
 		"dog_bank":
 			_bank_frame()
+		"carved_bear":
+			_bear_frame()
 	if _lid_jiggle > 0.0:
 		_lid_jiggle = maxf(0.0, _lid_jiggle - delta)
 		var lv := root.get_node_or_null("Living") as Living
