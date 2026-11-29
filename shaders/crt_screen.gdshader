@@ -10,6 +10,7 @@ uniform float on = 1.0;          // 0 when nobody is at the door: a dark, faintl
 uniform float shape = 5.0;       // the tube's outline: a superellipse (2 = oval, higher = squarer), big round corners, bowed sides
 uniform float bulge = 0.2;      // how much the picture itself bends with the glass
 uniform float dome = 0.03;      // how far the middle of the glass stands out from its edges (metres)
+uniform float noise = 0.0;      // snow on the picture, for a moment as it comes on
 
 void vertex() {
 	vec2 p = UV * 2.0 - vec2(1.0);
@@ -32,6 +33,8 @@ void fragment() {
 	c = mix(c, vec3(l) * vec3(0.9, 1.0, 0.92), 0.8);
 	c *= 1.0 - 0.12 * step(0.5, fract(uv.y * 120.0));
 	c *= 1.0 - 0.45 * smoothstep(0.2, 0.75, length(p * vec2(1.0, 1.2)));
+	float snow = fract(sin(dot(floor(uv * vec2(190.0, 140.0)) + vec2(floor(TIME * 24.0)), vec2(12.99, 78.23))) * 43758.55);
+	c = mix(c, vec3(snow * 0.7), noise);
 	c = mix(vec3(0.03, 0.05, 0.04), c * 1.15, on);
 	c = mix(vec3(0.03, 0.04, 0.035), c, rim);
 	// the glass: a soft sheen up on the curve toward the top left, and a faint line of light along the dome's upper edge

@@ -16,6 +16,8 @@ UNDER_TOP = 0.03          ## below this a face is part of the cabinet body
 FRONT_SKIN = 0.45         ## y beyond this: the customer-facing front
 SIDE_SKIN = 0.477         ## |x| beyond this: an arm's outer wall
 END_SKIN = -0.46          ## y below this: an arm's back end
+ARM_CUT = (0.06 - 0.05) / 1.6      ## the right arm (x > ARM_X) ends here (world z 0.05, Shop.ARM_CUT): the way to the workbench
+ARM_X = 0.26
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=os.path.join(SHOP, "counter_u.glb"))
@@ -34,6 +36,15 @@ for f in bm.faces:
         continue
     gone.append(f)
 bmesh.ops.delete(bm, geom=gone, context="FACES")
+def right_arm():
+    return [f for f in bm.faces if f.calc_center_median().x > ARM_X and min(v.co.y for v in f.verts) < ARM_CUT + 0.05]
+
+faces = right_arm()
+geom = list({e for f in faces for e in f.edges}) + faces + list({v for f in faces for v in f.verts})
+bmesh.ops.bisect_plane(bm, geom=geom, plane_co=(0, ARM_CUT, 0), plane_no=(0, 1, 0))
+cut = [f for f in bm.faces if f.calc_center_median().x > ARM_X and f.calc_center_median().y < ARM_CUT - 1e-6]
+bmesh.ops.delete(bm, geom=cut, context="FACES")
+print("right arm faces cut:", len(cut))
 bm.to_mesh(o.data)
 bm.free()
 print("rear faces removed:", len(gone), "kept:", len(o.data.polygons))

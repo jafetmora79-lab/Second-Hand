@@ -41,7 +41,7 @@ func run() -> void:
 	g.ui.set_tag("")
 	g.state = "idle"
 	g.talk_focus = false
-	g._aim_at(g.BENCH_SPOT)
+	g.to_bench()
 	await wait(1.5)
 	await snap("roll")
 	var st: Dictionary = g.stock[0]

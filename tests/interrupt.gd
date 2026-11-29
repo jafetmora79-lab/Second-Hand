@@ -119,8 +119,8 @@ func run() -> void:
 		g.state = "idle"
 		match tag:
 			"choosing":
-				g._aim_at(g.BENCH_SPOT)
-				await wait(1.2)
+				g.to_bench()
+				await wait(2.0)
 				check(g.ui.actions_owner == "bench", "choosing: the bench offers its pieces")
 			_:
 				g.start_restore(st)
@@ -168,6 +168,8 @@ func run() -> void:
 			var off: float = (-g.cam.global_transform.basis.z).angle_to((g.BENCH_SPOT - g.cam.global_position).normalized())
 			check(off < 0.2, "%s: and the view stays on your work (%.2f rad off)" % [tag, off])
 			g.answer_door()
+		if g.at_bench and not g.door_engaged:
+			g.answer_door()                               ## (standing at the bench: check the door)
 		await frames(4)
 		check(g.door_engaged and not g.restoring, "%s: you can turn to the door" % tag)
 		await see_to_caller(tag)

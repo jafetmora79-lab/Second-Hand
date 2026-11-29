@@ -226,6 +226,8 @@ func _start_day() -> void:
 	state = "idle"
 	day_total = maxi(1, queue.size())
 	_set_time(0.0, 0.1)
+	at_bench = false
+	walk_t = 0.0
 	visits.open_day(bool(queue[0].get("tutorial", false)))
 	_show_sign()
 
@@ -380,7 +382,7 @@ func _missed_caller() -> void:
 func _status() -> Dictionary:
 	var playing := state in ["idle", "walking", "at_door", "talk", "inspect", "haggle", "sell", "robbery", "refused"] and not ui.cinema
 	var free := state == "idle" or state == "at_door"
-	return {"show": playing, "hours": visits.hours, "can_change": free,
+	return {"show": playing, "hours": visits.hours, "can_change": free, "bench_prompt": looking_at_bench(),
 		"door": ceili(visits.wait_left / maxf(visits.scale, 0.001)) if state == "at_door" and not door_engaged else -1,
 		"resume": String(suspended["item"]["name"]) if _can_resume() else ""}
 
@@ -493,6 +495,46 @@ func resume_restore() -> void:
 	if _can_resume():
 		start_restore(suspended)
 
+## True when looking across at the bench from the till, free to go to it.
+func looking_at_bench() -> bool:
+	return not at_bench and walk_t <= 0.0 and state in VIEW_STATES and _bench_open() \
+		and (-cam.global_transform.basis.z).angle_to((BENCH_SPOT - SHOP_EYE).normalized()) < BENCH_SNAP
+
+## Walk over to the bench (E).
+func to_bench() -> void:
+	if at_bench or not _bench_open():
+		return
+	at_bench = true
+	talk_focus = false
+	bench_yaw = 0.0
+	bench_pitch = 0.0
+
+## Walk back to the till (Q), putting down whatever is in hand.
+func to_counter() -> void:
+	if restoring:
+		stop_restore()
+	if not at_bench:
+		return
+	at_bench = false
+	_bench_shown = false
+	if ui.actions_owner == "bench":
+		ui.hide_actions()
+	_aim_at(Vector3.ZERO)
+
+## The point `t` (0..1) of the way along the walk, by distance.
+func _walk_point(t: float) -> Vector3:
+	var path: Array = Shop.STATION_PATH
+	var total := 0.0
+	for i in path.size() - 1:
+		total += (path[i] as Vector3).distance_to(path[i + 1])
+	var left := clampf(t, 0.0, 1.0) * total
+	for i in path.size() - 1:
+		var seg := (path[i] as Vector3).distance_to(path[i + 1])
+		if left <= seg:
+			return (path[i] as Vector3).lerp(path[i + 1], left / seg)
+		left -= seg
+	return path[-1]
+
 ## May your eye take you to the workstation? Not once a caller is on the way in or at the counter.
 func _bench_open() -> bool:
 	if state == "walking":
@@ -510,8 +552,13 @@ func bench_free() -> bool:
 ## piece, cleaned, is worth more (RESTORE_GAIN, once); a copy, cleaned, gives itself away: its tell shows through. If someone rings, the
 ## piece goes back on its shelf, keeping exactly what was cleaned, through saving too.
 const BENCH_SPOT := Shop.WORK_SPOT           ## the workstation's places are all in Shop
-const TRAVEL_EASE := 4.5                     ## the walk between the counter and the workstation
-const BENCH_SNAP := 0.3                    ## look within this angle (radians) of the bench and the view leans over it
+const TRAVEL_EASE := 5.0                     ## how fast the view turns while you walk
+const WALK_TIME := 1.4                       ## seconds on foot between the till and the bench
+var at_bench := false                        ## you've gone (or are going) to the bench: E to go, Q to come back
+var walk_t := 0.0                            ## 0 at the till, 1 at the bench
+var bench_yaw := 0.0                         ## your look about while standing at the bench
+var bench_pitch := 0.0
+const BENCH_SNAP := 0.55                   ## look within this angle (radians) of the bench to be offered the walk to it
 const RESTORE_GAIN := 1.12                 ## a cleaned genuine piece's value
 const BRUSH := 0.08                        ## the brush's radius, as a fraction of the piece's size
 const BRUSH_STEP := 6.0                    ## pixels between brush touches along a stroke
@@ -548,7 +595,7 @@ func _grime(node: Node3D, item: Dictionary) -> void:
 ## The bench's choices, while you look at it and nobody needs you.
 func _bench_offer() -> void:
 	## The bench only ever puts up (and takes down) its own buttons: never a caller's.
-	var looking := (not talk_focus or state == "idle") and (-cam.global_transform.basis.z).angle_to((BENCH_SPOT - cam.global_position).normalized()) < 0.35
+	var looking := at_bench and walk_t >= 1.0
 	var free := bench_free() and not restoring
 	if looking and free and not _bench_shown and ui.actions_owner in ["", "bench"]:
 		_bench_shown = true
@@ -570,6 +617,7 @@ func start_restore(st: Dictionary) -> void:
 		suspended = {}
 		visits.resumed()                                  ## some peace to work in
 	restoring = true
+	at_bench = true
 	talk_focus = false
 	restore_st = st
 	_turning = false
@@ -1261,10 +1309,12 @@ func _at_door() -> void:
 	visits.ring()
 	feed.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	screen_mat.set_shader_parameter("on", 1.0)
-	if restoring:
-		_scrubbing = false                                ## the stroke stops where it is; what it did is kept
-		_turning = false
-		_keep_dirt(restore_st)
+	create_tween().tween_method(func(v: float) -> void: screen_mat.set_shader_parameter("noise", v), 1.0, 0.0, 0.6)   ## the set warming up
+	if restoring or at_bench:
+		if restoring:
+			_scrubbing = false                            ## the stroke stops where it is; what it did is kept
+			_turning = false
+			_keep_dirt(restore_st)
 		ui.toast("Someone's at the door. Finish what you're doing, then check the monitor (C).")
 		_tip(1)
 		return
@@ -1393,10 +1443,6 @@ func _build_feed() -> void:
 ## camera. Look at it and the view zooms in to the screen; when someone rings, the view turns to it by itself.
 ## The monitor is a simple boxy CRT until its Meshy model arrives.
 const DESK := Vector3(-1.0, 0.0, 0.24)      ## the monitor's spot on the counter's left wing
-const SCREEN_W := 0.655                     ## the porch camera's picture on the Meshy monitor's glass, as shares of the cabinet's size
-const SCREEN_H := 0.47
-const SCREEN_X := 0.018
-const SCREEN_Y := 0.612
 var monitor_screen := Vector3.ZERO           ## the middle of the screen, world space
 var screen_mat: ShaderMaterial
 func _build_monitor() -> void:
@@ -1410,10 +1456,10 @@ func _build_monitor() -> void:
 	mon.rotation.y = atan2(to_eye.x, to_eye.z)             ## its screen faces you behind the counter
 	node.add_child(mon)
 	var tv := Shop._prop(mon, "shop/monitor", Vector3.ZERO, 0.0, 0.0, 1, Vector3(0.4, 0.0, 0.0))    ## the walnut CRT (Meshy)
-	var box := Shop.prop_box(tv) if tv != null else AABB(Vector3(-0.2, 0, -0.15), Vector3(0.4, 0.42, 0.3))
+	var place := CrtSet.fit(mon, tv)                       ## the old screen cut out; a bezel and a dark tube in its place
 	var screen := MeshInstance3D.new()
 	var q := QuadMesh.new()
-	q.size = Vector2(box.size.x * SCREEN_W, box.size.y * SCREEN_H)
+	q.size = CrtSet.SCREEN
 	q.subdivide_width = 24                                 ## fine enough for the shader to bow the glass into a dome
 	q.subdivide_depth = 18
 	screen.mesh = q
@@ -1422,7 +1468,8 @@ func _build_monitor() -> void:
 	screen_mat.set_shader_parameter("feed", feed.get_texture())
 	screen_mat.set_shader_parameter("on", 0.0)
 	screen.material_override = screen_mat
-	screen.position = Vector3(box.get_center().x + box.size.x * SCREEN_X, box.position.y + box.size.y * SCREEN_Y, box.end.z + 0.003)
+	screen_mat.set_shader_parameter("dome", CrtSet.DOME)
+	screen.position = place
 	mon.add_child(screen)
 	monitor_screen = mon.position + mon.basis * screen.position
 
@@ -1936,7 +1983,7 @@ func _view(delta: float) -> void:
 	var rate := LOOK_EASE
 	var eye := SHOP_EYE
 	var to_mon := (monitor_screen - SHOP_EYE).normalized()
-	if not restoring and not talk_focus and monitor_screen != Vector3.ZERO and (-want.z).angle_to(to_mon) < MONITOR_SNAP:
+	if not restoring and not at_bench and walk_t <= 0.0 and not talk_focus and monitor_screen != Vector3.ZERO and (-want.z).angle_to(to_mon) < MONITOR_SNAP:
 		# looking at the monitor: lean in and zoom until its screen fills the middle of the view
 		eye = SHOP_EYE + to_mon * maxf(0.0, SHOP_EYE.distance_to(monitor_screen) - 0.9)    ## near enough to read, the whole set in view
 		want = Basis.looking_at(monitor_screen - Vector3(0, 0.045, 0) - eye)    ## a little low, so the screen sits above the speech box
@@ -1945,12 +1992,14 @@ func _view(delta: float) -> void:
 		at_monitor = true
 		if state == "at_door" and not door_engaged:        ## looking at them is answering
 			answer_door()
-	elif restoring or _bench_open() and (-want.z).angle_to((BENCH_SPOT - SHOP_EYE).normalized()) < BENCH_SNAP:
-		# looking toward the workstation: step over to it and lean in
-		var to_bench := (BENCH_SPOT - Shop.WORK_EYE).normalized()
-		eye = Shop.WORK_EYE + to_bench * (0.3 if restoring else 0.4)
+	elif at_bench:
+		# at the workstation: leaning in over the piece, or standing before the bench, looking about
+		var toward := (BENCH_SPOT - Shop.WORK_EYE).normalized()
+		eye = Shop.WORK_EYE + toward * (0.3 if restoring else 0.12)
 		want = Basis.looking_at(BENCH_SPOT + Vector3(0, HOLD_LIFT if restoring else -0.02, 0) - eye)
-		fov = 44.0 if restoring else 42.0
+		if not restoring:
+			want = Basis(Vector3.UP, bench_yaw) * want * Basis(Vector3.RIGHT, bench_pitch)
+		fov = 44.0 if restoring else 54.0
 		rate = TALK_EASE
 	elif talk_focus and figure != null and is_instance_valid(figure) and figure.global_position.z > -3.9:
 		var info: Dictionary = visitor.get("info", {})
@@ -1958,10 +2007,15 @@ func _view(delta: float) -> void:
 		want = Basis.looking_at(face - SHOP_EYE)
 		fov = SHOP_FOV * TALK_FOV_SCALE
 		rate = TALK_EASE
-	if cam.position.distance_to(eye) > 0.7:
-		rate = minf(rate, TRAVEL_EASE)                    ## a few steps, not a jump
+	var walking := walk_t > 0.0 and walk_t < 1.0 or at_bench != (walk_t >= 1.0)
+	var move := 1.0 - exp(-rate * delta)
+	if walking:                                           ## on foot: along the way round the counter, never through it
+		eye = _walk_point(smoothstep(0.0, 1.0, walk_t))
+		rate = TRAVEL_EASE
+		move = 1.0 - exp(-16.0 * delta)
+		fov = SHOP_FOV
 	var k := 1.0 - exp(-rate * delta)
-	cam.transform = Transform3D(cam.transform.basis.slerp(want.orthonormalized(), k).orthonormalized(), cam.position.lerp(eye, k))
+	cam.transform = Transform3D(cam.transform.basis.slerp(want.orthonormalized(), k).orthonormalized(), cam.position.lerp(eye, move))
 	cam.fov = lerpf(cam.fov, fov, k)
 
 func _process(delta: float) -> void:
@@ -1987,6 +2041,11 @@ func _process(delta: float) -> void:
 			var edge := _edge_look()
 			if edge != Vector2.ZERO:
 				_look(-edge.x * EDGE_SPEED * delta, -edge.y * EDGE_SPEED * 0.7 * delta)
+		if at_bench and not restoring and not _bench_open():     ## someone needs you: back to the till
+			to_counter()
+			if state == "at_door":
+				_aim_at(monitor_screen)
+		walk_t = move_toward(walk_t, 1.0 if at_bench else 0.0, delta / WALK_TIME)
 		_view(delta)
 		_bench_offer()
 	if restoring:
@@ -2105,6 +2164,10 @@ func _aim_at(p: Vector3) -> void:
 ## Looking around from behind the counter: turn the view, within what a person turning their head and shoulders could see.
 func _look(dyaw: float, dpitch: float) -> void:
 	talk_focus = false
+	if at_bench:
+		bench_yaw = clampf(bench_yaw + dyaw, -0.9, 0.9)
+		bench_pitch = clampf(bench_pitch + dpitch, -0.45, 0.45)
+		return
 	if absf(look_yaw) < 0.001 and absf(look_pitch) < 0.001:
 		# starting from the talk framing: continue from where the camera actually points, not jump back to the counter view
 		var base := Basis.looking_at(SHOP_LOOK - SHOP_EYE)
@@ -2122,7 +2185,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo \
 			and (event as InputEventKey).keycode == KEY_E and not state in ["inspect", "haggle"]:
-		pull_lamp()
+		if at_bench:
+			if not restoring:
+				to_counter()
+		elif looking_at_bench():
+			to_bench()
+		else:
+			pull_lamp()
+		return
+	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo \
+			and (event as InputEventKey).keycode == KEY_Q and at_bench:
+		to_counter()
 		return
 	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo \
 			and (event as InputEventKey).keycode == KEY_C and state == "at_door" and not door_engaged:
@@ -2495,10 +2568,10 @@ func _free_slot(price: int = 0) -> Vector3:
 ## its base resting on the surface, slightly smaller than in the hand.
 func _seat(n: Node3D, slot: Vector3) -> Transform3D:
 	var yaw := PI                                         ## in the case: facing the customers
-	if slot.x < -2.0:
+	if slot.z < -3.0:
+		yaw = 0.0                                         ## the front wall's shelves: facing you
+	elif slot.x < -2.0:
 		yaw = PI * 0.5                                    ## left wall's shelves: facing into the room
-	elif slot.x > 2.0:
-		yaw = -PI * 0.5
 	var sc := 0.78 if slot in shop["decor"] else 0.9
 	var box := AABB()
 	var first := true

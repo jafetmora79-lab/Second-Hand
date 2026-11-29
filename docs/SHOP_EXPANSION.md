@@ -9,9 +9,10 @@ Work on branch `shop-expansion` (from `restoration-bench`), in the brief's order
 | 3. Opening hours and after hours | built |
 | 4. Secured expansion to the right | built, not yet play-tested |
 | 5. Workstation moved there | built, not yet play-tested |
+| 5.5. Architecture, camera and workstation polish | built, waiting for approval |
 | 6. Restoration unlocks | not started |
-| 7. Television | not started |
-| 8. Front wall | not started |
+| 7. Television | done in 5.5 |
+| 8. Front wall | done in 5.5 |
 | 9. Economy balance | not started |
 | 10. Full regression, web and Windows builds | not started |
 
@@ -60,27 +61,45 @@ have not been checked against how long a person takes over a restoration**; that
 
 Closing for the day drops the callers still due that day.
 
-## The wider shop and the barrier (`scripts/shop.gd`)
+## The building (`scripts/shop.gd`, `scripts/log_wall.gd`)
 
-- The right wall stands `EXT` (1.75 m) further out: floor, ceiling, roof boards, walls, backing, beams, string lights, a light of its
-  own, and outside the roof and gable. The right shelving unit, barrel, axe and side lantern moved with the wall. Shelf places are not
-  saved (stock is seated afresh on load), so old saves need nothing.
-- `BARRIER_Z`: from each end of the counter to the side wall, panelled cupboards with a brass-framed glass screen to 1.7 m; a barred,
-  padlocked staff gate on the left run. The shelving units on the customers' side have locked glass doors.
-- Nothing in the game moves by physics, so the barrier has no collision bodies; callers walk fixed routes that stay on their side
-  (nearest point z -1.45, barrier at -0.45).
-- Known, left for stage 8: columns of log ends where wall pieces meet (front wall, and the same on the wall behind you).
+7.75 x 5 m inside the wall middles (x -3.0..4.75, z -4.0..1.0), unchanged by 5.5.
 
-## The workstation
+- **Walls** are built whole by `LogWall`: unbroken log courses 0.268 m apart over a dark core, wall faces 0.1 m either side of the
+  middle, logs crossing 0.27 m past the corners outside. Plank wainscot on the side and rear walls. A stone footing runs round the
+  outside. The two posts that hid joints in the front wall are gone; corner posts stay (a slim one behind the bench).
+- **Openings** are single constants used for the hole, the frame and the glass: `DOOR_OPENING` (x -2.66..-1.74, to 2.38 m),
+  `FRONT_WINDOW` (x 0.4..2.6, y 0.87..2.23; it moved 0.1 m right), `SIDE_WINDOW` (right wall, z -0.12..0.64, y 1.64..2.16,
+  glazing bar and iron bars outside).
+- **Shelving**: the left unit is where it was; the second moved to the front wall right of the window (`SHELF_FRONT`, 2.1 m tall),
+  in view from the till, with locked glass doors and its own light. 24 shelf places as before; they aren't saved.
+- **Ceiling**: beams have a bracket and brace at each end.
 
-Against the right wall: plank top on square legs, three drawers and a cupboard, green mat, parts tray, jointed enamel work lamp with a
-soft fill light, tool board and jars. Its places are all in `scripts/shop.gd` (`WORK_BENCH`, `WORK_EYE`, `WORK_SPOT`,
-`WORK_TOOL_ROLL`, `WORK_TRAY`, `WORK_LAMP_BASE`, `WORK_LAMP_HEAD`); change them there. The piece, tools and camera keep their old
-positions relative to each other.
+## Security and the passage
 
-Turn to the right and the view steps over to it (above the counter's arm); turn back and it returns. The view won't go there once a
-caller is on the way in or at the counter. The look-around reaches a little further right (1.6 rad). The parts tray is dressing:
-removed screws behave as before.
+- The counter's **right arm is cut off at z 0.05** (`ARM_CUT`; the imported shell by `tools/strip_counter.py`, the cabinetry behind it
+  in `_u_cabinetry`), leaving 0.85 m between it and the wall behind you. A cash register stands on what is left of it.
+- The security line is unchanged: cupboards with brass-framed glass from each end of the counter to the side walls, the staff gate on
+  the left run.
+- Nothing moves by physics, so there are no collision bodies (nothing to disturb the inspection rays). `tests/layout.gd` checks the
+  distances instead: callers come no nearer than z -1.45 (the line is at -0.45); the walk to the bench keeps 0.42 m from everything.
+
+## The workstation and getting to it
+
+Against the right wall, top x 3.78..4.63, z -0.33..0.86 (0.85 x 1.19 m): drawers and cupboard, green mat, parts tray, jointed work
+lamp with a soft fill light, tool board under the high window, jars either side. It could not be made longer: the security line is at
+one end and the wall behind you at the other. Places: `WORK_BENCH`, `WORK_EYE`, `WORK_SPOT`, `WORK_TOOL_ROLL`, `WORK_TRAY`,
+`WORK_LAMP_BASE`, `WORK_LAMP_HEAD`, and the walk `STATION_PATH`.
+
+- Looking right moves you nowhere. It offers **Work at the bench (E)**; **Q** (or the button) takes you back, putting down any job.
+- The walk takes 1.4 s at eye height, out through the gap: (0, 0.35) - (0.62, 0.47) - (1.62, 0.47) - (3.06, 0.35).
+- At the bench the edges of the screen still turn your head (to 0.9 rad either side).
+- A ring leaves you there until you check the door (C); answering walks you back to the monitor.
+
+## The television (`scripts/crt_set.gd`)
+
+The ragged screen baked into the model is cut out when it loads; a stepped bezel, a dark tube and a domed 4:3 glass are built into
+the opening. Same camera feed and shader, with a moment of snow as it comes on.
 
 ## Saves
 
@@ -91,5 +110,7 @@ New key `suspended`: the shelf index of the set-aside job (absent or -1 in older
 - `tests/interrupt.gd`: a ring at ten moments of a job, the door through to leaving and resuming, giving up, a robber, save and load,
   the timing ranges, the three kinds of hours.
 - `tests/visit_shots.gd` (windowed): screenshots to `tools/shots/visit_*.png`.
+- `tests/layout.gd`: the walk, the passage, the security line, furniture and shelf places, E and Q.
+- `tests/polish_shots.gd` (windowed): the views asked for in 5.5, `tools/shots/p_*.png`.
 - `tests/workshop_shots.gd` (windowed): the walk to the bench and pieces on it, `tools/shots/work_*.png`.
 - `tests/expansion_shots.gd` (windowed): the wider shop from inside, above and the lane, `tools/shots/exp_*.png`.

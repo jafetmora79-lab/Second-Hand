@@ -34,7 +34,7 @@ func run() -> void:
 	g.ui.set_tag("")
 	g.state = "idle"
 	g.talk_focus = false
-	g._aim_at(g.BENCH_SPOT)
+	g.to_bench()
 	await wait(2.0)
 	await snap("bench_choices")
 	g.show_catalogue()
@@ -49,7 +49,7 @@ func run() -> void:
 	await wait(1.0)
 	g.buy_tool("oiler")
 	g.buy_tool("tweezers")
-	g._aim_at(g.BENCH_SPOT)
+	g.to_bench()
 	await wait(1.5)
 	g.show_catalogue()
 	await wait(0.3)

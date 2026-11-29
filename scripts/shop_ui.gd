@@ -722,6 +722,7 @@ func show_seller_actions() -> void:
 func show_bench_choices(dirty: Array) -> void:
 	hide_actions()
 	actions_owner = "bench"
+	_action("Back to the counter (Q)", func() -> void: game.to_counter(), "paper")
 	_action("Tool catalogue", func() -> void: game.show_catalogue(), "paper")
 	if dirty.is_empty():
 		_action("Nothing needs work", func() -> void: pass, "paper")
@@ -764,6 +765,7 @@ var _hours_a: Button
 var _hours_b: Button
 var _notice: Button
 var _status := {}
+var _bench_prompt: Button
 func update_status(st: Dictionary) -> void:
 	if _hours_row == null:
 		_hours_row = HBoxContainer.new()
@@ -798,6 +800,18 @@ func update_status(st: Dictionary) -> void:
 	_hours_a.visible = hours != "closed"
 	_hours_a.text = "Close a while" if hours == "open" else "Reopen"
 	_hours_b.text = "Finish the day" if hours == "closed" else "Close for today"
+	if _bench_prompt == null:
+		_bench_prompt = _status_button(self, "go")
+		_bench_prompt.anchor_left = 0.5
+		_bench_prompt.anchor_right = 0.5
+		_bench_prompt.anchor_top = 1.0
+		_bench_prompt.anchor_bottom = 1.0
+		_bench_prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		_bench_prompt.offset_top = -64
+		_bench_prompt.offset_bottom = -26
+		_bench_prompt.text = "Work at the bench (E)"
+		_bench_prompt.pressed.connect(func() -> void: game.to_bench())
+	_bench_prompt.visible = on and bool(st.get("bench_prompt", false))
 	var door := int(st["door"])
 	var resume := String(st["resume"])
 	_notice.visible = on and (door >= 0 or resume != "")

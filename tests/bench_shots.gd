@@ -33,7 +33,7 @@ func run() -> void:
 	g.state = "idle"
 	g.figure = null
 	await wait(1.0)
-	g._aim_at(g.BENCH_SPOT)
+	g.to_bench()
 	await wait(1.5)
 	await snap("look")
 	var st: Dictionary = g.stock[0]

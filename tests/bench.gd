@@ -387,7 +387,7 @@ func run() -> void:
 	g.visitor = {}
 	g.ui.hide_actions()                                   ## (the door's buttons go with the caller)
 	# a caller rings while the bench's choices are up (nothing on it): the door's choices must survive
-	g._aim_at(g.BENCH_SPOT)
+	g.to_bench()
 	await wait(1.5)
 	check(g._bench_shown, "looking at the bench offers its pieces")
 	Engine.time_scale = 6.0
@@ -397,6 +397,7 @@ func run() -> void:
 	while g.state != "at_door" and Time.get_ticks_msec() - t0 < 8000:
 		await process_frame
 	Engine.time_scale = 1.0
+	g.answer_door()                                       ## (you check the monitor)
 	await wait(0.4)
 	check(g.state == "at_door" and g.ui._actions.get_child_count() == 2, "the doorbell's choices aren't taken down by the bench's (%d buttons)" % g.ui._actions.get_child_count())
 	if g.figure != null and is_instance_valid(g.figure):
