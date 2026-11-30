@@ -9,7 +9,7 @@ const LENGTH := 30.0
 ## [from, until, subtitle, eye at the start, looking at, eye at the end, looking at, outside?]
 const SHOTS := [
 	[0.0, 7.0, "Fifteen years in the antique trade. Then the auction house closed.",
-		Vector3(15.0, 2.3, -9.4), Vector3(-2.0, 2.4, -7.0), Vector3(7.5, 2.1, -9.8), Vector3(-6.0, 2.0, -6.4), true],
+		Vector3(-9.0, 6.8, -22.0), Vector3(16.0, 6.4, 3.0), Vector3(-5.5, 6.8, -20.5), Vector3(19.0, 6.4, 3.0), true],      ## over the roofs to the peak
 	[7.0, 14.0, "Found an old shop up in the mountains. The owner had retired and sold off his stock.",
 		Vector3(-2.8, 2.5, -13.0), Vector3(-0.9, 1.8, -4.0), Vector3(-1.9, 1.7, -8.4), Vector3(-0.9, 1.5, -4.0), true],
 	[14.0, 22.0, "Spent most of my savings getting here. Empty shelves, no equipment, and seven days until rent.",
