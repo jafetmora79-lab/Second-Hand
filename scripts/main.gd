@@ -52,7 +52,7 @@ var dwell := 0.0
 var dwell_clue := ""
 var zoom := 0.85
 var dragging := false
-# the view from behind the counter: look around by moving the mouse to an edge of the screen (or the arrow keys / WASD); while a customer talks, the camera turns to
+# the view from behind the counter: look around by dragging the scenery with the left button (or the arrow keys / WASD); while a customer talks, the camera turns to
 # frame their face and narrows a little, as The Veil's conversation camera does (world.gd talk camera: FOV x0.9, ~0.4 s to settle)
 const SHOP_EYE := Vector3(0, 1.62, 0.35)
 const SHOP_LOOK := Vector3(0, 1.3, -2.2)
@@ -64,8 +64,11 @@ const TALK_EASE := 7.0                     ## ~0.4 s to settle on the speaker
 const LOOK_EASE := 10.0
 var look_yaw := 0.0                        ## the player's own look-around, relative to the counter view
 var look_pitch := 0.0
-const EDGE := 0.07                         ## the band round the screen's edge, as a share of its size, where the mouse turns the view
-const EDGE_SPEED := 1.2                    ## radians a second with the mouse right at the edge
+const DRAG_START := 6.0                    ## pixels the held left button must move before a click becomes a drag of the view
+const DRAG_TURN := 2.6                     ## radians the view turns for a drag the width of the screen
+var _look_from := Vector2.INF              ## where the left button went down on the scenery (INF: it isn't held there)
+var _look_dragging := false
+var marks := {}                            ## what the player has done during the tour (TutorialSteps.observe), saved with the week
 var talk_focus := false                    ## a customer is talking: frame them (until the player looks away)
 var visits: Visits                         ## when callers come, how long they wait, and the shop's hours (scripts/visits.gd)
 var door_engaged := false                  ## you are answering the caller on the step (until then they wait while you finish up)
@@ -236,6 +239,7 @@ func save_now() -> bool:
 		return false
 	_morning["tutorial"] = tutorial                           ## what you've been shown stays shown (and a skipped tour skipped)
 	_morning["lessons"] = lessons.duplicate()
+	_morning["marks"] = marks.duplicate()
 	_morning["hints"] = hints.duplicate(true)
 	return _write_save(_morning)
 
@@ -1812,7 +1816,7 @@ func _lesson_frame() -> void:
 	var repair := Restore.step(it, tools_owned, craft)
 	var order: Array = [tool_kind] + BenchTools.KINDS
 	for tool: String in order:
-		if tool in tools_owned and not tool in lessons and TutorialSteps.LESSONS.has(tool) \
+		if tool in tools_owned and not tool in lessons and not tool in craft.seen and TutorialSteps.LESSONS.has(tool) \
 				and (work_left(tool) > 0.05 or String(repair.get("tool", "")) == tool):
 			tutor.start(TutorialSteps.tool_lesson(self, tool), tool)
 			return
@@ -2351,7 +2355,7 @@ func _save_data() -> Dictionary:
 	var data := {"version": SAVE_VERSION, "day": day, "money": money, "standing": standing, "week_profit": week_profit, "rep": rep,
 		"town": town, "purchases": purchases, "accounts": accounts, "tutorial": tutorial, "seed": game_seed, "rng_state": rng.state,
 		"stock": shelf, "rent_paid_total": rent_paid_total, "ending": ending, "tools": tools_owned, "craft": craft.to_save(),
-		"suspended": stock.find(suspended) if not suspended.is_empty() else -1, "story": story.state.duplicate(true), "hints": hints.duplicate(true), "lessons": lessons.duplicate()}
+		"suspended": stock.find(suspended) if not suspended.is_empty() else -1, "story": story.state.duplicate(true), "hints": hints.duplicate(true), "lessons": lessons.duplicate(), "marks": marks.duplicate()}
 	return data
 
 func _write_save(data: Dictionary) -> bool:
@@ -2421,6 +2425,8 @@ func load_game() -> bool:
 	story.load_state((d.get("story", {}) as Dictionary).duplicate(true), day)
 	hints = (d.get("hints", {"off": true, "seen": []}) as Dictionary).duplicate(true)      ## an older week isn't walked through anything
 	lessons = (d.get("lessons", craft.seen) as Array).duplicate()                          ## tools already used need no lesson
+	marks = (d.get("marks", {}) as Dictionary).duplicate()
+	marks.erase("_lids")
 	game_seed = int(d["seed"])
 	rng.seed = game_seed
 	rng.state = int(d["rng_state"])
@@ -2624,10 +2630,6 @@ func _process(delta: float) -> void:
 				_turn_bench(Vector2(keys.x, -keys.y) * 260.0 * delta)          ## the keys turn the piece, not the view
 		elif keys != Vector2.ZERO:
 			_look(-keys.x * 1.4 * delta, keys.y * 1.0 * delta)
-		else:
-			var edge := _edge_look()
-			if edge != Vector2.ZERO:
-				_look(-edge.x * EDGE_SPEED * delta, -edge.y * EDGE_SPEED * 0.7 * delta)
 		if at_bench and not restoring and not _bench_open():     ## someone needs you: back to the till
 			to_counter()
 			if state == "at_door":
@@ -2801,39 +2803,57 @@ func _loupe(delta: float) -> void:
 					_caught_fake(item)
 		ui.refresh_inspect(item)
 
-## How far into the edge band the mouse is, -1..1 on each axis (0 in the middle of the screen, over a button or panel, or outside
-## the window), so moving the mouse to the side of the screen turns the view that way, faster the nearer the edge.
-var _mouse_seen := false                   ## the mouse has moved over the game since it last left: until then its position is (0, 0), a corner
-
+## Dragging the view: once the left button has gone down on the scenery (_unhandled_input: never on a button or panel), the motion and
+## the release are followed here, wherever the mouse goes. A press that never moves far is a click.
 func _input(event: InputEvent) -> void:
+	if _look_from == Vector2.INF:
+		return
 	if event is InputEventMouseMotion:
-		_mouse_seen = true
+		var mm := event as InputEventMouseMotion
+		if mm.button_mask & MOUSE_BUTTON_MASK_LEFT == 0 or restoring or not state in VIEW_STATES:
+			_end_drag()                                    ## (let go somewhere we didn't hear of it, or the view is no longer free)
+			return
+		if not _look_dragging and mm.position.distance_to(_look_from) >= DRAG_START:
+			_look_dragging = true
+		if _look_dragging:
+			var k := DRAG_TURN / maxf(get_viewport().get_visible_rect().size.x, 1.0)
+			_look(-mm.relative.x * k, -mm.relative.y * k)
+	elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+		if not _look_dragging and state in VIEW_STATES and not restoring and _clicked_lamp(_look_from):
+			pull_lamp()
+		_end_drag()
+
+func _end_drag() -> void:
+	_look_from = Vector2.INF
+	_look_dragging = false
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_MOUSE_EXIT or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
-		_mouse_seen = false
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_WM_MOUSE_EXIT, NOTIFICATION_PAUSED]:
+		_end_drag()
+		if what != NOTIFICATION_WM_MOUSE_EXIT:               ## (a piece being turned or worked is let go too)
+			dragging = false
+			_scrubbing = false
+			_turning = false
 
-func _edge_look() -> Vector2:
-	if not _mouse_seen:                      ## (a page just loaded, or the mouse off over the browser's tabs: don't swing the view to the ceiling)
-		return Vector2.ZERO
-	var vp := get_viewport()
-	var size := vp.get_visible_rect().size
-	var m := vp.get_mouse_position()
-	if m.x < 0.0 or m.y < 0.0 or m.x > size.x or m.y > size.y:
-		return Vector2.ZERO
-	if vp.gui_get_hovered_control() != null:
-		return Vector2.ZERO
-	var n := m / size
-	var e := Vector2.ZERO
-	if n.x < EDGE:
-		e.x = -(1.0 - n.x / EDGE)
-	elif n.x > 1.0 - EDGE:
-		e.x = 1.0 - (1.0 - n.x) / EDGE
-	if n.y < EDGE:
-		e.y = -(1.0 - n.y / EDGE)
-	elif n.y > 1.0 - EDGE:
-		e.y = 1.0 - (1.0 - n.y) / EDGE
-	return e
+## C: the porch monitor (answering, if someone is waiting). Q: back to the counter. E: the workbench.
+func look_at_porch() -> void:
+	if state == "at_door" and not door_engaged:
+		answer_door()
+		return
+	if at_bench:
+		if restoring:
+			return
+		to_counter()
+		if at_bench:
+			return
+	talk_focus = false
+	_aim_at(monitor_screen)
+
+func look_at_counter() -> void:
+	if at_bench:
+		to_counter()
+	else:
+		_aim_at(Vector3.ZERO)
 
 ## Points the look-around at a spot (the monitor), or back to the counter view with Vector3.ZERO.
 func _aim_at(p: Vector3) -> void:
@@ -2885,12 +2905,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			to_bench()                                      ## wherever you're looking: it does what the button says (the lamp is a click)
 		return
 	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo \
-			and (event as InputEventKey).keycode == KEY_Q and at_bench:
-		to_counter()
+			and (event as InputEventKey).keycode == KEY_Q and state in VIEW_STATES:
+		look_at_counter()
 		return
 	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo \
-			and (event as InputEventKey).keycode == KEY_C and state == "at_door" and not door_engaged:
-		answer_door()
+			and (event as InputEventKey).keycode == KEY_C and state in VIEW_STATES:
+		look_at_porch()
 		return
 	if restoring:
 		if event is InputEventMouse:
@@ -2928,12 +2948,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event is InputEventMouseMotion and _scrubbing:
 			_scrub((event as InputEventMouseMotion).relative, (event as InputEventMouseMotion).position)
 		return
-	if state in VIEW_STATES and event is InputEventMouseButton and (event as InputEventMouseButton).pressed \
-			and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and _clicked_lamp((event as InputEventMouseButton).position):
-		pull_lamp()
-		return
 	if state in VIEW_STATES:
-		return                                            ## looking around is the mouse at the screen's edge (or the keys), not dragging
+		if event is InputEventMouseButton and (event as InputEventMouseButton).pressed \
+				and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+			_look_from = (event as InputEventMouseButton).position      ## a click if let go here, a drag of the view if moved
+			_look_dragging = false
+		return
 	if state != "inspect" and state != "haggle":
 		return
 	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo:

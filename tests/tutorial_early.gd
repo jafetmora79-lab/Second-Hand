@@ -1,0 +1,241 @@
+extends SceneTree
+## The first morning's tour with a player who doesn't wait to be told: each step waits for its own action, nobody calls before the shop has been shown,
+## the door can only be answered by letting them in, saving and loading, skipping, the tool lessons, and the question buttons keeping
+## their height through repeated looks at the piece. Windowed, it also saves a screenshot of every step (tools/shots/tut_*).
+## Run: godot --headless -s tests/tutorial.gd
+var g: Node3D
+var fails := 0
+var shots := DisplayServer.get_name() != "headless"
+var tall := 80.0 if shots else 130.0       ## (headless measures the font larger: three lines at most there)
+func _initialize() -> void:
+	call_deferred("run")
+func check(ok: bool, what: String) -> void:
+	print("ok   " if ok else "FAIL ", what)
+	if not ok:
+		fails += 1
+func frames(n: int) -> void:
+	for i in n:
+		await process_frame
+func wait(t: float) -> void:
+	var end := Time.get_ticks_msec() + int(t * 1000.0)
+	while Time.get_ticks_msec() < end:
+		await process_frame
+func until(f: Callable, secs: float) -> bool:
+	var end := Time.get_ticks_msec() + int(secs * 1000.0)
+	while Time.get_ticks_msec() < end:
+		if f.call():
+			return true
+		await process_frame
+	return false
+func shot(name: String) -> void:
+	if not shots:
+		return
+	await frames(2)
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png("res://tools/shots/tut_%s.png" % name)
+## Waits for step `id`, lets it settle, checks it doesn't pass by itself, photographs it and what it covers.
+func step(id: String, hold: float = 0.7) -> bool:
+	var here := await until(func() -> bool: return g.tutor.step_id() == id and g.tutor._done_for < 0.0, 40.0)
+	check(here, "step %s (at '%s', state %s)" % [id, g.tutor.step_id(), g.state])
+	if not here:
+		return false
+	await wait(hold)
+	check(g.tutor.step_id() == id and g.tutor._done_for < 0.0, "%s waits for you" % id)
+	if g.tutor._note.visible:
+		var note: Rect2 = g.tutor._note.get_global_rect()
+		check(root.get_visible_rect().encloses(note), "%s: the note is on screen %s" % [id, note])
+		var f: Control = g.tutor._frame
+		check(not f.visible or not note.intersects(f.get_global_rect()), "%s: the note is clear of what it points at" % id)
+		var held: Node3D = g.item_node if g.state == "inspect" else null
+		if held != null:
+			var piece: Rect2 = g.screen_rect_of(held)
+			check(not note.intersects(piece), "%s: the note is clear of the piece %s %s" % [id, note, piece])
+	await shot(id)
+	return true
+func next() -> void:
+	g.tutor._next.pressed.emit()
+func press(box: Node, begins: String) -> bool:
+	for c in box.find_children("*", "Button", true, false):
+		var b := c as Button
+		if not b.is_queued_for_deletion() and b.is_visible_in_tree() and (b.text.begins_with(begins) or String(b.name) == begins):
+			b.pressed.emit()
+			return true
+	return false
+func read_on() -> void:
+	var n := 0
+	while (g.ui.speaking() or not g.ui._pages.is_empty()) and n < 30:
+		g.ui.advance()
+		n += 1
+		await process_frame
+func questions() -> Array:
+	return g.ui._choices.get_children().map(func(b: Control) -> float: return b.size.y)
+func key(code: Key) -> void:
+	for down: bool in [true, false]:
+		var e := InputEventKey.new()
+		e.keycode = code
+		e.pressed = down
+		Input.parse_input_event(e)
+		await frames(2)
+func mouse(at: Vector2, down: bool) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+	e.pressed = down
+	e.position = at
+	e.global_position = at
+	Input.parse_input_event(e)
+	await frames(2)
+func motion(at: Vector2, by: Vector2, held: bool) -> void:
+	var e := InputEventMouseMotion.new()
+	e.position = at
+	e.global_position = at
+	e.relative = by
+	e.button_mask = MOUSE_BUTTON_MASK_LEFT if held else 0
+	Input.parse_input_event(e)
+	await frames(1)
+## A left-button drag with real input events, from `from`, by `by` screen units.
+func drag(from: Vector2, by: Vector2) -> void:
+	var view: Transform2D = root.get_final_transform()
+	await mouse(view * from, true)
+	var at := from
+	for i in 10:
+		at += by / 10.0
+		await motion(view * at, view.basis_xform(by / 10.0), true)
+	await mouse(view * at, false)
+func new_game() -> void:
+	if g != null:
+		g.queue_free()
+		await process_frame
+	g = (load("res://main.tscn") as PackedScene).instantiate()
+	g.seed_override = 21
+	g.cinematics = false
+	g.title_menu = false
+	root.add_child(g)
+	await frames(8)
+func gets_to(id: String, secs: float = 30.0) -> bool:
+	var ok := await until(func() -> bool: return g.tutor.step_id() == id and g.tutor._done_for < 0.0, secs)
+	check(ok, "reaches '%s' (at '%s', state %s)" % [id, g.tutor.step_id(), g.state])
+	return ok
+## Orientation, quickly (the catalogue opened and shut again and again, nothing bought), then Old Amos in.
+func to_amos() -> void:
+	await wait(0.5)
+	await drag(Vector2(640, 250), Vector2(0, 90))
+	await gets_to("mat")
+	next()
+	await wait(0.4)
+	await key(KEY_C)
+	await wait(0.8)
+	await key(KEY_Q)
+	await key(KEY_E)
+	await wait(1.8)
+	for i in 3:
+		g.open_catalogue()
+		await frames(10)
+		g.ui.close_supplies()
+		await frames(5)
+	await gets_to("back")
+	await key(KEY_Q)
+	check(await until(func() -> bool: return g.state == "at_door", 30.0), "Amos rings")
+	await wait(0.4)
+	await key(KEY_C)
+	await gets_to("admit")
+	g.turn_away()
+	check(g.state == "at_door" and g.visitor.get("tutorial", false), "refusing him is held back")
+	g.buzz_in()
+	check(await until(func() -> bool: return g.state == "talk", 40.0), "he comes in")
+	await read_on()
+func offer_and_finish() -> void:
+	if g.state != "haggle":
+		g.start_haggle()
+	await wait(0.6)
+	g.accept_ask()
+	check(await until(func() -> bool: return g.state == "idle", 40.0), "the deal is done")
+	await gets_to("ready")
+	await wait(14.0)
+	check(g.tutor.step_id() == "ready" and g.state == "idle", "the last word waits to be read, and nobody rings over it")
+	next()
+	check(await until(func() -> bool: return not g.tutor.active(), 5.0) and g.tutorial == -1 and g.tutor.allows("refuse"), "the shop is open")
+func run() -> void:
+	DirAccess.remove_absolute("user://week.save")
+	# ---- the view: a click is not a drag, buttons don't drag, letting go stops, losing focus lets go
+	await new_game()
+	await wait(1.0)
+	var y: float = g.look_yaw
+	await drag(Vector2(640, 300), Vector2(3, 0))
+	check(is_equal_approx(g.look_yaw, y), "a short click leaves the view alone")
+	await drag(Vector2(640, 300), Vector2(200, 0))
+	check(g.look_yaw < y - 0.2, "a drag turns it (%.2f)" % g.look_yaw)
+	y = g.look_yaw
+	await motion(Vector2(5, 5), Vector2(-300, 0), false)
+	await wait(0.5)
+	check(is_equal_approx(g.look_yaw, y), "the mouse at the edge, nothing held, turns nothing")
+	await drag(g.tutor._skip.get_global_rect().get_center(), Vector2(150, 0))
+	g.tutor._confirm_away()
+	check(is_equal_approx(g.look_yaw, y), "pressing a button never drags the view")
+	await mouse(root.get_final_transform() * Vector2(640, 300), true)
+	g.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	await motion(Vector2(900, 300), Vector2(260, 0), true)
+	check(is_equal_approx(g.look_yaw, y), "losing focus ends the drag")
+	await mouse(Vector2(900, 300), false)
+	await drag(Vector2(640, 300), Vector2(2000, 0))
+	check(g.look_yaw >= -1.6001, "the turn stays within its limits, however far the drag (%.2f)" % g.look_yaw)
+	await key(KEY_Q)
+	root.size = Vector2i(960, 540)                          ## a smaller window from here on
+	await wait(0.5)
+	# ---- everything done early, with the piece in hand, before being asked
+	await to_amos()
+	g.start_inspect()
+	await wait(0.8)
+	g.want_q = Quaternion(Vector3.UP, 1.2) * g.rest_q
+	g._living().toggle()
+	await frames(5)
+	g._living().toggle()
+	g._living().wind()
+	await frames(5)
+	g.toggle_lens()
+	await frames(5)
+	g.toggle_lens()
+	g.set_eye(true)
+	await frames(5)
+	g.set_eye(false)
+	for c: Dictionary in g.item["clues"]:                    ## every detail found early
+		if not c["id"] in g.item["found"]:
+			g.item["found"].append(c["id"])
+	await gets_to("appraise")
+	await offer_and_finish()
+	# ---- one detail early; put down and picked up again; paused; the rest done when asked
+	await new_game()
+	await to_amos()
+	g.start_inspect()
+	await wait(0.5)
+	g.item["found"].append(g.item["clues"][0]["id"])
+	await gets_to("turn")
+	for i in 3:
+		g.stop_inspect()
+		await wait(0.8)
+		check(g.tutor.step_id() == "turn" and "Pick the antique up" in g.tutor._text.text.replace("\n", " ") and g.tutor._note.visible, "put down, it says how to carry on")
+		g.start_inspect()
+		await wait(0.5)
+	paused = true
+	await wait(0.3)
+	paused = false
+	g.want_q = Quaternion(Vector3.UP, 1.2) * g.rest_q
+	await gets_to("part")
+	g._living().toggle()
+	if await until(func() -> bool: return g.tutor.step_id() in ["works", "lens"], 5.0) and g.tutor.step_id() == "works":
+		next()                                               ## "Later"
+	await gets_to("lens")
+	g.toggle_lens()
+	await gets_to("eye")                                    ## a detail was found before: not asked for again
+	g.set_eye(true)
+	await gets_to("appraise")
+	await offer_and_finish()
+	# ---- an offer straight away, before any of it
+	await new_game()
+	await to_amos()
+	g.start_haggle()
+	await gets_to("deal")
+	await offer_and_finish()
+	DirAccess.remove_absolute("user://week.save")
+	print("RESULT: tutorial_early, %d failures" % fails)
+	quit(1 if fails > 0 else 0)

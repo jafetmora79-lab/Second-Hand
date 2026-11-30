@@ -6,6 +6,7 @@ extends SceneTree
 var g: Node3D
 var fails := 0
 var shots := DisplayServer.get_name() != "headless"
+var tall := 80.0 if shots else 130.0       ## (headless measures the font larger: three lines at most there)
 func _initialize() -> void:
 	call_deferred("run")
 func check(ok: bool, what: String) -> void:
@@ -68,6 +69,39 @@ func read_on() -> void:
 		await process_frame
 func questions() -> Array:
 	return g.ui._choices.get_children().map(func(b: Control) -> float: return b.size.y)
+func key(code: Key) -> void:
+	for down: bool in [true, false]:
+		var e := InputEventKey.new()
+		e.keycode = code
+		e.pressed = down
+		Input.parse_input_event(e)
+		await frames(2)
+func mouse(at: Vector2, down: bool) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+	e.pressed = down
+	e.position = at
+	e.global_position = at
+	Input.parse_input_event(e)
+	await frames(2)
+func motion(at: Vector2, by: Vector2, held: bool) -> void:
+	var e := InputEventMouseMotion.new()
+	e.position = at
+	e.global_position = at
+	e.relative = by
+	e.button_mask = MOUSE_BUTTON_MASK_LEFT if held else 0
+	Input.parse_input_event(e)
+	await frames(1)
+## A left-button drag with real input events, from `from`, by `by` screen units.
+func drag(from: Vector2, by: Vector2) -> void:
+	var view: Transform2D = root.get_final_transform()
+	await mouse(view * from, true)
+	var at := from
+	for i in 10:
+		at += by / 10.0
+		await motion(view * at, view.basis_xform(by / 10.0), true)
+	await mouse(view * at, false)
 func new_game() -> void:
 	if g != null:
 		g.queue_free()
@@ -86,46 +120,34 @@ func run() -> void:
 	var mat: Vector3 = Shop.MAT + Vector3(0, 0.05, 0)
 	await wait(2.5)
 	var off: float = (-g.cam.global_transform.basis.z).angle_to((mat - g.cam.global_position).normalized())
-	check(g.tutor.step_id() == "look_mat", "it waits for you to look at the table (%.2f rad off at the start)" % off)
-	await step("look_mat")
-	g.start_inspect()
-	g.to_bench()
-	g.open_catalogue()
-	check(g.station() == g.Station.COUNTER and g.ui._supplies == null, "nothing else can be done yet")
+	check(g.tutor.step_id() == "look", "it waits for you to look at the table (%.2f rad off at the start)" % off)
+	await step("look")
 	check(g.visitor.is_empty() and g.state == "idle", "nobody calls during the tour")
-	g._aim_at(mat)
+	await drag(Vector2(640, 250), Vector2(0, 90))                       ## the view dragged down
 	await step("mat")
 	next()
-	await step("mat2")
-	next()
-	await step("look_monitor")
-	g._aim_at(g.monitor_screen)
-	await step("leave_monitor", 1.2)
-	check(g.at_monitor, "the monitor still zooms in")
-	g._aim_at(Vector3.ZERO)
-	await step("to_bench")
-	g.to_bench()
-	await step("bench", 1.5)
-	next()
-	await step("bench2")
-	next()
-	await step("open_catalogue")
+	await step("monitor")
+	await key(KEY_C)
+	await step("to_bench", 1.2)
+	check(g.at_monitor, "C goes to the monitor, which zooms in")
+	await key(KEY_Q)
+	await wait(0.8)
+	check(not g.at_monitor, "Q comes back to the counter")
+	await key(KEY_E)
+	await step("catalogue", 1.5)
 	var money: int = g.money
 	g.open_catalogue()
-	await step("kit")
-	next()
-	await step("cost")
-	next()
 	await step("order")
 	check(g.money == money, "nothing has been bought for you")
 	next()
 	await step("back")
+	g.ui.close_supplies()
 	check(g.ui._supplies == null and g.state == "idle" and g.visitor.is_empty(), "the catalogue is shut, and still nobody calls")
 	g.to_counter()
 	check(await until(func() -> bool: return g.state == "at_door", 30.0), "now Old Amos rings")
 	await step("door")
-	await wait(1.0)
-	g._aim_at(g.monitor_screen)
+	await wait(0.5)
+	await key(KEY_C)
 	await step("admit", 1.0)
 	g.turn_away()
 	check(g.state == "at_door", "he can't be turned away in the lesson")
@@ -134,7 +156,7 @@ func run() -> void:
 	await read_on()
 	await step("ask", 1.0)
 	var before := questions()
-	check(not before.is_empty() and before.max() <= 80.0, "the question buttons are compact %s" % [before])
+	check(not before.is_empty() and before.max() <= tall, "the question buttons are compact %s" % [before])
 	g.talk("item")
 	await read_on()
 	await step("inspect", 1.0)
@@ -156,18 +178,18 @@ func run() -> void:
 		g._living().wind()
 	await step("lens", 1.0)
 	g.toggle_lens()
-	if await until(func() -> bool: return g.tutor.step_id() == "detail" or g.tutor.step_id() == "insight", 5.0) and g.tutor.step_id() == "detail":
+	if await until(func() -> bool: return g.tutor.step_id() == "detail" or g.tutor.step_id() == "eye", 5.0) and g.tutor.step_id() == "detail":
 		await step("detail")
 		for c: Dictionary in g.item["clues"]:
 			if not c.has("story") and not c.get("ear_only", false) and not c["id"] in g.item["found"]:
 				g.item["found"].append(c["id"])
 				break
-	await step("insight", 1.0)
+	await step("eye", 1.0)
 	g.set_eye(true)
-	await step("insight2", 1.2)
+	await wait(1.0)
 	var note: Control = g.ui._insight
 	check(note.visible and note.size.y < 260.0 and not note.get_global_rect().intersects(g.screen_rect_of(g.item_node)), "the Insight note is compact and clear of the piece %s" % note.get_global_rect())
-	next()
+	await shot("insight")
 	await step("appraise", 1.0)
 	g.set_eye(false)
 	if g.lens_up:
@@ -175,17 +197,13 @@ func run() -> void:
 	g.stop_inspect()
 	await wait(1.2)
 	var after := questions()
-	check(after.is_empty() or after.max() <= 80.0, "after looking again and again the question buttons keep their height %s" % [after])
+	check(after.is_empty() or after.max() <= tall, "after looking again and again the question buttons keep their height %s" % [after])
 	await shot("buttons_after")
 	g.start_haggle()
-	await step("price", 1.0)
-	next()
 	await wait(0.8)
 	g.accept_ask()
 	check(await until(func() -> bool: return g.state == "idle", 40.0), "the deal is done and he leaves")
 	await step("ready", 1.0)
-	next()
-	await step("ready2")
 	next()
 	check(await until(func() -> bool: return not g.tutor.active(), 5.0) and g.tutorial == -1, "the shop is open")
 	check(not g.hints["off"], "finished, not skipped: the later hints stay")
@@ -207,20 +225,18 @@ func run() -> void:
 		if d.layer == layer:
 			d.set_all(0.0)
 	st["item"][Condition.KEYS[layer][0]] = 0.2 * float(st["item"][Condition.KEYS[layer][0]])
-	await step("tool_done")
-	next()
 	check(await until(func() -> bool: return tool in g.lessons, 5.0), "the lesson is remembered (%s)" % [g.lessons])
 	g.stop_restore()
 	g.to_counter()
 	# ---- saving, loading, skipping
 	await new_game()
-	g.tutor.complete()
+	g.marks["table"] = true
 	await wait(1.0)
 	check(g.save_now(), "an untouched morning saves mid-tour")
 	await new_game()
 	g.menu_continue()                                     ## (as from the title: load, then the morning)
-	await until(func() -> bool: return g.state == "idle" and g.tutor.active(), 40.0)
-	check(g.tutor.active() and g.tutor.step_id() == "look_mat", "loaded mid-tour, the tour starts again")
+	await until(func() -> bool: return g.state == "idle" and g.tutor.active() and not g.ui.cinema, 40.0)
+	check(g.tutor.active() and g.tutor.step_id() == "mat", "loaded mid-tour, the tour carries on past what was done (%s)" % g.tutor.step_id())
 	g.tutor.ask_skip()
 	await wait(0.5)
 	await shot("skip")

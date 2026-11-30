@@ -9,11 +9,10 @@ signal finished(tag: String, skipped: bool)
 
 const ART := "res://assets/ui/tutorial/%s.png"
 const FADE := 0.22                       ## seconds for a step to come and go
-const DONE_SHOW := 0.55                  ## the tick stays this long after a step is done
+const DONE_SHOW := 0.25                  ## the tick stays this long after a step is done
 const NOTE_W := 330.0
 const NARROW_W := 224.0
-const RESTRICTABLE := ["admit", "refuse", "bench", "counter", "catalogue", "order", "inspect", "offer", "decline", "ask", "lens", "eye",
-	"hours", "ledger", "putdown", "confront"]
+const BLOCKED := ["refuse", "decline", "hours", "confront"]      ## all that is ever held back: what would lose the first caller
 
 var game: Node3D
 var steps: Array = []                    ## {"id", "text", "done": Callable, ...} (see _enter)
@@ -33,6 +32,7 @@ var _skip: Button
 var _confirm: PanelContainer
 var _tick: TextureRect
 var _t := 0.0
+var _wide := 0.0                         ## > 0: the note squeezed to this width to stay off the piece
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -130,11 +130,9 @@ func start(sequence: Array, name_: String) -> void:
 	game.ui.hide_tip()                                      ## one instruction at a time
 	_advance()
 
-## True if `action` may be done now (anything may, unless the step restricts it).
+## True if `action` may be done now: only what would take the first caller away before their visit is over is refused.
 func allows(action: String) -> bool:
-	if not active() or not steps[at].has("allow") or not action in RESTRICTABLE:
-		return true
-	return action in (steps[at]["allow"] as Array)
+	return not (active() and tag == "tour" and action in BLOCKED and not game.marks.get("done_amos", false))
 
 ## True while the day's callers must wait for the tour.
 func holds_callers() -> bool:
@@ -158,20 +156,43 @@ func _advance() -> void:
 	if at >= 0 and at < steps.size() and steps[at].has("leave"):
 		(steps[at]["leave"] as Callable).call()
 	at += 1
-	while at < steps.size() and steps[at].has("skip_if") and (steps[at]["skip_if"] as Callable).call():
+	_observe()
+	while at < steps.size() and _satisfied(steps[at]):       ## already done, early: nothing to ask for
 		at += 1
 	if at >= steps.size():
 		_end(false)
 		return
 	_enter(steps[at])
 
+func _satisfied(s: Dictionary) -> bool:
+	return s.has("done") and (s["done"] as Callable).call()
+
+func _observe() -> void:
+	if tag == "tour":
+		TutorialSteps.observe(game, game.marks)
+
+## A step's "text" or "icons" may be fixed, or a Callable that says how things stand now.
+func _now(v: Variant) -> Variant:
+	return (v as Callable).call() if v is Callable else v
+
+var _said := ""
+func _say(s: Dictionary) -> void:
+	var words := String(_now(s.get("text", "")))
+	var wide := _wide if _wide > 0.0 else (NARROW_W if bool(s.get("narrow", false)) else NOTE_W)
+	var key := "%s|%d" % [words, wide]
+	if key != _said:
+		_said = key
+		_text.text = ShopUi.wrap_text(words, wide - 44.0, UiStyle.px(13))
+		_note.reset_size()
+
 ## A step: "text"; "done" (Callable, true once the player has done it) or "continue" (a button, for something to read);
 ## optionally "when" (Callable: the step waits, unseen, until true), "allow", "hold", "skip_if", "enter", "leave",
 ## "target" (Callable -> Rect2 on screen), "world" (Callable -> Vector3 in the shop), "icons" (["mouse_left", "key:E", ...]).
 func _enter(s: Dictionary) -> void:
 	_ui_alpha = 0.0
-	var wide := NARROW_W if bool(s.get("narrow", false)) else NOTE_W      ## (narrow: to sit beside the catalogue's page)
-	_text.text = ShopUi.wrap_text(String(s.get("text", "")), wide - 44.0, UiStyle.px(13))
+	_said = ""
+	_wide = 0.0
+	_say(s)
 	_next.visible = bool(s.get("continue", false))
 	_next.text = String(s.get("button", "Continue"))
 	for c in _icons.get_children():
@@ -205,6 +226,7 @@ func _key(label: String) -> Control:
 	cap.add_theme_stylebox_override("panel", box)
 	cap.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	cap.custom_minimum_size = Vector2(40, 40)
+	cap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var l := UiStyle.text_label(label, 13, UiStyle.INK)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	cap.add_child(l)
@@ -262,7 +284,10 @@ func ask_skip() -> void:
 		v.add_child(b)
 	add_child(_confirm)
 	_confirm.reset_size()
-	_confirm.position = ((size - _confirm.get_combined_minimum_size()) * 0.5).round()
+	var box := _confirm.get_combined_minimum_size()
+	_confirm.position = ((size - box) * 0.5).round()
+	if game.restoring or game.state == "inspect":
+		_confirm.position = Vector2(18.0, 168.0)             ## beside the piece, not over it
 
 # ---- each frame ------------------------------------------------------------------------------------------------------------------------
 
@@ -270,18 +295,20 @@ func _process(delta: float) -> void:
 	if not active():
 		return
 	_t += delta
+	_observe()
 	var s: Dictionary = steps[at]
 	## pages held up over everything (the post, the day's accounts, the ledger) have the screen to themselves
 	var covered: bool = game.ui.reading() or game.ui.cinema
 	var waiting: bool = s.has("when") and not (s["when"] as Callable).call()
-	var show: bool = not covered and not waiting and String(s.get("text", "")) != ""
+	var show: bool = not covered and not waiting and String(_now(s.get("text", ""))) != ""
 	if _done_for >= 0.0:
 		_done_for += delta
 		if _done_for >= DONE_SHOW:
 			_advance()
 			return
-	elif not waiting and s.has("done") and (s["done"] as Callable).call():
+	elif _satisfied(s):                                      ## looked at every frame, shown or not
 		complete()
+	_say(s)
 	_ui_alpha = move_toward(_ui_alpha, 1.0 if show else 0.0, delta / FADE)
 	modulate.a = 1.0
 	var target := Rect2()
@@ -303,7 +330,9 @@ func _process(delta: float) -> void:
 	if has_target:
 		# beside the target, on the side with room, pointing at it
 		var side := "left" if hole.position.x > 70.0 else ("right" if size.x - hole.end.x > 70.0 else "up")
-		var dir: String = {"left": "right", "right": "left", "up": "up"}[side]
+		if hole.end.y > size.y - 80.0:
+			side = "above"                                   ## (along the foot, buttons sit side by side)
+		var dir: String = {"left": "right", "right": "left", "up": "up", "above": "down"}[side]
 		_arrow.texture = _tex("arrow_" + dir)
 		_arrow.size = _arrow.texture.get_size() * 3.0
 		var c := hole.get_center()
@@ -312,13 +341,15 @@ func _process(delta: float) -> void:
 				_arrow.position = Vector2(hole.position.x - _arrow.size.x - 6.0 + bob, c.y - _arrow.size.y * 0.5)
 			"right":
 				_arrow.position = Vector2(hole.end.x + 6.0 - bob, c.y - _arrow.size.y * 0.5)
+			"above":
+				_arrow.position = Vector2(c.x - _arrow.size.x * 0.5, hole.position.y - _arrow.size.y - 6.0 + bob)
 			_:
 				_arrow.position = Vector2(c.x - _arrow.size.x * 0.5, hole.end.y + 6.0 + bob)
 		_arrow.modulate.a = _ui_alpha
 	_place_marker(s, show and not has_target, bob)
-	_place_note(target)
 	_note.visible = _ui_alpha > 0.0
 	_note.modulate.a = _ui_alpha
+	_place_note(target)
 	_next.disabled = _done_for >= 0.0
 	_skip.visible = not covered
 	_tick.visible = _done_for >= 0.0
@@ -370,14 +401,18 @@ func _place_marker(s: Dictionary, on: bool, bob: float) -> void:
 	_marker.modulate.a = _ui_alpha
 	_marker.visible = true
 
-## The note goes to the first place that covers neither the thing it speaks of, nor the piece in hand, nor what you'd press.
+## The note never covers the piece in hand: of the places clear of it, the one covering least else; if none is clear at full width, it
+## is squeezed narrower; and if the piece fills the screen (brought right up), it fades to a ghost in the corner until there is room.
 func _place_note(target: Rect2) -> void:
 	_note.size = _note.get_combined_minimum_size()
 	var n := _note.size
-	var keep: Array = []
+	var piece := Rect2()
+	var held: Node3D = game.restore_st.get("node") if game.restoring else (game.item_node if game.state in ["inspect", "haggle"] else null)
+	if held != null and is_instance_valid(held):
+		piece = game.screen_rect_of(held).grow(6.0)
+	var keep: Array = game.ui.occupied()
 	if target.size.x > 1.0:
 		keep.append(target.grow(56.0))
-	keep.append_array(game.ui.occupied())
 	if _skip.visible:
 		keep.append(_skip.get_global_rect())
 	var spots: Array = []
@@ -385,20 +420,30 @@ func _place_note(target: Rect2) -> void:
 		var c := target.get_center()
 		spots = [Vector2(c.x - n.x * 0.5, target.position.y - n.y - 64.0), Vector2(target.position.x - n.x - 70.0, c.y - n.y * 0.5),
 			Vector2(c.x - n.x * 0.5, target.end.y + 64.0), Vector2(target.end.x + 70.0, c.y - n.y * 0.5)]
-	spots.append_array([Vector2((size.x - n.x) * 0.5, 78.0), Vector2(18.0, 78.0), Vector2(size.x - n.x - 18.0, 78.0),
+	spots.append_array([Vector2((size.x - n.x) * 0.5, 78.0), Vector2(18.0, 168.0), Vector2(size.x - n.x - 18.0, 78.0),
 		Vector2(18.0, size.y * 0.5 - n.y * 0.5), Vector2(size.x - n.x - 18.0, size.y * 0.5 - n.y * 0.5), Vector2(18.0, size.y - n.y - 100.0),
 		Vector2((size.x - n.x) * 0.5, size.y - n.y - 64.0)])
-	var best: Vector2 = spots[0]
+	var best := Vector2.INF
 	var least := INF
 	for p: Vector2 in spots:
-		var q := p.clamp(Vector2(8, 8), size - n - Vector2(8, 8))
-		var r := Rect2(q, n)
+		var r := Rect2(p.clamp(Vector2(8, 8), size - n - Vector2(8, 8)), n)
+		if piece.has_area() and r.intersects(piece):
+			continue
 		var over := 0.0
 		for k: Rect2 in keep:
 			over += r.intersection(k).get_area()
 		if over < least - 0.5:
 			least = over
-			best = q
+			best = r.position
 		if over <= 0.0:
 			break
+	if best == Vector2.INF:
+		if _wide == 0.0 or _wide > 180.0:
+			_wide = 224.0 if _wide == 0.0 else 176.0             ## (narrower from the next frame)
+		else:
+			best = Vector2(8, 168)
+			_note.modulate.a *= 0.25
+		if best == Vector2.INF:
+			_note.modulate.a = 0.0
+			return
 	_note.position = best.round()

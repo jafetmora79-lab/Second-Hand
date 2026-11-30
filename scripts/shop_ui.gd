@@ -1672,7 +1672,7 @@ func _fold_notes(delta: float) -> void:
 			want = 1.0                                          ## looking hard: the notes stand aside
 		if want > 0.0 and _inspect.get_global_rect().has_point(get_viewport().get_mouse_position()):
 			want = 0.0                                          ## the mouse is on it: you want to read it
-		if game.tutor.step_id() in ["lens", "insight", "appraise"] and not (game.tutor.step_id() == "appraise" and (game.lens_up or game.eye_on)):
+		if game.tutor.step_id() in ["lens", "eye", "appraise"] and not (game.tutor.step_id() == "appraise" and (game.lens_up or game.eye_on)):
 			want = 0.0                                          ## the tutorial is pointing at one of its buttons
 	_fold = lerpf(_fold, want, clampf(delta * 8.0, 0.0, 1.0))
 	var shift := _fold * (NOTES_W + 24.0 - NOTES_PEEK)
@@ -1706,6 +1706,7 @@ func _process(delta: float) -> void:
 	_stack_right()
 	_frame_insight(delta)
 	_dim_refused()
+	_station_button()
 	_fit_notes()
 	_fit_supplies()
 	_arbitrate()
@@ -1730,20 +1731,43 @@ func _stack_right() -> void:
 		_appraisal.offset_top = maxf(112.0, top + (_appraisal_tab.size.y + 8.0 if _appraisal_tab != null else 42.0))
 		_appraisal.reset_size()
 
+## Beside the workbench button at the counter, one small one for the other way: to the porch monitor, or back from looking about.
+var _porch_prompt: Button
+func _station_button() -> void:
+	if _bench_prompt == null:
+		return
+	if _porch_prompt == null:
+		_porch_prompt = _status_button(self, "paper")
+		for side: String in ["anchor_left", "anchor_right"]:
+			_porch_prompt.set(side, 0.5)
+		_porch_prompt.anchor_top = 1.0
+		_porch_prompt.anchor_bottom = 1.0
+		_porch_prompt.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		_porch_prompt.offset_top = -64
+		_porch_prompt.offset_bottom = -26
+		_porch_prompt.pressed.connect(func() -> void:
+			if _porch_prompt.text.ends_with("(Q)"):
+				game.look_at_counter()
+			else:
+				game.look_at_porch())
+	_porch_prompt.visible = _bench_prompt.visible and not game.at_bench
+	var away: bool = game.at_monitor or absf(game.look_yaw) > 0.35 or absf(game.look_pitch) > 0.3
+	_porch_prompt.text = "Counter (Q)" if away else "Porch (C)"
+	_porch_prompt.offset_right = -_bench_prompt.size.x * 0.5 - 10.0
+	_porch_prompt.offset_left = _porch_prompt.offset_right
+
 ## A button the tutorial holds back stays in view, plainly not to be pressed.
 func _dim_refused() -> void:
-	if actions_owner != "door":
-		return
 	for c in _actions.get_children():
 		var b := c as Button
-		if b != null and b.text == "Turn them away":
+		if b != null and b.text in ["Turn them away", "Not interested"]:
 			b.disabled = not game.tutor.allows("refuse")
 			b.modulate.a = 0.45 if b.disabled else 1.0
 
 ## What is on screen that a tutorial note shouldn't cover: the panels, the buttons, and the piece in hand.
 func occupied() -> Array:
 	var out: Array = []
-	for c: Control in [_speech, _choices, _inspect, _insight, _haggle, _guide, _tools, _appraisal, _appraisal_tab, _notice, _hours_row, _supplies.find_child("Page", true, false) if _supplies != null and is_instance_valid(_supplies) else null]:
+	for c: Control in [_speech, _choices, _inspect, _insight, _haggle, _guide, _tools, _appraisal, _appraisal_tab, _notice, _hours_row, _porch_prompt, _supplies.find_child("Page", true, false) if _supplies != null and is_instance_valid(_supplies) else null]:
 		if c != null and is_instance_valid(c) and c.is_visible_in_tree() and c.modulate.a > 0.1 and c.size.x > 1.0:
 			out.append(c.get_global_rect())
 	for c in _actions.get_children():
@@ -1760,7 +1784,7 @@ func occupied() -> Array:
 func _arbitrate() -> void:
 	var page := _supplies != null or _ledger != null or (_summary != null and is_instance_valid(_summary)) or reading() \
 			or (_document != null and is_instance_valid(_document))
-	for c: Control in [_actions, _guide, _tools, _appraisal, _appraisal_tab, _note_panel, _tip, _bench_prompt, _notice, _hours_row, _inspect, _haggle, _hint, _choices]:
+	for c: Control in [_actions, _guide, _tools, _appraisal, _appraisal_tab, _note_panel, _tip, _bench_prompt, _porch_prompt, _notice, _hours_row, _inspect, _haggle, _hint, _choices]:
 		if c != null and is_instance_valid(c):
 			if page:
 				c.modulate.a = 0.0
@@ -1772,6 +1796,8 @@ func _arbitrate() -> void:
 		_speech.modulate.a = 0.0
 	if _bench_prompt != null and (_speech.visible or _haggle.visible or _inspect.visible):
 		_bench_prompt.visible = false                        ## not while someone is talking, haggling or being looked after
+	if _porch_prompt != null and not _bench_prompt.visible:
+		_porch_prompt.visible = false
 	var lb := get_node_or_null("LedgerButton") as Control
 	if lb != null:
 		lb.visible = not cinema and not game.restoring and not page and not game.state in ["inspect", "haggle"]
