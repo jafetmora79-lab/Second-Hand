@@ -1,0 +1,276 @@
+{
+ "npc": "oldwoman",
+ "style": {
+  "voice": "gentle",
+  "fake_chance": 0.12
+ },
+ "tactics": {
+  "damage": {
+   "cut": 0.08,
+   "trust": 0,
+   "patience": 0
+  },
+  "history": {
+   "cut": 0.02,
+   "trust": 1,
+   "patience": 1
+  },
+  "margin": {
+   "cut": 0.05,
+   "trust": 0,
+   "patience": 0
+  }
+ },
+ "lines": [
+  {
+   "id": "porch.1",
+   "cat": "porch",
+   "text": "An old woman in a knitted hat, holding her bag close.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "porch.2",
+   "cat": "porch",
+   "text": "Someone small and well wrapped up, waiting patiently.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "greet.1",
+   "cat": "greet",
+   "text": "Hello, dear. I've a few things I no longer need.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "greet.2",
+   "cat": "greet",
+   "text": "Good day to you. May I show you something?",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "ask.1",
+   "cat": "ask",
+   "text": "Would {price} be right for the {item}?",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "ask.2",
+   "cat": "ask",
+   "text": "I thought {price} for the {item}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "aside.1",
+   "cat": "aside",
+   "text": "My knees tell me more snow is coming.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "aside.2",
+   "cat": "aside",
+   "text": "It was warmer when I was a girl. Or I was.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "them.1",
+   "cat": "them",
+   "player": "Did you walk here in this?",
+   "text": "Slowly, dear. Slowly.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "them.2",
+   "cat": "them",
+   "player": "Are you keeping warm?",
+   "text": "Three layers and a hot brick.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "item.1",
+   "cat": "item",
+   "player": "How long have you had the {item}?",
+   "text": "Longer than I can say.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "item.2",
+   "cat": "item",
+   "player": "Was it a present?",
+   "text": "It may well have been.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "price.1",
+   "cat": "price",
+   "player": "{price} is more than I'd thought.",
+   "text": "Coal is dear this winter.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "counter.1",
+   "cat": "counter",
+   "text": "Perhaps {price}?",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "counter.2",
+   "cat": "counter",
+   "text": "Could you manage {price}?",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "final.1",
+   "cat": "final",
+   "text": "{price}, dear, and no less.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "final.2",
+   "cat": "final",
+   "text": "I couldn't go below {price}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "insult.1",
+   "cat": "insult",
+   "text": "Oh, I don't think so.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "insult.2",
+   "cat": "insult",
+   "text": "I may be old, but not that old.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "accept.1",
+   "cat": "accept",
+   "text": "Thank you, dear.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "accept.2",
+   "cat": "accept",
+   "text": "That's kind. It's yours.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "leave.1",
+   "cat": "leave",
+   "text": "I'll take it home again.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "leave.2",
+   "cat": "leave",
+   "text": "Never mind, then.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "decline.1",
+   "cat": "decline",
+   "text": "Another time.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "decline.2",
+   "cat": "decline",
+   "text": "That's quite all right.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "fake.1",
+   "cat": "fake",
+   "text": "A copy? Well, I never.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "fake.2",
+   "cat": "fake",
+   "text": "I always thought it was the real one.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "door_reject.1",
+   "cat": "door_reject",
+   "text": "Oh. I'll come back.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "door_reject.2",
+   "cat": "door_reject",
+   "text": "No matter.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "tactic_damage.1",
+   "cat": "tactic_damage",
+   "text": "It has had a life. {price}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "tactic_damage.2",
+   "cat": "tactic_damage",
+   "text": "So it has. {price}, then.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "tactic_history.1",
+   "cat": "tactic_history",
+   "text": "I wish I remembered.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "tactic_history.2",
+   "cat": "tactic_history",
+   "text": "It's been on my shelf for years.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "tactic_margin.1",
+   "cat": "tactic_margin",
+   "text": "Of course you must. {price}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "tactic_margin.2",
+   "cat": "tactic_margin",
+   "text": "All right, dear. {price}.",
+   "repeat": true,
+   "cooldown": 2
+  }
+ ]
+}

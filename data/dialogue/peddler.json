@@ -1,0 +1,276 @@
+{
+ "npc": "peddler",
+ "style": {
+  "voice": "talkative trader",
+  "fake_chance": 0.3
+ },
+ "tactics": {
+  "damage": {
+   "cut": 0.08,
+   "trust": 0,
+   "patience": 0
+  },
+  "history": {
+   "cut": 0.02,
+   "trust": 1,
+   "patience": 1
+  },
+  "margin": {
+   "cut": 0.05,
+   "trust": 0,
+   "patience": 0
+  }
+ },
+ "lines": [
+  {
+   "id": "porch.1",
+   "cat": "porch",
+   "text": "A bearded trader with a satchel stuffed full.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "porch.2",
+   "cat": "porch",
+   "text": "Someone in a patched coat, patting a bulging bag.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "greet.1",
+   "cat": "greet",
+   "text": "Good day! I deal in this and that, and today it's that.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "greet.2",
+   "cat": "greet",
+   "text": "Afternoon. Got something in the bag you'll want to see.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "ask.1",
+   "cat": "ask",
+   "text": "For the {item}, {price}. A bargain.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "ask.2",
+   "cat": "ask",
+   "text": "{price} buys you the {item}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "aside.1",
+   "cat": "aside",
+   "text": "Business is thin on the road this winter.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "aside.2",
+   "cat": "aside",
+   "text": "Every town says the next one pays better.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "them.1",
+   "cat": "them",
+   "player": "What else do you deal in?",
+   "text": "Buttons, nails, news. Whatever moves.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "them.2",
+   "cat": "them",
+   "player": "Do you come this way often?",
+   "text": "When the road lets me.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "item.1",
+   "cat": "item",
+   "player": "Is the {item} the real thing?",
+   "text": "Real as I got it. Look for yourself.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "item.2",
+   "cat": "item",
+   "player": "Who had it before you?",
+   "text": "A fellow who needed boots more.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "price.1",
+   "cat": "price",
+   "player": "{price}? Come now.",
+   "text": "A man has to eat, friend.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "counter.1",
+   "cat": "counter",
+   "text": "Call it {price}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "counter.2",
+   "cat": "counter",
+   "text": "I could come to {price}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "final.1",
+   "cat": "final",
+   "text": "{price}, and that's me cut to the bone.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "final.2",
+   "cat": "final",
+   "text": "{price}. Not a penny under.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "insult.1",
+   "cat": "insult",
+   "text": "You wound me.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "insult.2",
+   "cat": "insult",
+   "text": "I paid more than that myself.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "accept.1",
+   "cat": "accept",
+   "text": "Sold! A pleasure.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "accept.2",
+   "cat": "accept",
+   "text": "Shake on it.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "leave.1",
+   "cat": "leave",
+   "text": "Someone down the road will want it.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "leave.2",
+   "cat": "leave",
+   "text": "Your loss.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "decline.1",
+   "cat": "decline",
+   "text": "Suit yourself.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "decline.2",
+   "cat": "decline",
+   "text": "Next time, then.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "fake.1",
+   "cat": "fake",
+   "text": "Is it, now? Fancy that.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "fake.2",
+   "cat": "fake",
+   "text": "I never said it was old.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "door_reject.1",
+   "cat": "door_reject",
+   "text": "Door's shut, eh? Another time.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "door_reject.2",
+   "cat": "door_reject",
+   "text": "I'll try next door.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "tactic_damage.1",
+   "cat": "tactic_damage",
+   "text": "Sharp eyes. {price}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "tactic_damage.2",
+   "cat": "tactic_damage",
+   "text": "Wear adds character. Still, {price}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "tactic_history.1",
+   "cat": "tactic_history",
+   "text": "I don't ask where things have been.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "tactic_history.2",
+   "cat": "tactic_history",
+   "text": "It came to me in a trade. That's the history.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "tactic_margin.1",
+   "cat": "tactic_margin",
+   "text": "Traders understand each other. {price}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "tactic_margin.2",
+   "cat": "tactic_margin",
+   "text": "{price}, as one to another.",
+   "repeat": true,
+   "cooldown": 2
+  }
+ ]
+}

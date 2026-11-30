@@ -1,0 +1,276 @@
+{
+ "npc": "youngman",
+ "style": {
+  "voice": "quick, hard up",
+  "fake_chance": 0.22
+ },
+ "tactics": {
+  "damage": {
+   "cut": 0.08,
+   "trust": 0,
+   "patience": 0
+  },
+  "history": {
+   "cut": 0.02,
+   "trust": 1,
+   "patience": 1
+  },
+  "margin": {
+   "cut": 0.05,
+   "trust": 0,
+   "patience": 0
+  }
+ },
+ "lines": [
+  {
+   "id": "porch.1",
+   "cat": "porch",
+   "text": "A young man in a sheepskin jacket, hands in his pockets.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "porch.2",
+   "cat": "porch",
+   "text": "Someone young, glancing up and down the lane.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "greet.1",
+   "cat": "greet",
+   "text": "Hey. You buy things, right?",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "greet.2",
+   "cat": "greet",
+   "text": "Morning. I could use some cash for this.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "ask.1",
+   "cat": "ask",
+   "text": "I'm after {price} for the {item}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "ask.2",
+   "cat": "ask",
+   "text": "{price} for the {item}?",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "aside.1",
+   "cat": "aside",
+   "text": "Not much work going this time of year.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "aside.2",
+   "cat": "aside",
+   "text": "Truck wouldn't start again.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "them.1",
+   "cat": "them",
+   "player": "Are you from around here?",
+   "text": "Close enough.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "them.2",
+   "cat": "them",
+   "player": "What's the money for?",
+   "text": "Rent, same as everyone.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "item.1",
+   "cat": "item",
+   "player": "Is the {item} yours to sell?",
+   "text": "It's mine. Was my uncle's.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "item.2",
+   "cat": "item",
+   "player": "Know anything about the {item}?",
+   "text": "Not much. It's old, I think.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "price.1",
+   "cat": "price",
+   "player": "{price} is steep.",
+   "text": "I need it to add up.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "counter.1",
+   "cat": "counter",
+   "text": "How about {price}?",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "counter.2",
+   "cat": "counter",
+   "text": "I'd take {price}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "final.1",
+   "cat": "final",
+   "text": "{price}. That's it.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "final.2",
+   "cat": "final",
+   "text": "Lowest is {price}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "insult.1",
+   "cat": "insult",
+   "text": "Come on.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "insult.2",
+   "cat": "insult",
+   "text": "You're joking.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "accept.1",
+   "cat": "accept",
+   "text": "Great. Thanks.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "accept.2",
+   "cat": "accept",
+   "text": "Deal.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "leave.1",
+   "cat": "leave",
+   "text": "Forget it.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "leave.2",
+   "cat": "leave",
+   "text": "I'll ask around.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "decline.1",
+   "cat": "decline",
+   "text": "Okay.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "decline.2",
+   "cat": "decline",
+   "text": "Your call.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "fake.1",
+   "cat": "fake",
+   "text": "Seriously? A copy?",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "fake.2",
+   "cat": "fake",
+   "text": "Huh. News to me.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "door_reject.1",
+   "cat": "door_reject",
+   "text": "Fine.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "door_reject.2",
+   "cat": "door_reject",
+   "text": "Maybe later.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "tactic_damage.1",
+   "cat": "tactic_damage",
+   "text": "Yeah, it's rough. {price}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "tactic_damage.2",
+   "cat": "tactic_damage",
+   "text": "Okay, {price}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "tactic_history.1",
+   "cat": "tactic_history",
+   "text": "That's all I've got.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "tactic_history.2",
+   "cat": "tactic_history",
+   "text": "Never asked.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "tactic_margin.1",
+   "cat": "tactic_margin",
+   "text": "Sure. {price}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "tactic_margin.2",
+   "cat": "tactic_margin",
+   "text": "{price}, then.",
+   "repeat": true,
+   "cooldown": 2
+  }
+ ]
+}

@@ -12,7 +12,7 @@ func _initialize() -> void:
 func run() -> void:
 	DirAccess.make_dir_recursive_absolute("res://assets/ui/portraits")
 	var folk := {}
-	for table: Dictionary in [People.FOLK, People.ROBBERS, People.BUYERS, People.STORY]:
+	for table: Dictionary in [People.FOLK, People.PASSERS, People.ROBBERS, People.BUYERS, People.STORY]:
 		folk.merge(table)
 	for id: String in folk:
 		var view := SubViewport.new()
