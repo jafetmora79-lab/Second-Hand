@@ -23,6 +23,184 @@
  },
  "lines": [
   {
+   "id": "greet.o1",
+   "cat": "greet",
+   "text": "Morning. You pay cash for old things?",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "greet.o2",
+   "cat": "greet",
+   "text": "I've got something here. Don't know if it's worth much.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "greet.o3",
+   "cat": "greet",
+   "text": "Someone at the diner said you might buy this.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "greet.o4",
+   "cat": "greet",
+   "text": "Hope you've got better luck with business than I've had with work.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "aside.o1",
+   "cat": "aside",
+   "text": "Been looking for work since the weather turned.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "aside.o2",
+   "cat": "aside",
+   "text": "My truck starts whenever it feels like it. Usually when I've got nowhere to go.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "aside.o3",
+   "cat": "aside",
+   "text": "I'd like to get out of town someday. Just haven't figured out where I'd go.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "aside.o4",
+   "cat": "aside",
+   "text": "My uncle always said there was money in old junk. Suppose we'll find out.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "ask.o1",
+   "cat": "ask",
+   "text": "I was hoping for {price} for the {item}.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "ask.o2",
+   "cat": "ask",
+   "text": "Think you could give me {price} for it?",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "counter.o1",
+   "cat": "counter",
+   "text": "Could you manage {price}? I'd really appreciate it.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "counter.o2",
+   "cat": "counter",
+   "text": "Come on, there's got to be a little more in it than that.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "counter.o3",
+   "cat": "counter",
+   "text": "All right. How about {price}?",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "final.o1",
+   "cat": "final",
+   "text": "{price}. That's the best I can do.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "fake.o1",
+   "cat": "fake",
+   "text": "You're kidding. I thought it was worth something.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "fake.o2",
+   "cat": "fake",
+   "text": "Well, there goes that idea.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "accept.o1",
+   "cat": "accept",
+   "text": "Thanks. You've helped me out more than you know.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "leave.o1",
+   "cat": "leave",
+   "text": "All right. Guess I'll try somewhere else.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "return.1",
+   "cat": "greet",
+   "text": "Hey. Thought I'd try you first this time.",
+   "when": {
+    "prev": [
+     "bought",
+     "sold"
+    ]
+   },
+   "priority": 2,
+   "repeat": true,
+   "cooldown": 6
+  },
+  {
+   "id": "return.2",
+   "cat": "greet",
+   "text": "Figured I'd give it another shot.",
+   "when": {
+    "prev": [
+     "lowball",
+     "walked",
+     "declined"
+    ]
+   },
+   "priority": 2,
+   "repeat": true,
+   "cooldown": 6
+  },
+  {
+   "id": "return.3",
+   "cat": "greet",
+   "text": "Wow. You've done all this since I was here?",
+   "when": {
+    "happened": [
+     "shop_expanded"
+    ],
+    "min": {
+     "visits": 2
+    }
+   },
+   "priority": 3,
+   "repeat": true,
+   "cooldown": 6
+  },
+  {
+   "id": "decline.o1",
+   "cat": "decline",
+   "text": "All right. Guess I'll try somewhere else.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
    "id": "porch.1",
    "cat": "porch",
    "text": "A young man in a sheepskin jacket, hands in his pockets.",
@@ -33,48 +211,6 @@
    "id": "porch.2",
    "cat": "porch",
    "text": "Someone young, glancing up and down the lane.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "greet.1",
-   "cat": "greet",
-   "text": "Hey. You buy things, right?",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "greet.2",
-   "cat": "greet",
-   "text": "Morning. I could use some cash for this.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "ask.1",
-   "cat": "ask",
-   "text": "I'm after {price} for the {item}.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "ask.2",
-   "cat": "ask",
-   "text": "{price} for the {item}?",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "aside.1",
-   "cat": "aside",
-   "text": "Not much work going this time of year.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "aside.2",
-   "cat": "aside",
-   "text": "Truck wouldn't start again.",
    "repeat": true,
    "cooldown": 2
   },
@@ -119,34 +255,6 @@
    "cooldown": 2
   },
   {
-   "id": "counter.1",
-   "cat": "counter",
-   "text": "How about {price}?",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "counter.2",
-   "cat": "counter",
-   "text": "I'd take {price}.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "final.1",
-   "cat": "final",
-   "text": "{price}. That's it.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "final.2",
-   "cat": "final",
-   "text": "Lowest is {price}.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
    "id": "insult.1",
    "cat": "insult",
    "text": "Come on.",
@@ -157,62 +265,6 @@
    "id": "insult.2",
    "cat": "insult",
    "text": "You're joking.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "accept.1",
-   "cat": "accept",
-   "text": "Great. Thanks.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "accept.2",
-   "cat": "accept",
-   "text": "Deal.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "leave.1",
-   "cat": "leave",
-   "text": "Forget it.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "leave.2",
-   "cat": "leave",
-   "text": "I'll ask around.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "decline.1",
-   "cat": "decline",
-   "text": "Okay.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "decline.2",
-   "cat": "decline",
-   "text": "Your call.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "fake.1",
-   "cat": "fake",
-   "text": "Seriously? A copy?",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "fake.2",
-   "cat": "fake",
-   "text": "Huh. News to me.",
    "repeat": true,
    "cooldown": 2
   },

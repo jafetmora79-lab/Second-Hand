@@ -23,6 +23,177 @@
  },
  "lines": [
   {
+   "id": "greet.o1",
+   "cat": "greet",
+   "text": "Ah! A fellow businessman. Just the person I wanted to see.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "greet.o2",
+   "cat": "greet",
+   "text": "I've brought something that deserves a better home than my traveling bag.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "greet.o3",
+   "cat": "greet",
+   "text": "You buy old things, I find old things. Seems like we're destined to get along.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "greet.o4",
+   "cat": "greet",
+   "text": "Business treating you well? No? Then we're already friends.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "aside.o1",
+   "cat": "aside",
+   "text": "I've sold everything from sewing needles to church furniture. The furniture was easier.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "aside.o2",
+   "cat": "aside",
+   "text": "The secret to business is knowing when to stop talking. Never quite mastered that myself.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "aside.o3",
+   "cat": "aside",
+   "text": "A fellow offered me a goat in exchange for a clock last week. Nearly took it.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "ask.o1",
+   "cat": "ask",
+   "text": "For the {item}, I'd say {price}.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "ask.o2",
+   "cat": "ask",
+   "text": "Have a good look. I think {price} is quite reasonable.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "counter.o1",
+   "cat": "counter",
+   "text": "For you, {price}. I'd ask considerably more elsewhere.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "counter.o2",
+   "cat": "counter",
+   "text": "You're a difficult customer. I respect that. Let's say {price}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "counter.o3",
+   "cat": "counter",
+   "text": "At {price}, there's still a handsome profit in it for you.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "final.o1",
+   "cat": "final",
+   "text": "{price}. Any lower and I might as well keep it.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "fake.o1",
+   "cat": "fake",
+   "text": "Well, that's embarrassing. For both of us, I suppose.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "fake.o2",
+   "cat": "fake",
+   "text": "That's not what the last fellow told me.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "accept.o1",
+   "cat": "accept",
+   "text": "Wonderful! May we both make a little money.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "leave.o1",
+   "cat": "leave",
+   "text": "A shame. I thought we were getting somewhere.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "return.1",
+   "cat": "greet",
+   "text": "Ah, my favorite mountain businessman. Shall we make another deal?",
+   "when": {
+    "prev": [
+     "bought",
+     "sold"
+    ]
+   },
+   "priority": 2,
+   "repeat": true,
+   "cooldown": 6
+  },
+  {
+   "id": "return.2",
+   "cat": "greet",
+   "text": "Perhaps we'll have better luck with each other this time.",
+   "when": {
+    "prev": [
+     "lowball",
+     "walked",
+     "declined"
+    ]
+   },
+   "priority": 2,
+   "repeat": true,
+   "cooldown": 6
+  },
+  {
+   "id": "return.3",
+   "cat": "greet",
+   "text": "Well, look at this! Business must be treating you kindly.",
+   "when": {
+    "happened": [
+     "shop_expanded"
+    ],
+    "min": {
+     "visits": 2
+    }
+   },
+   "priority": 3,
+   "repeat": true,
+   "cooldown": 6
+  },
+  {
+   "id": "decline.o1",
+   "cat": "decline",
+   "text": "A shame. I thought we were getting somewhere.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
    "id": "porch.1",
    "cat": "porch",
    "text": "A bearded trader with a satchel stuffed full.",
@@ -33,48 +204,6 @@
    "id": "porch.2",
    "cat": "porch",
    "text": "Someone in a patched coat, patting a bulging bag.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "greet.1",
-   "cat": "greet",
-   "text": "Good day! I deal in this and that, and today it's that.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "greet.2",
-   "cat": "greet",
-   "text": "Afternoon. Got something in the bag you'll want to see.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "ask.1",
-   "cat": "ask",
-   "text": "For the {item}, {price}. A bargain.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "ask.2",
-   "cat": "ask",
-   "text": "{price} buys you the {item}.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "aside.1",
-   "cat": "aside",
-   "text": "Business is thin on the road this winter.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "aside.2",
-   "cat": "aside",
-   "text": "Every town says the next one pays better.",
    "repeat": true,
    "cooldown": 2
   },
@@ -119,34 +248,6 @@
    "cooldown": 2
   },
   {
-   "id": "counter.1",
-   "cat": "counter",
-   "text": "Call it {price}.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "counter.2",
-   "cat": "counter",
-   "text": "I could come to {price}.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "final.1",
-   "cat": "final",
-   "text": "{price}, and that's me cut to the bone.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "final.2",
-   "cat": "final",
-   "text": "{price}. Not a penny under.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
    "id": "insult.1",
    "cat": "insult",
    "text": "You wound me.",
@@ -157,62 +258,6 @@
    "id": "insult.2",
    "cat": "insult",
    "text": "I paid more than that myself.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "accept.1",
-   "cat": "accept",
-   "text": "Sold! A pleasure.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "accept.2",
-   "cat": "accept",
-   "text": "Shake on it.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "leave.1",
-   "cat": "leave",
-   "text": "Someone down the road will want it.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "leave.2",
-   "cat": "leave",
-   "text": "Your loss.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "decline.1",
-   "cat": "decline",
-   "text": "Suit yourself.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "decline.2",
-   "cat": "decline",
-   "text": "Next time, then.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "fake.1",
-   "cat": "fake",
-   "text": "Is it, now? Fancy that.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "fake.2",
-   "cat": "fake",
-   "text": "I never said it was old.",
    "repeat": true,
    "cooldown": 2
   },

@@ -23,6 +23,182 @@
  },
  "lines": [
   {
+   "id": "greet.o1",
+   "cat": "greet",
+   "text": "Morning. I've got something you might appreciate.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "greet.o2",
+   "cat": "greet",
+   "text": "Clearing a little space in my workshop. Interested?",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "greet.o3",
+   "cat": "greet",
+   "text": "Thought I'd bring this to someone who knows what they're looking at.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "greet.o4",
+   "cat": "greet",
+   "text": "Good to see another business opening around here.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "aside.o1",
+   "cat": "aside",
+   "text": "People throw away perfectly good furniture because a single joint comes loose.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "aside.o2",
+   "cat": "aside",
+   "text": "My father taught me woodworking. Took me years to stop hitting my thumb.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "aside.o3",
+   "cat": "aside",
+   "text": "Good tools aren't cheap. Cheap tools usually end up costing more.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "aside.o4",
+   "cat": "aside",
+   "text": "I spent yesterday repairing a chair somebody had already repaired badly.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "ask.o1",
+   "cat": "ask",
+   "text": "I think {price} is fair for the {item}.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "ask.o2",
+   "cat": "ask",
+   "text": "I'd like {price} for it.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "counter.o1",
+   "cat": "counter",
+   "text": "I'd be comfortable with {price}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "counter.o2",
+   "cat": "counter",
+   "text": "I understand it needs work. Would {price} be reasonable?",
+   "repeat": true,
+   "cooldown": 2,
+   "when": {
+    "found": [
+     "damage"
+    ]
+   }
+  },
+  {
+   "id": "counter.o3",
+   "cat": "counter",
+   "text": "I know the difference between old and worn out. Let's settle on {price}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "final.o1",
+   "cat": "final",
+   "text": "{price}. That's as far as I can go.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "fake.o1",
+   "cat": "fake",
+   "text": "Interesting. I suppose appearances can fool anyone.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "accept.o1",
+   "cat": "accept",
+   "text": "Good. I'd rather it went somewhere useful.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "leave.o1",
+   "cat": "leave",
+   "text": "No hard feelings. I'll find something else to do with it.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "return.1",
+   "cat": "greet",
+   "text": "We did good business last time. I've brought something else.",
+   "when": {
+    "prev": [
+     "bought",
+     "sold"
+    ]
+   },
+   "priority": 2,
+   "repeat": true,
+   "cooldown": 6
+  },
+  {
+   "id": "return.2",
+   "cat": "greet",
+   "text": "Different piece today. Perhaps we'll find a price that suits us both.",
+   "when": {
+    "prev": [
+     "lowball",
+     "walked",
+     "declined"
+    ]
+   },
+   "priority": 2,
+   "repeat": true,
+   "cooldown": 6
+  },
+  {
+   "id": "return.3",
+   "cat": "greet",
+   "text": "That's a fine bit of work you've done here.",
+   "when": {
+    "happened": [
+     "shop_expanded"
+    ],
+    "min": {
+     "visits": 2
+    }
+   },
+   "priority": 3,
+   "repeat": true,
+   "cooldown": 6
+  },
+  {
+   "id": "decline.o1",
+   "cat": "decline",
+   "text": "No hard feelings. I'll find something else to do with it.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
    "id": "porch.1",
    "cat": "porch",
    "text": "A woman in a work apron, a tool tucked in her pocket.",
@@ -33,48 +209,6 @@
    "id": "porch.2",
    "cat": "porch",
    "text": "Someone with sawdust on her skirt.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "greet.1",
-   "cat": "greet",
-   "text": "Hello. I've been clearing out my workshop.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "greet.2",
-   "cat": "greet",
-   "text": "Good day. I mend things, and this one I'm letting go.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "ask.1",
-   "cat": "ask",
-   "text": "I want {price} for the {item}.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "ask.2",
-   "cat": "ask",
-   "text": "The {item}: {price}.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "aside.1",
-   "cat": "aside",
-   "text": "Glue won't set in this cold.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "aside.2",
-   "cat": "aside",
-   "text": "I've more work than daylight lately.",
    "repeat": true,
    "cooldown": 2
   },
@@ -119,34 +253,6 @@
    "cooldown": 2
   },
   {
-   "id": "counter.1",
-   "cat": "counter",
-   "text": "I'll go to {price}.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "counter.2",
-   "cat": "counter",
-   "text": "{price} would suit.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "final.1",
-   "cat": "final",
-   "text": "{price}. I mean it.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "final.2",
-   "cat": "final",
-   "text": "No lower than {price}.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
    "id": "insult.1",
    "cat": "insult",
    "text": "That wouldn't buy the nails.",
@@ -157,62 +263,6 @@
    "id": "insult.2",
    "cat": "insult",
    "text": "No, thank you.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "accept.1",
-   "cat": "accept",
-   "text": "Agreed.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "accept.2",
-   "cat": "accept",
-   "text": "Good. Look after it.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "leave.1",
-   "cat": "leave",
-   "text": "Then it stays on my shelf.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "leave.2",
-   "cat": "leave",
-   "text": "I'll hold on to it.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "decline.1",
-   "cat": "decline",
-   "text": "All right.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "decline.2",
-   "cat": "decline",
-   "text": "Back to work, then.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "fake.1",
-   "cat": "fake",
-   "text": "A copy? Then I was fooled too.",
-   "repeat": true,
-   "cooldown": 2
-  },
-  {
-   "id": "fake.2",
-   "cat": "fake",
-   "text": "Hm. The joints did bother me.",
    "repeat": true,
    "cooldown": 2
   },
