@@ -11,9 +11,8 @@ const RENT_DAY := 7                        ## the first rent day: rent falls due
 const RENTS := [600, 750, 900]             ## weeks 1, 2 and 3; every week after the third costs the last
 const RENT_EVERY := 7
 const FINALE_DAY := 21                     ## the third rent: the town makes up its mind about you (and the shop can stay open after)
-const LOUPE_DWELL := 0.45                  ## seconds the loupe must rest on a detail to read it
 const LOUPE_REACH := 0.032                 ## metres from a clue's spot that still counts
-const ZOOM_READ := 0.62                    ## the camera must be at least this close to read a detail
+const CLICK_SLIP := 6.0                    ## pixels: a left press that moves less than this is a click (examine), more is a turn
 const PORCH := Vector3(-2.2, 0, -6.0)      ## where callers wait, outside the door
 const STREET := Vector3(12.0, 0, -7.6)     ## where they come from and go back to: up the lane, out of sight to the right
 const LANE := Vector3(-2.2, 0, -7.6)       ## the lane in front of the door; callers walk along it past the window
@@ -51,6 +50,7 @@ var patience := 0
 var dwell := 0.0
 var dwell_clue := ""
 var zoom := 0.85
+var _press_at := Vector2.INF               ## where the left button went down on a held piece, while it may still be a click
 var focus_k := 0.0                         ## 0 .. 1: how far the view has gone to the detail just found
 var _focus := {}                           ## {"pos" (on the piece), "t", "hold", "in" (full close-up or a glance)}
 const FOCUS_IN := 0.32
@@ -1345,7 +1345,6 @@ func order_kit(id: String) -> bool:
 	day_log["spent"] += price
 	day_log["equipment"] = int(day_log.get("equipment", 0)) + price
 	Sound.play("till", -6.0)
-	ui.toast("Ordered: the %s, $%d. Expected delivery: Day %d." % [k["name"], price, craft.order_of(id)["arrives"]])
 	_bench_shown = false
 	return true
 
@@ -2623,6 +2622,8 @@ func _process(delta: float) -> void:
 	if state == "inspect" or state == "haggle":
 		var dir := Vector3(0, 0.55, 0.85).normalized()
 		var target := pivot.global_position
+		if state == "inspect":                                ## framed to its size, lids and all
+			zoom = lerpf(zoom, inspect_distance(), clampf(delta * 2.0, 0.0, 1.0))
 		var want := Transform3D(Basis.looking_at(-dir), target + dir * zoom)
 		var seen := _focus_view(delta, want)
 		cam.transform = cam.transform.interpolate_with(seen[0], clampf(delta * (14.0 if focus_k > 0.0 else 8.0), 0.0, 1.0))
@@ -2655,7 +2656,7 @@ func _process(delta: float) -> void:
 	if pivot != null:
 		pivot.quaternion = pivot.quaternion.slerp(want_q, clampf(delta * 12.0, 0.0, 1.0))
 	if state == "inspect":
-		_loupe(delta)
+		_examine_hint()
 	_inspect_frame(delta)
 	if figure != null and is_instance_valid(figure) and figure.has_meta("bob") and state in ["talk", "inspect", "haggle", "sell", "story"]:
 		figure.position.y = absf(sin(Time.get_ticks_msec() * 0.002)) * 0.01          ## a little breathing bob
@@ -2730,6 +2731,7 @@ func _eye_frame() -> void:
 	var seen_pts: Array = []
 	var hidden: Array = []
 	var space := get_world_3d().direct_space_state
+	var near_mouse := ""
 	for p: Dictionary in Expert.points(item):
 		var at: Vector3 = n.global_transform * (p["pos"] as Vector3)
 		var out: Vector3 = (n.global_transform.basis * (p["normal"] as Vector3)).normalized()
@@ -2740,6 +2742,11 @@ func _eye_frame() -> void:
 			seen = hit.is_empty() or (hit["position"] as Vector3).distance_to(at) < LOUPE_REACH
 		if seen:
 			seen_pts.append([cam.unproject_position(at), p["line"]])
+			if p["way"] == InspectRules.COMBINED:             ## shown once, the glass can confirm it afterwards
+				var spots: Array = item.get("spotted", [])
+				if not p["id"] in spots:
+					spots.append(p["id"])
+					item["spotted"] = spots
 		else:
 			hidden.append(p)
 	seen_pts.sort_custom(func(a: Array, b: Array) -> bool: return (a[0] as Vector2).distance_to(mp) < (b[0] as Vector2).distance_to(mp))
@@ -2763,51 +2770,59 @@ func _eye_elsewhere(hidden: Array) -> String:
 		return "What about the back?"
 	return "Turn it. There's more to see."
 
-## Where the loupe (the mouse) points on the object; resting on a hidden detail long enough reveals it.
-func _loupe(delta: float) -> void:
-	var mp := get_viewport().get_mouse_position()
-	ui.loupe_at = mp
-	ui.loupe_on = false
-	var from := cam.project_ray_origin(mp)
-	var to := from + cam.project_ray_normal(mp) * 3.0
-	var q := PhysicsRayQueryParameters3D.create(from, to)
-	var hit := get_world_3d().direct_space_state.intersect_ray(q)
-	if hit.is_empty() or item_node == null:
-		dwell = 0.0
-		ui.loupe_progress = 0.0
-		return
-	ui.loupe_on = true
+## The detail under screen point `at` that is on a side you can see and not yet noted, or {}.
+func _detail_at(at: Vector2) -> Dictionary:
+	if item_node == null or not is_instance_valid(item_node):
+		return {}
+	var from := cam.project_ray_origin(at)
+	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + cam.project_ray_normal(at) * 3.0))
+	if hit.is_empty():                                       ## (a closed lid or the far side is what the ray meets: nothing shows through)
+		return {}
 	var local: Vector3 = item_node.global_transform.affine_inverse() * (hit["position"] as Vector3)
-	var best := ""
+	var best := {}
+	var near := LOUPE_REACH
 	for c: Dictionary in item["clues"]:
 		if c["id"] in item["found"] or c.get("ear_only", false):    ## (a broken spring is heard, not seen)
 			continue
-		if local.distance_to(c["pos"]) < LOUPE_REACH:
-			best = c["id"]
-	if best == "" or (zoom > ZOOM_READ and not lens_up):          ## close enough by eye, or through the loupe
-		dwell = 0.0
-		ui.loupe_progress = 0.0
-		ui.loupe_hint = "Closer, or press Z" if best != "" else ""
-		return
+		var d := local.distance_to(c["pos"])
+		if d < near:
+			near = d
+			best = c
+	return best
+
+## The detail that can be examined at `at` with what is in hand right now, or {}.
+func examinable(at: Vector2) -> Dictionary:
+	var c := _detail_at(at)
+	if c.is_empty() or not InspectRules.readable(String(item.get("kind", "")), c, lens_up, eye_on, c["id"] in item.get("spotted", [])):
+		return {}
+	return c
+
+## Each frame the piece is held: whether the spot under the mouse can be examined (the corners round the pointer close on it). Nothing
+## is ever noted by pointing alone, and nothing says that a tool would find something.
+func _examine_hint() -> void:
+	var mp := get_viewport().get_mouse_position()
+	ui.loupe_at = mp
+	ui.loupe_on = _focus.is_empty() and not examinable(mp).is_empty()
+	ui.loupe_progress = 0.0
 	ui.loupe_hint = ""
-	if best != dwell_clue:
-		dwell = 0.0
-		dwell_clue = best
-	dwell += delta
-	ui.loupe_progress = dwell / LOUPE_DWELL
-	if dwell >= LOUPE_DWELL and _focus.is_empty():         ## (one at a time: the next waits until you have taken this one in)
-		item["found"].append(best)
-		dwell = 0.0
-		ui.loupe_progress = 0.0
-		for c2: Dictionary in item["clues"]:
-			if c2["id"] == best:
-				ui.found_clue(c2)
-				if visitor.get("id", "") == "kid" and String(c2["id"]) in Items.MARK_IDS and not c2.get("fake", false) and not visitor.get("taught", false):
-					visitor["taught"] = true                 ## he watches you find it, and learns what a maker's mark is
-					_remember("kid", "taught_marks")
-				if c2.get("fake", false):
-					_caught_fake(item)
-		ui.refresh_inspect(item)
+
+## A click on the piece: notes the detail there, if the way it takes is being used.
+func examine(at: Vector2) -> bool:
+	if state != "inspect" or not _focus.is_empty():
+		return false
+	var c := examinable(at)
+	if c.is_empty():
+		return false
+	var id := String(c["id"])
+	item["found"].append(id)
+	ui.found_clue(c)
+	if visitor.get("id", "") == "kid" and id in Items.MARK_IDS and not c.get("fake", false) and not visitor.get("taught", false):
+		visitor["taught"] = true                             ## he watches you find it, and learns what a maker's mark is
+		_remember("kid", "taught_marks")
+	if c.get("fake", false):
+		_caught_fake(item)
+	ui.refresh_inspect(item)
+	return true
 
 ## Something new has been found (it is already in the piece's notes): a sound, a thought, and for a detail that matters a look at it
 ## closer. The camera doesn't move from where it is: it turns to the place and narrows, then goes back, so it can't go through anything.
@@ -3036,21 +3051,26 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT:
-			dragging = mb.pressed                            ## the left button turns the piece, and only turns it
+			## held and moved it turns the piece; let go where it went down, it examines that spot
+			if mb.pressed:
+				_press_at = mb.position
+			elif _press_at != Vector2.INF and mb.position.distance_to(_press_at) < CLICK_SLIP:
+				examine(mb.position)
+			dragging = mb.pressed
+			if not mb.pressed:
+				_press_at = Vector2.INF
 		elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
 			_click_part(mb.position)                         ## the right button works the lid, cover or key under the mouse
-		elif mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
-			if lens_up and not mb.shift_pressed:
-				lens.adjust(0.25)                              ## with the glass up the wheel sets its power (Shift: the distance)
-			else:
-				zoom = clampf(zoom - 0.06, 0.28, 1.0)
-		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
-			if lens_up and not mb.shift_pressed:
-				lens.adjust(-0.25)
-			else:
-				zoom = clampf(zoom + 0.06, 0.28, 1.0)
+		elif mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed and lens_up:
+			lens.adjust(0.25)                                  ## the wheel only sets the glass's power: the view is not zoomed
+		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed and lens_up:
+			lens.adjust(-0.25)
 	elif event is InputEventMouseMotion and dragging:
 		var mm := event as InputEventMouseMotion
+		if _press_at != Vector2.INF:
+			if mm.position.distance_to(_press_at) < CLICK_SLIP:
+				return                                         ## (not yet a drag)
+			_press_at = Vector2.INF
 		## left-right spins it like a turntable (around the true vertical, so it never rolls sideways); up-down tips it toward you
 		var right := cam.global_transform.basis.x
 		want_q = (Quaternion(Vector3.UP, mm.relative.x * 0.008) * Quaternion(right, mm.relative.y * 0.008) * want_q).normalized()

@@ -223,22 +223,7 @@ func _enter(s: Dictionary) -> void:
 		(s["enter"] as Callable).call()
 
 func _key(label: String) -> Control:
-	var cap := PanelContainer.new()
-	var box := StyleBoxTexture.new()
-	box.texture = _tex("keycap")
-	box.set_texture_margin_all(5)
-	box.content_margin_left = 12
-	box.content_margin_right = 12
-	box.content_margin_top = 6
-	box.content_margin_bottom = 10
-	cap.add_theme_stylebox_override("panel", box)
-	cap.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	cap.custom_minimum_size = Vector2(40, 40)
-	cap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var l := UiStyle.text_label(label, 13, UiStyle.INK)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	cap.add_child(l)
-	return cap
+	return KeyCap.make(label)
 
 func _end(skipped: bool) -> void:
 	var was := tag
@@ -344,7 +329,7 @@ func _process(delta: float) -> void:
 		var side := "left" if hole.position.x > 70.0 else ("right" if size.x - hole.end.x > 70.0 else "up")
 		if hole.end.x < 200.0:
 			side = "up"                                      ## (the two looking tools sit side by side: from below)
-		if hole.end.y > size.y - 80.0:
+		if hole.end.y > size.y - 80.0 and absf(hole.get_center().x - size.x * 0.5) < 320.0:
 			side = "above"                                   ## (along the foot, buttons sit side by side)
 		var dir: String = {"left": "right", "right": "left", "up": "up", "above": "down"}[side]
 		_arrow.texture = _tex("arrow_" + dir)
@@ -358,7 +343,7 @@ func _process(delta: float) -> void:
 			"above":
 				_arrow.position = Vector2(c.x - _arrow.size.x * 0.5, hole.position.y - _arrow.size.y - 6.0 + bob)
 			_:
-				_arrow.position = Vector2(c.x - _arrow.size.x * 0.5, hole.end.y + 6.0 + bob)
+				_arrow.position = Vector2(c.x - _arrow.size.x * 0.5, hole.end.y + (52.0 if hole.end.x < 200.0 else 6.0) + bob)      ## (under the keycap)
 		_arrow.modulate.a = _ui_alpha
 	_place_marker(s, show and not has_target, bob)
 	_note.visible = _ui_alpha > 0.0
@@ -372,7 +357,7 @@ func _process(delta: float) -> void:
 ## A marker over something in the shop; when that is out of view, an arrow at the screen's edge toward it. Gone once looked straight at.
 func _place_marker(s: Dictionary, on: bool, bob: float) -> void:
 	_marker.visible = false
-	if not on or not s.has("world") or _done_for >= 0.0:
+	if not on or not s.has("world") or _done_for >= 0.0 or game.ui._supplies != null:      ## (no pointing into the shop over a page)
 		return
 	var p: Vector3 = (s["world"] as Callable).call()
 	if p == Vector3.INF:

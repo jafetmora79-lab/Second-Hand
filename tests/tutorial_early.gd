@@ -203,7 +203,9 @@ func run() -> void:
 	await to_amos()
 	g.start_inspect()
 	await wait(0.5)
-	g.item["found"].append(g.item["clues"][0]["id"])
+	for c: Dictionary in g.item["clues"]:                    ## the damage (if any) and the small mark, early
+		if InspectRules.way("music_box", c) in ["normal", "magnifier"]:
+			g.item["found"].append(c["id"])
 	await gets_to("turn")
 	for i in 3:
 		g.stop_inspect()
@@ -219,10 +221,12 @@ func run() -> void:
 	g._living().toggle()
 	if await until(func() -> bool: return g.tutor.step_id() in ["works", "lens"], 5.0) and g.tutor.step_id() == "works":
 		g._living().wind()
-	await gets_to("lens")
-	g.toggle_lens()
-	await gets_to("eye")                                    ## a detail was found before: not asked for again
+	await gets_to("eye")                                    ## (the small mark was noted before: the glass isn't asked for again)
 	g.set_eye(true)
+	if await until(func() -> bool: return g.tutor.step_id() == "detail", 4.0):
+		for c: Dictionary in g.item["clues"]:
+			if not c["id"] in g.item["found"]:
+				g.item["found"].append(c["id"])
 	await gets_to("notes")
 	await offer_and_finish()
 	# ---- an offer straight away, before any of it

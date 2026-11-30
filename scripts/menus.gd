@@ -13,10 +13,10 @@ var _ask := {}                             ## the question on the confirm page: 
 
 const CONTROLS := [
 	["Around the shop", [["Look about", "Drag with the left button, or WASD / arrows"], ["Porch monitor", "C (looking answers the door)"], ["Back to the counter", "Q"],
-		["Walk to the workbench", "E, or the button"], ["Back to the counter", "Q"], ["Banker's lamp", "Click it"],
+		["Walk to the workbench", "E, or the button"], ["Banker's lamp", "Click it"],
 		["Turn a page of speech", "Space, Enter or click the box"], ["Say something", "1, 2, 3"], ["Ledger", "L"], ["Music on and off", "M"], ["Pause", "Esc"]]],
 	["Looking a piece over", [["Turn it", "Hold the left button and drag, or WASD / arrows"], ["Work a lid, cover or key", "Right-click it, or E"],
-		["Nearer or farther", "Mouse wheel"], ["Magnifying glass", "Z, or its button"], ["Glass strength", "Wheel while it is up (Shift + wheel: distance)"],
+		["Examine a detail", "Click it (the glass or Insight for some)"], ["Magnifying glass", "Z, or its button"], ["Glass strength", "Wheel while it is up"],
 		["Expert Insight", "V, or its button"], ["Flip / reset", "F / R"]]],
 	["At the workbench", [["Pick a tool", "1 to 6, or click it"], ["Put the tool down", "0, or pick it again"], ["Use it", "Hold the left button on the piece"],
 		["Turn the piece", "Left-drag beside it (anywhere with no tool), or WASD"], ["Work a lid or cover", "Right-click it"],
@@ -191,11 +191,30 @@ func _controls() -> void:
 		grid.add_theme_constant_override("h_separation", 18)
 		list.add_child(grid)
 		for row: Array in group[1]:
-			for i in 2:
-				var l := UiStyle.read_label(row[i], 14)
-				l.custom_minimum_size = Vector2(230 if i == 0 else 440, 0)
-				grid.add_child(l)
+			var what := UiStyle.read_label(row[0], 14)
+			what.custom_minimum_size = Vector2(230, 0)
+			grid.add_child(what)
+			grid.add_child(_how(String(row[1])))
 	_button("Back", "paper", back)
+
+## How it's done: its keys as keycaps, the rest as words under them.
+func _how(text: String) -> Control:
+	var box := VBoxContainer.new()
+	box.custom_minimum_size = Vector2(440, 0)
+	var keys := HFlowContainer.new()
+	var re := RegEx.new()
+	re.compile("\\b(WASD|Space|Enter|Esc|Shift|[A-Z]|[0-9])\\b")
+	for m in re.search_all(text):
+		var found := m.get_string(1)
+		for k: String in (["W", "A", "S", "D"] if found == "WASD" else [found]):
+			keys.add_child(KeyCap.make(k, 0.7))
+	if keys.get_child_count() > 0:
+		box.add_child(keys)
+	var words := UiStyle.read_label(text, 14)
+	words.custom_minimum_size = Vector2(440, 0)
+	if text.length() > 2:                                     ## (a lone key needs no words as well)
+		box.add_child(words)
+	return box
 
 func _settings() -> void:
 	_title("SETTINGS", 22)

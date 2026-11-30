@@ -101,6 +101,13 @@ func drag(from: Vector2, by: Vector2) -> void:
 		at += by / 10.0
 		await motion(view * at, view.basis_xform(by / 10.0), true)
 	await mouse(view * at, false)
+## A detail of the piece in hand noted, as examining it would.
+func find_one(way: String) -> void:
+	for cl: Dictionary in g.item["clues"]:
+		if not cl.has("story") and not cl.get("ear_only", false) and not cl["id"] in g.item["found"] and InspectRules.way(String(g.item["kind"]), cl) == way:
+			g.item["found"].append(cl["id"])
+			g.ui.found_clue(cl)
+			return
 func new_game() -> void:
 	if g != null:
 		g.queue_free()
@@ -129,6 +136,7 @@ func run() -> void:
 	g.open_catalogue()
 	await step("order")
 	check(g.money == money, "nothing has been bought for you")
+	await step("close", 1.0)
 	g.ui.close_supplies()
 	await step("back")
 	g.to_counter()
@@ -160,23 +168,25 @@ func run() -> void:
 	if await until(func() -> bool: return g.tutor.step_id() in ["works", "lens"], 5.0) and g.tutor.step_id() == "works":
 		await step("works", 0.8)
 		g._living().wind()
+	if await until(func() -> bool: return g.tutor.step_id() in ["plain", "lens"], 6.0) and g.tutor.step_id() == "plain":
+		await step("plain")
+		find_one("normal")
 	await step("lens", 1.0)
 	g.toggle_lens()
-	if await until(func() -> bool: return g.tutor.step_id() in ["detail", "eye"], 5.0) and g.tutor.step_id() == "detail":
-		await step("detail")
-		for cl: Dictionary in g.item["clues"]:
-			if not cl.has("story") and not cl.get("ear_only", false) and not cl["id"] in g.item["found"]:
-				g.item["found"].append(cl["id"])
-				g.ui.found_clue(cl)
-				break
-		await wait(0.5)
-		check(g.focus_k > 0.5, "the view goes to the detail (%.2f)" % g.focus_k)
-		await shot("discovery")
-		check(await until(func() -> bool: return g.focus_k == 0.0, 6.0), "and comes back by itself")
+	await wait(0.5)
+	check(g.tutor.step_id() == "lens", "raising the glass isn't enough: a detail is read through it")
+	find_one("magnifier")
+	await wait(0.5)
+	check(g.focus_k > 0.5, "the view goes to the detail (%.2f)" % g.focus_k)
+	await shot("discovery")
+	check(await until(func() -> bool: return g.focus_k == 0.0, 8.0), "and comes back by itself")
 	await step("eye", 1.0)
 	g.set_eye(true)
 	await wait(1.0)
 	await shot("insight")
+	if await until(func() -> bool: return g.tutor.step_id() == "detail", 5.0):
+		await step("detail")
+		find_one("insight")
 	g.set_eye(false)
 	if g.lens_up:
 		g.toggle_lens()

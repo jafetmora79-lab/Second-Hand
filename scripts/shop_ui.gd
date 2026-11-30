@@ -297,9 +297,7 @@ func _frame_look_tools() -> void:
 					game.set_eye(not game.eye_on))
 			var col := VBoxContainer.new()
 			col.add_child(b)
-			var key := UiStyle.text_label("V" if which == "Insight" else "Z", 13, UiStyle.CREAM)
-			key.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			col.add_child(key)
+			col.add_child(KeyCap.make("V" if which == "Insight" else "Z", 0.75))
 			_look_tools.add_child(col)
 	_look_tools.visible = game.state == "inspect"
 	for b: TextureButton in _look_tools.find_children("*", "TextureButton", true, false):
@@ -996,7 +994,8 @@ func show_seller_actions() -> void:
 func show_bench_choices(dirty: Array, message: String = "", pending: bool = false) -> void:
 	hide_actions()
 	actions_owner = "bench"
-	_action("Back to the counter (Q)", func() -> void: game.to_counter(), "paper")
+	_action("Back to the counter", func() -> void: game.to_counter(), "paper")
+	_keyed(_actions.get_child(_actions.get_child_count() - 1) as Button, "Q")
 	_action("Equipment Catalogue", func() -> void: game.open_catalogue(), "paper")
 	if pending:
 		_action("Equipment Orders", func() -> void: game.open_catalogue(true), "paper")
@@ -1065,7 +1064,9 @@ func close_supplies() -> void:
 	if _supplies != null:
 		_supplies.queue_free()
 		_supplies = null
+	_order_box = null
 	_confirming = ""
+	_receipt_t = 0.0
 
 ## The catalogue (every kit, its state, and ordering), or just the orders on their way.
 func show_supplies(orders_only: bool = false) -> void:
@@ -1073,6 +1074,10 @@ func show_supplies(orders_only: bool = false) -> void:
 	_supplies_orders = orders_only
 	Sound.play("page", -4.0)
 	_build_supplies()
+
+const STATUS_GREEN := Color(0.17, 0.34, 0.12)
+const STATUS_MUTED := Color(0.46, 0.34, 0.22)
+const STATUS_RED := Color(0.56, 0.15, 0.09)
 
 func _build_supplies() -> void:
 	var dim := ColorRect.new()                               ## the shop dims behind the page; clicks stop here
@@ -1085,28 +1090,30 @@ func _build_supplies() -> void:
 	dim.add_child(center)
 	var page := PanelContainer.new()
 	page.name = "Page"
-	page.add_theme_stylebox_override("panel", UiStyle.parchment_box(26.0, "parch_tall"))
-	page.custom_minimum_size = Vector2(820, 0)
+	page.add_theme_stylebox_override("panel", UiStyle.parchment_box(24.0, "parch_tall"))
+	var wide := minf(820.0, get_viewport_rect().size.x - 40.0)
+	page.custom_minimum_size = Vector2(wide, 0)
 	center.add_child(page)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 7)
+	v.add_theme_constant_override("separation", 6)
 	page.add_child(v)
 	var head := HBoxContainer.new()
-	var title := UiStyle.read_label("EQUIPMENT ORDERS" if _supplies_orders else "RESTORATION SUPPLIES", 24)
+	var title := UiStyle.read_label("EQUIPMENT ORDERS" if _supplies_orders else "RESTORATION SUPPLIES", 26)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
 	var close := _page_button("Close", "paper", func() -> void:
 		close_supplies()
 		game._bench_shown = false)
+	close.name = "CloseCatalogue"
 	head.add_child(close)
 	v.add_child(head)
-	v.add_child(UiStyle.read_label("In the till: $%d      Today: Day %d" % [game.money, game.day], 16, UiStyle.INK_SOFT))
+	v.add_child(UiStyle.read_label("%s     In the till: $%d     Today: Day %d" % [Craft.SUPPLIER, game.money, game.day], 13, UiStyle.INK_SOFT))
 	v.add_child(_rule())
 	var scroll := ScrollContainer.new()                      ## on a short screen the list scrolls; the text keeps its size
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	v.add_child(scroll)
 	var list := VBoxContainer.new()
-	list.add_theme_constant_override("separation", 9)
+	list.add_theme_constant_override("separation", 6)
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(list)
 	for k: Dictionary in Craft.KITS:
@@ -1117,15 +1124,23 @@ func _build_supplies() -> void:
 		var row := HBoxContainer.new()
 		row.name = "Kit_" + id
 		row.add_theme_constant_override("separation", 14)
+		var picture := TextureRect.new()
+		picture.texture = load("res://assets/ui/kits/%s.png" % id) as Texture2D
+		picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		picture.custom_minimum_size = Vector2(96, 72)
+		picture.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(picture)
 		var col := VBoxContainer.new()
-		col.add_theme_constant_override("separation", 2)
+		col.add_theme_constant_override("separation", 0)
 		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		col.add_child(UiStyle.read_label(k["name"], 20))
-		col.add_child(UiStyle.read_label("$%d" % k["price"], 18))
-		var holds := UiStyle.read_label(String(k["contents"]), 17, UiStyle.INK)
-		holds.custom_minimum_size = Vector2(480, 0)
+		col.add_child(UiStyle.read_label(k["name"], 26))
+		var holds := UiStyle.read_label(String(k["contents"]), 13, UiStyle.INK_SOFT.darkened(0.2))
+		holds.custom_minimum_size = Vector2(maxf(200.0, wide - 390.0), 0)
 		col.add_child(holds)
 		var line := ""
+		var tint := STATUS_GREEN
 		match state:
 			"delivered":
 				line = "Delivered."
@@ -1133,45 +1148,151 @@ func _build_supplies() -> void:
 				line = "On its way: Day %d." % game.craft.order_of(id)["arrives"]
 			"locked":
 				line = "Needs the %s first." % Craft.kit(k["needs"])["name"]
+				tint = STATUS_MUTED
 			"poor":
 				line = "$%d short." % (int(k["price"]) - game.money)
+				tint = STATUS_RED
 			_:
 				line = "Would arrive Day %d." % (game.day + int(k["days"]))
-		col.add_child(UiStyle.read_label(line, 17, Color(0.18, 0.36, 0.13) if state in ["delivered", "available"] else Color(0.5, 0.17, 0.08)))
-		if state == "available" and _confirming == id:          ## before you pay: what it leaves you against the rent
-			col.add_child(UiStyle.read_label(game.rent_note(int(k["price"])), 16, Color(0.62, 0.18, 0.13) if game.money - int(k["price"]) < game.rent_for(game.next_rent_day(game.day)) else UiStyle.INK))
+				tint = UiStyle.INK
+		var said := UiStyle.read_label(line, 13, tint)
+		said.name = "Status"
+		col.add_child(said)
 		row.add_child(col)
-		var buttons := VBoxContainer.new()                      ## one column, the same width on every line
-		buttons.custom_minimum_size = Vector2(230, 0)
-		buttons.alignment = BoxContainer.ALIGNMENT_CENTER
-		if state == "available" and _confirming == id:
-			buttons.add_child(_page_button("Pay $%d" % k["price"], "go", func() -> void:
-				game.order_kit(id)
-				_confirming = ""
-				_redraw_supplies()))
-			buttons.add_child(_page_button("Cancel", "paper", func() -> void:
-				_confirming = ""
-				_redraw_supplies()))
-		elif state == "available":
-			buttons.add_child(_page_button("Order", "go", func() -> void:
-				_confirming = id
-				_redraw_supplies()))
-		row.add_child(buttons)
+		var side := VBoxContainer.new()                        ## the price, and under it the order button, in one column
+		side.custom_minimum_size = Vector2(200, 0)
+		side.alignment = BoxContainer.ALIGNMENT_CENTER
+		side.add_theme_constant_override("separation", 4)
+		var price := UiStyle.read_label("$%d" % k["price"], 26)
+		price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		side.add_child(price)
+		if state == "available":
+			var order := _page_button("Place order", "go", func() -> void: show_order(id))
+			order.name = "Order_" + id
+			side.add_child(order)
+		row.add_child(side)
 		list.add_child(row)
 		list.add_child(_rule())
 	if _supplies_orders and game.craft.orders.is_empty():
-		list.add_child(UiStyle.read_label("Nothing on its way.", 17))
+		list.add_child(UiStyle.read_label("Nothing on its way.", 26))
 	_supplies_scroll = scroll
 	_supplies_list = list
 
+## True while the mail-order slip or its receipt lies over the catalogue.
+func supplies_modal() -> bool:
+	return _order_box != null and is_instance_valid(_order_box)
+
+## A small slip over the page: the sheet itself, with the page behind it out of reach.
+func _slip() -> VBoxContainer:
+	var cover := ColorRect.new()
+	cover.color = Color(0, 0, 0, 0.35)
+	cover.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_supplies.add_child(cover)
+	_order_box = cover
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	cover.add_child(center)
+	var slip := PanelContainer.new()
+	slip.name = "Slip"
+	slip.add_theme_stylebox_override("panel", UiStyle.parchment_box(24.0, "parch_tall"))
+	slip.custom_minimum_size = Vector2(440, 0)
+	center.add_child(slip)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	slip.add_child(v)
+	return v
+
+func _drop_slip() -> void:
+	if supplies_modal():
+		_order_box.get_parent().remove_child(_order_box)
+		_order_box.queue_free()
+	_order_box = null
+	_confirming = ""
+	_receipt_t = 0.0
+
+## The mail order for `id`, to confirm or cancel. Nothing is paid or ordered until it is confirmed.
+func show_order(id: String) -> void:
+	if _supplies == null or supplies_modal() or game.craft.status(id, game.money) != "available":
+		return
+	_confirming = id
+	Sound.play("page", -6.0)
+	var k := Craft.kit(id)
+	var v := _slip()
+	var title := UiStyle.read_label("MAIL ORDER", 26)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(title)
+	var from := UiStyle.read_label(Craft.SUPPLIER, 13, UiStyle.INK_SOFT)
+	from.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(from)
+	v.add_child(_rule())
+	v.add_child(UiStyle.read_label(k["name"], 26))
+	for pair: Array in [["Order total", "$%d" % k["price"]], ["Cash available", "$%d" % game.money],
+			["Remaining cash", "$%d" % (game.money - int(k["price"]))], ["Expected delivery", "Day %d" % (game.day + int(k["days"]))]]:
+		var row := HBoxContainer.new()
+		var name := UiStyle.read_label(pair[0], 13)
+		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(name)
+		var value := UiStyle.text_label(pair[1], 26, UiStyle.INK)
+		value.name = String(pair[0]).replace(" ", "")
+		row.add_child(value)
+		v.add_child(row)
+	v.add_child(_rule())
+	var due: int = game.next_rent_day(game.day)
+	var note := UiStyle.read_label(game.rent_note(int(k["price"])), 13, STATUS_RED if game.money - int(k["price"]) < game.rent_for(due) else UiStyle.INK_SOFT)
+	note.custom_minimum_size = Vector2(390, 0)
+	v.add_child(note)
+	var confirm := _page_button("Confirm order", "go", func() -> void: _confirm_order(id))
+	confirm.name = "Confirm"
+	confirm.custom_minimum_size = Vector2(0, 40)
+	confirm.disabled = true                                  ## (a double click on "Place order" can't fall through to it)
+	get_tree().create_timer(0.35).timeout.connect(func() -> void:
+		if is_instance_valid(confirm):
+			confirm.disabled = false)
+	v.add_child(confirm)
+	var cancel := _page_button("Cancel", "paper", func() -> void: _drop_slip())
+	cancel.name = "Cancel"
+	v.add_child(cancel)
+
+## Confirmed: ordered (if it still can be) once, and the receipt for a moment.
+func _confirm_order(id: String) -> void:
+	if _confirming != id:                                    ## already dealt with
+		return
+	_confirming = ""
+	if not game.order_kit(id):                               ## (the money or the kit before it no longer there)
+		_drop_slip()
+		_redraw_supplies()
+		return
+	var arrives: int = game.craft.order_of(id)["arrives"]
+	_redraw_supplies()
+	var v := _slip()
+	var done := UiStyle.read_label("Order placed.", 26)
+	done.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(done)
+	var when := UiStyle.read_label("Your equipment will arrive on Day %d." % arrives, 26)
+	when.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	when.custom_minimum_size = Vector2(390, 0)
+	v.add_child(when)
+	var close := _page_button("Close", "paper", func() -> void: _drop_slip())
+	close.name = "ReceiptClose"
+	v.add_child(close)
+	_receipt_t = 3.5
+
+var _order_box: Control
+var _receipt_t := 0.0
 var _supplies_scroll: ScrollContainer
 var _supplies_list: VBoxContainer
 func _fit_supplies() -> void:
 	if _supplies != null and is_instance_valid(_supplies_scroll):
-		_supplies_scroll.custom_minimum_size.y = minf(_supplies_list.get_combined_minimum_size().y, get_viewport_rect().size.y - 190.0)
+		_supplies_scroll.custom_minimum_size.y = minf(_supplies_list.get_combined_minimum_size().y, get_viewport_rect().size.y - 160.0)
+	if _receipt_t > 0.0:                                     ## the receipt puts itself away
+		_receipt_t -= get_process_delta_time()
+		if _receipt_t <= 0.0:
+			_drop_slip()
 
 func _redraw_supplies() -> void:
 	if _supplies != null:
+		_order_box = null
 		_supplies.queue_free()
 		_supplies = null
 		_build_supplies()
@@ -1243,10 +1364,10 @@ func update_status(st: Dictionary) -> void:
 		_bench_prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH
 		_bench_prompt.offset_top = -64
 		_bench_prompt.offset_bottom = -26
-		_bench_prompt.text = "Work at the bench (E)"
+		_bench_prompt.text = "Work at the bench"
 		_bench_prompt.pressed.connect(func() -> void: game.to_bench())
 	_bench_prompt.visible = on and bool(st.get("bench_prompt", false))
-	_bench_prompt.text = "Work at the bench (E)" if st.get("bench_ready", true) else "Go to the workbench (E)"
+	_bench_prompt.text = "Work at the bench" if st.get("bench_ready", true) else "Go to the workbench"
 	var door := int(st["door"])
 	var resume := String(st["resume"])
 	_notice.visible = on and (door >= 0 or resume != "")
@@ -1606,7 +1727,7 @@ func show_inspect(item: Dictionary) -> void:
 	var lv: Living = game._living()                       ## what clicking and E do on this piece, from the parts it has
 	var lid := lv != null and lv.has_hinges()
 	var key := lv != null and lv.has_key()
-	var parts: Array = ["Left-drag: turn", "Wheel: nearer"]
+	var parts: Array = ["Left-drag: turn", "Click: examine"]
 	if lid:
 		parts.append("Right-click or E: open and shut")
 	if key:
@@ -1871,11 +1992,36 @@ func _stack_right() -> void:
 		_appraisal.offset_top = maxf(112.0, top + (_appraisal_tab.size.y + 8.0 if _appraisal_tab != null else 42.0))
 		_appraisal.reset_size()
 
+## A key's cap at the left end of a button that has one (the button's words move over to make room).
+func _keyed(b: Button, key: String) -> void:
+	var cap := b.get_node_or_null("Cap") as KeyCap
+	if cap != null and cap.label == key:
+		return
+	if cap != null:
+		b.remove_child(cap)
+		cap.queue_free()
+	else:
+		for st: String in ["normal", "hover", "pressed", "hover_pressed"]:
+			var box := b.get_theme_stylebox(st).duplicate() as StyleBox
+			box.content_margin_left = 52.0
+			b.add_theme_stylebox_override(st, box)
+	cap = KeyCap.make(key, 0.75)
+	cap.name = "Cap"
+	cap.size = cap.custom_minimum_size
+	cap.anchor_top = 0.5
+	cap.anchor_bottom = 0.5
+	cap.offset_left = 10.0
+	cap.offset_right = 10.0 + cap.custom_minimum_size.x
+	cap.offset_top = -cap.custom_minimum_size.y * 0.5
+	cap.offset_bottom = cap.custom_minimum_size.y * 0.5
+	b.add_child(cap)
+
 ## Beside the workbench button at the counter, one small one for the other way: to the porch monitor, or back from looking about.
 var _porch_prompt: Button
 func _station_button() -> void:
 	if _bench_prompt == null:
 		return
+	_keyed(_bench_prompt, "E")
 	if _porch_prompt == null:
 		_porch_prompt = _status_button(self, "paper")
 		for side: String in ["anchor_left", "anchor_right"]:
@@ -1886,13 +2032,14 @@ func _station_button() -> void:
 		_porch_prompt.offset_top = -64
 		_porch_prompt.offset_bottom = -26
 		_porch_prompt.pressed.connect(func() -> void:
-			if _porch_prompt.text.ends_with("(Q)"):
+			if _porch_prompt.text == "Counter":
 				game.look_at_counter()
 			else:
 				game.look_at_porch())
 	_porch_prompt.visible = _bench_prompt.visible and not game.at_bench
 	var away: bool = game.at_monitor or absf(game.look_yaw) > 0.35 or absf(game.look_pitch) > 0.3
-	_porch_prompt.text = "Counter (Q)" if away else "Porch (C)"
+	_porch_prompt.text = "Counter" if away else "Porch"
+	_keyed(_porch_prompt, "Q" if away else "C")
 	_porch_prompt.offset_right = -_bench_prompt.size.x * 0.5 - 10.0
 	_porch_prompt.offset_left = _porch_prompt.offset_right
 
