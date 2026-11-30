@@ -5,12 +5,19 @@ class_name Sound
 ##   Sound.play("bell")              a sound effect, on the SFX bus (a few can overlap)
 ##   Sound.music("shop")             crossfades to a piece on the Music bus ("" fades out); the title and the shop day loop
 ##   Sound.room(true)                the shop's room tone (the stove, the wind outside), on the Ambient bus
-##   Sound.voice(1.3)                one nonsense syllable at that pitch: the speech box calls it as the words are typed
+##   Sound.voice("trapper")          one syllable in that caller's own voice: the speech box calls it as the words are typed
 ## M mutes and unmutes the music.
 
 const SFX_DIR := "res://assets/audio/sfx/"
 const MUSIC_DIR := "res://assets/audio/music/"
-const VOICES := 16
+const SYLLABLES := 6               ## in each caller's bank (tools/make_polish_audio.py)
+## How each caller talks: [letters typed between syllables, how far the pitch wanders]. Slow talkers leave longer between.
+const SPEECH := {"trapper": [6, 0.04], "collector": [5, 0.025], "widow": [5, 0.04], "kid": [3, 0.09], "drifter": [4, 0.03],
+	"collector_b": [5, 0.03], "decorator": [4, 0.07], "sheriff": [5, 0.025], "mercer": [5, 0.02], "hiker": [4, 0.06], "peddler": [3, 0.09],
+	"craftswoman": [4, 0.035], "oldwoman": [6, 0.05], "youngman": [3, 0.06], "robber": [3, 0.03]}
+## What the moment does to a voice: [pitch, loudness in decibels].
+const MOODS := {"greet": [1.04, 0.0], "accept": [1.06, 0.0], "fake": [0.95, -1.0], "leave": [0.95, -1.5], "decline": [0.96, -1.0],
+	"insult": [1.08, 2.0], "final": [0.97, 0.5], "demand": [0.96, 2.0], "story": [0.97, -0.5], "surprise": [1.1, 0.5]}
 const MUSIC_DB := -2.0
 
 static var _box: Sound = null
@@ -67,9 +74,18 @@ static func room(on: bool) -> void:
 	if _ok():
 		_box._room_on(on)
 
-static func voice(pitch: float, db: float = 0.0) -> void:
+static func voice(npc: String, mood: String = "", db: float = 0.0) -> void:
 	if _ok():
-		_box._say(pitch, db)
+		_box._say(npc, mood, db)
+
+## Cuts the voice off at once (the line skipped, the talk left).
+static func hush_voice() -> void:
+	if _ok():
+		_box._voice.stop()
+
+## Letters typed between this caller's syllables.
+static func pace(npc: String) -> int:
+	return int((SPEECH.get(npc, [4, 0.05]) as Array)[0])
 
 static func toggle_music() -> bool:
 	music_on = not music_on
@@ -94,8 +110,14 @@ func _ready() -> void:
 	_room.bus = "Ambient"
 	_room.volume_db = -6.0
 	add_child(_room)
+	if AudioServer.get_bus_index("Voice") < 0:             ## talk has its own volume (Settings)
+		AudioServer.add_bus()
+		var at := AudioServer.bus_count - 1
+		AudioServer.set_bus_name(at, "Voice")
+		AudioServer.set_bus_send(at, "Master")
+		Prefs.apply_audio()
 	_voice = AudioStreamPlayer.new()
-	_voice.bus = "SFX"
+	_voice.bus = "Voice"
 	add_child(_voice)
 	var bus := AudioServer.get_bus_index("Music")
 	if bus >= 0:
@@ -147,11 +169,19 @@ func _room_on(on: bool) -> void:
 	elif not on:
 		_room.stop()
 
-func _say(pitch: float, db: float) -> void:
-	var s := _stream(SFX_DIR + "voice_%02d.wav" % _rng.randi_range(0, VOICES - 1))
+var _last_syllable := -1
+func _say(npc: String, mood: String, db: float) -> void:
+	var who := npc if SPEECH.has(npc) else "drifter"
+	var n := _rng.randi_range(0, SYLLABLES - 1)
+	if n == _last_syllable:
+		n = (n + 1) % SYLLABLES                               ## never the same one twice running
+	_last_syllable = n
+	var s := _stream(SFX_DIR + "voice_%s_%d.wav" % [who, n])
 	if s == null:
 		return
+	var m: Array = MOODS.get(mood, [1.0, 0.0])
+	var wander := float((SPEECH[who] as Array)[1])
 	_voice.stream = s
-	_voice.pitch_scale = pitch * _rng.randf_range(0.94, 1.07)     ## a little rise and fall, like talking
-	_voice.volume_db = db - 6.0
+	_voice.pitch_scale = float(m[0]) * _rng.randf_range(1.0 - wander, 1.0 + wander)
+	_voice.volume_db = db + float(m[1]) - 7.0
 	_voice.play()

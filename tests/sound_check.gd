@@ -27,10 +27,8 @@ func playing(what: String) -> bool:
 	return false
 
 func run() -> void:
-	for f in ["buzzer", "door_unlock", "door_open", "door_close", "bell", "click", "page", "till", "found", "found_bad", "chain", "room"]:
+	for f in ["buzzer", "door_unlock", "door_open", "door_close", "bell", "click", "page", "till", "chain", "room"]:
 		check(load(Sound.SFX_DIR + f + ".wav") is AudioStreamWAV, "sound " + f)
-	for k in Sound.VOICES:
-		check(load(Sound.SFX_DIR + "voice_%02d.wav" % k) is AudioStreamWAV, "voice %d" % k)
 	for m in ["title", "shop", "closing", "ending_good", "ending_bad"]:
 		var s := load(Sound.MUSIC_DIR + m + ".wav") as AudioStreamWAV
 		check(s != null, "music " + m)
@@ -55,8 +53,7 @@ func run() -> void:
 	check(g.state == "at_door", "someone came to the door")
 	check(playing("buzzer"), "the buzzer sounds when they ring")
 	await wait(0.4)
-	var vp: float = g.ui._babble_pitch
-	check(vp > 0.0, "their line at the door has a voice (pitch %.2f)" % vp)
+	check(g.ui._babble_npc != "", "their line at the door has a voice (%s)" % g.ui._babble_npc)
 	g.buzz_in()
 	await wait(0.05)
 	check(playing("door_unlock"), "the strike buzzes as they're let in")
@@ -66,13 +63,18 @@ func run() -> void:
 	check(playing("bell"), "the bell over the door rings")
 	# narration has no voice; a caller's name has theirs
 	g.ui.say("", "The shop is quiet.")
-	check(g.ui._babble_pitch == 0.0, "narration is silent")
+	check(g.ui._babble_npc == "", "narration is silent")
 	g.ui.say("Toby", "Hi mister! I found this in the creek.")
-	check(absf(g.ui._babble_pitch - 1.55) < 0.01, "Toby's voice is high")
+	check(g.ui._babble_npc == "kid", "Toby speaks as Toby")
 	g.ui.say("Old Amos", "Found it up the trapline.")
-	check(absf(g.ui._babble_pitch - 0.72) < 0.01, "Amos's voice is low")
+	check(g.ui._babble_npc == "trapper", "Amos speaks as Amos")
 	await wait(0.3)
-	check(playing("voice_%02d" % 0) or _any_voice(), "syllables play while the line types")
+	check(_any_voice(), "syllables play while the line types")
+	for id: String in Sound.SPEECH:
+		for k in Sound.SYLLABLES:
+			check(ResourceLoader.exists("res://assets/audio/sfx/voice_%s_%d.wav" % [id, k]), "%s has syllable %d" % [id, k])
+	for sfx: String in ["clue", "clue_low", "concentrate", "pencil", "clink"]:
+		check(ResourceLoader.exists("res://assets/audio/sfx/%s.wav" % sfx), "the sound %s exists" % sfx)
 	Sound.music("closing", 0.0)
 	await wait(0.1)
 	check(Sound.current() == "closing", "the closing piece plays")
@@ -80,7 +82,8 @@ func run() -> void:
 	quit(1 if fails > 0 else 0)
 
 func _any_voice() -> bool:
-	for k in Sound.VOICES:
-		if playing("voice_%02d" % k):
-			return true
+	for id: String in Sound.SPEECH:
+		for k in Sound.SYLLABLES:
+			if playing("voice_%s_%d" % [id, k]):
+				return true
 	return false

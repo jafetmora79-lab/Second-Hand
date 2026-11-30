@@ -199,7 +199,7 @@ func _controls() -> void:
 
 func _settings() -> void:
 	_title("SETTINGS", 22)
-	for pair: Array in [["Music", "music"], ["Sound", "sound"]]:
+	for pair: Array in [["Music", "music"], ["Sound", "sound"], ["Voices", "voice"]]:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 14)
 		var name := UiStyle.read_label(pair[0], 16)
@@ -209,13 +209,15 @@ func _settings() -> void:
 		s.min_value = 0.0
 		s.max_value = 1.0
 		s.step = 0.05
-		s.value = Prefs.music if pair[1] == "music" else Prefs.sound
+		s.value = float({"music": Prefs.music, "sound": Prefs.sound, "voice": Prefs.voice}[pair[1]])
 		s.custom_minimum_size = Vector2(260, 28)
 		s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		var which: String = pair[1]
 		s.value_changed.connect(func(v: float) -> void:
 			if which == "music":
 				Prefs.music = v
+			elif which == "voice":
+				Prefs.voice = v
 			else:
 				Prefs.sound = v
 			Prefs.apply_audio()
