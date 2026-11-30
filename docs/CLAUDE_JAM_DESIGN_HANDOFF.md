@@ -1,4 +1,4 @@
-# Second-Hand — Claude design handoff
+# Worth a Fortune — Claude design handoff
 ## Mission
 Read README.md, docs/DESIGN.md, docs/CHATGPT_PROMPTS.md and scripts/people.gd, items.gd, main.gd, shop.gd, shop_ui.gd, outside.gd. Reconcile this review with current code before implementing. OpenGame Game Jam #1: simulation & management / best use of Meshy AI; deadline Dec 18 2026, aim Dec 16. Godot 4.3 Compatibility, single-threaded web. Preserve existing assets and gameplay. Snowy 1950s mountain antique shop, inspect, haggle, electric door, porch camera, buyers, robbers from day 2, $600 rent day 7, $500 starting cash. Proposed setting 1956. Tagline: Everything has a history. Not everything has the history you're told.
 ## 1. Dialogue and narrative

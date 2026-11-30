@@ -1,4 +1,6 @@
-# Second Hand
+# Worth a Fortune
+
+(Formerly Second Hand; the repository and the play link keep the old name.)
 
 A small 3D browser game: you run a second-hand and antique shop in a snowed-in mountain town. Townsfolk bring in objects; you pick each one up,
 turn it in your hands, find the maker's marks, the damage and the tells of fakes with a loupe, then haggle. Sell to collectors, pay the rent.

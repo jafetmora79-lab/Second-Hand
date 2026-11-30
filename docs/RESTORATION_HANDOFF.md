@@ -1,4 +1,4 @@
-# Second Hand: restoration bench hand-over
+# Worth a Fortune: restoration bench hand-over
 
 Repo `jafetmora79-lab/Second-Hand`, branch **`restoration-bench`** (latest: `47f88f1`). Godot **4.3**, Compatibility renderer,
 web export. Play link (the `gh-pages` branch): https://jafetmora79-lab.github.io/Second-Hand/

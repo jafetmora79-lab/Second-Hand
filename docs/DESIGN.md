@@ -1,4 +1,4 @@
-# Second Hand
+# Worth a Fortune
 
 A small 3D browser game for the OpenGame Game Jam #1 (closes 18 Dec 2026, 11:59 pm PT). Genre: Simulation & management. Sponsor track: Best use of Meshy AI.
 

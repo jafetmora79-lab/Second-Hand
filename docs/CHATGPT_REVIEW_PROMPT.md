@@ -1,4 +1,4 @@
-# Prompt for ChatGPT: review Second Hand
+# Prompt for ChatGPT: review Worth a Fortune
 
 Paste this into ChatGPT (a model that can browse GitHub). Paste its answer back to Claude to build from.
 

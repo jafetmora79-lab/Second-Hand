@@ -1,4 +1,4 @@
-# ChatGPT prompts for Second Hand (batch 1)
+# ChatGPT prompts for Worth a Fortune (batch 1)
 
 Paste each prompt on its own. One object per image, the whole object in frame, plain white background, three-quarter view, square image.
 These go through Meshy image-to-3D. Players will turn them in their hands and look closely, so ask for clear shapes and readable detail.

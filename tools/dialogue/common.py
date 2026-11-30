@@ -1,4 +1,4 @@
-"""Authoring helper for Second Hand's dialogue: each caller's lines live in tools/dialogue/<id>.py, written with Book.L(...), and
+"""Authoring helper for Worth a Fortune's dialogue: each caller's lines live in tools/dialogue/<id>.py, written with Book.L(...), and
 `python tools/dialogue/<id>.py` (or build_all.py) writes data/dialogue/<id>.json, which the game reads (scripts/dialogue/dialogue_manager.gd
 documents the conditions and effects). Edit the .py, rebuild, then run tests/story.gd and tests/sim_week.gd."""
 import json, os

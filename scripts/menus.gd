@@ -129,7 +129,7 @@ func _confirm(text: String, yes: String, then: Callable) -> void:
 	_go("confirm")
 
 func _main() -> void:
-	_title("SECOND HAND", 34)
+	_title("WORTH A FORTUNE", 34)
 	_title("Pinecrest, winter 1956", 15)
 	var saved: int = game.saved_day()
 	if saved > 0:
@@ -234,7 +234,7 @@ func _settings() -> void:
 
 func _credits() -> void:
 	_title("CREDITS", 22)
-	_title("Second Hand, made for OpenGame Game Jam #1.", 15)
+	_title("Worth a Fortune, made for OpenGame Game Jam #1.", 15)
 	_title("3D models made with Meshy AI, some rebuilt or modelled in Blender.", 15)
 	_title("Made with Godot Engine, (c) Godot Engine contributors, MIT licence.", 15)
 	_button("Back", "paper", back)

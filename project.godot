@@ -3,7 +3,9 @@ config_version=5
 
 [application]
 
-config/name="Second Hand"
+config/name="Worth a Fortune"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="godot/app_userdata/Second Hand"
 boot_splash/bg_color=Color(0.106, 0.078, 0.125, 1)
 boot_splash/image="res://assets/ui/boot_splash.png"
 boot_splash/fullsize=true

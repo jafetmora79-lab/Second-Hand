@@ -1,4 +1,4 @@
-# Second Hand: dynamic NPC dialogue and the living town
+# Worth a Fortune: dynamic NPC dialogue and the living town
 
 How the callers talk, remember and change over the winter. This doc describes the system as built. It is for anyone adding lines or callers.
 

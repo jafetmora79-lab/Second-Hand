@@ -37,7 +37,7 @@ for y in range(h):
 splash = Image.alpha_composite(splash, shade.resize((w, h)))
 draw = ImageDraw.Draw(splash)
 font = ImageFont.truetype("assets/fonts/VeilPixel.ttf", int(h * 0.15))
-text = "SECOND HAND"
+text = "WORTH A FORTUNE"
 box = draw.textbbox((0, 0), text, font=font)
 x, y = (w - (box[2] - box[0])) // 2 - box[0], int(h * 0.06) - box[1]
 for dy, colour in ((h * 19 // 720, (42, 18, 8)), (h * 10 // 720, (107, 52, 20)), (0, (255, 233, 184))):

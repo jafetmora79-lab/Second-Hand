@@ -1,5 +1,5 @@
 extends Node3D
-## Second Hand: the day in the shop.
+## Worth a Fortune: the day in the shop.
 ## Customers come in one at a time. A seller puts their object on the mat: inspect it (drag to turn, scroll to zoom, hold the loupe over details to find
 ## clues), then make an offer and haggle, or send them away. A buyer looks over your shelves and makes you an offer for what they like.
 ## Rent is due on day 7. Everyone rings at the electric door first: look at them on the porch camera and buzz them in, or don't.
@@ -2088,7 +2088,7 @@ func _ending(books: String, due: int) -> void:
 	Sound.music("ending_good", 1.5)
 	if standing >= STANDING_GOOD:
 		ending = "A Place in Town"
-		ui.show_summary("A Place in Town", "Three weeks, three rents paid. People stop you in the street to ask what you've found this week. Second Hand belongs to Pinecrest now.\n\n" + books + week, "Keep the shop open", keep_on)
+		ui.show_summary("A Place in Town", "Three weeks, three rents paid. People stop you in the street to ask what you've found this week. Worth a Fortune belongs to Pinecrest now.\n\n" + books + week, "Keep the shop open", keep_on)
 	else:
 		ending = "Open for Business"
 		ui.show_summary("Open for Business", "Three weeks, three rents paid. The shop stays open, for now. The town hasn't made up its mind about you.\n\n" + books + week, "Keep the shop open", keep_on)
