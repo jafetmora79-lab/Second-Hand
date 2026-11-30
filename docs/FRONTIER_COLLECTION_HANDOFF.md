@@ -2,6 +2,7 @@
 
 Branch `art/frontier-collection`, cut from `5321309` (the committed tip of `feature/harlan-affair` /
 `stage7-inspection`). **Not merged.** No shared script, scene or setting of the game is changed.
+Buckle checkpoint commit: `e971038`.
 
 ## Status: visual approval checkpoint (belt buckle only)
 
