@@ -1,0 +1,186 @@
+{
+ "npc": "trapper",
+ "about": "Frontier Collection lines, supplied by the project owner and used word for word.",
+ "lines": [
+  {
+   "id": "frontier_intro.buckle.1",
+   "cat": "frontier_intro",
+   "text": "Used to be a fellow's buckle told you more about him than his Sunday clothes.",
+   "when": {
+    "kind": [
+     "belt_buckle"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_observe.buckle.1",
+   "cat": "frontier_observe",
+   "text": "Never won a rodeo myself. Came close to winning a broken neck once.",
+   "when": {
+    "kind": [
+     "belt_buckle"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_haggle.buckle.1",
+   "cat": "frontier_haggle",
+   "text": "At that price, I might as well start wearing it.",
+   "when": {
+    "kind": [
+     "belt_buckle"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_intro.revolver.1",
+   "cat": "frontier_intro",
+   "text": "Old piece of frontier history. Better suited to a shelf than a holster nowadays.",
+   "when": {
+    "kind": [
+     "revolver"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_observe.revolver.1",
+   "cat": "frontier_observe",
+   "text": "The pictures make the old West look a good deal more comfortable than it was.",
+   "when": {
+    "kind": [
+     "revolver"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_haggle.revolver.1",
+   "cat": "frontier_haggle",
+   "text": "Well, history ought to be worth a little more than that.",
+   "when": {
+    "kind": [
+     "revolver"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_intro.canteen.1",
+   "cat": "frontier_intro",
+   "text": "Carried one much like this for twenty years. Lost it before I lost my teeth.",
+   "when": {
+    "kind": [
+     "canteen"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_observe.canteen.1",
+   "cat": "frontier_observe",
+   "text": "A man learns the value of water about ten minutes after he's run out of it.",
+   "when": {
+    "kind": [
+     "canteen"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_haggle.canteen.1",
+   "cat": "frontier_haggle",
+   "text": "It's seen better days. So have I, but neither of us is worthless.",
+   "when": {
+    "kind": [
+     "canteen"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_intro.flask.1",
+   "cat": "frontier_intro",
+   "text": "Some men carried one of these for the cold. Others just liked being cold.",
+   "when": {
+    "kind": [
+     "flask"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_observe.flask.1",
+   "cat": "frontier_observe",
+   "text": "Never trusted a man who said he only carried it for emergencies. Everything was an emergency.",
+   "when": {
+    "kind": [
+     "flask"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_haggle.flask.1",
+   "cat": "frontier_haggle",
+   "text": "That wouldn't buy much to put in it.",
+   "when": {
+    "kind": [
+     "flask"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_intro.badge.1",
+   "cat": "frontier_intro",
+   "text": "Funny things, badges. A little piece of metal and suddenly everybody behaves.",
+   "when": {
+    "kind": [
+     "sheriff_badge"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_observe.badge.1",
+   "cat": "frontier_observe",
+   "text": "The old sheriff didn't need to show his badge. Everybody knew his boots.",
+   "when": {
+    "kind": [
+     "sheriff_badge"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_haggle.badge.1",
+   "cat": "frontier_haggle",
+   "text": "I've paid bigger fines than that.",
+   "when": {
+    "kind": [
+     "sheriff_badge"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  }
+ ]
+}

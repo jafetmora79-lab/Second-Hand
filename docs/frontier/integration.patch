@@ -1,0 +1,615 @@
+diff --git a/export_presets.cfg b/export_presets.cfg
+index 97acb5a..a071565 100644
+--- a/export_presets.cfg
++++ b/export_presets.cfg
+@@ -8,7 +8,7 @@ dedicated_server=false
+ custom_features=""
+ export_filter="all_resources"
+ include_filter=""
+-exclude_filter="web/*, assets/kit/HK_floor_worn*, assets/kit/HK_partition*, assets/kit/HK_wall_door*, assets/kit/HK_wall_interior*, assets/kit/HK_wall_shop*, assets/kit/HK_workbench*, assets/kit/HK_counter*, assets/shop/HK_pew*, assets/shop/counter_glass*, assets/shop/counter_u.glb, assets/ui/ui_sheet.png, tests/*, tools/*, docs/*, assets/items/*_base_color.png, assets/items/spyglass*, assets/items/coffee_grinder*, assets/items/kettle*, assets/items/barometer*, assets/items/carriage_clock_base_color.png, assets/items/music_box.glb, assets/items/music_box_0.png, assets/items/pocket_watch.glb, assets/items/pocket_watch_0.png, assets/items/compass.glb, assets/items/compass_0.png, assets/items/toy_car.glb, assets/items/toy_car_0.png, assets/shop/*_base_color.png, assets/shop/counter_u_0.png, assets/shop/bankers_lamp.glb, assets/shop/bankers_lamp_0.png"
++exclude_filter="scripts/frontier/dev/*, web/*, assets/kit/HK_floor_worn*, assets/kit/HK_partition*, assets/kit/HK_wall_door*, assets/kit/HK_wall_interior*, assets/kit/HK_wall_shop*, assets/kit/HK_workbench*, assets/kit/HK_counter*, assets/shop/HK_pew*, assets/shop/counter_glass*, assets/shop/counter_u.glb, assets/ui/ui_sheet.png, tests/*, tools/*, docs/*, assets/items/*_base_color.png, assets/items/spyglass*, assets/items/coffee_grinder*, assets/items/kettle*, assets/items/barometer*, assets/items/carriage_clock_base_color.png, assets/items/music_box.glb, assets/items/music_box_0.png, assets/items/pocket_watch.glb, assets/items/pocket_watch_0.png, assets/items/compass.glb, assets/items/compass_0.png, assets/items/toy_car.glb, assets/items/toy_car_0.png, assets/shop/*_base_color.png, assets/shop/counter_u_0.png, assets/shop/bankers_lamp.glb, assets/shop/bankers_lamp_0.png"
+ export_path="build/web/index.html"
+ encryption_include_filters=""
+ encryption_exclude_filters=""
+diff --git a/scripts/condition.gd b/scripts/condition.gd
+index 528c1ae..5923396 100644
+--- a/scripts/condition.gd
++++ b/scripts/condition.gd
+@@ -61,6 +61,8 @@ const MECH_CLUES := {
+ }
+ 
+ static func info(kind: String) -> Dictionary:
++	if FrontierItems.CONDITION.has(kind):
++		return FrontierItems.condition(kind)
+ 	return KINDS.get(kind, {"layers": ["dirt"], "patina": "honest wear"})
+ 
+ ## The layers this piece can carry.
+@@ -112,7 +114,7 @@ static func quality(item: Dictionary, known := false) -> float:
+ static func damage_factor(item: Dictionary, known := false) -> float:
+ 	var f := 1.0
+ 	for c: Dictionary in item.get("clues", []):
+-		if c.get("damage", false) and not MECH_CLUES.has(c["id"]) and (not known or c["id"] in item.get("found", [])):
++		if c.get("damage", false) and not c.has("fault") and not MECH_CLUES.has(c["id"]) and (not known or c["id"] in item.get("found", [])):
+ 			f *= 0.85
+ 	return f
+ 
+@@ -130,6 +132,8 @@ static func gain(item: Dictionary, known := false) -> float:
+ 	var g := 1.0 + surface * quality(item, known) * damage_factor(item, known)
+ 	if Mechanism.fixed(item):
+ 		g += fix_gain(item, known)                               ## the works put right (once: it's a state, not a payment)
++	if FrontierItems.has_kind(String(item.get("kind", ""))):
++		g += FrontierBench.gain(item, known)                     ## each finished task's share, from its state
+ 	return g
+ 
+ ## The most it can gain: every layer gone, the repair done.
+@@ -138,7 +142,8 @@ static func full_gain(item: Dictionary, known := false) -> float:
+ 	var start: Dictionary = item.get("cond0", {})
+ 	for layer: String in layers(item):
+ 		surface += float(WEIGHT[layer]) * float(start.get(layer, 0.0))
+-	return 1.0 + surface * quality(item, known) * damage_factor(item, known) + fix_gain(item, known)
++	var tasks := FrontierBench.full(item, known) if FrontierItems.has_kind(String(item.get("kind", ""))) else 0.0
++	return 1.0 + surface * quality(item, known) * damage_factor(item, known) + fix_gain(item, known) + tasks
+ 
+ ## Sets the piece's value from its condition. A copy keeps its price.
+ static func revalue(item: Dictionary) -> void:
+@@ -190,6 +195,8 @@ static func appraisal(item: Dictionary) -> Array:
+ 	out.append(["Patina", "kept: %s" % inf["patina"]])
+ 	if inf.has("mech"):
+ 		var m := "untested"
++		if FrontierItems.has_kind(String(item["kind"])):
++			m = FrontierText.appraisal("not_started")
+ 		for c: Dictionary in item["clues"]:
+ 			if MECH_CLUES.has(c["id"]) and c["id"] in item["found"]:
+ 				m = MECH_CLUES[c["id"]][0]
+@@ -200,7 +207,7 @@ static func appraisal(item: Dictionary) -> Array:
+ 		out.append([String(inf.get("mech_label", "Works")), m])
+ 	var dmg: Array = []
+ 	for c: Dictionary in item["clues"]:
+-		if c.get("damage", false) and not MECH_CLUES.has(c["id"]) and c["id"] in item["found"]:
++		if c.get("damage", false) and not c.get("repaired", false) and not MECH_CLUES.has(c["id"]) and c["id"] in item["found"]:
+ 			dmg.append(String(c["text"]).split(":")[0].trim_suffix("."))
+ 	out.append(["Damage", "none found" if dmg.is_empty() else "; ".join(dmg)])
+ 	var orig := "unconfirmed"
+diff --git a/scripts/dialogue/dialogue_manager.gd b/scripts/dialogue/dialogue_manager.gd
+index 1be6042..8f2d9f2 100644
+--- a/scripts/dialogue/dialogue_manager.gd
++++ b/scripts/dialogue/dialogue_manager.gd
+@@ -52,7 +52,7 @@ static func db() -> Dictionary:
+ 				continue
+ 			var d: Dictionary = j.data
+ 			var lines: Array = []
+-			for e: Dictionary in d.get("lines", []):
++			for e: Dictionary in (d.get("lines", []) as Array) + FrontierText.lines(npc):
+ 				var x := e.duplicate(true)
+ 				x["id"] = "%s.%s" % [npc, String(e["id"])]
+ 				x["npc"] = npc
+@@ -135,6 +135,11 @@ static func eligible(e: Dictionary, rec: Dictionary, ctx: Dictionary) -> bool:
+ 		return false
+ 	if w.has("kind") and not String(ctx.get("item_kind", "")) in w["kind"]:
+ 		return false
++	if w.has("restored") and bool(ctx.get("restored", false)) != bool(w["restored"]):
++		return false
++	for k: String in w.get("repaired", []):
++		if not k in (ctx.get("repaired", []) as Array):
++			return false
+ 	var found: Array = ctx.get("found", [])
+ 	for k: String in w.get("found", []):
+ 		if not k in found:
+@@ -342,7 +347,8 @@ static func validate() -> Array:
+ 	var known_cats := ["greet", "ask", "them", "item", "price", "counter", "final", "insult", "accept", "leave", "decline", "fake", "damage",
+ 		"tactic_damage", "tactic_history", "tactic_margin", "tactic_maker", "tactic_story", "tactic_rival", "aside", "porch", "door_reject",
+ 		"farewell", "offer", "browse", "push_up", "push_last", "push_walk", "sold", "empty", "spot_fake", "request", "demand", "flee", "grab",
+-		"paid", "repeat_demand", "door_answer", "more"]
++		"paid", "repeat_demand", "door_answer", "more",
++		"frontier_intro", "frontier_request", "frontier_observe", "frontier_haggle", "frontier_restored", "frontier_mended"]
+ 	var re := RegEx.new()
+ 	re.compile("\\{([a-z_]+)\\}")
+ 	for npc: String in NPCS:
+diff --git a/scripts/expert.gd b/scripts/expert.gd
+index d16be94..1d6bcfe 100644
+--- a/scripts/expert.gd
++++ b/scripts/expert.gd
+@@ -10,6 +10,8 @@ const LIMIT := 1                           ## details picked out at once
+ 
+ ## The thought a detail not yet read puts in your head.
+ static func wonder(c: Dictionary) -> String:
++	if c.has("insight"):
++		return c["insight"]
+ 	var id := String(c.get("id", ""))
+ 	var part := String(c.get("part", ""))
+ 	if id in Items.MARK_IDS:
+@@ -66,6 +68,8 @@ static func category(c: Dictionary) -> String:
+ 
+ ## How you'd put a found detail to the seller: "I noticed ...".
+ static func noticed(c: Dictionary) -> String:
++	if c.has("noticed"):
++		return c["noticed"]
+ 	var id := String(c.get("id", ""))
+ 	var part := String(c.get("part", ""))
+ 	var by_part := {"screws": "the screws are not what the maker used", "welds": "the spot welds", "seam": "a moulding seam",
+diff --git a/scripts/items.gd b/scripts/items.gd
+index 478c693..ae7fdb9 100644
+--- a/scripts/items.gd
++++ b/scripts/items.gd
+@@ -6,6 +6,12 @@ class_name Items
+ ## the value: "mult" multiplies it; "fake" means the piece is a reproduction (worth `fake_value`).
+ 
+ const KINDS := {
++	## the frontier collection: variants and clues in scripts/frontier/frontier_items.gd, names in data/frontier/writing.json
++	"belt_buckle": {"cat": "frontier", "base": 85, "fake_value": 7, "clues": []},
++	"revolver": {"cat": "frontier", "base": 145, "fake_value": 14, "clues": []},
++	"canteen": {"cat": "frontier", "base": 65, "fake_value": 6, "clues": []},
++	"flask": {"cat": "frontier", "base": 80, "fake_value": 8, "clues": []},
++	"sheriff_badge": {"cat": "frontier", "base": 115, "fake_value": 8, "clues": []},
+ 	"music_box": {
+ 		"name": "Music box", "cat": "curios", "base": 180, "fake_value": 15,
+ 		"clues": [
+@@ -112,6 +118,8 @@ const STORY_KINDS := {
+ }
+ 
+ static func kind_info(kind: String) -> Dictionary:
++	if FrontierItems.has_kind(kind):
++		return FrontierItems.kind_info(kind)
+ 	return KINDS[kind] if KINDS.has(kind) else STORY_KINDS.get(kind, {})
+ 
+ ## Every kind comes in five versions: number 0 is the real piece, 1 to 4 are copies. Each copy is physically different on the model:
+@@ -200,6 +208,8 @@ const COPIES := {
+ 
+ ## One object as it comes through the door: a kind, which version (0 real, 1-4 copies), which of its clues apply, and so what it is really worth.
+ static func make(kind: String, rng: RandomNumberGenerator, fake_chance: float = 0.2, force_variant: int = -1) -> Dictionary:
++	if FrontierItems.has_kind(kind):
++		return FrontierItems.make(kind, rng, fake_chance, FrontierItems.id_at(kind, force_variant))
+ 	var k: Dictionary = kind_info(kind)
+ 	var fake := rng.randf() < fake_chance
+ 	var variant := 0 if not fake else 1 + rng.randi() % 4
+@@ -244,7 +254,7 @@ static func make(kind: String, rng: RandomNumberGenerator, fake_chance: float =
+ ## object, so it never gives away how many details are still hidden on it (or that there are none left).
+ static func estimate(item: Dictionary) -> Vector2:
+ 	var k: Dictionary = kind_info(item["kind"])
+-	var known := float(k["base"])
++	var known := float(item.get("base", k["base"]))         ## (a frontier variant has its own)
+ 	var fake_found := false
+ 	var n_found := 0
+ 	for c: Dictionary in item["clues"]:
+diff --git a/scripts/main.gd b/scripts/main.gd
+index c913d0f..2819b94 100644
+--- a/scripts/main.gd
++++ b/scripts/main.gd
+@@ -124,7 +124,14 @@ var _tut_did := {}                         ## which of the inspection's steps ha
+ var _tut_read := 0.0
+ var _tut_lid := -1.0                       ## where the lid stood when the piece was taken up
+ 
++## Frontier developer testing: its script exists only in debug builds (see export_presets.cfg).
++const FRONTIER_DEV := "res://scripts/frontier/dev/frontier_dev.gd"
++var test_session := false                  ## a testing session: nothing is saved and the day never ends
++
+ func _ready() -> void:
++	var dev: GDScript = load(FRONTIER_DEV) as GDScript if OS.is_debug_build() and ResourceLoader.exists(FRONTIER_DEV) else null
++	if dev != null:
++		dev.call("prepare", self)
+ 	game_seed = seed_override if seed_override >= 0 else _seed_from_args()
+ 	rng.seed = game_seed
+ 	fx_rng.seed = game_seed + 1
+@@ -172,6 +179,8 @@ func _ready() -> void:
+ 	menus = Menus.new()
+ 	menus.game = self
+ 	add_child(menus)
++	if dev != null:
++		add_child(dev.new())
+ 	if cinematics:
+ 		Prefs.load_prefs()
+ 		Prefs.apply_audio()
+@@ -568,6 +577,9 @@ func set_hours(to: String) -> void:
+ 
+ ## Ends the day when you choose: after closing for the day (or with nobody else coming).
+ func finish_day() -> void:
++	if test_session:
++		ui.toast("Testing session: the day does not end.")
++		return
+ 	if state != "idle" or visits.hours != "closed":
+ 		return
+ 	if restoring:
+@@ -856,6 +868,9 @@ func start_restore(st: Dictionary) -> void:
+ 		_windup_bench(n, st["item"])
+ 	_show_repair()
+ 	ui.show_guide(bench_guide())                             ## what to do next, and how to turn the piece: up while it's here
++	if FrontierItems.has_kind(String(st["item"].get("kind", ""))) and not ((st["item"].get("repair", {}) as Dictionary).get("done", []) as Array).is_empty() \
++			and not Mechanism.fixed(st["item"]):
++		ui.toast(FrontierText.message("resuming"))
+ 
+ ## Takes up another of the bench's tools (keys 1-6, or the tool buttons).
+ func select_tool(kind: String) -> void:
+@@ -1068,6 +1083,8 @@ func _bench_next() -> String:
+ 	if kind == "tool" or kind == "brush":
+ 		var tool := String(s["tool"])
+ 		if int(s.get("cost", 0)) > money:
++			if FrontierItems.has_kind(String(it["kind"])):
++				return FrontierText.message("cash")
+ 			return "%s: it needs $%d of %s, more than is in the till." % [s["text"], int(s["cost"]), s["uses"]]
+ 		if tool_kind != tool:
+ 			return "%s: take the %s." % [s["text"], _tool_name(tool)]
+@@ -1080,6 +1097,8 @@ func _bench_next() -> String:
+ 			_tool_name("soft_brush") if tool_kind != "soft_brush" else "soft brush", ceili(part * 100.0)]
+ 	var job := _cleaning_job(it)
+ 	if job.is_empty():
++		if Restore.unfinished(it) and FrontierItems.has_kind(String(it["kind"])):
++			return FrontierText.message("equipment")
+ 		return Restore.NONE if Restore.unfinished(it) else "All done. Put it back when you're ready."
+ 	var layer: String = job[0]
+ 	var tool2: String = job[1]
+@@ -1222,8 +1241,17 @@ func _repair_step(id: String, text: String) -> void:
+ 	if id == "new_spring":                                   ## it runs now: its sounds with it
+ 		_windup_bench(restore_st["node"], it)
+ 	Sound.play("found", -8.0)
+-	if Mechanism.fixed(it):
+-		var how := "is restored" if it["kind"] in ["dog_bank", "carved_bear", "duck_decoy", "jug"] else "works as it should"    ## (no works in a bank, a carving, a decoy or a jug)
++	if FrontierItems.has_kind(String(it["kind"])):
++		var said: Array = [FrontierText.step_message(it, id)]
++		if Mechanism.fixed(it):                              ## (a copy is only named as one if you've found it out)
++			said.append(FrontierText.message("counterfeit" if Items.known_fake(it) else "complete"))
++			var book: Dictionary = restore_st.get("record", {})
++			if book.has("findings") and not "Repaired on the bench." in book["findings"]:
++				(book["findings"] as Array).append("Repaired on the bench.")
++		said = said.filter(func(t: String) -> bool: return t != "")
++		ui.toast(" ".join(said) if not said.is_empty() else "Done: %s." % text.to_lower())
++	elif Mechanism.fixed(it):
++		var how := "is restored" if it["kind"] in ["dog_bank", "carved_bear", "duck_decoy", "jug"] or FrontierItems.has_kind(it["kind"]) else "works as it should"    ## (no works in a bank, a carving, a decoy or a jug)
+ 		ui.toast("Done: %s. The %s %s." % [text.to_lower(), String(it["name"]).to_lower(), how])
+ 		var rec: Dictionary = restore_st.get("record", {})
+ 		if rec.has("findings") and not "Repaired on the bench." in rec["findings"]:
+@@ -1307,7 +1335,10 @@ func _restored(st: Dictionary, stay := false) -> void:
+ 		Condition.revalue(it)
+ 		if rec.has("findings") and tell != "" and not tell in rec["findings"]:
+ 			(rec["findings"] as Array).append(tell)
+-		ui.toast("Under the grime: %s" % tell)
++		if FrontierItems.has_kind(String(it["kind"])) and Mechanism.fixed(it):
++			ui.toast("%s Under the grime: %s" % [FrontierText.message("counterfeit"), tell])
++		else:
++			ui.toast("Under the grime: %s" % tell)
+ 	else:
+ 		if it.has("story"):                              ## under the grime, the one detail that matters
+ 			for c: Dictionary in it["clues"]:
+@@ -1321,7 +1352,10 @@ func _restored(st: Dictionary, stay := false) -> void:
+ 			it["value"] = roundi(int(it["value"]) * RESTORE_GAIN)
+ 		if rec.has("findings"):
+ 			(rec["findings"] as Array).append("Cleaned and polished on the bench.")
+-		ui.toast("Clean as the day it was made. The %s should fetch more now." % String(it["name"]).to_lower())
++		if FrontierItems.has_kind(String(it["kind"])):    ## (their own words for it)
++			ui.toast(FrontierText.message("complete" if Mechanism.fixed(it) else "surface"))
++		else:
++			ui.toast("Clean as the day it was made. The %s should fetch more now." % String(it["name"]).to_lower())
+ 	if stay:
+ 		ui.show_appraisal(Condition.appraisal(it))
+ 		_show_repair()
+@@ -1631,7 +1665,7 @@ func _at_door() -> void:
+ 			_scrubbing = false                            ## the stroke stops where it is; what it did is kept
+ 			_turning = false
+ 			_keep_dirt(restore_st)
+-		ui.toast("Someone's at the door. Finish what you're doing, then check the monitor (C).")
++		ui.toast(FrontierText.message("waiting") if restoring and FrontierItems.has_kind(String(restore_st["item"].get("kind", ""))) else "Someone's at the door. Finish what you're doing, then check the monitor (C).")
+ 		_tip(1)
+ 		return
+ 	_bench_shown = false
+@@ -1827,6 +1861,9 @@ func _arrived() -> void:
+ 			story.moved(String(visitor["story"]), "offered", day)
+ 		else:
+ 			item = Items.make("jug" if visitor.get("epilogue", false) else kind, rng, 0.0 if visitor.get("epilogue", false) else fake_chance)
++		if visitor.has("test_item"):                      ## (developer testing: the piece chosen)
++			item = visitor["test_item"]
++			kind = String(item["kind"])
+ 		if visitor.get("epilogue", false):
+ 			story.state["epilogue"] = true
+ 		item["seller"] = visitor["id"]
+@@ -1840,12 +1877,16 @@ func _arrived() -> void:
+ 		var r := _rec(id)
+ 		r["last_day"] = day
+ 		var hello: String = visitor.get("hello", "")
++		if hello == "" and not visitor.get("tutorial", false) and _ordinary(id, "greet"):
++			hello = _frontier_line(id, "frontier_intro", item)
+ 		if hello == "":
+ 			hello = _line(id, "greet")
+ 		var text := "\"%s\"" % hello
+ 		if not visitor.has("story") and not visitor.get("epilogue", false):
+ 			if DialogueManager.dice(_ctx(id), id, "aside?").randf() < 0.5:     ## now and then, what's going on in town
+-				var aside := _try_line(id, "aside")
++				var aside := _frontier_line(id, "frontier_observe", item) if _ordinary(id, "aside") else ""
++				if aside == "":
++					aside = _try_line(id, "aside")
+ 				if aside != "":
+ 					text += "\n\"%s\"" % aside
+ 			text += "\n\"%s\"" % _line(id, "ask")
+@@ -1981,6 +2022,8 @@ func rob_alarm() -> void:
+ 	_leave("%s (The %s.)" % [_line(id, "grab"), String(best["item"]["name"]).to_lower()], true)
+ 
+ func _end_day() -> void:
++	if test_session:
++		return
+ 	if restoring:
+ 		suspend_restore()
+ 	visits.next_in = -1.0
+@@ -2127,6 +2170,8 @@ func saved_day() -> int:
+ 	return int(d.get("day", 0))
+ 
+ func delete_save() -> void:
++	if test_session:
++		return
+ 	if has_save():
+ 		var dir := DirAccess.open("user://")
+ 		if dir != null:
+@@ -2153,6 +2198,8 @@ func _save_data() -> Dictionary:
+ 	return data
+ 
+ func _write_save(data: Dictionary) -> bool:
++	if test_session:
++		return false
+ 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+ 	if f == null:
+ 		push_warning("couldn't save the week: %s" % FileAccess.get_open_error())
+@@ -2907,7 +2954,8 @@ func make_offer(offer: int) -> void:
+ 		if patience <= 0:
+ 			_leave(_line(id, "leave"))
+ 			return
+-		_say(info["name"], "\"%s\"" % _line(id, "insult"))
++		var upset := _haggle_line(id)
++		_say(info["name"], "\"%s\"" % (upset if upset != "" else _line(id, "insult")))
+ 	elif offer >= floor_p and offer >= ask * 0.85:
+ 		_buy(offer)
+ 		return
+@@ -2922,7 +2970,9 @@ func make_offer(offer: int) -> void:
+ 		if offer >= floor_p and patience <= 1:
+ 			_buy(offer)
+ 			return
+-		_say(info["name"], "\"%s\"" % _line(id, "final" if ask <= floor_p else "counter"))
++		var moment := "final" if ask <= floor_p else "counter"
++		var grumble := _haggle_line(id) if moment == "counter" else ""
++		_say(info["name"], ("\"%s\"\n" % grumble if grumble != "" else "") + "\"%s\"" % _line(id, moment))
+ 	ui.show_haggle(item, ask, patience)
+ 
+ ## A found detail that doesn't fit the piece (a copy's tell or a wrong mark), and found damage: what you can honestly argue from.
+@@ -3130,7 +3180,8 @@ func _buyer_arrived(info: Dictionary) -> void:
+ 		_say(info["name"], text + "\n\"%s\"" % _line(id, "empty"))
+ 		_later(2.5 + text.length() * 0.03, func() -> void: _leave("\"%s\"" % _line(id, "farewell")))
+ 		return
+-	_say(info["name"], text + "\n\"%s\"" % _line(id, "browse"))
++	var asked := _buyer_request(id, choices) if req == "" else ""
++	_say(info["name"], text + "\n\"%s\"" % (asked if asked != "" else _line(id, "browse")))
+ 	ui.show_present_choices(choices)
+ 
+ ## You choose which piece to show the buyer (they never pick by its hidden value). An expert sees through a copy every time;
+@@ -3169,7 +3220,12 @@ func present(st: Dictionary) -> void:
+ 		good_name *= 0.95
+ 	ask = maxi(5, roundi(worth * float(info["pays"]) * good_name * rng.randf_range(0.85, 1.05) / 5.0) * 5)
+ 	patience = int(info["patience"])
+-	_say(info["name"], "\"%s\"\n(You paid $%d.)" % [_line(id, "offer"), st["paid"]])
++	var remarks := ""
++	for moment: String in ["frontier_restored", "frontier_mended"]:
++		var said := _frontier_line(id, moment, it)
++		if said != "":
++			remarks += "\"%s\"\n" % said
++	_say(info["name"], remarks + "\"%s\"\n(You paid $%d.)" % [_line(id, "offer"), st["paid"]])
+ 	ui.show_buyer_actions(ask)
+ 
+ func sell_accept() -> void:
+@@ -3280,6 +3336,8 @@ func _ctx(id: String) -> Dictionary:
+ 		c["item_cat"] = it["cat"]
+ 		c["item_kind"] = it["kind"]
+ 		c["found"] = _found_types(it)
++		c["restored"] = Mechanism.fixed(it)
++		c["repaired"] = (it.get("repair", {}) as Dictionary).get("done", [])
+ 		c["has_wanted"] = not _request_for(id, it).is_empty()
+ 	else:
+ 		c["has_wanted"] = _request_in_stock(id)
+@@ -3331,6 +3389,48 @@ func _heard_check(id: String, cat: String, line_id: String) -> void:
+ 		print("dialogue: %s said %s twice running on day %d" % [id, line_id, day])
+ 	_last_said[k] = line_id
+ 
++## A frontier antique's own line for this moment ("" if this piece or this caller has none that fits).
++func _frontier_line(id: String, cat: String, it: Dictionary) -> String:
++	if it.is_empty() or not FrontierItems.has_kind(String(it.get("kind", ""))) or visitor.has("story") or visitor.get("epilogue", false):
++		return ""
++	var c := _ctx(id)
++	c["item_kind"] = it["kind"]
++	c["restored"] = Mechanism.fixed(it)
++	c["repaired"] = (it.get("repair", {}) as Dictionary).get("done", [])
++	var e := DialogueManager.pick(id, cat, _rec(id), c)
++	if e.is_empty():
++		return ""
++	_heard_check(id, cat, String(e["id"]))
++	return String(e["say"])
++
++## True if what they'd say in `cat` now is nothing special: a story beat or an answer to what you did keeps its place.
++func _ordinary(id: String, cat: String) -> bool:
++	return int(DialogueManager.pick(id, cat, _rec(id), _ctx(id), false).get("priority", 0)) <= 0
++
++## A seller's grumble about the offer for a frontier piece, once a visit.
++func _haggle_line(id: String) -> String:
++	if visitor.get("grumbled", false):
++		return ""
++	var said := _frontier_line(id, "frontier_haggle", item)
++	if said != "":
++		visitor["grumbled"] = true
++	return said
++
++## A buyer asks after one of the frontier kinds among the pieces they could be shown.
++func _buyer_request(id: String, choices: Array) -> String:
++	var kinds: Array = []
++	for st: Dictionary in choices:
++		var kind := String(st["item"].get("kind", ""))
++		if FrontierItems.has_kind(kind) and not kind in kinds:
++			kinds.append(kind)
++	if kinds.is_empty():
++		return ""
++	var pick: int = DialogueManager.dice(_ctx(id), id, "frontier?").randi() % kinds.size()
++	for st: Dictionary in choices:
++		if st["item"].get("kind", "") == kinds[pick]:
++			return _frontier_line(id, "frontier_request", st["item"])
++	return ""
++
+ ## The same for the moments that are optional (an aside, a request): "" if nothing fits.
+ func _try_line(id: String, cat: String) -> String:
+ 	var e := DialogueManager.pick(id, cat, _rec(id), _ctx(id))
+@@ -3362,7 +3462,7 @@ func _add_request(id: String, req: Dictionary) -> void:
+ 			return
+ 	var days := int(req.get("days", 7))
+ 	(r["active_requests"] as Array).append({"kind": kind, "bonus": float(req.get("bonus", 0.25)), "from_day": day, "until_day": day + days})
+-	var what := String(Items.KINDS[kind]["name"]).to_lower() if Items.KINDS.has(kind) else kind.replace("_", " ")
++	var what := String(Items.kind_info(kind)["name"]).to_lower() if Items.KINDS.has(kind) else kind.replace("_", " ")
+ 	_note(id, "Asked you to find a %s, and will pay over the odds for it (until day %d)." % [what, day + days])
+ 
+ ## The order of theirs this piece fills, or {}.
+@@ -3383,6 +3483,7 @@ func _request_in_stock(id: String) -> bool:
+ ## What buyer `id` collects today. Once the lodge is open Jo buys toys too, for the guests' children's games room.
+ func wants(id: String) -> Array:
+ 	var w: Array = (People.BUYERS[id]["want"] as Array).duplicate()
++	w.append("frontier")
+ 	if id == "decorator" and events.has_happened("lodge_open", day, town):
+ 		w.append("toys")
+ 	return w
+diff --git a/scripts/mechanism.gd b/scripts/mechanism.gd
+index 51247fe..7bf94fa 100644
+--- a/scripts/mechanism.gd
++++ b/scripts/mechanism.gd
+@@ -227,6 +227,8 @@ signal step_done(id: String, text: String)
+ ## Gives a freshly built piece its working parts (and fixes the model so they can move). Call right after Models.build.
+ static func attach(item_root: Node3D, it: Dictionary) -> Mechanism:
+ 	var k := String(it.get("kind", ""))
++	if FrontierItems.has_kind(k):                            ## (scripts/frontier/frontier_bench.gd)
++		return FrontierBench.attach_frontier(item_root, it)
+ 	if not k in PROTOTYPES or not item_root.has_node("Hit"):
+ 		return null
+ 	ensure(it)
+@@ -268,7 +270,7 @@ static func of(item_root: Node3D) -> Mechanism:
+ 	return item_root.get_node_or_null("Mechanism") as Mechanism if item_root != null and is_instance_valid(item_root) else null
+ 
+ static func ensure(it: Dictionary) -> void:
+-	if String(it.get("kind", "")) in PROTOTYPES and not it.has("repair"):
++	if (String(it.get("kind", "")) in PROTOTYPES or FrontierItems.has_kind(String(it.get("kind", "")))) and not it.has("repair"):
+ 		it["repair"] = {"done": [], "dust": 1.0, "fixed": false}
+ 
+ static func fixed(it: Dictionary) -> bool:
+@@ -278,6 +280,8 @@ static func done(it: Dictionary, id: String) -> bool:
+ 	return id in ((it.get("repair", {}) as Dictionary).get("done", []) as Array)
+ 
+ static func steps_of(it: Dictionary) -> Array:
++	if FrontierItems.has_kind(String(it.get("kind", ""))):
++		return FrontierBench.steps(it)
+ 	if String(it.get("kind", "")) == "snow_globe":
+ 		var globe_needs: Array = GLOBE_UNKNOWN if not done(it, "check") else (GLOBE_LEAK if leaking(it) else GLOBE_FULL)
+ 		return GLOBE_FIRST + globe_needs + GLOBE_LAST
+@@ -308,6 +312,8 @@ static func worth(it: Dictionary, known := false) -> float:
+ 	return float(FIX.get(k, 0.0))
+ 
+ static func fixed_text(it: Dictionary) -> String:
++	if FrontierItems.has_kind(String(it.get("kind", ""))):
++		return FrontierBench.restored_text(it)
+ 	if String(it.get("kind", "")) == "toy_car":
+ 		return "repaired: a new mainspring, and it runs" if spring_broken(it) else "serviced: it runs freely"
+ 	if String(it.get("kind", "")) == "camera":
+diff --git a/scripts/models.gd b/scripts/models.gd
+index 682d10f..2fe7624 100644
+--- a/scripts/models.gd
++++ b/scripts/models.gd
+@@ -48,6 +48,9 @@ static func build(item: Dictionary) -> Node3D:
+ 	var path := "res://assets/items/%s.glb" % item["kind"]
+ 	var parts_path := "res://assets/items/%s_parts.glb" % item["kind"]      ## the same model cut into moving parts (tools/split_items.py)
+ 	var living: Living = null
++	var frontier := FrontierItems.has_kind(String(item["kind"]))
++	if frontier:
++		path = FrontierItems.model_path(item["kind"])
+ 	if ResourceLoader.exists(parts_path):
+ 		path = parts_path
+ 	var tris := PackedVector3Array()
+@@ -55,6 +58,8 @@ static func build(item: Dictionary) -> Node3D:
+ 		var model := (load(path) as PackedScene).instantiate() as Node3D
+ 		root.add_child(model)
+ 		_fit(model)
++		if frontier:
++			FrontierSkins.apply(model, item["kind"], item["skin"])
+ 		_hollows(model)
+ 		_tint(model, item.get("tint", Color.WHITE), float(item.get("gloss", -1.0)))
+ 		if item["kind"] == "snow_globe":
+diff --git a/scripts/restore.gd b/scripts/restore.gd
+index 6cac293..598b503 100644
+--- a/scripts/restore.gd
++++ b/scripts/restore.gd
+@@ -21,6 +21,8 @@ static func step(it: Dictionary, tools: Array, craft: Craft) -> Dictionary:
+ 	var s := Mechanism.next_step(it)
+ 	if s.is_empty():
+ 		return {}
++	if s.has("kit") and not craft.legacy and not String(s["kit"]) in craft.delivered:    ## (a task that waits for a later kit)
++		return {}
+ 	if String(s["kind"]) == "clean":
+ 		if s.has("meshes"):
+ 			return s if "soft_brush" in tools else {}
+diff --git a/tests/clue_reach.gd b/tests/clue_reach.gd
+index 5dc37fd..84d736b 100644
+--- a/tests/clue_reach.gd
++++ b/tests/clue_reach.gd
+@@ -37,6 +37,8 @@ func run() -> void:
+ 	var checked := 0
+ 	var rng := RandomNumberGenerator.new()
+ 	for kind0: String in Items.KINDS:                        ## exactly one maker's mark per kind: a second id in MARK_IDS would be taken for one
++		if FrontierItems.has_kind(kind0):                    ## their clues: tests/frontier_check.gd
++			continue
+ 		var marks := 0
+ 		for c0: Dictionary in Items.KINDS[kind0]["clues"]:
+ 			if String(c0["id"]) in Items.MARK_IDS:
+@@ -50,15 +52,16 @@ func run() -> void:
+ 			var item := {}
+ 			for tries in 4000:
+ 				rng.seed = tries * 977 + v * 13 + kind.length()
+-				var it: Dictionary = Items.make(kind, rng, 0.0 if v == 0 else 1.0)
+-				if it["variant"] != v:
++				var frontier := FrontierItems.has_kind(kind)
++				var it: Dictionary = Items.make(kind, rng, 0.0 if v == 0 else 1.0, v if frontier else -1)
++				if not frontier and it["variant"] != v:
+ 					continue
+ 				var dmg := 0
+ 				for c: Dictionary in it["clues"]:
+ 					if c.get("damage", false):
+ 						dmg += 1
+ 				var want := 0
+-				for c0: Dictionary in Items.KINDS[kind]["clues"]:
++				for c0: Dictionary in (FrontierItems.ITEMS[it["id"]] if frontier else Items.KINDS[kind])["clues"]:
+ 					if c0.get("damage", false):
+ 						want += 1
+ 				if dmg == want:
+@@ -92,10 +95,10 @@ func run() -> void:
+ 					if c2 != c and str(c2["id"]) > str(c["id"]) and (c2["pos"] as Vector3).distance_to(p) < REACH * 0.9:
+ 						fails += 1
+ 						print("FAIL: %s and '%s' are too close for the loupe to tell apart" % [where, c2["id"]])
+-			if (v == 0) != (tells == 0):
++			if bool(item["fake"]) != (tells > 0):
+ 				fails += 1
+ 				print("FAIL: %s version %d has %d tells" % [kind, v, tells])
+ 			node.free()
+-	print("checked %d clues on 40 versions" % checked)
++	print("checked %d clues on %d versions" % [checked, Items.KINDS.size() * 5])
+ 	print("RESULT: clue_reach, %d failures" % fails)
+ 	quit(1 if fails > 0 else 0)
+diff --git a/tests/smoke.gd b/tests/smoke.gd
+index 4e26ee9..314fe6d 100644
+--- a/tests/smoke.gd
++++ b/tests/smoke.gd
+@@ -19,6 +19,8 @@ func run() -> void:
+ 	# the versions
+ 	var rng := RandomNumberGenerator.new()
+ 	for kind: String in Items.KINDS:
++		if FrontierItems.has_kind(kind):                     ## four genuine variants and one copy: tests/frontier_check.gd
++			continue
+ 		if Items.COPIES[kind].size() != 4:
+ 			fails += 1
+ 			print("FAIL: ", kind, " does not have four copies")
+diff --git a/tools/item_icons.gd b/tools/item_icons.gd
+index 279841c..e268168 100644
+--- a/tools/item_icons.gd
++++ b/tools/item_icons.gd
+@@ -30,6 +30,8 @@ func run() -> void:
+ 	cam.fov = 30.0
+ 	vp.add_child(cam)
+ 	for kind: String in Items.KINDS.keys() + Items.STORY_KINDS.keys():
++		if FrontierItems.has_kind(kind):                  ## theirs come ready: assets/frontier/<kind>/icon.png
++			continue
+ 		var k: Dictionary = Items.kind_info(kind)
+ 		var clues: Array = []
+ 		for c: Dictionary in k["clues"]:

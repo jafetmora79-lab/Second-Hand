@@ -1,0 +1,150 @@
+{
+ "npc": "collector",
+ "about": "Frontier Collection lines, supplied by the project owner and used word for word.",
+ "lines": [
+  {
+   "id": "frontier_intro.buckle.1",
+   "cat": "frontier_intro",
+   "text": "I thought this might interest you. The workmanship deserves a closer look.",
+   "when": {
+    "kind": [
+     "belt_buckle"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_observe.buckle.1",
+   "cat": "frontier_observe",
+   "text": "People overlook small objects like these. Sometimes they're the most interesting pieces in an estate.",
+   "when": {
+    "kind": [
+     "belt_buckle"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_haggle.buckle.1",
+   "cat": "frontier_haggle",
+   "text": "I expected a little more consideration for the workmanship.",
+   "when": {
+    "kind": [
+     "belt_buckle"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_intro.revolver.1",
+   "cat": "frontier_intro",
+   "text": "I'd like your opinion of this piece. Particularly the finish and markings.",
+   "when": {
+    "kind": [
+     "revolver"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_observe.revolver.1",
+   "cat": "frontier_observe",
+   "text": "The engraving interests me more than the object itself. Someone spent a great deal of time on it.",
+   "when": {
+    "kind": [
+     "revolver"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_haggle.revolver.1",
+   "cat": "frontier_haggle",
+   "text": "I'd prefer an offer that reflects the decorative work.",
+   "when": {
+    "kind": [
+     "revolver"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_intro.canteen.1",
+   "cat": "frontier_intro",
+   "text": "It's a modest piece, but I'd be interested to know where it came from.",
+   "when": {
+    "kind": [
+     "canteen"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_intro.flask.1",
+   "cat": "frontier_intro",
+   "text": "The decorative work caught my attention. I'd like to know what you make of it.",
+   "when": {
+    "kind": [
+     "flask"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_observe.flask.1",
+   "cat": "frontier_observe",
+   "text": "Personal possessions can tell you quite a bit about their owners.",
+   "when": {
+    "kind": [
+     "flask"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_haggle.flask.1",
+   "cat": "frontier_haggle",
+   "text": "I think we can arrive at a more reasonable figure.",
+   "when": {
+    "kind": [
+     "flask"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_intro.badge.1",
+   "cat": "frontier_intro",
+   "text": "I'd pay particular attention to the lettering on this one.",
+   "when": {
+    "kind": [
+     "sheriff_badge"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_haggle.badge.1",
+   "cat": "frontier_haggle",
+   "text": "The historical significance deserves some consideration.",
+   "when": {
+    "kind": [
+     "sheriff_badge"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  }
+ ]
+}

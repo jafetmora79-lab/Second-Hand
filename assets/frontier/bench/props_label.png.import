@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://mvk2n2fft4m6"
+path="res://.godot/imported/props_label.png-317b1ae8c0ebb9c3506208ca9b6d1f56.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "e5aa473ec765a5d5c8376d3744146d6c"
+}
+
+[deps]
+
+source_file="res://assets/frontier/bench/props_label.png"
+dest_files=["res://.godot/imported/props_label.png-317b1ae8c0ebb9c3506208ca9b6d1f56.ctex"]
+
+[params]
+
+compress/mode=1
+compress/high_quality=false
+compress/lossy_quality=0.9
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=0

@@ -1,0 +1,114 @@
+{
+ "npc": "kid",
+ "about": "Frontier Collection lines, supplied by the project owner and used word for word.",
+ "lines": [
+  {
+   "id": "frontier_intro.buckle.1",
+   "cat": "frontier_intro",
+   "text": "Pretty fine, isn't it? Makes you look important even if you've only got one pair of trousers.",
+   "when": {
+    "kind": [
+     "belt_buckle"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_haggle.buckle.1",
+   "cat": "frontier_haggle",
+   "text": "Couldn't you make it a little higher? I'm saving for something.",
+   "when": {
+    "kind": [
+     "belt_buckle"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_intro.revolver.1",
+   "cat": "frontier_intro",
+   "text": "Looks like something from the pictures, doesn't it?",
+   "when": {
+    "kind": [
+     "revolver"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_intro.canteen.1",
+   "cat": "frontier_intro",
+   "text": "I was going to take it camping. Mother says I'm not going camping until spring.",
+   "when": {
+    "kind": [
+     "canteen"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_observe.canteen.1",
+   "cat": "frontier_observe",
+   "text": "When I'm older, I'm going over those mountains. All the way.",
+   "when": {
+    "kind": [
+     "canteen"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_intro.flask.1",
+   "cat": "frontier_intro",
+   "text": "Found this in a box of old things. It's empty, before you ask.",
+   "when": {
+    "kind": [
+     "flask"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_intro.badge.1",
+   "cat": "frontier_intro",
+   "text": "I wore it around the house. Mother told me I had no jurisdiction in the kitchen.",
+   "when": {
+    "kind": [
+     "sheriff_badge"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_observe.badge.1",
+   "cat": "frontier_observe",
+   "text": "I'd make a good sheriff. First thing I'd do is arrest whoever invented homework.",
+   "when": {
+    "kind": [
+     "sheriff_badge"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_haggle.badge.1",
+   "cat": "frontier_haggle",
+   "text": "Aw, come on. It looks worth more than that.",
+   "when": {
+    "kind": [
+     "sheriff_badge"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  }
+ ]
+}

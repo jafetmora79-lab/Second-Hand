@@ -1,0 +1,150 @@
+{
+ "npc": "widow",
+ "about": "Frontier Collection lines, supplied by the project owner and used word for word.",
+ "lines": [
+  {
+   "id": "frontier_intro.buckle.1",
+   "cat": "frontier_intro",
+   "text": "It's been sitting in a dresser drawer for years. I'd rather someone enjoyed it.",
+   "when": {
+    "kind": [
+     "belt_buckle"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_observe.buckle.1",
+   "cat": "frontier_observe",
+   "text": "Men used to keep the same belt until there was hardly any belt left.",
+   "when": {
+    "kind": [
+     "belt_buckle"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_intro.revolver.1",
+   "cat": "frontier_intro",
+   "text": "I've never cared much for having it around the house.",
+   "when": {
+    "kind": [
+     "revolver"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_observe.revolver.1",
+   "cat": "frontier_observe",
+   "text": "Some things are better remembered than used.",
+   "when": {
+    "kind": [
+     "revolver"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_intro.canteen.1",
+   "cat": "frontier_intro",
+   "text": "I found this among some things in the attic. Thought it might be worth bringing down.",
+   "when": {
+    "kind": [
+     "canteen"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_observe.canteen.1",
+   "cat": "frontier_observe",
+   "text": "My husband used to pack twice as much food as water. He never did learn.",
+   "when": {
+    "kind": [
+     "canteen"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_haggle.canteen.1",
+   "cat": "frontier_haggle",
+   "text": "Would you consider just a little more?",
+   "when": {
+    "kind": [
+     "canteen"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_intro.flask.1",
+   "cat": "frontier_intro",
+   "text": "My husband always claimed his flask was for medicinal purposes.",
+   "when": {
+    "kind": [
+     "flask"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_observe.flask.1",
+   "cat": "frontier_observe",
+   "text": "He'd polish his flask more often than his shoes.",
+   "when": {
+    "kind": [
+     "flask"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_haggle.flask.1",
+   "cat": "frontier_haggle",
+   "text": "I'd hoped it might be worth keeping all these years.",
+   "when": {
+    "kind": [
+     "flask"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_intro.badge.1",
+   "cat": "frontier_intro",
+   "text": "It was among some old family possessions. I don't know much about it.",
+   "when": {
+    "kind": [
+     "sheriff_badge"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_observe.badge.1",
+   "cat": "frontier_observe",
+   "text": "A badge used to mean everyone in town knew where to find you.",
+   "when": {
+    "kind": [
+     "sheriff_badge"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  }
+ ]
+}

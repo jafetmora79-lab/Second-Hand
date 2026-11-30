@@ -1,0 +1,90 @@
+{
+ "npc": "drifter",
+ "about": "Frontier Collection lines, supplied by the project owner and used word for word.",
+ "lines": [
+  {
+   "id": "frontier_intro.buckle.1",
+   "cat": "frontier_intro",
+   "text": "Western buckle. Something you can sell?",
+   "when": {
+    "kind": [
+     "belt_buckle"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_intro.revolver.1",
+   "cat": "frontier_intro",
+   "text": "Collector's piece. Might be worth something to the right person.",
+   "when": {
+    "kind": [
+     "revolver"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_haggle.revolver.1",
+   "cat": "frontier_haggle",
+   "text": "Make me a better offer and we can both get on with our day.",
+   "when": {
+    "kind": [
+     "revolver"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_intro.canteen.1",
+   "cat": "frontier_intro",
+   "text": "Old canteen. You deal in these?",
+   "when": {
+    "kind": [
+     "canteen"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_haggle.canteen.1",
+   "cat": "frontier_haggle",
+   "text": "I'm not carrying it home for that price.",
+   "when": {
+    "kind": [
+     "canteen"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_intro.flask.1",
+   "cat": "frontier_intro",
+   "text": "Small piece. Should be easy enough to sell.",
+   "when": {
+    "kind": [
+     "flask"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_intro.badge.1",
+   "cat": "frontier_intro",
+   "text": "Old lawman's badge. Interested?",
+   "when": {
+    "kind": [
+     "sheriff_badge"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  }
+ ]
+}
