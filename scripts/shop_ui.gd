@@ -210,24 +210,25 @@ func _rule() -> ColorRect:
 func _build_inspect() -> void:
 	_inspect = _card(NOTES_W)
 	_inspect.custom_minimum_size = Vector2(NOTES_W, 0)      ## its full width even with nothing noted yet
+	_inspect.add_theme_stylebox_override("panel", UiStyle.parchment_box(15.0, "parch_tall"))
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 5)
+	v.add_theme_constant_override("separation", 3)
 	_inspect.add_child(v)
-	v.add_child(UiStyle.read_label("APPRAISAL NOTES", 12, UiStyle.INK_SOFT))
-	_notes_title = UiStyle.read_label("", 21)
+	v.add_child(UiStyle.read_label("APPRAISAL NOTES", 13, UiStyle.INK_SOFT))
+	_notes_title = UiStyle.read_label("", 17)
 	v.add_child(_notes_title)
 	v.add_child(_rule())
 	_notes_scroll = ScrollContainer.new()
 	_notes_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	v.add_child(_notes_scroll)
 	_clues = VBoxContainer.new()
-	_clues.add_theme_constant_override("separation", 9)
+	_clues.add_theme_constant_override("separation", 5)
 	_clues.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_notes_scroll.add_child(_clues)
 	v.add_child(_rule())
-	_estimate = UiStyle.read_label("", 17)
+	_estimate = UiStyle.read_label("", 13)
 	v.add_child(_estimate)
-	_asking = UiStyle.read_label("", 15)
+	_asking = UiStyle.read_label("", 13)
 	v.add_child(_asking)
 	for pair: Array in [["Make an offer", "go", func() -> void: game.start_haggle()], ["Put it down", "paper", func() -> void:
 			_inspect.visible = false
@@ -235,7 +236,8 @@ func _build_inspect() -> void:
 		var b := Button.new()
 		b.text = pair[0]
 		UiStyle.style_button(b, pair[1], 18)
-		b.add_theme_font_size_override("font_size", 16)
+		b.add_theme_font_size_override("font_size", 13)
+		b.custom_minimum_size = Vector2(0, 30)
 		b.pressed.connect(pair[2])
 		v.add_child(b)
 
@@ -244,7 +246,7 @@ var _notes_scroll: ScrollContainer
 func _fit_notes() -> void:
 	if _inspect == null or not _inspect.visible:
 		return
-	var room := maxf(90.0, get_viewport_rect().size.y - 390.0)
+	var room := maxf(90.0, get_viewport_rect().size.y - 330.0)
 	var want := minf(_clues.get_combined_minimum_size().y, room)
 	if absf(_notes_scroll.custom_minimum_size.y - want) > 0.5:
 		_notes_scroll.custom_minimum_size.y = want
@@ -546,26 +548,28 @@ func _fill_ledger() -> void:
 
 ## A tick, a warning or a cross for a finding, drawn (the pixel font has no such symbols).
 class Mark extends Control:
+	## A finding's little badge, in the game's square pixels: a green tick, a rust-red cross for something doubtful, and for damage a
+	## brown exclamation.
+	const ART := {"good": [".......", "......#", ".....##", "#...##.", "##.##..", ".###...", "..#...."],
+		"warn": ["..###..", "..###..", "..###..", "..###..", ".......", "..###..", "..###.."],
+		"bad": ["##...##", "###.###", ".#####.", "..###..", ".#####.", "###.###", "##...##"]}
 	var kind := "good"
 	func _init(k: String) -> void:
 		kind = k
-		custom_minimum_size = Vector2(22, 22)
+		custom_minimum_size = Vector2(16, 18)
 		size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 	func _draw() -> void:
-		var c := Vector2(11, 11)
-		var col: Color = {"good": Color(0.25, 0.5, 0.25), "warn": Color(0.8, 0.5, 0.1), "bad": Color(0.62, 0.18, 0.13)}[kind]
-		draw_circle(c, 10.0, col)
-		var w := Color(0.97, 0.93, 0.85)
-		match kind:
-			"good":
-				draw_polyline(PackedVector2Array([c + Vector2(-5, 0), c + Vector2(-1, 4), c + Vector2(5, -4)]), w, 2.5, true)
-			"warn":
-				draw_line(c + Vector2(0, -5), c + Vector2(0, 2), w, 2.5, true)
-				draw_circle(c + Vector2(0, 5.5), 1.5, w)
-			_:
-				draw_line(c + Vector2(-4, -4), c + Vector2(4, 4), w, 2.5, true)
-				draw_line(c + Vector2(4, -4), c + Vector2(-4, 4), w, 2.5, true)
+		var back: Color = {"good": Color(0.2, 0.37, 0.17), "warn": Color(0.45, 0.25, 0.1), "bad": Color(0.52, 0.13, 0.09)}[kind]
+		var box := Rect2(0, 2, 14, 14)
+		draw_rect(box, UiStyle.INK)
+		draw_rect(box.grow(-1.0), back)
+		var rows: Array = ART[kind]
+		for y in rows.size():
+			var line: String = rows[y]
+			for x in line.length():
+				if line[x] == "#":
+					draw_rect(Rect2(box.position + Vector2(3.5 + x, 3.5 + y), Vector2.ONE), Color(0.96, 0.9, 0.76))
 
 # ---- what the game calls -------------------------------------------------------------------------------------------------------------
 
@@ -1295,21 +1299,21 @@ func refresh_inspect(item: Dictionary) -> void:
 		_clues.remove_child(c)
 		c.queue_free()
 	if item["found"].is_empty():
-		_clues.add_child(UiStyle.read_label("Nothing noted yet. Turn it over and look closely.", 14))
+		_clues.add_child(UiStyle.read_label("Nothing noted yet. Turn it over and look closely.", 13))
 	for cl: Dictionary in item["clues"]:
 		if not cl["id"] in item["found"]:
 			continue
 		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 8)
+		row.add_theme_constant_override("separation", 6)
 		var mark := Mark.new("bad" if cl.get("fake", false) else ("warn" if cl.get("damage", false) else "good"))
 		mark.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		row.add_child(mark)
 		var col := VBoxContainer.new()
 		col.add_theme_constant_override("separation", 1)
 		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		col.add_child(UiStyle.read_label(_finding_title(cl), 16))
-		var detail := UiStyle.read_label(String(cl["text"]), 14)
-		detail.custom_minimum_size = Vector2(NOTES_W - 100.0, 0)
+		col.add_child(UiStyle.read_label(_finding_title(cl), 13))
+		var detail := UiStyle.read_label(String(cl["text"]), 13, UiStyle.INK_SOFT.darkened(0.15))
+		detail.custom_minimum_size = Vector2(NOTES_W - 70.0, 0)
 		col.add_child(detail)
 		row.add_child(col)
 		_clues.add_child(row)
@@ -1439,7 +1443,7 @@ func show_summary(t: String, text: String, button: String, cb: Callable) -> void
 
 ## Leaning in on the piece folds the appraisal notes away to a slim edge at the right of the screen (and fades the speech box back), so
 ## nothing covers what you are looking at; zoom out, or move the mouse onto the folded edge, and they slide back.
-const NOTES_W := 400.0
+const NOTES_W := 310.0
 const NOTES_PEEK := 34.0                   ## how much of the folded card stays on screen
 var _fold := 0.0                           ## 0 open .. 1 folded away
 func _fold_notes(delta: float) -> void:

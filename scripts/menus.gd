@@ -13,7 +13,7 @@ var _ask := {}                             ## the question on the confirm page: 
 
 const CONTROLS := [
 	["Around the shop", [["Look about", "Mouse to the screen's edge, WASD or arrows"], ["Answer the door", "C, or look at the porch monitor"],
-		["Walk to the workbench", "The button, or E while looking at it"], ["Back to the counter", "Q"], ["Banker's lamp", "E or click it"],
+		["Walk to the workbench", "E, or the button"], ["Back to the counter", "Q"], ["Banker's lamp", "Click it"],
 		["Turn a page of speech", "Space, Enter or click the box"], ["Say something", "1, 2, 3"], ["Ledger", "L"], ["Music on and off", "M"], ["Pause", "Esc"]]],
 	["Looking a piece over", [["Turn it", "Drag, or WASD / arrows for a quarter turn"], ["Nearer or farther", "Mouse wheel"],
 		["Magnifying glass", "Z or right button"], ["Glass strength", "Wheel while it is up (Shift + wheel: distance)"],

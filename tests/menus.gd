@@ -111,7 +111,7 @@ func run() -> void:
 	var t0 := Time.get_ticks_msec()
 	await until(func() -> bool: return g.station() == g.Station.BENCH and g.ui.actions_owner == "bench", 3.0)
 	var took := (Time.get_ticks_msec() - t0) / 1000.0
-	check(took < 0.8, "the bench is ready in %.2f s" % took)
+	check(took > 0.7 and took < 1.6, "the bench is ready after an unhurried walk, %.2f s" % took)
 	g.open_catalogue()
 	await wait(0.3)
 	check(g.ui._supplies != null and g.ui._actions.modulate.a == 0.0, "the catalogue has the screen to itself")
@@ -120,8 +120,16 @@ func run() -> void:
 	check(g.ui._actions.modulate.a == 1.0, "and gives it back")
 	g.to_counter()
 	check(g.station() == g.Station.TO_COUNTER, "on the way back")
-	await wait(0.8)
+	await wait(1.4)
 	check(g.station() == g.Station.COUNTER, "back")
+	g.look_yaw = 0.0
+	var e := InputEventKey.new()
+	e.keycode = KEY_E
+	e.pressed = true
+	g._unhandled_input(e)
+	check(g.station() == g.Station.TO_BENCH, "E sets off for the bench even when looking straight ahead")
+	g.to_counter()
+	await wait(1.4)
 	# continue
 	g.save_game()
 	await fresh()

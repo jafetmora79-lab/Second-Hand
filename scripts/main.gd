@@ -638,8 +638,8 @@ func bench_free() -> bool:
 ## piece, cleaned, is worth more (RESTORE_GAIN, once); a copy, cleaned, gives itself away: its tell shows through. If someone rings, the
 ## piece goes back on its shelf, keeping exactly what was cleaned, through saving too.
 const BENCH_SPOT := Shop.WORK_SPOT           ## the workstation's places are all in Shop
-const TRAVEL_EASE := 14.0                    ## how fast the view turns while you walk
-const WALK_TIME := 0.45                      ## seconds on foot between the till and the bench
+const TRAVEL_EASE := 7.0                     ## how fast the view turns while you walk
+const WALK_TIME := 1.0                       ## seconds on foot between the till and the bench: a few unhurried steps
 enum Station {COUNTER, TO_BENCH, BENCH, TO_COUNTER}
 var at_bench := false                        ## you've gone (or are going) to the bench: E to go, Q to come back
 var walk_t := 0.0                            ## 0 at the till, 1 at the bench
@@ -2469,10 +2469,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if at_bench:
 			if not restoring:
 				to_counter()
-		elif looking_at_bench():
-			to_bench()
 		else:
-			pull_lamp()
+			to_bench()                                      ## wherever you're looking: it does what the button says (the lamp is a click)
 		return
 	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo \
 			and (event as InputEventKey).keycode == KEY_Q and at_bench:
@@ -2571,7 +2569,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 var _press_at := Vector2.ZERO
 
-## The banker's lamp: pull its chain (E, or click the lamp). The chain dips, then springs back with a bounce and a little sway,
+## The banker's lamp: pull its chain (click the lamp). The chain dips, then springs back with a bounce and a little sway,
 ## and the lamp clicks on or off: its glow, and the light on the mat.
 func pull_lamp() -> void:
 	var dl: Dictionary = shop.get("desk_lamp", {})

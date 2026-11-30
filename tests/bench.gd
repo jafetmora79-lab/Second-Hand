@@ -386,6 +386,7 @@ func run() -> void:
 	g.visitor = {}
 	g.ui.hide_actions()                                   ## (the door's buttons go with the caller)
 	# a caller rings while the bench's choices are up (nothing on it): the door's choices must survive
+	await wait(0.8)                                       ## (the walk back to the till, finished)
 	g.to_bench()
 	await wait(1.5)
 	check(g._bench_shown, "looking at the bench offers its pieces")
