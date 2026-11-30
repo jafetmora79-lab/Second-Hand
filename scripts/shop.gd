@@ -14,7 +14,7 @@ const MAT := Vector3(0.0, 1.025, -0.57)    ## the velvet mat, on the U counter's
 const LAMP_AT := Vector3(0.42, COUNTER_TOP, -0.50)
 const LAMP_YAW := -1.25                    ## the lamp faces +Z at 0; this turns it to look along -X, a little toward you
 const LAMP_SHADE := Vector3(0.35, COUNTER_TOP + 0.23, -0.50)     ## under the shade: where its light comes from
-const LAMP_ON := 4.0                       ## the lamp's light on the mat (pulled off: none at all)
+const LAMP_ON := 7.2                       ## the lamp's light on the mat (pulled off: none at all)
 const BULB_ON := 1.3                       ## the glow under its shade
 const CUSTOMER_SPOT := Vector3(0.0, 0.0, -1.45)
 const DOOR := Vector3(-2.2, 0.0, -3.9)
@@ -148,7 +148,7 @@ static func build(root: Node3D) -> Dictionary:
 	lamp.spot_range = 1.6
 	lamp.light_energy = LAMP_ON
 	lamp.light_color = Color(1.0, 0.94, 0.83)
-	lamp.shadow_enabled = true
+	lamp.shadow_enabled = false                       ## (no shadow: in the browser it alone added some twelve seconds to the first frame)
 	shop.add_child(lamp)
 	var room_light := OmniLight3D.new()
 	room_light.position = Vector3(0, 2.5, -1.8)
@@ -789,7 +789,7 @@ static func _furnish(shop: Node3D) -> Dictionary:
 	var clock := _prop(shop, "shop/wall_clock", Vector3(-1.25, 1.42, -3.8), 0.78, 0.0)
 	if clock != null:
 		var box := prop_box(clock)
-		var dial := Vector3(box.get_center().x, box.position.y + box.size.y * 0.635, box.end.z + 0.004)
+		var dial := Vector3(box.get_center().x - 0.0033, box.position.y + box.size.y * 0.6735, box.end.z + 0.004)      ## the painted centre pin
 		var ink := _mat(Color(0.12, 0.09, 0.07), 0.6)
 		for spec: Array in [[0.05, 0.007], [0.072, 0.005]]:      ## hour hand, minute hand
 			var pivot := Node3D.new()
@@ -1146,7 +1146,11 @@ static func _dress(shop: Node3D) -> void:
 	for gs: float in [-1.0, 1.0]:
 		_kit_layer(shop, "HK_gable", Vector3((ROOM_L - 0.02) if gs < 0.0 else (ROOM_R + 0.02), 2.64, -1.5), gs * PI * 0.5, Vector3(span - 0.12, rise - 0.02, 0.4), 2)
 	# outside the door
-	_kit_layer(shop, "HK_porch", Vector3(DOOR.x, -0.2, -5.25), PI, Vector3(2.6, 2.75, 2.3), 2)      ## a covered porch at the door, its deck level with the floor
+	_kit_layer(shop, "HK_porch", Vector3(DOOR.x, -0.535, -5.25), PI, Vector3(2.6, 3.11, 2.3), 2)    ## a covered porch at the door, its deck level with the shop's floor (the step is under the snow; the roof stays where it was)
+	## the threshold board, and shadow under the porch's planks: no snow showing through between them or at the door
+	_box(shop, Vector3(DOOR.x, -0.014, -4.04), Vector3(DOOR_W + 0.1, 0.032, 0.3), _mat(Color(0.2, 0.11, 0.06), 0.85))
+	var under := _box(shop, Vector3(DOOR.x, -0.014, -5.07), Vector3(1.9, 0.01, 1.85), _mat(Color(0.12, 0.07, 0.04), 1.0))
+	under.layers = 2
 	_prop(shop, "shop/HK_mailbox", Vector3(DOOR.x - 1.95, 0, -5.8), 1.1, -PI * 0.5, 2)      ## beside the porch steps, its door toward the lane
 	_prop(shop, "shop/HK_lantern", Vector3(DOOR.x + 0.75, 1.75, -4.12), 0.32, PI, 2)
 	var porch := OmniLight3D.new()                                   ## the porch lamp: lights whoever is waiting outside (outside layer only)

@@ -18,11 +18,14 @@ const PORCH := Vector3(-2.2, 0, -6.0)      ## where callers wait, outside the do
 const STREET := Vector3(12.0, 0, -7.6)     ## where they come from and go back to: up the lane, out of sight to the right
 const LANE := Vector3(-2.2, 0, -7.6)       ## the lane in front of the door; callers walk along it past the window
 const WALK_SPEED := 1.4                    ## metres a second along the lane
-const INSIDE := Vector3(-2.2, 0, -3.3)     ## just inside the door
+const DOORWAY_X := -2.08                   ## through the door a little right of its middle: the leaf stands open on the left
+const INSIDE := Vector3(DOORWAY_X, 0, -3.15)       ## just inside the door
 ## The way through the shop between the door and the counter: from just inside the door, along the aisle, then straight up to the
 ## counter (and the same in reverse), so nobody slides sideways across the room.
-const ROUTE_IN := [Vector3(-1.6, 0, -3.0), Vector3(-0.3, 0, -2.35), Vector3(0.0, 0, -1.95)]
-const ROUTE_OUT := [Vector3(-0.3, 0, -2.35), Vector3(-1.6, 0, -3.0)]
+const ROUTE_IN := [Vector3(-1.55, 0, -2.75), Vector3(-0.3, 0, -2.35), Vector3(0.0, 0, -1.95)]
+const ROUTE_OUT := [Vector3(-0.3, 0, -2.35), Vector3(-1.55, 0, -2.75)]
+const RAIL_CLEAR := -0.635                 ## nothing on the mat reaches further back than this (the rail is at -0.66)
+const SILL := Vector3(DOORWAY_X, 0, -4.35)         ## just outside the door, on the porch
 const TURN_TIME := 0.3                     ## seconds to turn toward the next leg of a walk
 
 const DEFAULT_SEED := 2026
@@ -411,6 +414,20 @@ func _next_visitor() -> void:
 	tw.tween_callback(func() -> void: f0.look_at(PORCH + Vector3(0, 0, 0.001), Vector3.UP, true))
 	tw.tween_property(figure, "position", PORCH, LANE.distance_to(PORCH) / WALK_SPEED)
 	tw.tween_callback(_at_door)
+
+## A piece standing on the mat stays clear of the counter's rail behind it, however it lies and whatever lid is open.
+func _clear_of_rail(delta: float) -> void:
+	if pivot == null or item_node == null or not is_instance_valid(item_node):
+		return
+	var back := INF
+	if not state in ["inspect", "haggle"]:
+		for mi in item_node.find_children("*", "MeshInstance3D", true, false):
+			var m := mi as MeshInstance3D
+			if m.is_visible_in_tree() and not m.has_meta("clue") and not m.has_meta("marker"):
+				back = minf(back, (m.global_transform * m.get_aabb()).position.z)
+	var off := pivot.position.z - Shop.MAT.z
+	var want := 0.0 if back == INF else clampf(RAIL_CLEAR - (back - off), 0.0, 0.2)
+	pivot.position.z = Shop.MAT.z + move_toward(off, want, delta * 0.8)
 
 ## Adds to `tw` a walk for `f` from `from` through `pts` at `speed`, turning to face each leg as it starts. Returns the last point.
 func _walk(tw: Tween, f: Node3D, from: Vector3, pts: Array, speed: float) -> Vector3:
@@ -1676,11 +1693,12 @@ func buzz_in() -> void:
 	f.look_at(INSIDE + Vector3(0, 0, 0.001), Vector3.UP, true)
 	var tw := create_tween()
 	tw.tween_interval(0.5)
-	tw.tween_property(f, "position", Vector3(PORCH.x, 0, -4.0), 1.2)
+	tw.tween_property(f, "position", Vector3(DOORWAY_X, 0, -4.0), 1.2)
 	tw.tween_callback(func() -> void: People.set_layers(f, 1))
 	tw.tween_property(f, "position", INSIDE, 0.6)
-	tw.tween_callback(func() -> void: _door(false))
-	_walk(tw, f, INSIDE, ROUTE_IN + [Shop.CUSTOMER_SPOT], WALK_SPEED)      ## along the aisle, then straight up to the counter
+	_walk(tw, f, INSIDE, [ROUTE_IN[0]], WALK_SPEED)
+	tw.tween_callback(func() -> void: _door(false))                       ## shut once they're clear of its swing
+	_walk(tw, f, ROUTE_IN[0], ROUTE_IN.slice(1) + [Shop.CUSTOMER_SPOT], WALK_SPEED)      ## along the aisle, then straight up to the counter
 	tw.tween_callback(_arrived)
 
 func turn_away() -> void:
@@ -1888,13 +1906,13 @@ func _leave(text: String, hurry: bool = false) -> void:
 	var k := 0.5 if hurry else 1.0
 	var tw := create_tween()
 	tw.tween_interval(1.2 * k)
-	tw.tween_callback(func() -> void: People.play(f, "run" if hurry else "walk"))
+	tw.tween_callback(func() -> void:
+		People.play(f, "run" if hurry else "walk")
+		_door(true))                                    ## it swings while they cross the shop, so it's open before they get there
 	_walk(tw, f, f.position, ROUTE_OUT, WALK_SPEED / k)                       ## back from the counter and along the aisle
-	tw.tween_callback(func() -> void: _door(true))
-	_walk(tw, f, ROUTE_OUT[-1], [INSIDE], WALK_SPEED / k)
-	tw.tween_interval(0.4 * k)
+	_walk(tw, f, ROUTE_OUT[-1], [INSIDE], WALK_SPEED / k)                     ## ...square to the doorway, and straight out
 	tw.tween_callback(func() -> void: People.set_layers(f, 2))
-	_walk(tw, f, INSIDE, [PORCH], WALK_SPEED * 1.5 / k)
+	_walk(tw, f, INSIDE, [SILL, PORCH], WALK_SPEED * 1.2 / k)
 	tw.tween_callback(func() -> void:
 		_door(false)
 		ui.fade_speech(2.0))
@@ -2404,6 +2422,7 @@ func _process(delta: float) -> void:
 		_bench_frame()
 	_visits_frame(delta)
 	_case_frame()
+	_clear_of_rail(delta)
 	_hint_frame(delta)
 	_stroke_t -= delta
 	if bench_tools != null:
