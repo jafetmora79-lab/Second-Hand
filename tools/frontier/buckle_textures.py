@@ -207,9 +207,18 @@ def face_silver_eagle(rng):
     emboss(rgb, m, f, s, rng)
     if art("eagle") is not None:
         im = art("eagle")
-        k = min(204 / im.width, 128 / im.height)
-        m, s = place(im, 192, 145, width=im.width * k)
-        emboss(rgb, m, f, s, rng)
+        k = min(224 / im.width, 142 / im.height)
+        size = (round(im.width * k), round(im.height * k))
+        small = im.resize(size, Image.BOX)                      # box: its own square pixels stay square
+        sheet = Image.new("RGBA", (W, H), (128, 128, 128, 0))
+        sheet.paste(small, (192 - size[0] // 2, 152 - size[1] // 2))
+        a = np.asarray(sheet, np.float32) / 255.0
+        m = a[..., 3] > 0.5
+        shadow = (shift(m, 3, 4) | shift(m, 2, 2)) & ~m
+        rgb[shadow] = rgb[shadow] * 0.5
+        # painted relief: its whole range from dark outline to lit feather goes into the silver, with a little of the plate's grain
+        tone = np.clip((a[..., 0] - 0.2) / 0.72, 0, 1) * 0.9 + 0.06 + (blocks(W, H, 4, rng) - 0.5) * 0.07
+        rgb[m] = ramp(tone, f)[m]
     else:                                                       # an honest empty slot
         d_im = Image.fromarray(rgb.astype(np.uint8))
         d = ImageDraw.Draw(d_im)

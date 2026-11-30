@@ -3,7 +3,7 @@
 Branch `art/frontier-collection`, cut from `5321309`. **Not merged.** No shared script, scene or setting of the game is changed
 on this branch: the wiring is a separate patch (below).
 
-Collection commit: `a9dd229`.
+Collection commit: `a9dd229`. The supplied eagle was added to the Silver Eagle buckle in a later commit: take the branch tip.
 
 Five antiques (belt buckle, revolver, canteen, hip flask, lawman's badge), five variants each: four genuine and one
 reproduction. 25 variants on 5 shared meshes.
@@ -95,8 +95,6 @@ Originals, painted and unpainted, are untouched in `art_src/frontier/meshy/` (`a
 
 ## Outstanding
 
-- **Silver Eagle buckle still shows a red "EAGLE ART TO BE SUPPLIED" panel.** Do not ship it without `eagle.png`
-  (`docs/frontier/ART_REQUESTS.md`), or remove `buckle_silver_eagle` from `ITEMS`.
 - Mountain Hunter flask shows mountains and pines; no wildlife until `elk.png` is supplied.
 - Not played by hand, and no web build was made.
 - Damage clues use the game's generic dent mesh, which reads as a dark spot on bright metal.

@@ -40,9 +40,9 @@ const MARK_INSIGHT := "There's lettering here. How it was put on, and how it's s
 ## id -> variant. "weight": how often it turns up among the genuine pieces of its kind (rarity).
 const ITEMS := {
 	# ------------------------------------------------------------------------------------------------ belt buckles
-	"buckle_silver_eagle": {"kind": "belt_buckle", "skin": "silver_eagle", "name": "Silver buckle with turquoise", "year": 1912,
+	"buckle_silver_eagle": {"kind": "belt_buckle", "skin": "silver_eagle", "name": "Silver eagle buckle", "year": 1912,
 		"maker": "Hale & Crow, Elko", "authentic": true, "rarity": "rare", "weight": 2, "base": 105,
-		"desc": "A beaded silver buckle set with two turquoise stones, made by a Nevada silversmith.",
+		"desc": "A beaded silver buckle with a spread eagle between two turquoise stones, made by a Nevada silversmith.",
 		"clues": [
 			{"id": "maker", "from": "bottom", "spot": Vector2(0.0, 0.0), "mult": 1.5, "text": "Struck on the back: \"Hale & Crow, Sterling, Elko Nev. 1912\"."},
 			{"id": "stones", "noticed": "the turquoise", "from": "top", "spot": Vector2(-0.293, 0.0), "mult": 1.2, "text": "Real turquoise, veined all through, each stone in its own raised silver setting.", "insight": "Those blue stones. Are they set, or only painted?"},
