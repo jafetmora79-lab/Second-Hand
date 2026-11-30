@@ -4,7 +4,7 @@ Branch `art/frontier-collection` (cut from `5321309`). **Not merged.** The branc
 game scripts are in a separate patch.
 
 Restoration expansion commit: `f837b14`. Official writing: `7331613`. Final polish and developer testing: `0f21ee3`.
-Pinholes, torn strap, editable writing: `@@HASH2@@` (take the branch tip).
+Pinholes, torn strap, editable writing: `a8db0c7` (take the branch tip).
 
 Five antiques (belt buckle, revolver, canteen, hip flask, lawman's badge), five variants each (four genuine, one
 reproduction), with inspection clues, condition, bench restoration, bench props and item data.
@@ -12,7 +12,8 @@ reproduction), with inspection clues, condition, bench restoration, bench props 
 ## Integration
 
 The patch was made and tested against main-line **`4c7dc8d`** ("Level porch, clean walk through the door, ..."), which
-this branch has merged.
+this branch has merged. The check below also passes on the newer `26b0623` ("A red stitched mat on the counter, ..."),
+which has not been merged here or tested with these changes.
 
 First, to see whether the patch still fits the branch you mean to merge into (a throw-away worktree; nothing is changed):
 
