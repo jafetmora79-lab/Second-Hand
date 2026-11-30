@@ -1,0 +1,206 @@
+extends SceneTree
+## The appraisal tools (scripts/inspect_rules.gd): every clue of every antique has a stated way; on the mat each is read only that
+## way, can be reached, is never given away by pointing, turning or the wheel, and is noted once. AUDIT=1 also writes
+## docs/CLUE_AUDIT.md. Run: godot --headless -s tests/clues.gd
+var g: Node3D
+var fails := 0
+func _initialize() -> void:
+	call_deferred("run")
+func check(ok: bool, what: String) -> void:
+	if not ok:
+		fails += 1
+		print("FAIL: ", what)
+func frames(n: int) -> void:
+	for i in n:
+		await process_frame
+		await physics_frame
+## Turns the piece until the detail is on a side you see and the pointer on it meets it; the screen point, or INF.
+func bring_round(c: Dictionary) -> Vector2:
+	var n: Node3D = g.item_node
+	var pos: Vector3 = c["pos"]
+	var dirs: Array = []
+	if (c.get("normal", Vector3.ZERO) as Vector3).length() > 0.5:
+		dirs.append(c["normal"])
+	if pos.length() > 0.001:
+		dirs.append(pos.normalized())
+	dirs.append_array([Vector3.UP, Vector3.DOWN, Vector3.FORWARD, Vector3.BACK, Vector3.LEFT, Vector3.RIGHT])
+	var to_cam := Vector3(0, 0.55, 0.85).normalized()
+	for d: Vector3 in dirs:
+		for tilt: float in [0.0, 0.5, -0.5]:
+			var q := (Quaternion(Vector3.UP, tilt) * Quaternion(d.normalized(), to_cam)).normalized()
+			g.want_q = q
+			g.pivot.quaternion = q
+			await frames(2)
+			var at: Vector2 = g.cam.unproject_position(n.global_transform * pos)
+			for off: Vector2 in [Vector2.ZERO, Vector2(6, 0), Vector2(-6, 0), Vector2(0, 6), Vector2(0, -6)]:
+				if String(g._detail_at(at + off).get("id", "")) == String(c["id"]):
+					return at + off
+	return Vector2.INF
+func put(it: Dictionary) -> void:
+	if g.item_node != null and is_instance_valid(g.item_node):
+		g.item_node.queue_free()
+		g.item_node = null
+	g.state = "talk"
+	g.item = it
+	it["seller"] = "drifter"
+	g._place_item()
+	g.start_inspect()
+	g.cam.global_transform = Transform3D(Basis.looking_at(-Vector3(0, 0.55, 0.85).normalized()), g.pivot.global_position + Vector3(0, 0.55, 0.85).normalized() * g.inspect_distance())
+	await create_timer(0.5).timeout
+func run() -> void:
+	g = (load("res://main.tscn") as PackedScene).instantiate()
+	g.cinematics = false
+	g.title_menu = false
+	g.seed_override = 31
+	root.add_child(g)
+	await frames(6)
+	g.skip_tutorial()
+	g.queue.clear()
+	g.visitor = {"type": "seller", "id": "drifter", "info": People.FOLK["drifter"]}
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9
+	var rows := {}
+	var unreached: Array = []
+	var counts := {}
+	var tested := 0
+	var items: Array = []
+	for kind: String in Items.KINDS:
+		for v in 5:
+			var seen := {}
+			for i in 24:                                      ## (damage comes and goes: gather every clue this version can carry)
+				var it := Items.make(kind, rng, 1.0 if v > 0 else 0.0, v)
+				for c: Dictionary in it["clues"]:
+					if not seen.has(c["id"]):
+						seen[c["id"]] = it
+			var done: Array = []
+			for id: String in seen:
+				if not seen[id] in done:
+					done.append(seen[id])
+					items.append([seen[id], v, seen.keys().filter(func(k: String) -> bool: return seen[k] == seen[id])])
+	var story := Story.new()
+	for id: String in Story.ITEMS:
+		if Story.ITEMS[id].has("clue"):
+			var it := story.make_item(id, rng)
+			items.append([it, 0, [String(Story.ITEMS[id]["clue"]["id"])]])
+	for entry: Array in items:
+		var it: Dictionary = entry[0]
+		var kind := String(it["kind"])
+		await put(it)
+		for c: Dictionary in it["clues"]:
+			if not c["id"] in entry[2]:
+				continue
+			var way := InspectRules.way(kind, c)
+			var key := "story/%s" % c["id"] if c.has("story") else "%s/%s" % [kind, c["id"]]
+			check(InspectRules.WAYS.has(key) or InspectRules.WAYS.has("%s/%s" % [key, c.get("part", "")]), "%s has a stated way" % key)
+			counts[way] = int(counts.get(way, 0)) + 1
+			var heard: bool = c.get("ear_only", false)
+			var affects: Array = []
+			if c.has("story"):
+				affects.append("story evidence")
+			if c.get("fake", false):
+				affects.append("authenticity")
+			if c.get("damage", false):
+				affects.append("condition")
+			if affects.is_empty():
+				affects.append("value" if c.has("mult") else "observation")
+			var at := Vector2.INF
+			if not heard:
+				it["found"] = []
+				it.erase("spotted")
+				at = await bring_round(c)
+				if at == Vector2.INF and g._living() != null:       ## under a lid or cover: opened
+					g._living().toggle()
+					await create_timer(0.9).timeout
+					at = await bring_round(c)
+					g._living().toggle()
+			var shut: bool = at == Vector2.INF and not heard
+			rows["| %s | %d | %s | %s | %s | %s | %s | %s | %s |" % [kind, entry[1], c["id"], String(c.get("text", "")).replace("|", "/").replace("\n", " "),
+				"face %s" % c.get("from", "-"), "by ear" if heard else way,
+				"heard by winding" if heard else ("not reached by this test" if shut else "side facing you"),
+				"wind it" if c.get("heard", false) or heard else "-", ", ".join(affects)]] = true
+			if heard:
+				continue
+			if shut:
+				unreached.append("%s v%d %s" % [kind, entry[1], c["id"]])
+				continue
+			tested += 1
+			var lids: bool = g._living() != null
+			if lids and g._detail_at(at).is_empty():
+				g._living().toggle()
+				await create_timer(0.9).timeout
+				await bring_round(c)
+			for tools: Array in [[false, false], [true, false], [false, true], [true, true]]:
+				it["found"] = []
+				it.erase("spotted")
+				g._focus = {}
+				g.lens_up = tools[0]
+				g.eye_on = tools[1]
+				var want: bool = {InspectRules.NORMAL: true, InspectRules.MAGNIFIER: tools[0], InspectRules.INSIGHT: tools[1],
+					InspectRules.COMBINED: tools[0] and tools[1]}[way]
+				var got: bool = g.examine(at)
+				check(got == want, "%s (%s) glass %s, insight %s: noted %s, should be %s" % [key, way, tools[0], tools[1], got, want])
+				if got:
+					g._focus = {}
+					check(not g.examine(at) or it["found"].count(c["id"]) == 1, "%s is noted once" % key)
+			if way == InspectRules.COMBINED:                      ## shown by Insight earlier, the glass alone confirms it
+				it["found"] = []
+				it["spotted"] = [c["id"]]
+				g._focus = {}
+				g.lens_up = true
+				g.eye_on = false
+				check(g.examine(at), "%s: spotted before, the glass confirms it" % key)
+			check(InspectRules.glints(kind, c) == (way in ["insight", "combined"]), "%s glints only for a dealer's eye" % key)
+			g.lens_up = false
+			g.eye_on = false
+	check(tested > 150, "details tried on the mat: %d" % tested)
+	check(unreached.size() <= tested / 20, "nearly every detail can be reached: %d not (%s)" % [unreached.size(), unreached])
+	# pointing, turning and the wheel give nothing away
+	var box := Items.make("music_box", rng, 0.0, 0)
+	await put(box)
+	g.lens_up = true
+	g.eye_on = true
+	var mark: Dictionary = box["clues"].filter(func(c: Dictionary) -> bool: return c["id"] == "mark")[0]
+	var spot := await bring_round(mark)
+	g.eye_on = true
+	g.lens_up = true
+	for i in 40:
+		var m := InputEventMouseMotion.new()
+		m.position = spot
+		g._unhandled_input(m)
+		await process_frame
+	check(box["found"].is_empty(), "resting the glass on a detail notes nothing")
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	press.position = spot
+	g._unhandled_input(press)
+	var drag := InputEventMouseMotion.new()
+	drag.position = spot + Vector2(60, 0)
+	drag.relative = Vector2(60, 0)
+	g._unhandled_input(drag)
+	var release := InputEventMouseButton.new()
+	release.button_index = MOUSE_BUTTON_LEFT
+	release.pressed = false
+	release.position = spot + Vector2(60, 0)
+	g._unhandled_input(release)
+	check(box["found"].is_empty(), "turning the piece notes nothing")
+	g.lens_up = false
+	g.eye_on = false
+	var z: float = g.zoom
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel.pressed = true
+	g._unhandled_input(wheel)
+	check(absf(g.zoom - z) < 0.01, "the wheel doesn't bring the piece nearer")
+	g.start_haggle()
+	check(g.state == "haggle", "an offer can be made with nothing noted")
+	print("ways: ", counts, "  tried ", tested, "  not reached ", unreached)
+	if OS.get_environment("AUDIT") != "":
+		var keys := rows.keys()
+		keys.sort()
+		var f := FileAccess.open("res://docs/CLUE_AUDIT.md", FileAccess.WRITE)
+		f.store_string("# How each clue is appraised\n\nMade by `tests/clues.gd` (AUDIT=1) from the game's data; the ways are set in `scripts/inspect_rules.gd`.\nVersion 0 is the genuine piece for the older kinds; the frontier kinds' versions are their five variants.\nWays: %s.\n\n" % str(counts)
+			+ "| Antique | Version | Clue | Description | Place | Way | Seen | Mechanism | Affects |\n|---|---|---|---|---|---|---|---|---|\n" + "\n".join(keys) + "\n")
+		print("audit: %d rows" % keys.size())
+	print("RESULT: clues, %d failures" % fails)
+	quit(1 if fails > 0 else 0)

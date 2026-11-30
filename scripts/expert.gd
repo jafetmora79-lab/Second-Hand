@@ -135,6 +135,8 @@ static func points(it: Dictionary) -> Array:
 	for c: Dictionary in it.get("clues", []):
 		if c["id"] in it.get("found", []) or c.get("ear_only", false) or c.has("story"):   ## (a story detail is for your own eyes)
 			continue
+		if not InspectRules.glints(String(it.get("kind", "")), c):      ## plain damage and small print need no second sight
+			continue
 		out.append({"id": c["id"], "pos": c.get("pos", Vector3.ZERO), "normal": c.get("normal", Vector3(0, 0, 1)), "line": wonder(c, String(it.get("kind", ""))),
-			"source": "piece"})
+			"source": "piece", "way": InspectRules.way(String(it.get("kind", "")), c)})
 	return out
