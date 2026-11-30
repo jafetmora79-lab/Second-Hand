@@ -303,6 +303,39 @@ func _frame_look_tools() -> void:
 		var on: bool = game.eye_on if b.name == "Insight" else game.lens_up
 		b.modulate = Color(1.25, 1.18, 0.9) if on else (Color(1.1, 1.08, 1.0) if b.is_hovered() else Color(0.9, 0.88, 0.84))
 
+## By the pointer over a detail: the word in parchment lettering, with the glass's key when it wants the glass. Fades in and out.
+var _guide_box: HBoxContainer
+var _guide_word: Label
+var _guide_key: KeyCap
+func _frame_guidance(delta: float) -> void:
+	if _guide_box == null:
+		_guide_box = HBoxContainer.new()
+		_guide_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_guide_box.add_theme_constant_override("separation", 6)
+		_guide_word = Label.new()
+		_guide_word.add_theme_font_size_override("font_size", 26)
+		_guide_word.add_theme_color_override("font_color", Color(0.98, 0.91, 0.72))
+		_guide_word.add_theme_color_override("font_outline_color", Color(0.1, 0.06, 0.03))
+		_guide_word.add_theme_constant_override("outline_size", 8)
+		_guide_box.add_child(_guide_word)
+		_guide_key = KeyCap.make("Z", 0.7)
+		_guide_box.add_child(_guide_key)
+		_guide_box.modulate.a = 0.0
+		add_child(_guide_box)
+	var on: bool = game.state == "inspect" and loupe_on and loupe_hint != "" and get_viewport().gui_get_hovered_control() == null
+	if on:
+		_guide_word.text = loupe_hint
+		_guide_key.visible = loupe_hint == "Look closer" and not game.lens_up
+	_guide_box.modulate.a = move_toward(_guide_box.modulate.a, 1.0 if on else 0.0, delta * 6.0)
+	_guide_box.visible = _guide_box.modulate.a > 0.0
+	if not _guide_box.visible:
+		return
+	_guide_box.reset_size()
+	var below := 96.0 if game.lens_up else 28.0               ## clear of the glass, or just under the pointer
+	var at: Vector2 = loupe_at + Vector2(-_guide_box.size.x * 0.5, below)
+	_guide_box.position = at.clamp(Vector2(8, 8), get_viewport_rect().size - _guide_box.size - Vector2(8, 8)).round()
+	move_child(_guide_box, get_child_count() - 1)
+
 ## At the bench, a small sign by the mouse says what the left button will do there: work the tool (its name), or turn the piece.
 var _cursor_sign: HBoxContainer
 var _cursor_pic: TextureRect
@@ -1649,8 +1682,8 @@ func _frame_insight(delta: float) -> void:
 	_insight.offset_left = x
 	_insight.offset_right = x + w
 	var h := _insight.get_combined_minimum_size().y
-	_insight.offset_top = -h * 0.5 - 40.0
-	_insight.offset_bottom = h * 0.5 - 40.0
+	_insight.offset_top = -h * 0.5 + 24.0
+	_insight.offset_bottom = h * 0.5 + 24.0
 	_insight.modulate.a = _insight_k * (1.0 if show > 0.5 else 0.6)
 
 var _choices_wanted := false                ## there are things to say: shown once the line on screen has been read
@@ -1964,6 +1997,7 @@ func _process(delta: float) -> void:
 	_frame_insight(delta)
 	_frame_look_tools()
 	_frame_bench_cursor()
+	_frame_guidance(delta)
 	_frame_thought(delta)
 	_dim_refused()
 	_station_button()
@@ -2091,7 +2125,7 @@ func _arbitrate() -> void:
 ## The pointer while you look a piece over: a small square sight, brighter on the piece, filling square by square as a detail is read.
 func _reticle(font: Font) -> void:
 	var at := loupe_at.round()
-	var col := Color(UiStyle.CREAM, 0.9 if loupe_on else 0.4)
+	var col := Color(Color(1.0, 0.84, 0.42) if loupe_on else UiStyle.CREAM, 0.95 if loupe_on else 0.35)      ## (gold on a detail)
 	var shade := Color(0, 0, 0, 0.45 if loupe_on else 0.25)
 	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
 		var c := at + corner * 11.0
@@ -2103,8 +2137,6 @@ func _reticle(font: Font) -> void:
 	for i in int(ceil(clampf(loupe_progress, 0.0, 1.0) * 12.0)):
 		var a := -PI * 0.5 + TAU * float(i) / 12.0
 		draw_rect(Rect2((at + Vector2(cos(a), sin(a)) * 21.0).round() - Vector2(2, 2), Vector2(4, 4)), UiStyle.AMBER)
-	if loupe_hint != "":
-		draw_string(font, at + Vector2(-70, 46), loupe_hint, HORIZONTAL_ALIGNMENT_CENTER, 140, UiStyle.px(13), UiStyle.AMBER)
 
 ## The portrait: the set picture of whoever is at the door or the counter; none when there's nobody (or no picture of them).
 var _portrait_of := ""

@@ -17,21 +17,21 @@ func frames(n: int) -> void:
 ## Turns the piece until the detail is on a side you see and the pointer on it meets it; the screen point, or INF.
 func bring_round(c: Dictionary) -> Vector2:
 	var n: Node3D = g.item_node
-	var pos: Vector3 = c["pos"]
+	var pos: Vector3 = n.global_transform.affine_inverse() * ClueMount.at(n, c)       ## (where its part is now)
 	var dirs: Array = []
-	if (c.get("normal", Vector3.ZERO) as Vector3).length() > 0.5:
-		dirs.append(c["normal"])
+	dirs.append((n.global_transform.basis.inverse() * ClueMount.facing(n, c)).normalized())      ## (as its part holds it now)
 	if pos.length() > 0.001:
 		dirs.append(pos.normalized())
 	dirs.append_array([Vector3.UP, Vector3.DOWN, Vector3.FORWARD, Vector3.BACK, Vector3.LEFT, Vector3.RIGHT])
 	var to_cam := Vector3(0, 0.55, 0.85).normalized()
 	for d: Vector3 in dirs:
 		for tilt: float in [0.0, 0.5, -0.5]:
-			var q := (Quaternion(Vector3.UP, tilt) * Quaternion(d.normalized(), to_cam)).normalized()
+			var world: Vector3 = (n.global_transform.basis.orthonormalized() * d).normalized()
+			var q: Quaternion = (Quaternion(Vector3.UP, tilt) * Quaternion(world, to_cam) * g.pivot.quaternion).normalized()
 			g.want_q = q
 			g.pivot.quaternion = q
 			await frames(2)
-			var at: Vector2 = g.cam.unproject_position(n.global_transform * pos)
+			var at: Vector2 = g.cam.unproject_position(ClueMount.at(n, c))
 			for off: Vector2 in [Vector2.ZERO, Vector2(6, 0), Vector2(-6, 0), Vector2(0, 6), Vector2(0, -6)]:
 				if String(g._detail_at(at + off).get("id", "")) == String(c["id"]):
 					return at + off
@@ -194,6 +194,79 @@ func run() -> void:
 	check(absf(g.zoom - z) < 0.01, "the wheel doesn't bring the piece nearer")
 	g.start_haggle()
 	check(g.state == "haggle", "an offer can be made with nothing noted")
+	# ---------------- the pointer's guidance, forgiving aim, and a detail that rides its lid
+	var rid := Story.new().make_item("box", rng)
+	await put(rid)
+	var plate: Dictionary = rid["clues"].filter(func(c: Dictionary) -> bool: return c["id"] == "dedication")[0]
+	check((g.item_node.get_meta("riders") as Dictionary).has("dedication"), "the plate belongs to the lid")
+	var lv: Living = g._living()
+	var lid: Dictionary = lv.parts.filter(func(p: Dictionary) -> bool: return p["type"] == "hinge")[0]
+	var last := Vector3.INF
+	for open: float in [0.0, 0.35, 0.65, 1.0]:
+		lid["t"] = open
+		lid["target"] = open
+		lv._pose(lid)
+		lv._follow(lid)
+		await frames(3)
+		var w := ClueMount.at(g.item_node, plate)
+		check(w.distance_to(last) > 0.005 if last != Vector3.INF else true, "the plate moves with the lid (%.2f)" % open)
+		last = w
+		rid["found"] = []
+		var sp := await bring_round(plate)
+		check(sp != Vector2.INF, "it can be pointed at with the lid at %.2f" % open)
+		if sp != Vector2.INF:
+			rid["found"] = []
+			g.lens_up = false
+			g.eye_on = false
+			check(g.guidance(g._detail_at(sp)) == "Look closer", "without the glass: Look closer")
+			var near_id := String(g._detail_at(sp + Vector2(18, 10)).get("id", ""))
+			check(near_id == "dedication", "a little off is near enough (%s)" % near_id)
+			g._focus = {}
+			check(not g.examine(sp), "and a click doesn't read it")
+			g.lens_up = true
+			check(g.guidance(g._detail_at(sp)) == "Examine" and g.examine(sp), "under the glass: Examine, and noted")
+			g._focus = {}
+			g.discovered(plate)
+			check(g._focus.get("clue", {}) == plate and ClueMount.at(g.item_node, g._focus["clue"]).distance_to(ClueMount.at(g.item_node, plate)) < 0.001, "the close look goes where the plate is now")
+			g._focus = {}
+	# a detail under a shut lid is not there to find
+	var comb_box := {}
+	for i in 40:
+		var it := Items.make("music_box", rng, 0.0, 0)
+		if it["clues"].any(func(c: Dictionary) -> bool: return c["id"] == "comb"):
+			comb_box = it
+			break
+	await put(comb_box)
+	var comb: Dictionary = comb_box["clues"].filter(func(c: Dictionary) -> bool: return c["id"] == "comb")[0]
+	var seen_open := await bring_round(comb)
+	check(seen_open != Vector2.INF, "lid open: the comb can be pointed at")
+	g._living().toggle()
+	await create_timer(0.9).timeout
+	check((await bring_round(comb)) == Vector2.INF, "lid shut: nothing through the wood")
+	# guidance by way, and Insight's words
+	var mb := Items.make("music_box", rng, 0.0, 0)
+	await put(mb)
+	var inlay: Dictionary = mb["clues"].filter(func(c: Dictionary) -> bool: return c["id"] == "inlay")[0]
+	g.lens_up = false
+	g.eye_on = false
+	check(g.guidance(inlay) == "", "a dealer's detail says nothing without Insight")
+	g.eye_on = true
+	check(g.guidance(inlay) == "Examine", "with Insight on: Examine")
+	g.eye_on = false
+	var bear := Items.make("lantern", rng, 0.0, 0)
+	g.item = bear
+	var stamp: Dictionary = bear["clues"].filter(func(c: Dictionary) -> bool: return c["id"] == "stamp")[0]
+	check(g.guidance(stamp) == "", "a combined detail not yet shown says nothing")
+	bear["spotted"] = ["stamp"]
+	check(g.guidance(stamp) == "Look closer", "once Insight has shown it: Look closer, with Insight off")
+	check(g._eye_elsewhere([stamp]) == "I should examine the other side.", "hidden ones: the other side")
+	check(g._eye_elsewhere([]) == "Some details may need a closer look.", "small ones left: a closer look")
+	bear["clues"] = bear["clues"].filter(func(c: Dictionary) -> bool: return InspectRules.way("lantern", c) == "normal")
+	bear["found"] = []
+	check(bear["clues"].is_empty() or g._eye_elsewhere([]) == "There's nothing else unusual here.", "only plain things left: nothing unusual")
+	for c: Dictionary in bear["clues"]:
+		bear["found"].append(c["id"])
+	check(g._eye_elsewhere([]) == "I've examined everything I can find.", "all found: everything")
 	print("ways: ", counts, "  tried ", tested, "  not reached ", unreached)
 	if OS.get_environment("AUDIT") != "":
 		var keys := rows.keys()

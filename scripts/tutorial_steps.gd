@@ -160,13 +160,13 @@ static func tour(g: Node3D) -> Array:
 			func() -> bool: return g._living() != null and not (g._living().parts as Array).any(func(p: Dictionary) -> bool: return p["type"] == "hinge"), 0.0, ""],
 		["works", "wound", "Try winding the mechanism.", ["mouse_right"],
 			func() -> bool: return g._living() != null and not g._living().has_key(), 20.0, ""],
-		["plain", "found_normal", "Some damage is easy to spot. Examine the piece carefully.", ["mouse_left"],
+		["plain", "found_normal", "Look over the piece. Some details are easy to spot.", ["mouse_left"],
 			func() -> bool: return not _has(g, "normal"), 20.0, ""],
-		["lens", "found_magnifier", "Small markings can be difficult to read. Use your magnifying glass.", ["key:Z", "mouse_left"],
+		["lens", "found_magnifier", "When you see Look closer, use your magnifying glass.", ["key:Z", "mouse_left"],
 			func() -> bool: return not _has(g, "magnifier"), 40.0, "Glass"],
 		["eye", "eye", "Experience helps you notice things others might overlook. Press V to concentrate.", ["key:V"], func() -> bool: return false, 0.0, "Insight"],
-		["detail", "found_insight", "Take a closer look at the highlighted detail.", ["mouse_drag", "mouse_left"],
-			func() -> bool: return not _has(g, "insight"), 40.0, ""],
+		["detail", "found_combined", "Take a closer look at the highlighted detail.", ["mouse_drag", "key:Z", "mouse_left"],
+			func() -> bool: return not _has(g, "combined"), 40.0, ""],
 		["notes", "", "Your observations are recorded in the appraisal notes.", [], func() -> bool: return false, 6.0, ""],
 	]
 	for h: Array in held:

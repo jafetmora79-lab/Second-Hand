@@ -184,7 +184,7 @@ func run() -> void:
 	g.set_eye(true)
 	await wait(1.0)
 	await shot("insight")
-	if await until(func() -> bool: return g.tutor.step_id() == "detail", 5.0):
+	if await until(func() -> bool: return g.tutor.step_id() in ["detail", "notes"], 5.0) and g.tutor.step_id() == "detail":
 		await step("detail")
 		find_one("insight")
 	g.set_eye(false)

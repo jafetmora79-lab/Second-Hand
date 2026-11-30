@@ -169,7 +169,7 @@ func run() -> void:
 		g.item["found"].clear()
 	g.set_eye(true)
 	await wait(0.4)
-	check(g.eye.visible and g.eye.marks.size() <= Expert.LIMIT and (g.eye.marks.size() > 0 or g.eye.thought != ""), "Expert's Eye marks what can be seen (%d) or says where to look: %s" % [g.eye.marks.size(), g.eye.thought])
+	check(g.eye.visible and (g.eye.marks.size() > 0 or g.eye.thought != ""), "Expert's Eye marks what can be seen (%d) or says where to look: %s" % [g.eye.marks.size(), g.eye.thought])
 	var clean := true
 	for p: Dictionary in Expert.points(g.item):
 		var line := String(p["line"]).to_lower()

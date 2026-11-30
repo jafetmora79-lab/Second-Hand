@@ -43,6 +43,24 @@ touch or weight ("far too light", "cold") but are read here by looking; the mode
 * Before: the owner's screenshot (long list, red "On its way", arrow at nothing). After: run `tests/catalogue.gd` windowed
   (`tools/shots/cat_*.png`).
 
+## Rebalance: finding is easy, reading takes the right tool
+* **Floating plate:** the music box is modelled with its lid open, so the Harlan dedication plate was laid on the lid but stayed with
+  the box. `scripts/clue_mount.gd` now gives each detail to the part it lies on; artwork, aim, flecks and the close look follow it.
+* The three-line brass block is gone. The dedication is an aged brass plate lettered with its own words; the watch serial, compass
+  presentation and carriage clock maker are engraved artwork (`tools/make_engravings.py`). (The brief called it a manufacturer's
+  plate; it is the story's dedication plate. The maker's mark is struck into the wood underneath, as before.)
+* Before/after renders: `tests/plate_shots.gd` (PREFIX=before|after).
+* The pointer says "Examine", or "Look closer" with the Z key, within a forgiving distance of a detail in sight; a detail for a
+  dealer's eye says nothing until Insight is on (or has shown it). Nothing is noted without a click.
+* Every version carries at least one detail for Insight and one for the glass (`tests/mount.gd`). Genuine and copy use the same ways.
+* Insight says "I should examine the other side.", "Some details may need a closer look.", "There's nothing else unusual here." or
+  "I've examined everything I can find."
+
+**For the owner:** the music box has no combined detail, so the tutorial skips "Take a closer look at the highlighted detail."
+Five antiques have only one detail they are sure to carry (carved bear, lantern, camera, snow globe, jug); that detail is now
+"combined" so Insight has a use on them, which hides their maker's mark until Insight is used. A second detail on each (artwork and a
+note) would let the mark go back to the glass alone.
+
 ## Controls
 | Where | Control | Does |
 |---|---|---|

@@ -52,7 +52,7 @@ var dwell_clue := ""
 var zoom := 0.85
 var _press_at := Vector2.INF               ## where the left button went down on a held piece, while it may still be a click
 var focus_k := 0.0                         ## 0 .. 1: how far the view has gone to the detail just found
-var _focus := {}                           ## {"pos" (on the piece), "t", "hold", "in" (full close-up or a glance)}
+var _focus := {}                           ## {"clue", "t", "hold", "in" (full close-up or a glance)}
 const FOCUS_IN := 0.32
 const FOCUS_OUT := 0.32
 var dragging := false
@@ -2730,17 +2730,9 @@ func _eye_frame() -> void:
 	var mp := get_viewport().get_mouse_position()
 	var seen_pts: Array = []
 	var hidden: Array = []
-	var space := get_world_3d().direct_space_state
-	var near_mouse := ""
 	for p: Dictionary in Expert.points(item):
-		var at: Vector3 = n.global_transform * (p["pos"] as Vector3)
-		var out: Vector3 = (n.global_transform.basis * (p["normal"] as Vector3)).normalized()
-		var to_eye := (cam.global_position - at).normalized()
-		var seen := out.dot(to_eye) > 0.3 and not cam.is_position_behind(at)
-		if seen:
-			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(cam.global_position, at - to_eye * 0.02))
-			seen = hit.is_empty() or (hit["position"] as Vector3).distance_to(at) < LOUPE_REACH
-		if seen:
+		var at: Vector3 = ClueMount.at(n, p["clue"])
+		if _in_sight(p["clue"]):
 			seen_pts.append([cam.unproject_position(at), p["line"]])
 			if p["way"] == InspectRules.COMBINED:             ## shown once, the glass can confirm it afterwards
 				var spots: Array = item.get("spotted", [])
@@ -2756,36 +2748,60 @@ func _eye_frame() -> void:
 	eye.radius = maxf(box.size.length() * 0.62, 170.0)          ## the whole piece stays lit
 	eye.thought = eye.marks[0][1] if not eye.marks.is_empty() else _eye_elsewhere(hidden)
 
-## With nothing to see from here: where else to look, or what else to try.
+## With nothing of Insight's in sight: whether to turn it, try the glass, or leave it (the owner's words).
 func _eye_elsewhere(hidden: Array) -> String:
-	var unheard: bool = item["clues"].any(func(c: Dictionary) -> bool: return c.get("heard", false) and not c["id"] in item["found"])
-	if hidden.is_empty():
-		return "Wind it and listen." if unheard and _living() != null and _living().has_key() else "I've looked at what there is to see."
-	var n: Vector3 = hidden[0]["normal"]
-	if n.y < -0.5:
-		return "I haven't studied the underside."
-	if n.y > 0.5:
-		return "Something up top wants another look."
-	if n.z < -0.5:
-		return "What about the back?"
-	return "Turn it. There's more to see."
+	var left: Array = item["clues"].filter(func(c: Dictionary) -> bool: return not c["id"] in item["found"])
+	if left.is_empty():
+		return "I've examined everything I can find."
+	if not hidden.is_empty():
+		return "I should examine the other side."
+	var kind := String(item.get("kind", ""))
+	if left.any(func(c: Dictionary) -> bool: return not c.get("ear_only", false) and InspectRules.way(kind, c) in [InspectRules.MAGNIFIER, InspectRules.COMBINED]):
+		return "Some details may need a closer look."
+	return "There's nothing else unusual here."
 
-## The detail under screen point `at` that is on a side you can see and not yet noted, or {}.
+const REACH_PX := [26.0, 62.0]             ## how near the pointer must be, in pixels of a 720-high view: at least, at most
+var _hover_id := ""                        ## the detail the pointer is on (kept while it stays near, so neighbours don't flicker)
+
+## Is detail `c` on a side you can see this moment, with nothing in front of it?
+func _in_sight(c: Dictionary) -> bool:
+	var p := ClueMount.at(item_node, c)
+	if cam.is_position_behind(p):
+		return false
+	var to := p - cam.global_position
+	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(cam.global_position, p - to.normalized() * 0.004))
+	return hit.is_empty() or (hit["position"] as Vector3).distance_to(p) < 0.016
+
+## The undiscovered detail at screen point `at`, whatever it takes to read it, or {}. The pointer must be on the piece; of the details
+## in sight near it, the nearest (counted against how big each looks).
 func _detail_at(at: Vector2) -> Dictionary:
 	if item_node == null or not is_instance_valid(item_node):
 		return {}
-	var from := cam.project_ray_origin(at)
-	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + cam.project_ray_normal(at) * 3.0))
-	if hit.is_empty():                                       ## (a closed lid or the far side is what the ray meets: nothing shows through)
+	var space := get_world_3d().direct_space_state
+	var scale := get_viewport().get_visible_rect().size.y / 720.0
+	var on_piece := false
+	for off: Vector2 in [Vector2.ZERO, Vector2(16, 0), Vector2(-16, 0), Vector2(0, 16), Vector2(0, -16)]:
+		var from := cam.project_ray_origin(at + off * scale)
+		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + cam.project_ray_normal(at + off * scale) * 3.0)).is_empty():
+			on_piece = true
+			break
+	if not on_piece:
 		return {}
-	var local: Vector3 = item_node.global_transform.affine_inverse() * (hit["position"] as Vector3)
 	var best := {}
-	var near := LOUPE_REACH
+	var near := 1.0
 	for c: Dictionary in item["clues"]:
 		if c["id"] in item["found"] or c.get("ear_only", false):    ## (a broken spring is heard, not seen)
 			continue
-		var d := local.distance_to(c["pos"])
-		if d < near:
+		var p := ClueMount.at(item_node, c)
+		if cam.is_position_behind(p):
+			continue
+		var sp := cam.unproject_position(p)
+		var size := cam.unproject_position(p + cam.global_transform.basis.x * LOUPE_REACH).distance_to(sp)
+		var reach := clampf(size, REACH_PX[0] * scale, REACH_PX[1] * scale)
+		var d := sp.distance_to(at) / reach
+		if c["id"] == _hover_id:
+			d *= 0.75
+		if d < near and _in_sight(c):
 			near = d
 			best = c
 	return best
@@ -2797,14 +2813,32 @@ func examinable(at: Vector2) -> Dictionary:
 		return {}
 	return c
 
-## Each frame the piece is held: whether the spot under the mouse can be examined (the corners round the pointer close on it). Nothing
-## is ever noted by pointing alone, and nothing says that a tool would find something.
+## What to say beside the pointer about detail `c`: "Examine" if a click will note it, "Look closer" if it wants the glass, "" if it
+## is for a dealer's eye that isn't on it yet. Never what it is, nor whether it is right.
+func guidance(c: Dictionary) -> String:
+	if c.is_empty():
+		return ""
+	var kind := String(item.get("kind", ""))
+	var spotted: bool = c["id"] in item.get("spotted", [])
+	if InspectRules.readable(kind, c, lens_up, eye_on, spotted):
+		return "Examine"
+	match InspectRules.way(kind, c):
+		InspectRules.MAGNIFIER:
+			return "Look closer"
+		InspectRules.COMBINED:
+			return "Look closer" if spotted or eye_on else ""
+	return ""
+
+## Each frame the piece is held: the pointer's guidance. Nothing is ever noted by pointing.
 func _examine_hint() -> void:
 	var mp := get_viewport().get_mouse_position()
+	var c := _detail_at(mp) if _focus.is_empty() and not dragging else {}
+	_hover_id = String(c.get("id", ""))
+	var word := guidance(c)
 	ui.loupe_at = mp
-	ui.loupe_on = _focus.is_empty() and not examinable(mp).is_empty()
+	ui.loupe_on = word != ""
 	ui.loupe_progress = 0.0
-	ui.loupe_hint = ""
+	ui.loupe_hint = word
 
 ## A click on the piece: notes the detail there, if the way it takes is being used.
 func examine(at: Vector2) -> bool:
@@ -2837,7 +2871,7 @@ func discovered(c: Dictionary) -> void:
 	var secs := clampf(1.4 + said.length() * 0.045, 2.2, 6.0)
 	ui.think(said, secs)
 	if state == "inspect" and not restoring and c.has("pos") and not c.get("ear_only", false) and not c.get("heard", false):
-		_focus = {"pos": c["pos"], "t": 0.0, "hold": 0.7 if slight else minf(secs, 2.4), "full": not slight}
+		_focus = {"clue": c, "t": 0.0, "hold": 0.7 if slight else minf(secs, 2.4), "full": not slight}
 		dragging = false
 
 ## Ends the look at a detail early (a click or Space), easing back.
@@ -2861,7 +2895,7 @@ func _focus_view(delta: float, want: Transform3D) -> Array:
 		return [want, INSPECT_FOV]
 	focus_k = smoothstep(0.0, 1.0, minf(t / FOCUS_IN, (FOCUS_IN + held + FOCUS_OUT - t) / FOCUS_OUT))
 	var full: bool = _focus["full"]
-	var at: Vector3 = item_node.global_transform * (_focus["pos"] as Vector3)
+	var at: Vector3 = ClueMount.at(item_node, _focus["clue"])     ## (where its part is now)
 	var to := Basis.looking_at(at - want.origin)
 	var turned := want.basis.slerp(to.orthonormalized(), focus_k * (0.85 if full else 0.35)).orthonormalized()
 	return [Transform3D(turned, want.origin), lerpf(INSPECT_FOV, 40.0 if full else 52.0, focus_k)]
