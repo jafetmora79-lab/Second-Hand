@@ -51,6 +51,10 @@ var patience := 0
 var dwell := 0.0
 var dwell_clue := ""
 var zoom := 0.85
+var focus_k := 0.0                         ## 0 .. 1: how far the view has gone to the detail just found
+var _focus := {}                           ## {"pos" (on the piece), "t", "hold", "in" (full close-up or a glance)}
+const FOCUS_IN := 0.32
+const FOCUS_OUT := 0.32
 var dragging := false
 # the view from behind the counter: look around by dragging the scenery with the left button (or the arrow keys / WASD); while a customer talks, the camera turns to
 # frame their face and narrows a little, as The Veil's conversation camera does (world.gd talk camera: FOV x0.9, ~0.4 s to settle)
@@ -632,7 +636,7 @@ func _schedule_next() -> void:
 	visits.tier = _pace_tier()
 	visits.schedule(true)
 
-## The best kit delivered ("none" without one); Visits.PACE["idle"] if there is nothing at the bench to use it on. A shop shut for a
+## The best kit delivered ("none" without one); the "idle" tier if there is nothing at the bench to use it on. A shop shut for a
 ## while keeps the longest gap, so stepping away doesn't use up the day's callers any faster than before.
 func _pace_tier() -> String:
 	if visits.hours == "paused":
@@ -1383,7 +1387,7 @@ func _deliveries() -> void:
 		if id == "precision":
 			_add_request("collector_b", {"kind": "pocket_watch", "bonus": 0.3, "days": 10})   ## word gets round to a collector
 	ui.show_delivery("\n".join(titles), "\n".join(news))
-	Sound.play("found", -4.0)
+	Sound.play("clink", -6.0)
 
 ## A tool used for the first time has been tried: no more instructions for it.
 func _note_tried() -> void:
@@ -1402,7 +1406,7 @@ func _repair_step(id: String, text: String) -> void:
 	Condition.revalue(it)
 	if id == "new_spring":                                   ## it runs now: its sounds with it
 		_windup_bench(restore_st["node"], it)
-	Sound.play("found", -8.0)
+	Sound.play("clink", -8.0)
 	if FrontierItems.has_kind(String(it["kind"])):
 		var said: Array = [FrontierText.step_message(it, id)]
 		if Mechanism.fixed(it):                              ## (a copy is only named as one if you've found it out)
@@ -2620,8 +2624,9 @@ func _process(delta: float) -> void:
 		var dir := Vector3(0, 0.55, 0.85).normalized()
 		var target := pivot.global_position
 		var want := Transform3D(Basis.looking_at(-dir), target + dir * zoom)
-		cam.transform = cam.transform.interpolate_with(want, clampf(delta * 8.0, 0.0, 1.0))
-		cam.fov = lerpf(cam.fov, INSPECT_FOV, clampf(delta * 8.0, 0.0, 1.0))
+		var seen := _focus_view(delta, want)
+		cam.transform = cam.transform.interpolate_with(seen[0], clampf(delta * (14.0 if focus_k > 0.0 else 8.0), 0.0, 1.0))
+		cam.fov = lerpf(cam.fov, seen[1], clampf(delta * (14.0 if focus_k > 0.0 else 8.0), 0.0, 1.0))
 	elif state in VIEW_STATES:
 		var keys := Vector2(float(Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D)) - float(Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A)),
 			float(Input.is_key_pressed(KEY_UP) or Input.is_key_pressed(KEY_W)) - float(Input.is_key_pressed(KEY_DOWN) or Input.is_key_pressed(KEY_S)))
@@ -2716,7 +2721,7 @@ func set_eye(on: bool) -> void:
 		eye.marks = []
 	Sound.hush(on)
 	if on:
-		Sound.play("page", -12.0, 0.7)                      ## a quiet "hm": you have noticed something
+		Sound.play("concentrate", -8.0)
 
 ## One detail on the side facing you, picked out (the nearest to the mouse, never one already found), and the thought it brings.
 func _eye_frame() -> void:
@@ -2738,9 +2743,10 @@ func _eye_frame() -> void:
 		else:
 			hidden.append(p)
 	seen_pts.sort_custom(func(a: Array, b: Array) -> bool: return (a[0] as Vector2).distance_to(mp) < (b[0] as Vector2).distance_to(mp))
-	eye.marks = seen_pts.slice(0, Expert.LIMIT)
-	eye.centre = eye.marks[0][0] if not eye.marks.is_empty() else cam.unproject_position(n.global_position)
-	eye.radius = 150.0 if not eye.marks.is_empty() else 175.0 / maxf(zoom, 0.3) * 0.75
+	eye.marks = seen_pts                                     ## every one in sight glints; the thought is about the nearest
+	var box := screen_rect_of(n)
+	eye.centre = box.get_center()
+	eye.radius = maxf(box.size.length() * 0.62, 170.0)          ## the whole piece stays lit
 	eye.thought = eye.marks[0][1] if not eye.marks.is_empty() else _eye_elsewhere(hidden)
 
 ## With nothing to see from here: where else to look, or what else to try.
@@ -2789,7 +2795,7 @@ func _loupe(delta: float) -> void:
 		dwell_clue = best
 	dwell += delta
 	ui.loupe_progress = dwell / LOUPE_DWELL
-	if dwell >= LOUPE_DWELL:
+	if dwell >= LOUPE_DWELL and _focus.is_empty():         ## (one at a time: the next waits until you have taken this one in)
 		item["found"].append(best)
 		dwell = 0.0
 		ui.loupe_progress = 0.0
@@ -2802,6 +2808,48 @@ func _loupe(delta: float) -> void:
 				if c2.get("fake", false):
 					_caught_fake(item)
 		ui.refresh_inspect(item)
+
+## Something new has been found (it is already in the piece's notes): a sound, a thought, and for a detail that matters a look at it
+## closer. The camera doesn't move from where it is: it turns to the place and narrows, then goes back, so it can't go through anything.
+func discovered(c: Dictionary) -> void:
+	var kind := Expert.category(c)
+	var slight: bool = kind in ["Wear and damage", "Mechanism"] or c.get("damage", false)
+	Sound.play("clue_low" if kind in ["Previous repair", "Construction", "Serial numbers", "Wear and damage"] else "clue", -8.0)
+	var it: Dictionary = restore_st.get("item", {}) if restoring else item
+	var said := Expert.observed(String(it.get("kind", "")), c)
+	if said == "":
+		said = String(c.get("text", ""))
+	var secs := clampf(1.4 + said.length() * 0.045, 2.2, 6.0)
+	ui.think(said, secs)
+	if state == "inspect" and not restoring and c.has("pos") and not c.get("ear_only", false) and not c.get("heard", false):
+		_focus = {"pos": c["pos"], "t": 0.0, "hold": 0.7 if slight else minf(secs, 2.4), "full": not slight}
+		dragging = false
+
+## Ends the look at a detail early (a click or Space), easing back.
+func dismiss_focus() -> void:
+	if not _focus.is_empty():
+		_focus["t"] = maxf(float(_focus["t"]), FOCUS_IN + float(_focus["hold"]))
+		ui.think("", 0.0)
+
+## The inspection view `want` (and its lens), turned toward the detail being studied.
+func _focus_view(delta: float, want: Transform3D) -> Array:
+	if _focus.is_empty() or state != "inspect" or item_node == null or not is_instance_valid(item_node):
+		_focus = {}
+		focus_k = 0.0
+		return [want, INSPECT_FOV]
+	_focus["t"] = float(_focus["t"]) + delta
+	var t: float = _focus["t"]
+	var held: float = _focus["hold"]
+	if t >= FOCUS_IN + held + FOCUS_OUT:
+		_focus = {}
+		focus_k = 0.0
+		return [want, INSPECT_FOV]
+	focus_k = smoothstep(0.0, 1.0, minf(t / FOCUS_IN, (FOCUS_IN + held + FOCUS_OUT - t) / FOCUS_OUT))
+	var full: bool = _focus["full"]
+	var at: Vector3 = item_node.global_transform * (_focus["pos"] as Vector3)
+	var to := Basis.looking_at(at - want.origin)
+	var turned := want.basis.slerp(to.orthonormalized(), focus_k * (0.85 if full else 0.35)).orthonormalized()
+	return [Transform3D(turned, want.origin), lerpf(INSPECT_FOV, 40.0 if full else 52.0, focus_k)]
 
 ## Dragging the view: once the left button has gone down on the scenery (_unhandled_input: never on a button or panel), the motion and
 ## the release are followed here, wherever the mouse goes. A press that never moves far is a click.
@@ -2955,6 +3003,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			_look_dragging = false
 		return
 	if state != "inspect" and state != "haggle":
+		focus_k = 0.0
+		return
+	if not _focus.is_empty() and float(_focus["t"]) > 0.25 and event.is_pressed() and (event is InputEventMouseButton
+			and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT or event is InputEventKey and (event as InputEventKey).keycode == KEY_SPACE):
+		dismiss_focus()
+		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo:
 		match (event as InputEventKey).keycode:
@@ -3609,6 +3663,7 @@ func _line(id: String, cat: String, extra: Dictionary = {}) -> String:
 	var c := _ctx(id)
 	c.merge(extra, true)
 	var e := DialogueManager.say(id, cat, _rec(id), c)
+	ui.mood = cat                                    ## (their voice takes the moment)
 	if e.get("fallback", false):
 		fallbacks += 1
 		print("dialogue: nothing fits for %s / %s on day %d" % [id, cat, day])

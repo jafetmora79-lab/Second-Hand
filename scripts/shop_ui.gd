@@ -211,49 +211,161 @@ func _rule() -> ColorRect:
 func _build_inspect() -> void:
 	_inspect = _card(NOTES_W)
 	_inspect.custom_minimum_size = Vector2(NOTES_W, 0)      ## its full width even with nothing noted yet
-	_inspect.add_theme_stylebox_override("panel", UiStyle.parchment_box(15.0, "parch_tall"))
+	_inspect.add_theme_stylebox_override("panel", UiStyle.parchment_box(18.0, "parch_tall"))
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 3)
+	v.add_theme_constant_override("separation", 6)
 	_inspect.add_child(v)
-	v.add_child(UiStyle.read_label("APPRAISAL NOTES", 13, UiStyle.INK_SOFT))
-	_notes_title = UiStyle.read_label("", 17)
+	var head := HBoxContainer.new()
+	var what := UiStyle.read_label("APPRAISAL NOTES", 13, UiStyle.INK_SOFT)
+	what.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(what)
+	var fold := Button.new()                                 ## the notes fold away to the name, the prices and the two buttons
+	fold.name = "Collapse"
+	fold.focus_mode = Control.FOCUS_NONE
+	fold.text = "Hide"
+	UiStyle.style_button(fold, "paper", 13)
+	fold.pressed.connect(func() -> void:
+		_notes_scroll.visible = not _notes_scroll.visible
+		fold.text = "Hide" if _notes_scroll.visible else "Show"
+		_inspect.reset_size())
+	head.add_child(fold)
+	v.add_child(head)
+	_notes_title = UiStyle.read_label("", 26)
 	v.add_child(_notes_title)
 	v.add_child(_rule())
 	_notes_scroll = ScrollContainer.new()
 	_notes_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	v.add_child(_notes_scroll)
 	_clues = VBoxContainer.new()
-	_clues.add_theme_constant_override("separation", 5)
+	_clues.add_theme_constant_override("separation", 10)
 	_clues.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_notes_scroll.add_child(_clues)
 	v.add_child(_rule())
-	_estimate = UiStyle.read_label("", 13)
+	_estimate = UiStyle.read_label("", 26)
 	v.add_child(_estimate)
-	_asking = UiStyle.read_label("", 13)
+	_asking = UiStyle.read_label("", 26)
 	v.add_child(_asking)
-	for pair: Array in [["Magnifying glass (Z)", "paper", func() -> void: game.toggle_lens(), "Glass"],
-			["Expert Insight (V)", "paper", func() -> void: game.set_eye(not game.eye_on), "Insight"],
-			["Make an offer", "go", func() -> void: game.start_haggle(), "Offer"], ["Put it down", "paper", func() -> void: game.stop_inspect(), "PutDown"]]:
+	for pair: Array in [["Make an offer", "go", func() -> void: game.start_haggle(), "Offer"], ["Put it down", "paper", func() -> void: game.stop_inspect(), "PutDown"]]:
 		var b := Button.new()
 		b.name = pair[3]
 		b.focus_mode = Control.FOCUS_NONE
 		b.text = pair[0]
-		UiStyle.style_button(b, pair[1], 18)
-		b.add_theme_font_size_override("font_size", 13)
-		b.custom_minimum_size = Vector2(0, 30)
+		UiStyle.style_button(b, pair[1], 26)
+		b.custom_minimum_size = Vector2(0, 44)
 		b.pressed.connect(pair[2])
 		v.add_child(b)
 
-## The notes grow with what's in them up to what the screen can spare, then scroll; the buttons below stay in reach.
+## The notes grow with what's in them up to what the screen can spare, then scroll; the prices and buttons below stay in reach.
 var _notes_scroll: ScrollContainer
 func _fit_notes() -> void:
 	if _inspect == null or not _inspect.visible:
 		return
-	var room := maxf(90.0, get_viewport_rect().size.y - 400.0)
+	var others := _inspect.get_combined_minimum_size().y - (_notes_scroll.custom_minimum_size.y if _notes_scroll.visible else 0.0)
+	var room := maxf(70.0, get_viewport_rect().size.y - _inspect.offset_top - others - 16.0)
 	var want := minf(_clues.get_combined_minimum_size().y, room)
 	if absf(_notes_scroll.custom_minimum_size.y - want) > 0.5:
 		_notes_scroll.custom_minimum_size.y = want
 		_inspect.reset_size()
+	elif _inspect.size.y > _inspect.get_combined_minimum_size().y + 1.0:
+		_inspect.reset_size()
+
+## Beside the piece, away from the sheet: the two ways of looking closer (their keys are V and Z).
+var _look_tools: HBoxContainer
+var _look_made := false
+func _frame_look_tools() -> void:
+	if not _look_made:
+		_look_made = true
+		_look_tools = HBoxContainer.new()
+		_look_tools.add_theme_constant_override("separation", 10)
+		_look_tools.position = Vector2(24, 170)
+		add_child(_look_tools)
+		for pair: Array in [["eye", "Insight", "Expert Insight (V)"], ["loupe", "Glass", "Magnifying glass (Z)"]]:
+			var b := TextureButton.new()
+			b.name = pair[1]
+			b.texture_normal = load("res://assets/ui/tutorial/%s.png" % pair[0]) as Texture2D
+			b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			b.ignore_texture_size = true
+			b.stretch_mode = TextureButton.STRETCH_SCALE
+			b.custom_minimum_size = Vector2(56, 56)
+			b.focus_mode = Control.FOCUS_NONE
+			b.tooltip_text = pair[2]
+			var which: String = pair[1]
+			b.pressed.connect(func() -> void:
+				if which == "Glass":
+					game.toggle_lens()
+				else:
+					game.set_eye(not game.eye_on))
+			var col := VBoxContainer.new()
+			col.add_child(b)
+			var key := UiStyle.text_label("V" if which == "Insight" else "Z", 13, UiStyle.CREAM)
+			key.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			col.add_child(key)
+			_look_tools.add_child(col)
+	_look_tools.visible = game.state == "inspect"
+	for b: TextureButton in _look_tools.find_children("*", "TextureButton", true, false):
+		var on: bool = game.eye_on if b.name == "Insight" else game.lens_up
+		b.modulate = Color(1.25, 1.18, 0.9) if on else (Color(1.1, 1.08, 1.0) if b.is_hovered() else Color(0.9, 0.88, 0.84))
+
+## At the bench, a small sign by the mouse says what the left button will do there: work the tool (its name), or turn the piece.
+var _cursor_sign: HBoxContainer
+var _cursor_pic: TextureRect
+var _cursor_word: Label
+func _frame_bench_cursor() -> void:
+	if _cursor_sign == null:
+		_cursor_sign = HBoxContainer.new()
+		_cursor_sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_cursor_pic = TextureRect.new()
+		_cursor_pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_cursor_pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_cursor_sign.add_child(_cursor_pic)
+		_cursor_word = UiStyle.text_label("", 13, UiStyle.CREAM)
+		_cursor_word.add_theme_color_override("font_outline_color", Color(0.08, 0.05, 0.03))
+		_cursor_word.add_theme_constant_override("outline_size", 6)
+		_cursor_word.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_cursor_sign.add_child(_cursor_word)
+		add_child(_cursor_sign)
+	var at := get_viewport().get_mouse_position()
+	_cursor_sign.visible = game.restoring and game._bench_ready and get_viewport().gui_get_hovered_control() == null
+	if not _cursor_sign.visible:
+		return
+	var works: bool = game._scrubbing or (not game._turning and not game.tool_down and game._on_piece(at))
+	_cursor_pic.texture = load("res://assets/ui/tutorial/%s.png" % ("pointer" if works else "mouse_drag")) as Texture2D
+	_cursor_word.text = String(BenchTools.INFO[game.tool_kind]["name"]) if works else "Turn"
+	_cursor_sign.position = (at + Vector2(22, 18)).round()
+	move_child(_cursor_sign, get_child_count() - 1)
+
+## A thought of your own, along the foot of the screen, clear of the piece. A click or Space puts it away sooner.
+var _thought: Label
+var _thought_t := 0.0
+func think(text: String, secs: float) -> void:
+	if _thought == null:
+		_thought = Label.new()
+		_thought.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_thought.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_thought.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_thought.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+		_thought.add_theme_font_size_override("font_size", 26)
+		_thought.add_theme_color_override("font_color", Color(0.98, 0.92, 0.76))
+		_thought.add_theme_color_override("font_outline_color", Color(0.08, 0.05, 0.03))
+		_thought.add_theme_constant_override("outline_size", 8)
+		add_child(_thought)
+	_thought.text = text
+	_thought_t = secs
+
+func _frame_thought(delta: float) -> void:
+	if _thought == null:
+		return
+	_thought_t = maxf(0.0, _thought_t - delta)
+	_thought.visible = _thought_t > 0.0
+	_thought.modulate.a = minf(1.0, _thought_t * 3.0)
+	var vp := get_viewport_rect().size
+	var wide := minf(vp.x - 48.0, 760.0)
+	var right := vp.x * 0.5 + wide * 0.5
+	if _inspect != null and _inspect.visible:
+		right = minf(right, _inspect.position.x - 16.0)       ## never under the sheet
+		wide = minf(wide, right - 24.0)
+	_thought.size = Vector2(wide, 130)
+	_thought.position = Vector2(right - wide, vp.y - 130 - 60)
 
 func _build_haggle() -> void:
 	_haggle = _card(380)
@@ -617,6 +729,7 @@ func advance() -> bool:
 		return false
 	if speaking():
 		_hop.finish()
+		Sound.hush_voice()                                   ## skipped: they stop talking
 		return true
 	if not _pages.is_empty():
 		_next_page()
@@ -684,8 +797,12 @@ func _say_now(who: String, text: String) -> void:
 	_speech_name.visible = who != ""
 	_speech_text.text = "[center][hop]" + text.replace("[", "[lb]") + "[/hop][/center]"
 	_hop.restart()
-	_babble_said = -BABBLE_EVERY                          ## the first syllable with the first letter
-	_babble_pitch = _voice_for(who)
+	Sound.hush_voice()
+	_babble_said = -20                                    ## the first syllable with the first letter
+	_babble_npc = _voice_for(who)
+	_babble_text = text
+	_babble_mood = mood if mood != "" else ("surprise" if text.ends_with("!") else ("story" if "..." in text else ""))
+	mood = ""
 	if _speech_tween != null and _speech_tween.is_valid():
 		_speech_tween.kill()
 	_speech_tween = create_tween().set_parallel(true)
@@ -1440,6 +1557,7 @@ static func wrap_text(text: String, wide: float, size: int) -> String:
 
 ## Hides the speech box at once (a caller walks in from the porch: what the camera saw is no longer news).
 func hide_speech() -> void:
+	Sound.hush_voice()
 	if _fade_tween != null and _fade_tween.is_valid():
 		_fade_tween.kill()
 	_speech.visible = false
@@ -1512,27 +1630,42 @@ func refresh_inspect(item: Dictionary) -> void:
 		_clues.remove_child(c)
 		c.queue_free()
 	if item["found"].is_empty():
-		_clues.add_child(UiStyle.read_label("Nothing noted yet. Turn it over and look closely.", 13))
+		_clues.add_child(_note_row(null, "", ["Nothing noted yet. Turn it over and look closely."]))
+	var condition: Array = []                                ## the knocks and breakages together, under one heading
 	for cl: Dictionary in item["clues"]:
 		if not cl["id"] in item["found"]:
 			continue
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 6)
-		var mark := Mark.new("bad" if cl.get("fake", false) else ("warn" if cl.get("damage", false) else "good"))
-		mark.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-		row.add_child(mark)
-		var col := VBoxContainer.new()
-		col.add_theme_constant_override("separation", 1)
-		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		col.add_child(UiStyle.read_label(_finding_title(cl), 13))
-		var detail := UiStyle.read_label(String(cl["text"]), 13, UiStyle.INK_SOFT.darkened(0.15))
-		detail.custom_minimum_size = Vector2(NOTES_W - 70.0, 0)
-		col.add_child(detail)
-		row.add_child(col)
-		_clues.add_child(row)
+		if cl.get("damage", false) and not cl.get("fake", false):
+			condition.append(String(cl["text"]))
+		else:
+			_clues.add_child(_note_row("bad" if cl.get("fake", false) else "good", _finding_title(cl), [String(cl["text"])]))
+	if not condition.is_empty():
+		_clues.add_child(_note_row("warn", "Condition", condition))
 	var est := Items.estimate(item)
-	_estimate.text = "Estimated value: $%d - $%d" % [int(est.x), int(est.y)]
-	_asking.text = "Asking price: $%d" % int(game.ask)
+	_estimate.text = "Value: $%d - $%d" % [int(est.x), int(est.y)]
+	_asking.text = "Asking: $%d" % int(game.ask)
+
+## One entry on the sheet: its badge, its heading, what was seen.
+func _note_row(badge: Variant, title: String, lines: Array) -> Control:
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 2)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if title != "":
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		if badge != null:
+			var mark := Mark.new(String(badge))
+			mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			row.add_child(mark)
+		var head := UiStyle.read_label(title, 26)
+		head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(head)
+		col.add_child(row)
+	for line: String in lines:
+		var detail := UiStyle.read_label(line, 26, UiStyle.INK_SOFT.darkened(0.15))
+		detail.custom_minimum_size = Vector2(NOTES_W - 60.0, 0)
+		col.add_child(detail)
+	return col
 
 func show_haggle(item: Dictionary, ask: int, patience: int) -> void:
 	for c in _actions.get_children():
@@ -1563,8 +1696,8 @@ func show_haggle(item: Dictionary, ask: int, patience: int) -> void:
 	_offer_label.text = "$%d" % _offer
 
 func found_clue(c: Dictionary) -> void:
-	Sound.play("found_bad" if c.get("damage", false) or c.get("fake", false) else "found", -3.0)
-	toast("Noted: %s" % Expert.category(c).to_lower())          ## (the words are in your notes: nothing in the way of looking)
+	Sound.play("pencil", -4.0)
+	game.discovered(c)
 
 func toast(text: String) -> void:
 	if game.tutor != null and game.tutor.holds_door():
@@ -1580,36 +1713,40 @@ func bell() -> void:
 
 # ---- the babble: nonsense syllables as a line is typed, pitched for who's talking --------------------------------------------------
 
-const BABBLE_EVERY := 4                     ## a syllable every few letters as they land
-## Each caller's voice, as a pitch: Amos low and slow, Toby high, and so on.
-const VOICE_PITCH := {"trapper": 0.72, "collector": 1.22, "widow": 1.08, "kid": 1.55, "drifter": 0.82, "robber": 0.68,
-	"collector_b": 0.92, "decorator": 1.3, "sheriff": 0.78, "mercer": 0.9,
-	"hiker": 0.95, "peddler": 0.76, "craftswoman": 1.2, "oldwoman": 1.02, "youngman": 1.0}
 var _babble_said := 0                       ## letters of the current page already voiced
-var _babble_pitch := 0.0                    ## 0: nobody talking (narration, the shop's own notes)
+var _babble_npc := ""                       ## whose voice ("": nobody talking: narration, the shop's own notes)
+var _babble_text := ""                      ## the page being typed, for its pauses
+var _babble_mood := ""
+var mood := ""                              ## what kind of line comes next (main.gd sets it as it picks one)
 
-## Who is speaking a page: a caller's voice for their name (or the caller at the door), none for narration.
-func _voice_for(who: String) -> float:
+## Who is speaking a page: a caller's id for their name (or the caller at the door), none for narration.
+func _voice_for(who: String) -> String:
 	if who == "":
-		return 0.0
-	for id: String in VOICE_PITCH:
+		return ""
+	for id: String in Sound.SPEECH:
 		for book: Dictionary in [People.FOLK, People.PASSERS, People.ROBBERS, People.BUYERS, People.STORY]:
 			if book.has(id) and who.begins_with(String(book[id]["name"]).split(",")[0]):
-				return VOICE_PITCH[id]
+				return id
 	if who == "Cal":
-		return VOICE_PITCH["drifter"]
+		return "drifter"
 	if game != null and not game.visitor.is_empty():
-		return VOICE_PITCH.get(String(game.visitor.get("id", "")), 1.0)
-	return 0.0
+		return String(game.visitor.get("id", ""))
+	return ""
 
+## A syllable every few letters as they land, at the speaker's own pace, with a breath at commas and full stops.
 func _babble() -> void:
-	if _babble_pitch <= 0.0 or not speaking():
+	if _babble_npc == "" or not speaking():
 		return
 	var typed := int((Time.get_ticks_msec() / 1000.0 - _hop._start) * _hop.rate)
-	if typed >= _babble_said + BABBLE_EVERY:
-		_babble_said = typed
-		var at_door: bool = game != null and game.state == "at_door"
-		Sound.voice(_babble_pitch, -7.0 if at_door else 0.0)      ## through the porch speaker it's quieter
+	if typed < _babble_said + Sound.pace(_babble_npc) or typed >= _babble_text.length():
+		return
+	for back in 7:                                            ## just past a stop: quiet for a moment
+		var i := typed - back
+		if i >= 0 and (_babble_text[i] in ".?!…" or (back < 4 and _babble_text[i] in ",;:")):
+			return
+	_babble_said = typed
+	var at_door: bool = game != null and game.state == "at_door"
+	Sound.voice(_babble_npc, _babble_mood, -7.0 if at_door else 0.0)      ## through the porch speaker it's quieter
 
 func show_tip(text: String, can_close: bool = false) -> void:
 	_tip_text.text = text
@@ -1660,7 +1797,7 @@ func show_summary(t: String, text: String, button: String, cb: Callable) -> void
 
 ## Leaning in on the piece folds the appraisal notes away to a slim edge at the right of the screen (and fades the speech box back), so
 ## nothing covers what you are looking at; zoom out, or move the mouse onto the folded edge, and they slide back.
-const NOTES_W := 310.0
+const NOTES_W := 400.0
 const NOTES_PEEK := 34.0                   ## how much of the folded card stays on screen
 var _fold := 0.0                           ## 0 open .. 1 folded away
 func _fold_notes(delta: float) -> void:
@@ -1672,13 +1809,13 @@ func _fold_notes(delta: float) -> void:
 			want = 1.0                                          ## looking hard: the notes stand aside
 		if want > 0.0 and _inspect.get_global_rect().has_point(get_viewport().get_mouse_position()):
 			want = 0.0                                          ## the mouse is on it: you want to read it
-		if game.tutor.step_id() in ["lens", "eye", "appraise"] and not (game.tutor.step_id() == "appraise" and (game.lens_up or game.eye_on)):
+		if game.tutor.step_id() == "notes":
 			want = 0.0                                          ## the tutorial is pointing at one of its buttons
 	_fold = lerpf(_fold, want, clampf(delta * 8.0, 0.0, 1.0))
 	var shift := _fold * (NOTES_W + 24.0 - NOTES_PEEK)
 	_inspect.offset_left = -NOTES_W - 24.0 + shift
 	_inspect.offset_right = -24.0 + shift
-	_inspect.modulate.a = 1.0 - 0.35 * _fold
+	_inspect.modulate.a = (1.0 - 0.35 * _fold) * (1.0 - 0.7 * float(game.focus_k))      ## (back while you study a detail)
 	var door_k := 1.0 if game.state != "at_door" or game.at_monitor else 0.0
 	_door_shown = move_toward(_door_shown, door_k, delta * 6.0)
 	## held up to look at, the piece has the screen: what was said waits until you put it down
@@ -1705,6 +1842,9 @@ func _process(delta: float) -> void:
 	_fold_notes(delta)
 	_stack_right()
 	_frame_insight(delta)
+	_frame_look_tools()
+	_frame_bench_cursor()
+	_frame_thought(delta)
 	_dim_refused()
 	_station_button()
 	_fit_notes()
@@ -1767,7 +1907,7 @@ func _dim_refused() -> void:
 ## What is on screen that a tutorial note shouldn't cover: the panels, the buttons, and the piece in hand.
 func occupied() -> Array:
 	var out: Array = []
-	for c: Control in [_speech, _choices, _inspect, _insight, _haggle, _guide, _tools, _appraisal, _appraisal_tab, _notice, _hours_row, _porch_prompt, _supplies.find_child("Page", true, false) if _supplies != null and is_instance_valid(_supplies) else null]:
+	for c: Control in [_speech, _choices, _inspect, _insight, _haggle, _guide, _tools, _appraisal, _appraisal_tab, _notice, _hours_row, _porch_prompt, _look_tools, _supplies.find_child("Page", true, false) if _supplies != null and is_instance_valid(_supplies) else null]:
 		if c != null and is_instance_valid(c) and c.is_visible_in_tree() and c.modulate.a > 0.1 and c.size.x > 1.0:
 			out.append(c.get_global_rect())
 	for c in _actions.get_children():

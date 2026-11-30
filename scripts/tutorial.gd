@@ -9,7 +9,7 @@ signal finished(tag: String, skipped: bool)
 
 const ART := "res://assets/ui/tutorial/%s.png"
 const FADE := 0.22                       ## seconds for a step to come and go
-const DONE_SHOW := 0.25                  ## the tick stays this long after a step is done
+const DONE_SHOW := 0.18                  ## the tick stays this long after a step is done
 const NOTE_W := 330.0
 const NARROW_W := 224.0
 const BLOCKED := ["refuse", "decline", "hours", "confront"]      ## all that is ever held back: what would lose the first caller
@@ -30,8 +30,8 @@ var _icons: HBoxContainer
 var _next: Button
 var _skip: Button
 var _confirm: PanelContainer
-var _tick: TextureRect
 var _t := 0.0
+var _shown_for := 0.0                    ## seconds this step's note has been on screen
 var _wide := 0.0                         ## > 0: the note squeezed to this width to stay off the piece
 
 func _ready() -> void:
@@ -94,7 +94,6 @@ void fragment() {
 	_skip.offset_bottom = 156.0
 	_skip.pressed.connect(func() -> void: ask_skip())
 	add_child(_skip)
-	_tick = _picture("check", 4.0)
 	visible = false
 
 func _tex(n: String) -> Texture2D:
@@ -142,14 +141,13 @@ func holds_callers() -> bool:
 func holds_door() -> bool:
 	return active() and tag == "tour"
 
-## Marks the current step done: its tick shows, then the next comes in.
+## The current step is done: its note fades away and the next one comes in.
 func complete() -> void:
 	if not active() or _done_for >= 0.0:
 		return
 	if confirming():
 		return
 	_done_for = 0.0
-	Sound.play("found", -10.0)
 
 func _advance() -> void:
 	_done_for = -1.0
@@ -184,21 +182,17 @@ func _say(s: Dictionary) -> void:
 		_said = key
 		_text.text = ShopUi.wrap_text(words, wide - 44.0, UiStyle.px(13))
 		_note.reset_size()
+	var icons: Array = _now(s.get("icons", []))
+	if icons != _drawn:
+		_drawn = icons.duplicate()
+		_draw_icons(icons)
 
-## A step: "text"; "done" (Callable, true once the player has done it) or "continue" (a button, for something to read);
-## optionally "when" (Callable: the step waits, unseen, until true), "allow", "hold", "skip_if", "enter", "leave",
-## "target" (Callable -> Rect2 on screen), "world" (Callable -> Vector3 in the shop), "icons" (["mouse_left", "key:E", ...]).
-func _enter(s: Dictionary) -> void:
-	_ui_alpha = 0.0
-	_said = ""
-	_wide = 0.0
-	_say(s)
-	_next.visible = bool(s.get("continue", false))
-	_next.text = String(s.get("button", "Continue"))
+var _drawn: Array = ["-"]
+func _draw_icons(icons: Array) -> void:
 	for c in _icons.get_children():
 		_icons.remove_child(c)
 		c.queue_free()
-	for i: String in s.get("icons", []):
+	for i: String in icons:
 		if i.begins_with("key:"):
 			_icons.add_child(_key(i.substr(4)))
 		else:
@@ -210,6 +204,20 @@ func _enter(s: Dictionary) -> void:
 			r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			_icons.add_child(r)
 	_icons.visible = _icons.get_child_count() > 0
+	_note.reset_size()
+
+## A step: "text"; "done" (Callable, true once the player has done it) or "continue" (a button, for something to read);
+## optionally "when" (Callable: the step waits, unseen, until true), "allow", "hold", "skip_if", "enter", "leave",
+## "target" (Callable -> Rect2 on screen), "world" (Callable -> Vector3 in the shop), "icons" (["mouse_left", "key:E", ...]).
+func _enter(s: Dictionary) -> void:
+	_ui_alpha = 0.0
+	_said = ""
+	_drawn = ["-"]
+	_wide = 0.0
+	_shown_for = 0.0
+	_say(s)
+	_next.visible = bool(s.get("continue", false))
+	_next.text = String(s.get("button", "Continue"))
 	_note.reset_size()
 	if s.has("enter"):
 		(s["enter"] as Callable).call()
@@ -300,7 +308,7 @@ func _process(delta: float) -> void:
 	## pages held up over everything (the post, the day's accounts, the ledger) have the screen to themselves
 	var covered: bool = game.ui.reading() or game.ui.cinema
 	var waiting: bool = s.has("when") and not (s["when"] as Callable).call()
-	var show: bool = not covered and not waiting and String(_now(s.get("text", ""))) != ""
+	var show: bool = not covered and not waiting and _done_for < 0.0 and String(_now(s.get("text", ""))) != ""
 	if _done_for >= 0.0:
 		_done_for += delta
 		if _done_for >= DONE_SHOW:
@@ -308,6 +316,10 @@ func _process(delta: float) -> void:
 			return
 	elif _satisfied(s):                                      ## looked at every frame, shown or not
 		complete()
+	elif show and s.has("linger"):                           ## an explanation: it has had its time on screen
+		_shown_for += delta
+		if _shown_for >= float(s["linger"]):
+			complete()
 	_say(s)
 	_ui_alpha = move_toward(_ui_alpha, 1.0 if show else 0.0, delta / FADE)
 	modulate.a = 1.0
@@ -330,6 +342,8 @@ func _process(delta: float) -> void:
 	if has_target:
 		# beside the target, on the side with room, pointing at it
 		var side := "left" if hole.position.x > 70.0 else ("right" if size.x - hole.end.x > 70.0 else "up")
+		if hole.end.x < 200.0:
+			side = "up"                                      ## (the two looking tools sit side by side: from below)
 		if hole.end.y > size.y - 80.0:
 			side = "above"                                   ## (along the foot, buttons sit side by side)
 		var dir: String = {"left": "right", "right": "left", "up": "up", "above": "down"}[side]
@@ -352,12 +366,6 @@ func _process(delta: float) -> void:
 	_place_note(target)
 	_next.disabled = _done_for >= 0.0
 	_skip.visible = not covered
-	_tick.visible = _done_for >= 0.0
-	if _tick.visible:
-		var grow := clampf(_done_for / 0.15, 0.4, 1.0)
-		_tick.size = _tick.texture.get_size() * 4.0 * grow
-		_tick.position = _note.position + Vector2(_note.size.x - _tick.size.x * 0.6, -_tick.size.y * 0.5)
-	move_child(_tick, get_child_count() - 1)
 	if confirming():
 		move_child(_confirm, get_child_count() - 1)
 
@@ -415,6 +423,7 @@ func _place_note(target: Rect2) -> void:
 		keep.append(target.grow(56.0))
 	if _skip.visible:
 		keep.append(_skip.get_global_rect())
+	keep.append(Rect2(0, 0, size.x, 66.0))                     ## the day's plaques
 	var spots: Array = []
 	if target.size.x > 1.0:
 		var c := target.get_center()

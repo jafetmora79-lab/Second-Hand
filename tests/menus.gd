@@ -89,7 +89,7 @@ func run() -> void:
 	check(g.lens.visible and g.lens.mag >= 1.5 and g.lens.mag <= 2.0, "the glass up")
 	g.set_eye(true)
 	await wait(0.5)
-	check(g.eye.marks.size() <= 1 and g.eye.thought != "", "Insight: one detail, one thought (%s)" % g.eye.thought)
+	check(g.eye.thought != "", "Insight: the details in sight, one thought (%s)" % g.eye.thought)
 	g.set_eye(false)
 	g.toggle_lens()
 	g.start_haggle()

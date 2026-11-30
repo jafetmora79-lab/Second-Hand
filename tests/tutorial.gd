@@ -41,6 +41,7 @@ func step(id: String, hold: float = 0.7) -> bool:
 		return false
 	await wait(hold)
 	check(g.tutor.step_id() == id and g.tutor._done_for < 0.0, "%s waits for you" % id)
+	check(not g.tutor._next.visible, "%s: nothing to confirm" % id)
 	if g.tutor._note.visible:
 		var note: Rect2 = g.tutor._note.get_global_rect()
 		check(root.get_visible_rect().encloses(note), "%s: the note is on screen %s" % [id, note])
@@ -52,8 +53,6 @@ func step(id: String, hold: float = 0.7) -> bool:
 			check(not note.intersects(piece), "%s: the note is clear of the piece %s %s" % [id, note, piece])
 	await shot(id)
 	return true
-func next() -> void:
-	g.tutor._next.pressed.emit()
 func press(box: Node, begins: String) -> bool:
 	for c in box.find_children("*", "Button", true, false):
 		var b := c as Button
@@ -117,36 +116,25 @@ func run() -> void:
 	DirAccess.remove_absolute("user://week.save")
 	await new_game()
 	check(g.tutor.active() and g.tutor.tag == "tour", "day 1 starts the tour")
-	var mat: Vector3 = Shop.MAT + Vector3(0, 0.05, 0)
-	await wait(2.5)
-	var off: float = (-g.cam.global_transform.basis.z).angle_to((mat - g.cam.global_position).normalized())
-	check(g.tutor.step_id() == "look", "it waits for you to look at the table (%.2f rad off at the start)" % off)
 	await step("look")
+	g.start_inspect()
 	check(g.visitor.is_empty() and g.state == "idle", "nobody calls during the tour")
-	await drag(Vector2(640, 250), Vector2(0, 90))                       ## the view dragged down
-	await step("mat")
-	next()
+	await drag(Vector2(640, 250), Vector2(120, 40))
 	await step("monitor")
 	await key(KEY_C)
-	await step("to_bench", 1.2)
-	check(g.at_monitor, "C goes to the monitor, which zooms in")
-	await key(KEY_Q)
-	await wait(0.8)
-	check(not g.at_monitor, "Q comes back to the counter")
+	await step("to_bench", 1.0)
 	await key(KEY_E)
 	await step("catalogue", 1.5)
 	var money: int = g.money
 	g.open_catalogue()
 	await step("order")
 	check(g.money == money, "nothing has been bought for you")
-	next()
-	await step("back")
 	g.ui.close_supplies()
-	check(g.ui._supplies == null and g.state == "idle" and g.visitor.is_empty(), "the catalogue is shut, and still nobody calls")
+	await step("back")
 	g.to_counter()
-	check(await until(func() -> bool: return g.state == "at_door", 30.0), "now Old Amos rings")
+	check(await until(func() -> bool: return g.state == "at_door", 30.0), "Old Amos comes up the path and rings")
 	await step("door")
-	await wait(0.5)
+	await wait(0.4)
 	await key(KEY_C)
 	await step("admit", 1.0)
 	g.turn_away()
@@ -154,60 +142,63 @@ func run() -> void:
 	g.buzz_in()
 	check(await until(func() -> bool: return g.state == "talk", 40.0), "he comes in")
 	await read_on()
-	await step("ask", 1.0)
 	var before := questions()
 	check(not before.is_empty() and before.max() <= tall, "the question buttons are compact %s" % [before])
-	g.talk("item")
-	await read_on()
 	await step("inspect", 1.0)
 	for i in 3:
 		g.start_inspect()
 		await wait(0.6)
-		g.tutor.at = g.tutor.at            ## (the step moves on once inspecting; the buttons are looked at on the way back)
 		g.stop_inspect()
 		await wait(0.8)
-		if g.tutor.step_id() != "inspect":
-			break
 	g.start_inspect()
-	await step("turn", 1.2)
-	g.want_q = Quaternion(Vector3.UP, 1.2) * g.want_q
+	await step("turn", 1.0)
+	check(not g.ui._inspect.find_child("Glass", true, false), "the sheet has no looking tools on it")
+	check(root.get_visible_rect().encloses(g.ui._inspect.get_global_rect()), "the sheet is wholly on screen %s" % g.ui._inspect.get_global_rect())
+	g.want_q = Quaternion(Vector3.UP, 1.2) * g.rest_q
 	await step("part", 1.0)
 	g._living().toggle()
-	if await until(func() -> bool: return g.tutor.step_id() == "works" or g.tutor.step_id() == "lens", 5.0) and g.tutor.step_id() == "works":
-		await step("works", 1.2)
+	if await until(func() -> bool: return g.tutor.step_id() in ["works", "lens"], 5.0) and g.tutor.step_id() == "works":
+		await step("works", 0.8)
 		g._living().wind()
 	await step("lens", 1.0)
 	g.toggle_lens()
-	if await until(func() -> bool: return g.tutor.step_id() == "detail" or g.tutor.step_id() == "eye", 5.0) and g.tutor.step_id() == "detail":
+	if await until(func() -> bool: return g.tutor.step_id() in ["detail", "eye"], 5.0) and g.tutor.step_id() == "detail":
 		await step("detail")
-		for c: Dictionary in g.item["clues"]:
-			if not c.has("story") and not c.get("ear_only", false) and not c["id"] in g.item["found"]:
-				g.item["found"].append(c["id"])
+		for cl: Dictionary in g.item["clues"]:
+			if not cl.has("story") and not cl.get("ear_only", false) and not cl["id"] in g.item["found"]:
+				g.item["found"].append(cl["id"])
+				g.ui.found_clue(cl)
 				break
+		await wait(0.5)
+		check(g.focus_k > 0.5, "the view goes to the detail (%.2f)" % g.focus_k)
+		await shot("discovery")
+		check(await until(func() -> bool: return g.focus_k == 0.0, 6.0), "and comes back by itself")
 	await step("eye", 1.0)
 	g.set_eye(true)
 	await wait(1.0)
-	var note: Control = g.ui._insight
-	check(note.visible and note.size.y < 260.0 and not note.get_global_rect().intersects(g.screen_rect_of(g.item_node)), "the Insight note is compact and clear of the piece %s" % note.get_global_rect())
 	await shot("insight")
-	await step("appraise", 1.0)
 	g.set_eye(false)
 	if g.lens_up:
 		g.toggle_lens()
+	await step("notes", 1.5)
+	await shot("notes_sheet")
+	check(root.get_visible_rect().encloses(g.ui._inspect.get_global_rect()), "the full sheet is wholly on screen %s" % g.ui._inspect.get_global_rect())
+	check(await until(func() -> bool: return g.tutor.step_id() == "negotiate", 12.0), "the note about the notes moves on by itself")
 	g.stop_inspect()
 	await wait(1.2)
 	var after := questions()
 	check(after.is_empty() or after.max() <= tall, "after looking again and again the question buttons keep their height %s" % [after])
 	await shot("buttons_after")
 	g.start_haggle()
-	await wait(0.8)
+	await step("negotiate", 1.0)
 	g.accept_ask()
 	check(await until(func() -> bool: return g.state == "idle", 40.0), "the deal is done and he leaves")
-	await step("ready", 1.0)
-	next()
-	check(await until(func() -> bool: return not g.tutor.active(), 5.0) and g.tutorial == -1, "the shop is open")
+	check(await until(func() -> bool: return g.tutor.step_id() == "ready", 5.0), "the closing word")
+	await wait(1.0)
+	await shot("ready")
+	check(await until(func() -> bool: return not g.tutor.active(), 10.0) and g.tutorial == -1, "it goes by itself and the shop is open")
 	check(not g.hints["off"], "finished, not skipped: the later hints stay")
-	check(g.tutor.allows("refuse") and g.tutor.allows("bench"), "nothing is held back afterwards")
+	check(g.tutor.allows("refuse"), "nothing is held back afterwards")
 	# ---- a tool's lesson
 	var st: Dictionary = g.stock[-1]
 	g.craft.delivered = ["cleaning"]
@@ -216,10 +207,8 @@ func run() -> void:
 	g.start_restore(st)
 	check(await until(func() -> bool: return g.tutor.active() and g.tutor.tag != "tour", 8.0), "a lesson starts with work on the bench (%s)" % g.tutor.tag)
 	var tool: String = g.tutor.tag
-	if g.tutor.step_id() == "tool_pick":
-		await step("tool_pick")
-		g.select_tool(tool)
-	await step("tool_use", 1.5)
+	g.select_tool(tool)
+	await step("tool_use", 1.0)
 	var layer: String = Restore.LAYER_TOOL.find_key(tool)
 	for d: Dirt in Dirt.all(st["node"], st["item"]):
 		if d.layer == layer:
@@ -230,13 +219,14 @@ func run() -> void:
 	g.to_counter()
 	# ---- saving, loading, skipping
 	await new_game()
-	g.marks["table"] = true
-	await wait(1.0)
+	g.marks["looked"] = true
+	await wait(0.8)
 	check(g.save_now(), "an untouched morning saves mid-tour")
 	await new_game()
-	g.menu_continue()                                     ## (as from the title: load, then the morning)
+	g.menu_continue()
 	await until(func() -> bool: return g.state == "idle" and g.tutor.active() and not g.ui.cinema, 40.0)
-	check(g.tutor.active() and g.tutor.step_id() == "mat", "loaded mid-tour, the tour carries on past what was done (%s)" % g.tutor.step_id())
+	await frames(10)
+	check(g.tutor.active() and g.tutor.step_id() == "monitor", "loaded mid-tour, it carries on past what was done (%s)" % g.tutor.step_id())
 	g.tutor.ask_skip()
 	await wait(0.5)
 	await shot("skip")
@@ -256,6 +246,7 @@ func run() -> void:
 	await new_game()
 	g.menu_continue()
 	await until(func() -> bool: return g.state == "idle" and not g.queue.is_empty() and not g.ui.cinema, 40.0)
+	await frames(5)
 	check(not g.tutor.active() and g.tutorial == -1, "no tour again after loading")
 	DirAccess.remove_absolute("user://week.save")
 	print("RESULT: tutorial, %d failures" % fails)

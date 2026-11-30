@@ -52,8 +52,6 @@ func step(id: String, hold: float = 0.7) -> bool:
 			check(not note.intersects(piece), "%s: the note is clear of the piece %s %s" % [id, note, piece])
 	await shot(id)
 	return true
-func next() -> void:
-	g.tutor._next.pressed.emit()
 func press(box: Node, begins: String) -> bool:
 	for c in box.find_children("*", "Button", true, false):
 		var b := c as Button
@@ -120,8 +118,7 @@ func gets_to(id: String, secs: float = 30.0) -> bool:
 func to_amos() -> void:
 	await wait(0.5)
 	await drag(Vector2(640, 250), Vector2(0, 90))
-	await gets_to("mat")
-	next()
+	await gets_to("monitor")
 	await wait(0.4)
 	await key(KEY_C)
 	await wait(0.8)
@@ -151,10 +148,8 @@ func offer_and_finish() -> void:
 	g.accept_ask()
 	check(await until(func() -> bool: return g.state == "idle", 40.0), "the deal is done")
 	await gets_to("ready")
-	await wait(14.0)
-	check(g.tutor.step_id() == "ready" and g.state == "idle", "the last word waits to be read, and nobody rings over it")
-	next()
-	check(await until(func() -> bool: return not g.tutor.active(), 5.0) and g.tutorial == -1 and g.tutor.allows("refuse"), "the shop is open")
+	check(g.state == "idle", "nobody rings over the last word")
+	check(await until(func() -> bool: return not g.tutor.active(), 10.0) and g.tutorial == -1 and g.tutor.allows("refuse"), "the shop is open")
 func run() -> void:
 	DirAccess.remove_absolute("user://week.save")
 	# ---- the view: a click is not a drag, buttons don't drag, letting go stops, losing focus lets go
@@ -201,7 +196,7 @@ func run() -> void:
 	for c: Dictionary in g.item["clues"]:                    ## every detail found early
 		if not c["id"] in g.item["found"]:
 			g.item["found"].append(c["id"])
-	await gets_to("appraise")
+	await gets_to("notes")
 	await offer_and_finish()
 	# ---- one detail early; put down and picked up again; paused; the rest done when asked
 	await new_game()
@@ -213,7 +208,7 @@ func run() -> void:
 	for i in 3:
 		g.stop_inspect()
 		await wait(0.8)
-		check(g.tutor.step_id() == "turn" and "Pick the antique up" in g.tutor._text.text.replace("\n", " ") and g.tutor._note.visible, "put down, it says how to carry on")
+		check(g.tutor.step_id() == "turn" and "Pick up the music box" in g.tutor._text.text.replace("\n", " ") and g.tutor._note.visible, "put down, it says how to carry on")
 		g.start_inspect()
 		await wait(0.5)
 	paused = true
@@ -223,18 +218,18 @@ func run() -> void:
 	await gets_to("part")
 	g._living().toggle()
 	if await until(func() -> bool: return g.tutor.step_id() in ["works", "lens"], 5.0) and g.tutor.step_id() == "works":
-		next()                                               ## "Later"
+		g._living().wind()
 	await gets_to("lens")
 	g.toggle_lens()
 	await gets_to("eye")                                    ## a detail was found before: not asked for again
 	g.set_eye(true)
-	await gets_to("appraise")
+	await gets_to("notes")
 	await offer_and_finish()
 	# ---- an offer straight away, before any of it
 	await new_game()
 	await to_amos()
 	g.start_haggle()
-	await gets_to("deal")
+	await gets_to("negotiate")
 	await offer_and_finish()
 	DirAccess.remove_absolute("user://week.save")
 	print("RESULT: tutorial_early, %d failures" % fails)
