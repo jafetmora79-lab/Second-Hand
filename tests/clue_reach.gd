@@ -37,6 +37,8 @@ func run() -> void:
 	var checked := 0
 	var rng := RandomNumberGenerator.new()
 	for kind0: String in Items.KINDS:                        ## exactly one maker's mark per kind: a second id in MARK_IDS would be taken for one
+		if FrontierItems.has_kind(kind0):                    ## their clues: tests/frontier_check.gd
+			continue
 		var marks := 0
 		for c0: Dictionary in Items.KINDS[kind0]["clues"]:
 			if String(c0["id"]) in Items.MARK_IDS:
@@ -50,15 +52,16 @@ func run() -> void:
 			var item := {}
 			for tries in 4000:
 				rng.seed = tries * 977 + v * 13 + kind.length()
-				var it: Dictionary = Items.make(kind, rng, 0.0 if v == 0 else 1.0)
-				if it["variant"] != v:
+				var frontier := FrontierItems.has_kind(kind)
+				var it: Dictionary = Items.make(kind, rng, 0.0 if v == 0 else 1.0, v if frontier else -1)
+				if not frontier and it["variant"] != v:
 					continue
 				var dmg := 0
 				for c: Dictionary in it["clues"]:
 					if c.get("damage", false):
 						dmg += 1
 				var want := 0
-				for c0: Dictionary in Items.KINDS[kind]["clues"]:
+				for c0: Dictionary in (FrontierItems.ITEMS[it["id"]] if frontier else Items.KINDS[kind])["clues"]:
 					if c0.get("damage", false):
 						want += 1
 				if dmg == want:
@@ -92,10 +95,10 @@ func run() -> void:
 					if c2 != c and str(c2["id"]) > str(c["id"]) and (c2["pos"] as Vector3).distance_to(p) < REACH * 0.9:
 						fails += 1
 						print("FAIL: %s and '%s' are too close for the loupe to tell apart" % [where, c2["id"]])
-			if (v == 0) != (tells == 0):
+			if bool(item["fake"]) != (tells > 0):
 				fails += 1
 				print("FAIL: %s version %d has %d tells" % [kind, v, tells])
 			node.free()
-	print("checked %d clues on 40 versions" % checked)
+	print("checked %d clues on %d versions" % [checked, Items.KINDS.size() * 5])
 	print("RESULT: clue_reach, %d failures" % fails)
 	quit(1 if fails > 0 else 0)

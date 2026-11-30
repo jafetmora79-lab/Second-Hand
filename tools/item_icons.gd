@@ -30,6 +30,8 @@ func run() -> void:
 	cam.fov = 30.0
 	vp.add_child(cam)
 	for kind: String in Items.KINDS.keys() + Items.STORY_KINDS.keys():
+		if FrontierItems.has_kind(kind):                  ## theirs come ready: assets/frontier/<kind>/icon.png
+			continue
 		var k: Dictionary = Items.kind_info(kind)
 		var clues: Array = []
 		for c: Dictionary in k["clues"]:

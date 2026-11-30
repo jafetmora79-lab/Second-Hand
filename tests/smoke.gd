@@ -19,6 +19,8 @@ func run() -> void:
 	# the versions
 	var rng := RandomNumberGenerator.new()
 	for kind: String in Items.KINDS:
+		if FrontierItems.has_kind(kind):                     ## four genuine variants and one copy: tests/frontier_check.gd
+			continue
 		if Items.COPIES[kind].size() != 4:
 			fails += 1
 			print("FAIL: ", kind, " does not have four copies")

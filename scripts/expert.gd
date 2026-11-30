@@ -10,6 +10,8 @@ const LIMIT := 1                           ## details picked out at once
 
 ## The thought a detail not yet read puts in your head.
 static func wonder(c: Dictionary) -> String:
+	if c.has("insight"):
+		return c["insight"]
 	var id := String(c.get("id", ""))
 	var part := String(c.get("part", ""))
 	if id in Items.MARK_IDS:
@@ -66,6 +68,8 @@ static func category(c: Dictionary) -> String:
 
 ## How you'd put a found detail to the seller: "I noticed ...".
 static func noticed(c: Dictionary) -> String:
+	if c.has("noticed"):
+		return c["noticed"]
 	var id := String(c.get("id", ""))
 	var part := String(c.get("part", ""))
 	var by_part := {"screws": "the screws are not what the maker used", "welds": "the spot welds", "seam": "a moulding seam",

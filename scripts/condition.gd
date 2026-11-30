@@ -61,6 +61,8 @@ const MECH_CLUES := {
 }
 
 static func info(kind: String) -> Dictionary:
+	if FrontierItems.CONDITION.has(kind):
+		return FrontierItems.condition(kind)
 	return KINDS.get(kind, {"layers": ["dirt"], "patina": "honest wear"})
 
 ## The layers this piece can carry.
@@ -112,7 +114,7 @@ static func quality(item: Dictionary, known := false) -> float:
 static func damage_factor(item: Dictionary, known := false) -> float:
 	var f := 1.0
 	for c: Dictionary in item.get("clues", []):
-		if c.get("damage", false) and not MECH_CLUES.has(c["id"]) and (not known or c["id"] in item.get("found", [])):
+		if c.get("damage", false) and not c.has("fault") and not MECH_CLUES.has(c["id"]) and (not known or c["id"] in item.get("found", [])):
 			f *= 0.85
 	return f
 
@@ -130,6 +132,8 @@ static func gain(item: Dictionary, known := false) -> float:
 	var g := 1.0 + surface * quality(item, known) * damage_factor(item, known)
 	if Mechanism.fixed(item):
 		g += fix_gain(item, known)                               ## the works put right (once: it's a state, not a payment)
+	if FrontierItems.has_kind(String(item.get("kind", ""))):
+		g += FrontierBench.gain(item, known)                     ## each finished task's share, from its state
 	return g
 
 ## The most it can gain: every layer gone, the repair done.
@@ -138,7 +142,8 @@ static func full_gain(item: Dictionary, known := false) -> float:
 	var start: Dictionary = item.get("cond0", {})
 	for layer: String in layers(item):
 		surface += float(WEIGHT[layer]) * float(start.get(layer, 0.0))
-	return 1.0 + surface * quality(item, known) * damage_factor(item, known) + fix_gain(item, known)
+	var tasks := FrontierBench.full(item, known) if FrontierItems.has_kind(String(item.get("kind", ""))) else 0.0
+	return 1.0 + surface * quality(item, known) * damage_factor(item, known) + fix_gain(item, known) + tasks
 
 ## Sets the piece's value from its condition. A copy keeps its price.
 static func revalue(item: Dictionary) -> void:
@@ -190,6 +195,8 @@ static func appraisal(item: Dictionary) -> Array:
 	out.append(["Patina", "kept: %s" % inf["patina"]])
 	if inf.has("mech"):
 		var m := "untested"
+		if FrontierItems.has_kind(String(item["kind"])):
+			m = FrontierText.appraisal("not_started")
 		for c: Dictionary in item["clues"]:
 			if MECH_CLUES.has(c["id"]) and c["id"] in item["found"]:
 				m = MECH_CLUES[c["id"]][0]
@@ -200,7 +207,7 @@ static func appraisal(item: Dictionary) -> Array:
 		out.append([String(inf.get("mech_label", "Works")), m])
 	var dmg: Array = []
 	for c: Dictionary in item["clues"]:
-		if c.get("damage", false) and not MECH_CLUES.has(c["id"]) and c["id"] in item["found"]:
+		if c.get("damage", false) and not c.get("repaired", false) and not MECH_CLUES.has(c["id"]) and c["id"] in item["found"]:
 			dmg.append(String(c["text"]).split(":")[0].trim_suffix("."))
 	out.append(["Damage", "none found" if dmg.is_empty() else "; ".join(dmg)])
 	var orig := "unconfirmed"

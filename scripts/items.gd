@@ -6,6 +6,12 @@ class_name Items
 ## the value: "mult" multiplies it; "fake" means the piece is a reproduction (worth `fake_value`).
 
 const KINDS := {
+	## the frontier collection: variants and clues in scripts/frontier/frontier_items.gd, names in data/frontier/writing.json
+	"belt_buckle": {"cat": "frontier", "base": 85, "fake_value": 7, "clues": []},
+	"revolver": {"cat": "frontier", "base": 145, "fake_value": 14, "clues": []},
+	"canteen": {"cat": "frontier", "base": 65, "fake_value": 6, "clues": []},
+	"flask": {"cat": "frontier", "base": 80, "fake_value": 8, "clues": []},
+	"sheriff_badge": {"cat": "frontier", "base": 115, "fake_value": 8, "clues": []},
 	"music_box": {
 		"name": "Music box", "cat": "curios", "base": 180, "fake_value": 15,
 		"clues": [
@@ -112,6 +118,8 @@ const STORY_KINDS := {
 }
 
 static func kind_info(kind: String) -> Dictionary:
+	if FrontierItems.has_kind(kind):
+		return FrontierItems.kind_info(kind)
 	return KINDS[kind] if KINDS.has(kind) else STORY_KINDS.get(kind, {})
 
 ## Every kind comes in five versions: number 0 is the real piece, 1 to 4 are copies. Each copy is physically different on the model:
@@ -200,6 +208,8 @@ const COPIES := {
 
 ## One object as it comes through the door: a kind, which version (0 real, 1-4 copies), which of its clues apply, and so what it is really worth.
 static func make(kind: String, rng: RandomNumberGenerator, fake_chance: float = 0.2, force_variant: int = -1) -> Dictionary:
+	if FrontierItems.has_kind(kind):
+		return FrontierItems.make(kind, rng, fake_chance, FrontierItems.id_at(kind, force_variant))
 	var k: Dictionary = kind_info(kind)
 	var fake := rng.randf() < fake_chance
 	var variant := 0 if not fake else 1 + rng.randi() % 4
@@ -244,7 +254,7 @@ static func make(kind: String, rng: RandomNumberGenerator, fake_chance: float = 
 ## object, so it never gives away how many details are still hidden on it (or that there are none left).
 static func estimate(item: Dictionary) -> Vector2:
 	var k: Dictionary = kind_info(item["kind"])
-	var known := float(k["base"])
+	var known := float(item.get("base", k["base"]))         ## (a frontier variant has its own)
 	var fake_found := false
 	var n_found := 0
 	for c: Dictionary in item["clues"]:

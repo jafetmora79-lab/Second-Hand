@@ -227,6 +227,8 @@ signal step_done(id: String, text: String)
 ## Gives a freshly built piece its working parts (and fixes the model so they can move). Call right after Models.build.
 static func attach(item_root: Node3D, it: Dictionary) -> Mechanism:
 	var k := String(it.get("kind", ""))
+	if FrontierItems.has_kind(k):                            ## (scripts/frontier/frontier_bench.gd)
+		return FrontierBench.attach_frontier(item_root, it)
 	if not k in PROTOTYPES or not item_root.has_node("Hit"):
 		return null
 	ensure(it)
@@ -268,7 +270,7 @@ static func of(item_root: Node3D) -> Mechanism:
 	return item_root.get_node_or_null("Mechanism") as Mechanism if item_root != null and is_instance_valid(item_root) else null
 
 static func ensure(it: Dictionary) -> void:
-	if String(it.get("kind", "")) in PROTOTYPES and not it.has("repair"):
+	if (String(it.get("kind", "")) in PROTOTYPES or FrontierItems.has_kind(String(it.get("kind", "")))) and not it.has("repair"):
 		it["repair"] = {"done": [], "dust": 1.0, "fixed": false}
 
 static func fixed(it: Dictionary) -> bool:
@@ -278,6 +280,8 @@ static func done(it: Dictionary, id: String) -> bool:
 	return id in ((it.get("repair", {}) as Dictionary).get("done", []) as Array)
 
 static func steps_of(it: Dictionary) -> Array:
+	if FrontierItems.has_kind(String(it.get("kind", ""))):
+		return FrontierBench.steps(it)
 	if String(it.get("kind", "")) == "snow_globe":
 		var globe_needs: Array = GLOBE_UNKNOWN if not done(it, "check") else (GLOBE_LEAK if leaking(it) else GLOBE_FULL)
 		return GLOBE_FIRST + globe_needs + GLOBE_LAST
@@ -308,6 +312,8 @@ static func worth(it: Dictionary, known := false) -> float:
 	return float(FIX.get(k, 0.0))
 
 static func fixed_text(it: Dictionary) -> String:
+	if FrontierItems.has_kind(String(it.get("kind", ""))):
+		return FrontierBench.restored_text(it)
 	if String(it.get("kind", "")) == "toy_car":
 		return "repaired: a new mainspring, and it runs" if spring_broken(it) else "serviced: it runs freely"
 	if String(it.get("kind", "")) == "camera":

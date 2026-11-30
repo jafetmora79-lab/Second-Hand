@@ -21,6 +21,8 @@ static func step(it: Dictionary, tools: Array, craft: Craft) -> Dictionary:
 	var s := Mechanism.next_step(it)
 	if s.is_empty():
 		return {}
+	if s.has("kit") and not craft.legacy and not String(s["kit"]) in craft.delivered:    ## (a task that waits for a later kit)
+		return {}
 	if String(s["kind"]) == "clean":
 		if s.has("meshes"):
 			return s if "soft_brush" in tools else {}

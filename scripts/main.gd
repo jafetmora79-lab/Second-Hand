@@ -124,7 +124,14 @@ var _tut_did := {}                         ## which of the inspection's steps ha
 var _tut_read := 0.0
 var _tut_lid := -1.0                       ## where the lid stood when the piece was taken up
 
+## Frontier developer testing: its script exists only in debug builds (see export_presets.cfg).
+const FRONTIER_DEV := "res://scripts/frontier/dev/frontier_dev.gd"
+var test_session := false                  ## a testing session: nothing is saved and the day never ends
+
 func _ready() -> void:
+	var dev: GDScript = load(FRONTIER_DEV) as GDScript if OS.is_debug_build() and ResourceLoader.exists(FRONTIER_DEV) else null
+	if dev != null:
+		dev.call("prepare", self)
 	game_seed = seed_override if seed_override >= 0 else _seed_from_args()
 	rng.seed = game_seed
 	fx_rng.seed = game_seed + 1
@@ -172,6 +179,8 @@ func _ready() -> void:
 	menus = Menus.new()
 	menus.game = self
 	add_child(menus)
+	if dev != null:
+		add_child(dev.new())
 	if cinematics:
 		Prefs.load_prefs()
 		Prefs.apply_audio()
@@ -568,6 +577,9 @@ func set_hours(to: String) -> void:
 
 ## Ends the day when you choose: after closing for the day (or with nobody else coming).
 func finish_day() -> void:
+	if test_session:
+		ui.toast("Testing session: the day does not end.")
+		return
 	if state != "idle" or visits.hours != "closed":
 		return
 	if restoring:
@@ -856,6 +868,9 @@ func start_restore(st: Dictionary) -> void:
 		_windup_bench(n, st["item"])
 	_show_repair()
 	ui.show_guide(bench_guide())                             ## what to do next, and how to turn the piece: up while it's here
+	if FrontierItems.has_kind(String(st["item"].get("kind", ""))) and not ((st["item"].get("repair", {}) as Dictionary).get("done", []) as Array).is_empty() \
+			and not Mechanism.fixed(st["item"]):
+		ui.toast(FrontierText.message("resuming"))
 
 ## Takes up another of the bench's tools (keys 1-6, or the tool buttons).
 func select_tool(kind: String) -> void:
@@ -1068,6 +1083,8 @@ func _bench_next() -> String:
 	if kind == "tool" or kind == "brush":
 		var tool := String(s["tool"])
 		if int(s.get("cost", 0)) > money:
+			if FrontierItems.has_kind(String(it["kind"])):
+				return FrontierText.message("cash")
 			return "%s: it needs $%d of %s, more than is in the till." % [s["text"], int(s["cost"]), s["uses"]]
 		if tool_kind != tool:
 			return "%s: take the %s." % [s["text"], _tool_name(tool)]
@@ -1080,6 +1097,8 @@ func _bench_next() -> String:
 			_tool_name("soft_brush") if tool_kind != "soft_brush" else "soft brush", ceili(part * 100.0)]
 	var job := _cleaning_job(it)
 	if job.is_empty():
+		if Restore.unfinished(it) and FrontierItems.has_kind(String(it["kind"])):
+			return FrontierText.message("equipment")
 		return Restore.NONE if Restore.unfinished(it) else "All done. Put it back when you're ready."
 	var layer: String = job[0]
 	var tool2: String = job[1]
@@ -1222,8 +1241,17 @@ func _repair_step(id: String, text: String) -> void:
 	if id == "new_spring":                                   ## it runs now: its sounds with it
 		_windup_bench(restore_st["node"], it)
 	Sound.play("found", -8.0)
-	if Mechanism.fixed(it):
-		var how := "is restored" if it["kind"] in ["dog_bank", "carved_bear", "duck_decoy", "jug"] else "works as it should"    ## (no works in a bank, a carving, a decoy or a jug)
+	if FrontierItems.has_kind(String(it["kind"])):
+		var said: Array = [FrontierText.step_message(it, id)]
+		if Mechanism.fixed(it):                              ## (a copy is only named as one if you've found it out)
+			said.append(FrontierText.message("counterfeit" if Items.known_fake(it) else "complete"))
+			var book: Dictionary = restore_st.get("record", {})
+			if book.has("findings") and not "Repaired on the bench." in book["findings"]:
+				(book["findings"] as Array).append("Repaired on the bench.")
+		said = said.filter(func(t: String) -> bool: return t != "")
+		ui.toast(" ".join(said) if not said.is_empty() else "Done: %s." % text.to_lower())
+	elif Mechanism.fixed(it):
+		var how := "is restored" if it["kind"] in ["dog_bank", "carved_bear", "duck_decoy", "jug"] or FrontierItems.has_kind(it["kind"]) else "works as it should"    ## (no works in a bank, a carving, a decoy or a jug)
 		ui.toast("Done: %s. The %s %s." % [text.to_lower(), String(it["name"]).to_lower(), how])
 		var rec: Dictionary = restore_st.get("record", {})
 		if rec.has("findings") and not "Repaired on the bench." in rec["findings"]:
@@ -1307,7 +1335,10 @@ func _restored(st: Dictionary, stay := false) -> void:
 		Condition.revalue(it)
 		if rec.has("findings") and tell != "" and not tell in rec["findings"]:
 			(rec["findings"] as Array).append(tell)
-		ui.toast("Under the grime: %s" % tell)
+		if FrontierItems.has_kind(String(it["kind"])) and Mechanism.fixed(it):
+			ui.toast("%s Under the grime: %s" % [FrontierText.message("counterfeit"), tell])
+		else:
+			ui.toast("Under the grime: %s" % tell)
 	else:
 		if it.has("story"):                              ## under the grime, the one detail that matters
 			for c: Dictionary in it["clues"]:
@@ -1321,7 +1352,10 @@ func _restored(st: Dictionary, stay := false) -> void:
 			it["value"] = roundi(int(it["value"]) * RESTORE_GAIN)
 		if rec.has("findings"):
 			(rec["findings"] as Array).append("Cleaned and polished on the bench.")
-		ui.toast("Clean as the day it was made. The %s should fetch more now." % String(it["name"]).to_lower())
+		if FrontierItems.has_kind(String(it["kind"])):    ## (their own words for it)
+			ui.toast(FrontierText.message("complete" if Mechanism.fixed(it) else "surface"))
+		else:
+			ui.toast("Clean as the day it was made. The %s should fetch more now." % String(it["name"]).to_lower())
 	if stay:
 		ui.show_appraisal(Condition.appraisal(it))
 		_show_repair()
@@ -1631,7 +1665,7 @@ func _at_door() -> void:
 			_scrubbing = false                            ## the stroke stops where it is; what it did is kept
 			_turning = false
 			_keep_dirt(restore_st)
-		ui.toast("Someone's at the door. Finish what you're doing, then check the monitor (C).")
+		ui.toast(FrontierText.message("waiting") if restoring and FrontierItems.has_kind(String(restore_st["item"].get("kind", ""))) else "Someone's at the door. Finish what you're doing, then check the monitor (C).")
 		_tip(1)
 		return
 	_bench_shown = false
@@ -1827,6 +1861,9 @@ func _arrived() -> void:
 			story.moved(String(visitor["story"]), "offered", day)
 		else:
 			item = Items.make("jug" if visitor.get("epilogue", false) else kind, rng, 0.0 if visitor.get("epilogue", false) else fake_chance)
+		if visitor.has("test_item"):                      ## (developer testing: the piece chosen)
+			item = visitor["test_item"]
+			kind = String(item["kind"])
 		if visitor.get("epilogue", false):
 			story.state["epilogue"] = true
 		item["seller"] = visitor["id"]
@@ -1840,12 +1877,16 @@ func _arrived() -> void:
 		var r := _rec(id)
 		r["last_day"] = day
 		var hello: String = visitor.get("hello", "")
+		if hello == "" and not visitor.get("tutorial", false) and _ordinary(id, "greet"):
+			hello = _frontier_line(id, "frontier_intro", item)
 		if hello == "":
 			hello = _line(id, "greet")
 		var text := "\"%s\"" % hello
 		if not visitor.has("story") and not visitor.get("epilogue", false):
 			if DialogueManager.dice(_ctx(id), id, "aside?").randf() < 0.5:     ## now and then, what's going on in town
-				var aside := _try_line(id, "aside")
+				var aside := _frontier_line(id, "frontier_observe", item) if _ordinary(id, "aside") else ""
+				if aside == "":
+					aside = _try_line(id, "aside")
 				if aside != "":
 					text += "\n\"%s\"" % aside
 			text += "\n\"%s\"" % _line(id, "ask")
@@ -1981,6 +2022,8 @@ func rob_alarm() -> void:
 	_leave("%s (The %s.)" % [_line(id, "grab"), String(best["item"]["name"]).to_lower()], true)
 
 func _end_day() -> void:
+	if test_session:
+		return
 	if restoring:
 		suspend_restore()
 	visits.next_in = -1.0
@@ -2127,6 +2170,8 @@ func saved_day() -> int:
 	return int(d.get("day", 0))
 
 func delete_save() -> void:
+	if test_session:
+		return
 	if has_save():
 		var dir := DirAccess.open("user://")
 		if dir != null:
@@ -2153,6 +2198,8 @@ func _save_data() -> Dictionary:
 	return data
 
 func _write_save(data: Dictionary) -> bool:
+	if test_session:
+		return false
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f == null:
 		push_warning("couldn't save the week: %s" % FileAccess.get_open_error())
@@ -2907,7 +2954,8 @@ func make_offer(offer: int) -> void:
 		if patience <= 0:
 			_leave(_line(id, "leave"))
 			return
-		_say(info["name"], "\"%s\"" % _line(id, "insult"))
+		var upset := _haggle_line(id)
+		_say(info["name"], "\"%s\"" % (upset if upset != "" else _line(id, "insult")))
 	elif offer >= floor_p and offer >= ask * 0.85:
 		_buy(offer)
 		return
@@ -2922,7 +2970,9 @@ func make_offer(offer: int) -> void:
 		if offer >= floor_p and patience <= 1:
 			_buy(offer)
 			return
-		_say(info["name"], "\"%s\"" % _line(id, "final" if ask <= floor_p else "counter"))
+		var moment := "final" if ask <= floor_p else "counter"
+		var grumble := _haggle_line(id) if moment == "counter" else ""
+		_say(info["name"], ("\"%s\"\n" % grumble if grumble != "" else "") + "\"%s\"" % _line(id, moment))
 	ui.show_haggle(item, ask, patience)
 
 ## A found detail that doesn't fit the piece (a copy's tell or a wrong mark), and found damage: what you can honestly argue from.
@@ -3130,7 +3180,8 @@ func _buyer_arrived(info: Dictionary) -> void:
 		_say(info["name"], text + "\n\"%s\"" % _line(id, "empty"))
 		_later(2.5 + text.length() * 0.03, func() -> void: _leave("\"%s\"" % _line(id, "farewell")))
 		return
-	_say(info["name"], text + "\n\"%s\"" % _line(id, "browse"))
+	var asked := _buyer_request(id, choices) if req == "" else ""
+	_say(info["name"], text + "\n\"%s\"" % (asked if asked != "" else _line(id, "browse")))
 	ui.show_present_choices(choices)
 
 ## You choose which piece to show the buyer (they never pick by its hidden value). An expert sees through a copy every time;
@@ -3169,7 +3220,12 @@ func present(st: Dictionary) -> void:
 		good_name *= 0.95
 	ask = maxi(5, roundi(worth * float(info["pays"]) * good_name * rng.randf_range(0.85, 1.05) / 5.0) * 5)
 	patience = int(info["patience"])
-	_say(info["name"], "\"%s\"\n(You paid $%d.)" % [_line(id, "offer"), st["paid"]])
+	var remarks := ""
+	for moment: String in ["frontier_restored", "frontier_mended"]:
+		var said := _frontier_line(id, moment, it)
+		if said != "":
+			remarks += "\"%s\"\n" % said
+	_say(info["name"], remarks + "\"%s\"\n(You paid $%d.)" % [_line(id, "offer"), st["paid"]])
 	ui.show_buyer_actions(ask)
 
 func sell_accept() -> void:
@@ -3280,6 +3336,8 @@ func _ctx(id: String) -> Dictionary:
 		c["item_cat"] = it["cat"]
 		c["item_kind"] = it["kind"]
 		c["found"] = _found_types(it)
+		c["restored"] = Mechanism.fixed(it)
+		c["repaired"] = (it.get("repair", {}) as Dictionary).get("done", [])
 		c["has_wanted"] = not _request_for(id, it).is_empty()
 	else:
 		c["has_wanted"] = _request_in_stock(id)
@@ -3331,6 +3389,48 @@ func _heard_check(id: String, cat: String, line_id: String) -> void:
 		print("dialogue: %s said %s twice running on day %d" % [id, line_id, day])
 	_last_said[k] = line_id
 
+## A frontier antique's own line for this moment ("" if this piece or this caller has none that fits).
+func _frontier_line(id: String, cat: String, it: Dictionary) -> String:
+	if it.is_empty() or not FrontierItems.has_kind(String(it.get("kind", ""))) or visitor.has("story") or visitor.get("epilogue", false):
+		return ""
+	var c := _ctx(id)
+	c["item_kind"] = it["kind"]
+	c["restored"] = Mechanism.fixed(it)
+	c["repaired"] = (it.get("repair", {}) as Dictionary).get("done", [])
+	var e := DialogueManager.pick(id, cat, _rec(id), c)
+	if e.is_empty():
+		return ""
+	_heard_check(id, cat, String(e["id"]))
+	return String(e["say"])
+
+## True if what they'd say in `cat` now is nothing special: a story beat or an answer to what you did keeps its place.
+func _ordinary(id: String, cat: String) -> bool:
+	return int(DialogueManager.pick(id, cat, _rec(id), _ctx(id), false).get("priority", 0)) <= 0
+
+## A seller's grumble about the offer for a frontier piece, once a visit.
+func _haggle_line(id: String) -> String:
+	if visitor.get("grumbled", false):
+		return ""
+	var said := _frontier_line(id, "frontier_haggle", item)
+	if said != "":
+		visitor["grumbled"] = true
+	return said
+
+## A buyer asks after one of the frontier kinds among the pieces they could be shown.
+func _buyer_request(id: String, choices: Array) -> String:
+	var kinds: Array = []
+	for st: Dictionary in choices:
+		var kind := String(st["item"].get("kind", ""))
+		if FrontierItems.has_kind(kind) and not kind in kinds:
+			kinds.append(kind)
+	if kinds.is_empty():
+		return ""
+	var pick: int = DialogueManager.dice(_ctx(id), id, "frontier?").randi() % kinds.size()
+	for st: Dictionary in choices:
+		if st["item"].get("kind", "") == kinds[pick]:
+			return _frontier_line(id, "frontier_request", st["item"])
+	return ""
+
 ## The same for the moments that are optional (an aside, a request): "" if nothing fits.
 func _try_line(id: String, cat: String) -> String:
 	var e := DialogueManager.pick(id, cat, _rec(id), _ctx(id))
@@ -3362,7 +3462,7 @@ func _add_request(id: String, req: Dictionary) -> void:
 			return
 	var days := int(req.get("days", 7))
 	(r["active_requests"] as Array).append({"kind": kind, "bonus": float(req.get("bonus", 0.25)), "from_day": day, "until_day": day + days})
-	var what := String(Items.KINDS[kind]["name"]).to_lower() if Items.KINDS.has(kind) else kind.replace("_", " ")
+	var what := String(Items.kind_info(kind)["name"]).to_lower() if Items.KINDS.has(kind) else kind.replace("_", " ")
 	_note(id, "Asked you to find a %s, and will pay over the odds for it (until day %d)." % [what, day + days])
 
 ## The order of theirs this piece fills, or {}.
@@ -3383,6 +3483,7 @@ func _request_in_stock(id: String) -> bool:
 ## What buyer `id` collects today. Once the lodge is open Jo buys toys too, for the guests' children's games room.
 func wants(id: String) -> Array:
 	var w: Array = (People.BUYERS[id]["want"] as Array).duplicate()
+	w.append("frontier")
 	if id == "decorator" and events.has_happened("lodge_open", day, town):
 		w.append("toys")
 	return w

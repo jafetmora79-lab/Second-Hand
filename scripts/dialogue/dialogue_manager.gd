@@ -52,7 +52,7 @@ static func db() -> Dictionary:
 				continue
 			var d: Dictionary = j.data
 			var lines: Array = []
-			for e: Dictionary in d.get("lines", []):
+			for e: Dictionary in (d.get("lines", []) as Array) + FrontierText.lines(npc):
 				var x := e.duplicate(true)
 				x["id"] = "%s.%s" % [npc, String(e["id"])]
 				x["npc"] = npc
@@ -135,6 +135,11 @@ static func eligible(e: Dictionary, rec: Dictionary, ctx: Dictionary) -> bool:
 		return false
 	if w.has("kind") and not String(ctx.get("item_kind", "")) in w["kind"]:
 		return false
+	if w.has("restored") and bool(ctx.get("restored", false)) != bool(w["restored"]):
+		return false
+	for k: String in w.get("repaired", []):
+		if not k in (ctx.get("repaired", []) as Array):
+			return false
 	var found: Array = ctx.get("found", [])
 	for k: String in w.get("found", []):
 		if not k in found:
@@ -342,7 +347,8 @@ static func validate() -> Array:
 	var known_cats := ["greet", "ask", "them", "item", "price", "counter", "final", "insult", "accept", "leave", "decline", "fake", "damage",
 		"tactic_damage", "tactic_history", "tactic_margin", "tactic_maker", "tactic_story", "tactic_rival", "aside", "porch", "door_reject",
 		"farewell", "offer", "browse", "push_up", "push_last", "push_walk", "sold", "empty", "spot_fake", "request", "demand", "flee", "grab",
-		"paid", "repeat_demand", "door_answer", "more"]
+		"paid", "repeat_demand", "door_answer", "more",
+		"frontier_intro", "frontier_request", "frontier_observe", "frontier_haggle", "frontier_restored", "frontier_mended"]
 	var re := RegEx.new()
 	re.compile("\\{([a-z_]+)\\}")
 	for npc: String in NPCS:
