@@ -111,7 +111,7 @@ const STORY_KINDS := {
 	"carriage_clock": {
 		"name": "Carriage clock", "cat": "curios", "base": 200, "fake_value": 15,
 		"clues": [
-			{"id": "maker", "from": "bottom", "at": Vector2(0, 0), "pos": Vector3.ZERO, "text": "Engraved under the base: \"Ansonia, New York, 1898\". A good American maker.", "mult": 1.3, "part": "engraving"},
+			{"id": "maker", "from": "bottom", "at": Vector2(0, 0), "pos": Vector3.ZERO, "text": "Engraved under the base: \"Ansonia, New York, 1898\". A good American maker.", "mult": 1.3, "part": "engraving", "tex": "carriage_clock/ansonia_1898", "w": 0.06},
 			{"id": "pane", "from": "front", "at": Vector2(0.25, 0.1), "pos": Vector3.ZERO, "text": "A chip in the front glass.", "mult": 0.85, "damage": true, "part": "chip_glass"},
 		],
 	},

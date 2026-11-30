@@ -309,10 +309,23 @@ static func _frame(n: Vector3) -> Basis:
 static func _draw_clue(root: Node3D, c: Dictionary, tris: PackedVector3Array = PackedVector3Array()) -> void:
 	var pos: Vector3 = c["pos"]
 	var n: Vector3 = c.get("normal", Vector3(0, 0, 1))
-	if c.has("tex") and tris.size() > 0:
-		Marks.patch(root, tris, pos, n, String(c["tex"]), float(c.get("w", 0.06)), String(c.get("fit", "")))
+	var before := root.get_child_count()
+	var tex := String(c.get("tex", ""))
+	var wide := float(c.get("w", 0.06))
+	if tex == "" and c.get("part", "") == "engraving":          ## (a week saved before the engravings had their own artwork)
+		var old: Array = ENGRAVED.get(String(c.get("id", "")), [])
+		if not old.is_empty():
+			tex = old[0]
+			wide = old[1]
+	if tex != "" and tris.size() > 0:
+		Marks.patch(root, tris, pos, n, tex, wide, String(c.get("fit", "")))
 	elif c.has("part"):
 		_part_at(root, String(c["part"]), pos, n, String(c.get("part_text", "")))
+	for k in range(before, root.get_child_count()):
+		root.get_child(k).set_meta("clue_id", String(c.get("id", "")))      ## (so it can go with the part it sits on)
+
+const ENGRAVED := {"dedication": ["music_box/dedication_plate", 0.052], "serial": ["pocket_watch/serial_18472", 0.04],
+	"gift": ["compass/arthur_vale", 0.066], "maker": ["carriage_clock/ansonia_1898", 0.06]}
 
 ## A small mesh on a part, marked so the loupe's collider ignores it.
 static func _bit(parent: Node3D, mesh: Mesh, pos: Vector3, mat: Material, rot: Vector3 = Vector3.ZERO) -> MeshInstance3D:
@@ -386,10 +399,6 @@ static func _part_at(root: Node3D, kind: String, pos: Vector3, n: Vector3, text:
 			var flat := _mat(col, 0.95)
 			for k in 3:
 				_bit(f, _cyl(0.009 - k * 0.002, 0.009 - k * 0.002, 0.0006, 14), Vector3(k * 0.009 - 0.009, k * 0.004 - 0.004, 0), flat, Vector3(PI * 0.5, 0, 0))
-		"engraving":                                               ## a small brass plate, lines of lettering too fine to read without the notes
-			_bit(f, _box(0.032, 0.018, 0.0012), Vector3.ZERO, _mat(Color(0.78, 0.62, 0.3), 0.3, 0.85))
-			for k in 3:
-				_bit(f, _box(0.024 - k * 0.004, 0.0013, 0.0008), Vector3(0, 0.005 - k * 0.005, 0.001), dark)
 		"paper":                                                   ## a folded slip of paper tucked into a seam, with a red stamp
 			_bit(f, _box(0.036, 0.024, 0.001), Vector3.ZERO, _mat(Color(0.9, 0.84, 0.66), 0.95), Vector3(0, 0, 0.12))
 			for k in 3:

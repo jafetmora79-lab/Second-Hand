@@ -226,6 +226,11 @@ signal step_done(id: String, text: String)
 
 ## Gives a freshly built piece its working parts (and fixes the model so they can move). Call right after Models.build.
 static func attach(item_root: Node3D, it: Dictionary) -> Mechanism:
+	var m := _attach(item_root, it)
+	ClueMount.mount(item_root, it)                          ## each detail goes with the part it is on
+	return m
+
+static func _attach(item_root: Node3D, it: Dictionary) -> Mechanism:
 	var k := String(it.get("kind", ""))
 	if FrontierItems.has_kind(k):                            ## (scripts/frontier/frontier_bench.gd)
 		return FrontierBench.attach_frontier(item_root, it)
