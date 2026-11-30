@@ -1,0 +1,165 @@
+diff --git a/scripts/condition.gd b/scripts/condition.gd
+index 528c1ae..392a22a 100644
+--- a/scripts/condition.gd
++++ b/scripts/condition.gd
+@@ -61,6 +61,8 @@ const MECH_CLUES := {
+ }
+ 
+ static func info(kind: String) -> Dictionary:
++	if FrontierItems.CONDITION.has(kind):
++		return FrontierItems.CONDITION[kind]
+ 	return KINDS.get(kind, {"layers": ["dirt"], "patina": "honest wear"})
+ 
+ ## The layers this piece can carry.
+diff --git a/scripts/expert.gd b/scripts/expert.gd
+index d16be94..1d6bcfe 100644
+--- a/scripts/expert.gd
++++ b/scripts/expert.gd
+@@ -10,6 +10,8 @@ const LIMIT := 1                           ## details picked out at once
+ 
+ ## The thought a detail not yet read puts in your head.
+ static func wonder(c: Dictionary) -> String:
++	if c.has("insight"):
++		return c["insight"]
+ 	var id := String(c.get("id", ""))
+ 	var part := String(c.get("part", ""))
+ 	if id in Items.MARK_IDS:
+@@ -66,6 +68,8 @@ static func category(c: Dictionary) -> String:
+ 
+ ## How you'd put a found detail to the seller: "I noticed ...".
+ static func noticed(c: Dictionary) -> String:
++	if c.has("noticed"):
++		return c["noticed"]
+ 	var id := String(c.get("id", ""))
+ 	var part := String(c.get("part", ""))
+ 	var by_part := {"screws": "the screws are not what the maker used", "welds": "the spot welds", "seam": "a moulding seam",
+diff --git a/scripts/items.gd b/scripts/items.gd
+index 478c693..9c010d7 100644
+--- a/scripts/items.gd
++++ b/scripts/items.gd
+@@ -6,6 +6,12 @@ class_name Items
+ ## the value: "mult" multiplies it; "fake" means the piece is a reproduction (worth `fake_value`).
+ 
+ const KINDS := {
++	## the frontier collection: their variants and clues live in scripts/frontier/frontier_items.gd
++	"belt_buckle": {"name": "Belt buckle", "cat": "frontier", "base": 85, "fake_value": 7, "clues": []},
++	"revolver": {"name": "Old revolver", "cat": "frontier", "base": 145, "fake_value": 14, "clues": []},
++	"canteen": {"name": "Canteen", "cat": "frontier", "base": 65, "fake_value": 6, "clues": []},
++	"flask": {"name": "Hip flask", "cat": "frontier", "base": 80, "fake_value": 8, "clues": []},
++	"sheriff_badge": {"name": "Lawman's badge", "cat": "frontier", "base": 115, "fake_value": 8, "clues": []},
+ 	"music_box": {
+ 		"name": "Music box", "cat": "curios", "base": 180, "fake_value": 15,
+ 		"clues": [
+@@ -200,6 +206,8 @@ const COPIES := {
+ 
+ ## One object as it comes through the door: a kind, which version (0 real, 1-4 copies), which of its clues apply, and so what it is really worth.
+ static func make(kind: String, rng: RandomNumberGenerator, fake_chance: float = 0.2, force_variant: int = -1) -> Dictionary:
++	if FrontierItems.has_kind(kind):
++		return FrontierItems.make(kind, rng, fake_chance, FrontierItems.id_at(kind, force_variant))
+ 	var k: Dictionary = kind_info(kind)
+ 	var fake := rng.randf() < fake_chance
+ 	var variant := 0 if not fake else 1 + rng.randi() % 4
+@@ -244,7 +252,7 @@ static func make(kind: String, rng: RandomNumberGenerator, fake_chance: float =
+ ## object, so it never gives away how many details are still hidden on it (or that there are none left).
+ static func estimate(item: Dictionary) -> Vector2:
+ 	var k: Dictionary = kind_info(item["kind"])
+-	var known := float(k["base"])
++	var known := float(item.get("base", k["base"]))         ## (a frontier variant has its own)
+ 	var fake_found := false
+ 	var n_found := 0
+ 	for c: Dictionary in item["clues"]:
+diff --git a/scripts/models.gd b/scripts/models.gd
+index 682d10f..2fe7624 100644
+--- a/scripts/models.gd
++++ b/scripts/models.gd
+@@ -48,6 +48,9 @@ static func build(item: Dictionary) -> Node3D:
+ 	var path := "res://assets/items/%s.glb" % item["kind"]
+ 	var parts_path := "res://assets/items/%s_parts.glb" % item["kind"]      ## the same model cut into moving parts (tools/split_items.py)
+ 	var living: Living = null
++	var frontier := FrontierItems.has_kind(String(item["kind"]))
++	if frontier:
++		path = FrontierItems.model_path(item["kind"])
+ 	if ResourceLoader.exists(parts_path):
+ 		path = parts_path
+ 	var tris := PackedVector3Array()
+@@ -55,6 +58,8 @@ static func build(item: Dictionary) -> Node3D:
+ 		var model := (load(path) as PackedScene).instantiate() as Node3D
+ 		root.add_child(model)
+ 		_fit(model)
++		if frontier:
++			FrontierSkins.apply(model, item["kind"], item["skin"])
+ 		_hollows(model)
+ 		_tint(model, item.get("tint", Color.WHITE), float(item.get("gloss", -1.0)))
+ 		if item["kind"] == "snow_globe":
+diff --git a/tests/clue_reach.gd b/tests/clue_reach.gd
+index 5dc37fd..84d736b 100644
+--- a/tests/clue_reach.gd
++++ b/tests/clue_reach.gd
+@@ -37,6 +37,8 @@ func run() -> void:
+ 	var checked := 0
+ 	var rng := RandomNumberGenerator.new()
+ 	for kind0: String in Items.KINDS:                        ## exactly one maker's mark per kind: a second id in MARK_IDS would be taken for one
++		if FrontierItems.has_kind(kind0):                    ## their clues: tests/frontier_check.gd
++			continue
+ 		var marks := 0
+ 		for c0: Dictionary in Items.KINDS[kind0]["clues"]:
+ 			if String(c0["id"]) in Items.MARK_IDS:
+@@ -50,15 +52,16 @@ func run() -> void:
+ 			var item := {}
+ 			for tries in 4000:
+ 				rng.seed = tries * 977 + v * 13 + kind.length()
+-				var it: Dictionary = Items.make(kind, rng, 0.0 if v == 0 else 1.0)
+-				if it["variant"] != v:
++				var frontier := FrontierItems.has_kind(kind)
++				var it: Dictionary = Items.make(kind, rng, 0.0 if v == 0 else 1.0, v if frontier else -1)
++				if not frontier and it["variant"] != v:
+ 					continue
+ 				var dmg := 0
+ 				for c: Dictionary in it["clues"]:
+ 					if c.get("damage", false):
+ 						dmg += 1
+ 				var want := 0
+-				for c0: Dictionary in Items.KINDS[kind]["clues"]:
++				for c0: Dictionary in (FrontierItems.ITEMS[it["id"]] if frontier else Items.KINDS[kind])["clues"]:
+ 					if c0.get("damage", false):
+ 						want += 1
+ 				if dmg == want:
+@@ -92,10 +95,10 @@ func run() -> void:
+ 					if c2 != c and str(c2["id"]) > str(c["id"]) and (c2["pos"] as Vector3).distance_to(p) < REACH * 0.9:
+ 						fails += 1
+ 						print("FAIL: %s and '%s' are too close for the loupe to tell apart" % [where, c2["id"]])
+-			if (v == 0) != (tells == 0):
++			if bool(item["fake"]) != (tells > 0):
+ 				fails += 1
+ 				print("FAIL: %s version %d has %d tells" % [kind, v, tells])
+ 			node.free()
+-	print("checked %d clues on 40 versions" % checked)
++	print("checked %d clues on %d versions" % [checked, Items.KINDS.size() * 5])
+ 	print("RESULT: clue_reach, %d failures" % fails)
+ 	quit(1 if fails > 0 else 0)
+diff --git a/tests/smoke.gd b/tests/smoke.gd
+index 4e26ee9..314fe6d 100644
+--- a/tests/smoke.gd
++++ b/tests/smoke.gd
+@@ -19,6 +19,8 @@ func run() -> void:
+ 	# the versions
+ 	var rng := RandomNumberGenerator.new()
+ 	for kind: String in Items.KINDS:
++		if FrontierItems.has_kind(kind):                     ## four genuine variants and one copy: tests/frontier_check.gd
++			continue
+ 		if Items.COPIES[kind].size() != 4:
+ 			fails += 1
+ 			print("FAIL: ", kind, " does not have four copies")
+diff --git a/tools/item_icons.gd b/tools/item_icons.gd
+index 279841c..e268168 100644
+--- a/tools/item_icons.gd
++++ b/tools/item_icons.gd
+@@ -30,6 +30,8 @@ func run() -> void:
+ 	cam.fov = 30.0
+ 	vp.add_child(cam)
+ 	for kind: String in Items.KINDS.keys() + Items.STORY_KINDS.keys():
++		if FrontierItems.has_kind(kind):                  ## theirs come ready: assets/frontier/<kind>/icon.png
++			continue
+ 		var k: Dictionary = Items.kind_info(kind)
+ 		var clues: Array = []
+ 		for c: Dictionary in k["clues"]:

@@ -15,6 +15,34 @@ const VARIANTS := {
 		"copper_horseshoe": {"metal": [0.5, 0.35]},
 		"tourist_replica": {"metal": [0.24, 0.12]},
 	},
+	"revolver": {
+		"frontier_standard": {"metal": [0.45, 0.35]},
+		"silver_presentation": {"metal": [0.38, 0.45]},
+		"ranchers_companion": {"metal": [0.55, 0.3]},
+		"collectors_edition": {"metal": [0.35, 0.35]},
+		"western_replica": {"metal": [0.28, 0.1]},
+	},
+	"canteen": {
+		"military_surplus": {"metal": [0.7, 0.15]},
+		"ranchers_canteen": {"metal": [0.6, 0.2]},
+		"mountain_expedition": {"metal": [0.65, 0.15]},
+		"copper_traveler": {"metal": [0.45, 0.35]},
+		"tourist_reproduction": {"metal": [0.28, 0.08]},
+	},
+	"flask": {
+		"longhorn_leather": {"metal": [0.55, 0.2], "emblem": true},
+		"silver_gentleman": {"metal": [0.38, 0.45]},
+		"mountain_hunter": {"metal": [0.6, 0.2]},
+		"copper_traveler": {"metal": [0.45, 0.38]},
+		"tourist_replica": {"metal": [0.24, 0.08]},
+	},
+	"sheriff_badge": {
+		"county_sheriff": {"metal": [0.42, 0.45]},
+		"deputy_sheriff": {"metal": [0.45, 0.4]},
+		"frontier_marshal": {"metal": [0.5, 0.35]},
+		"commemorative": {"metal": [0.34, 0.45]},
+		"souvenir_replica": {"metal": [0.26, 0.1]},
+	},
 }
 
 const SURFACES := {"Body": "body", "Face": "face", "Back": "back"}
@@ -27,12 +55,17 @@ static func apply(model: Node3D, kind: String, variant: String) -> void:
 		var m := mi as MeshInstance3D
 		if m.mesh == null or m.has_meta("clue"):
 			continue
-		if String(m.name) == "Gems":
-			m.visible = look.get("gems", false)
+		## another variant's stones or emblem come off altogether: hidden, they would still catch clue rays and the loupe
+		if (String(m.name) == "Gems" and not look.get("gems", false)) or (String(m.name) == "Emblem" and not look.get("emblem", false)):
+			m.get_parent().remove_child(m)
+			m.queue_free()
+			continue
 		for s in m.mesh.get_surface_count():
 			var src := m.mesh.surface_get_material(s)
 			var name := String(src.resource_name) if src != null else ""
-			if SURFACES.has(name):
+			if kind != "belt_buckle":                       ## one atlas per variant paints every surface
+				m.set_surface_override_material(s, _mat(kind, variant, look["metal"]))
+			elif SURFACES.has(name):
 				m.set_surface_override_material(s, _mat(kind, "%s_%s" % [variant, SURFACES[name]], look["metal"]))
 			elif name == "Turquoise":
 				m.set_surface_override_material(s, _mat(kind, "turquoise", [0.25, 0.0]))

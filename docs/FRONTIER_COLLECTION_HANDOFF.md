@@ -1,63 +1,118 @@
 # Frontier collection: handoff
 
-Branch `art/frontier-collection`, cut from `5321309` (the committed tip of `feature/harlan-affair` /
-`stage7-inspection`). **Not merged.** No shared script, scene or setting of the game is changed.
-Buckle checkpoint commit: `e971038`.
+Branch `art/frontier-collection`, cut from `5321309`. **Not merged.** No shared script, scene or setting of the game is changed
+on this branch: the wiring is a separate patch (below).
 
-## Status: visual approval checkpoint (belt buckle only)
+Collection commit: `COMMIT_HASH`.
 
-| Part | State |
+Five antiques (belt buckle, revolver, canteen, hip flask, lawman's badge), five variants each: four genuine and one
+reproduction. 25 variants on 5 shared meshes.
+
+## Integration (for the main development conversation)
+
+The patch was made and tested against `911bd03` ("The opening looks up the valley to the mountain").
+
+```
+git merge art/frontier-collection                 # adds only new files
+git apply docs/frontier/integration.patch         # 7 shared files, 32 lines added
+cp assets/frontier/belt_buckle/icon.png    assets/ui/items/belt_buckle.png
+cp assets/frontier/revolver/icon.png       assets/ui/items/revolver.png
+cp assets/frontier/canteen/icon.png        assets/ui/items/canteen.png
+cp assets/frontier/flask/icon.png          assets/ui/items/flask.png
+cp assets/frontier/sheriff_badge/icon.png  assets/ui/items/sheriff_badge.png
+godot --headless --path . --import
+godot --headless --path . -s tests/frontier_check.gd
+godot --headless --path . -s tests/clue_reach.gd
+godot --headless --path . -s tests/smoke.gd
+```
+
+What the patch does:
+
+| File | Change |
 |---|---|
-| Inspection of the 10 supplied files | done (below) |
-| Belt buckle: corrected model, 5 variant textures | done, **awaiting approval**; Silver Eagle needs `eagle.png` (`docs/frontier/ART_REQUESTS.md`) |
-| Revolver, canteen, badge, flask | not started |
-| Item definitions, appraisal clues, dialogue, in-game integration | not started |
+| `scripts/items.gd` | five kinds added to `KINDS`; `make()` hands frontier kinds to `FrontierItems`; `estimate()` uses the item's own `base` |
+| `scripts/models.gd` | loads `assets/frontier/<kind>/<kind>.glb` and calls `FrontierSkins.apply` |
+| `scripts/condition.gd` | `info()` returns the frontier kinds' layers |
+| `scripts/expert.gd` | a clue may carry its own `insight` and `noticed` lines |
+| `tools/item_icons.gd`, `tests/clue_reach.gd`, `tests/smoke.gd` | allow for kinds with four genuine variants |
 
-Renders: `docs/frontier/belt_buckle_face.png`, `belt_buckle_mat.png`, `belt_buckle_back.png` (rendered in Godot 4.3
-Compatibility, same camera and light for all six).
+On `911bd03` with the patch: `clue_reach`, `frontier_check` and `smoke` each reported 0 failures. `git apply --check` also
+passed on the main folder as it stood then (with uncommitted changes in `main.gd` and `shop_ui.gd`). Other tests were not run.
 
-## Assets
+Decide when wiring:
 
-- `assets/frontier/belt_buckle/belt_buckle.glb`: one shared mesh, 2,571 triangles (was 5,203), no embedded images.
-- `assets/frontier/belt_buckle/<variant>_{body,face,back}.png` (512², 384×296, 384×296) and `turquoise.png`.
-- Variant ids: `silver_eagle`, `brass_longhorn`, `rodeo_champion`, `copper_horseshoe`, `tourist_replica`.
-- `scripts/frontier/frontier_skins.gd`: `FrontierSkins.apply(model, "belt_buckle", variant)`.
-- Sources: `art_src/frontier/meshy/` (untouched originals, painted and unpainted), `art_src/frontier/blend/`,
-  `art_src/frontier/art/`. `art_src` has a `.gdignore`, so none of it is imported or exported.
+- **Frequency.** Sellers pick evenly among all kinds, so the five new ones take 5 of every 17 or so visits. Weight the pick in
+  `main.gd` if that is too many.
+- **Story.** Nothing here touches the Harlan affair.
+- **Dialogue.** `FrontierItems.DIALOGUE` holds suggested seller lines per customer and kind; nothing reads it yet.
 
-Rebuild: `blender -b --factory-startup -P tools/frontier/render_art_sources.py`, `python tools/frontier/extract_art.py`,
-`blender -b --factory-startup -P tools/frontier/build_buckle.py`, `python tools/frontier/buckle_textures.py` (Pillow,
-numpy, scipy; Georgia fonts from Windows). Renders: `godot --path . --resolution 640x520 -s tests/frontier_sheet.gd`, then
-`python tools/frontier/compose_sheet.py`.
+## Assets and ids
 
-## Buckle corrections
+| Kind | Model (triangles) | Item ids (reproduction last) |
+|---|---|---|
+| `belt_buckle` | 2,571 | `buckle_silver_eagle`, `buckle_brass_longhorn`, `buckle_rodeo_champion`, `buckle_copper_horseshoe`, `buckle_tourist_replica` |
+| `revolver` | 5,252 | `revolver_frontier_standard`, `revolver_silver_presentation`, `revolver_ranchers_companion`, `revolver_collectors_edition`, `revolver_western_replica` |
+| `canteen` | 5,250 | `canteen_military_surplus`, `canteen_ranchers`, `canteen_mountain_expedition`, `canteen_copper_traveler`, `canteen_tourist_reproduction` |
+| `flask` | 3,681 | `flask_longhorn_leather`, `flask_silver_gentleman`, `flask_mountain_hunter`, `flask_copper_traveler`, `flask_tourist_replica` |
+| `sheriff_badge` | 1,425 | `badge_county_sheriff`, `badge_deputy_sheriff`, `badge_frontier_marshal`, `badge_commemorative`, `badge_souvenir_replica` |
 
-- Front decoration was baked into the geometry as a lumpy relief: replaced by a clean plate inside the Meshy rim, with its
-  own planar UVs so the artwork is interchangeable.
-- The back carried a mirrored copy of the front picture: now a plain plate with a maker's stamp per variant.
-- Added a hook stud on the back (there was a belt loop but nothing to hook the other end on).
-- Small holes and the open ends of the loop arms capped (one stray open edge remains, not visible).
-- Lies flat, face up (+Y), picture upright for the inspection camera. The back is on the "bottom" side for clue placement.
+- `assets/frontier/<kind>/`: `<kind>.glb` (no embedded pictures), textures, `icon.png`. Buckle: `<variant>_{body,face,back}.png`.
+  Others: one 1024 px `<variant>.png` each. Imported textures come to about 4.5 MB, meshes 0.6 MB.
+- `scripts/frontier/frontier_items.gd`: all item data (name, year, maker, description, authenticity, rarity weight, base value,
+  clues, condition layers, dialogue).
+- `scripts/frontier/frontier_skins.gd`: which textures and material settings each variant uses.
+- Renders: `docs/frontier/<kind>_{face,mat,back,under}.png`, each beside the painted Meshy original.
 
-## Inspection of the other four (to be corrected in the next stage)
+## Values and condition
 
-All painted/unpainted pairs share shape and are about 4,700–5,300 triangles with one 2048² texture.
+Genuine value as found = `base` × its clues' multipliers (the same rule as other pieces); damage clues appear on 55%.
+Reproductions are worth the kind's `fake_value` and cleaning never raises it.
 
-| Model | Found |
+| Kind | Genuine, as found (cheapest damaged to dearest undamaged) | Reproduction |
+|---|---|---|
+| Buckle | $96 to $207 | $7 |
+| Revolver | $158 to $348 | $14 |
+| Canteen | $75 to $144 | $6 |
+| Flask | $96 to $206 | $8 |
+| Badge | $112 to $326 | $8 |
+
+Cleaning at the bench raises a genuine piece further (about 15 to 25% in the trial). For comparison, the existing kinds' base
+values run from $55 (jug) to $240 (pocket watch) before their clues' multipliers.
+
+Restoration is the existing bench cleaning only (dirt, tarnish, corrosion). No new tools, repairs or moving parts; caps do not open.
+
+## Corrections to the Meshy models
+
+| Model | Corrected |
 |---|---|
-| Revolver | coherent; a few small open edges |
-| Canteen | opening in the underside of the painted model; small open edges |
-| Sheriff's badge | "SHERIFF" and scrolls are modelled into the front (must be flattened for other lettering); two odd cylinder posts on the back instead of a pin |
-| Flask | longhorn relief modelled on **both** faces (flatten for the other artwork); many open edges (545) |
+| Buckle | lumpy relief baked into the front replaced by a clean plate; the back, which repeated the front picture, made plain; hook stud added |
+| Revolver | small open edges capped; laid flat, resting on its real low points; painted engraving removed so variants carry their own |
+| Canteen | open edges capped (12 slivers remain); the dished underside is the original shape and is now painted as metal |
+| Flask | relief decoration on the back removed; front relief kept as a separate part shown only on Longhorn Leather |
+| Badge | shell with "SHERIFF" modelled into it and two stray posts replaced by a clean star plate of the same outline; pin and catch added; Meshy ball tips kept |
 
-## Not verified
+Originals, painted and unpainted, are untouched in `art_src/frontier/meshy/` (`art_src` is ignored by Godot).
 
-- The buckle has not been run through the game's inspection, loupe, restoration or shelf code: it is not registered as an
-  item yet. No web build.
+## Outstanding
 
-Merging this branch as it stands adds about 2.5 MB of unused textures to the web download until the items are integrated.
+- **Silver Eagle buckle still shows a red "EAGLE ART TO BE SUPPLIED" panel.** Do not ship it without `eagle.png`
+  (`docs/frontier/ART_REQUESTS.md`), or remove `buckle_silver_eagle` from `ITEMS`.
+- Mountain Hunter flask shows mountains and pines; no wildlife until `elk.png` is supplied.
+- Not played by hand, and no web build was made.
+- Damage clues use the game's generic dent mesh, which reads as a dark spot on bright metal.
+- Tests that walk `Items.COPIES` or the glass-case comparison have no frontier entries; only the three tests above were run.
 
-## For integration (will be completed with the item definitions)
+## Rebuild
 
-`Models.build` loads `res://assets/items/<kind>.glb`; the collection lives under `assets/frontier/` so integration needs a
-path lookup and a call to `FrontierSkins.apply` after the model is instanced.
+```
+blender -b --factory-startup -P tools/frontier/render_art_sources.py
+python tools/frontier/extract_art.py
+blender -b --factory-startup -P tools/frontier/build_buckle.py
+blender -b --factory-startup -P tools/frontier/build_models.py
+python tools/frontier/buckle_textures.py
+python tools/frontier/frontier_textures.py
+godot --path . --resolution 640x520 -s tests/frontier_sheet.gd
+python tools/frontier/compose_sheet.py
+```
+
+Python needs Pillow, numpy and scipy, and the Windows Georgia Bold font. Editable files: `art_src/frontier/blend/`.

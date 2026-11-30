@@ -67,7 +67,7 @@ save("scroll_bottom", lum, pieces(box(dark, 150, 628, 416, 768), 700, False))
 save("scene_mountain_horse", lum, pieces(box(dark, 88, 346, 872, 625), 500, False))
 save("horse", lum, pieces(box(dark, 334, 452, 572, 612) & ~box(dark, 334, 600, 572, 612), 2000))
 save("mountains", lum, pieces(box(dark, 228, 346, 752, 497) & ~box(dark, 330, 452, 575, 497), 900))
-save("pines", lum, pieces(box(dark, 92, 398, 305, 592), 900))
+save("pines", lum, pieces(box(dark, 92, 398, 305, 592) & ~box(dark, 215, 398, 305, 462), 900))   ## without the scroll tip above them
 
 def rect(x0, y0, x1, y1):
     r = np.zeros((1024, 1024), bool)

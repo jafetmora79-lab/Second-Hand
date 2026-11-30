@@ -4,7 +4,8 @@ extends SceneTree
 ## camera. Saves tools/shots/frontier_*.png; tools/frontier/compose_sheet.py lays them out. Run windowed:
 ##   godot --path . --resolution 640x520 -s tests/frontier_sheet.gd
 
-const KIND := "belt_buckle"
+const KINDS := ["belt_buckle", "revolver", "canteen", "flask", "sheriff_badge"]
+const FLAT := ["belt_buckle", "revolver", "sheriff_badge"]     ## lie face up; the others stand facing +Z
 
 func _initialize() -> void:
 	call_deferred("run")
@@ -35,35 +36,51 @@ func run() -> void:
 	cam.fov = 34.0
 	cam.near = 0.01
 	w.add_child(cam)
-	var scene := load("res://assets/frontier/%s/%s.glb" % [KIND, KIND]) as PackedScene
-	var names: Array = FrontierSkins.VARIANTS[KIND].keys()
-	names.push_front("meshy_original")
-	for variant: String in names:
-		var holder := Node3D.new()
-		w.add_child(holder)
-		var model: Node3D
-		if variant == "meshy_original":                    ## the untouched painted model, stood the same way (loaded straight from the file)
-			var doc := GLTFDocument.new()
-			var state := GLTFState.new()
-			doc.append_from_file(ProjectSettings.globalize_path("res://art_src/frontier/meshy/%s_texture.glb" % KIND), state)
-			model = doc.generate_scene(state)
-			holder.add_child(model)
-			model.rotation = Vector3(-PI * 0.5, 0, 0)
-		else:
-			model = scene.instantiate() as Node3D
-			holder.add_child(model)
-			FrontierSkins.apply(model, KIND, variant)
-		Models._fit(model)
-		await frames(2)
-		for view: Array in [["mat", Vector3(0.12, 0.40, 0.36), Vector3.UP, 0.0], ["face", Vector3(0.0, 0.52, 0.001), Vector3(0, 0, -1), 0.0],
-				["back", Vector3(0.12, 0.40, 0.36), Vector3.UP, PI]]:
-			holder.basis = Basis(Vector3(0, 0, 1), view[3])              ## turned over for the back
-			var eye: Vector3 = view[1]
-			cam.transform = Transform3D(Basis.looking_at(-eye, view[2]), eye)
-			await frames(4)
-			await RenderingServer.frame_post_draw
-			root.get_viewport().get_texture().get_image().save_png("res://tools/shots/frontier_%s_%s_%s.png" % [KIND, variant, view[0]])
-		holder.queue_free()
-		await frames(2)
-		print("shot ", variant)
+	var only := ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--kinds="):
+			only = a.substr(8)
+	for kind: String in KINDS:
+		if only != "" and not kind in only.split(","):
+			continue
+		var scene := load("res://assets/frontier/%s/%s.glb" % [kind, kind]) as PackedScene
+		var flat: bool = kind in FLAT
+		var names: Array = FrontierSkins.VARIANTS[kind].keys()
+		names.push_front("meshy_original")
+		for variant: String in names:
+			var holder := Node3D.new()
+			w.add_child(holder)
+			var model: Node3D
+			if variant == "meshy_original":                    ## the untouched painted model, laid the same way (straight from the file)
+				var doc := GLTFDocument.new()
+				var state := GLTFState.new()
+				doc.append_from_file(ProjectSettings.globalize_path("res://art_src/frontier/meshy/%s_texture.glb" % kind), state)
+				model = doc.generate_scene(state)
+				holder.add_child(model)
+				if flat:
+					model.rotation = Vector3(-PI * 0.5, 0, 0)
+			else:
+				model = scene.instantiate() as Node3D
+				holder.add_child(model)
+				FrontierSkins.apply(model, kind, variant)
+			Models._fit(model)
+			await frames(2)
+			var views: Array = [["mat", Vector3(0.12, 0.40, 0.36), Vector3.UP, Basis.IDENTITY],
+				["face", Vector3(0.0, 0.52, 0.001), Vector3(0, 0, -1), Basis.IDENTITY],
+				["back", Vector3(0.12, 0.40, 0.36), Vector3.UP, Basis(Vector3(0, 0, 1), PI)]]
+			if not flat:
+				views = [["mat", Vector3(0.22, 0.26, 0.44), Vector3.UP, Basis.IDENTITY],
+					["face", Vector3(0.0, 0.02, 0.52), Vector3.UP, Basis.IDENTITY],
+					["back", Vector3(0.0, 0.02, 0.52), Vector3.UP, Basis(Vector3.UP, PI)],
+					["under", Vector3(0.0, 0.52, 0.001), Vector3(0, 0, 1), Basis(Vector3.RIGHT, PI)]]
+			for view: Array in views:
+				holder.basis = view[3]
+				var eye: Vector3 = view[1]
+				cam.transform = Transform3D(Basis.looking_at(-eye, view[2]), eye)
+				await frames(4)
+				await RenderingServer.frame_post_draw
+				root.get_viewport().get_texture().get_image().save_png("res://tools/shots/frontier_%s_%s_%s.png" % [kind, variant, view[0]])
+			holder.queue_free()
+			await frames(2)
+			print("shot ", kind, " ", variant)
 	quit()
