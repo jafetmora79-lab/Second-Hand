@@ -510,11 +510,7 @@ func _fill_ledger() -> void:
 		"case":
 			_fill_case()
 		"post":
-			var mail: Array = (game.story.state["mail"] as Array).duplicate()
-			mail.reverse()                                    ## the newest on top
-			for id: String in mail:
-				_post_body(_ledger_body, Story.POST[id], 660.0)
-				_ledger_body.add_child(_rule())
+			_fill_post()
 		"customers":
 			rows = game.ledger_customers()
 			if rows.is_empty():
@@ -745,50 +741,53 @@ var _post: Control = null
 func reading() -> bool:
 	return _post != null and is_instance_valid(_post)
 
-## The morning's letters and newspapers, one sheet at a time. They stay in the ledger.
+## The morning's letters and newspapers, one sheet at a time (scripts/document_view.gd). They stay in the ledger.
 func show_post(ids: Array) -> void:
 	if reading():
 		_post.queue_free()
-	var p: Dictionary = Story.POST[ids[0]]
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
-	_post = center
-	var sheet := PanelContainer.new()
-	sheet.add_theme_stylebox_override("panel", UiStyle.parchment_box(30.0, "parch_tall"))
-	sheet.custom_minimum_size = Vector2(600, 0)
-	center.add_child(sheet)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 12)
-	sheet.add_child(v)
-	_post_body(v, p, 540.0)
-	var b := Button.new()
-	b.text = "Next" if ids.size() > 1 else "Keep it"
-	UiStyle.style_button(b, "go", 18)
-	b.focus_mode = Control.FOCUS_NONE
-	b.pressed.connect(func() -> void:
-		Sound.play("page", -4.0)
-		center.queue_free()
-		_post = null
-		if ids.size() > 1:
-			show_post(ids.slice(1)))
-	v.add_child(b)
+	var view := DocumentView.new(ids, "Keep it")
+	add_child(view)
+	_post = view
+	view.closed.connect(func() -> void: _post = null)
 
-## A newspaper sets its headline large; a letter is headed by who it's from.
-func _post_body(v: VBoxContainer, p: Dictionary, wide: float) -> void:
-	var text := String(p["text"])
-	var paper := String(p["kind"]) == "paper"
-	v.add_child(_ink(String(p["title"]), 13 if paper else 18, UiStyle.INK_SOFT))
-	if paper:
-		var cut := text.find("\n\n")
-		var head := _ink(text.substr(0, cut), 26)
-		head.custom_minimum_size = Vector2(wide, 0)
-		v.add_child(head)
-		text = text.substr(cut + 2)
-	v.add_child(_rule())
-	var l := _ink(text, 15 if paper else 18)
-	l.custom_minimum_size = Vector2(wide, 0)
-	v.add_child(l)
+var _document: DocumentView = null          ## a page taken out of the ledger to read again
+
+func open_document(id: String) -> void:
+	if _document != null and is_instance_valid(_document):
+		return
+	Sound.play("page", -4.0)
+	_document = DocumentView.new([id], "Back to the ledger")
+	add_child(_document)
+	_document.closed.connect(func() -> void: _document = null)
+
+## Everything that has come in the post, newest first, as small pages: click one to read it.
+func _fill_post() -> void:
+	var mail: Array = (game.story.state["mail"] as Array).duplicate()
+	mail.reverse()
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 22)
+	grid.add_theme_constant_override("v_separation", 14)
+	_ledger_body.add_child(grid)
+	for id: String in mail:
+		var col := VBoxContainer.new()
+		col.add_theme_constant_override("separation", 4)
+		grid.add_child(col)
+		var page := TextureButton.new()
+		page.name = id
+		page.texture_normal = DocumentView.texture(id)
+		page.ignore_texture_size = true
+		page.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+		page.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		page.custom_minimum_size = Vector2(210, 228)
+		page.focus_mode = Control.FOCUS_NONE
+		page.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		page.pressed.connect(open_document.bind(id))
+		col.add_child(page)
+		var l := _ink(String(Story.POST[id]["title"]), 13, UiStyle.INK_SOFT)
+		l.custom_minimum_size = Vector2(210, 0)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		col.add_child(l)
 
 ## The private notes: what has been found out about the Harlan business, and what the sheriff has.
 func _fill_case() -> void:
@@ -1627,7 +1626,8 @@ func _stack_right() -> void:
 ## What may share the screen. A page held up (the catalogue, the ledger, the day's accounts) has it to itself; the ledger button
 ## stays away from the work, the inspection and the haggling.
 func _arbitrate() -> void:
-	var page := _supplies != null or _ledger != null or (_summary != null and is_instance_valid(_summary))
+	var page := _supplies != null or _ledger != null or (_summary != null and is_instance_valid(_summary)) or reading() \
+			or (_document != null and is_instance_valid(_document))
 	for c: Control in [_actions, _guide, _tools, _appraisal, _appraisal_tab, _note_panel, _tip, _bench_prompt, _notice, _hours_row, _inspect, _haggle, _hint, _choices]:
 		if c != null and is_instance_valid(c):
 			if page:

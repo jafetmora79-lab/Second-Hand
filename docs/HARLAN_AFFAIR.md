@@ -10,7 +10,8 @@ Branch `feature/harlan-affair`. A 21-day side story over the ordinary trade: mos
   no nodes; its whole state is the save's `story` entry.
 - **Callers**: story callers join the day's one queue (at most two a day), so there is never a second person at the door. Turned
   away twice, they stop calling; a piece turned away or not bought is sold elsewhere. Closing early postpones.
-- **Ledger**: "Private notes" (evidence, send word to the sheriff, the conclusion) and "Post" (letters and newspapers).
+- **Ledger**: "Private notes" (evidence, send word to the sheriff, the conclusion) and "Post" (letters and newspapers, as pages
+  that open and zoom; the finished artwork is in `assets/ui/documents/`, its sources in `docs/document_art/`).
 - **Hints**: one at a time after the guided first customer; "Skip tips" turns them off for that save.
 - **Pacing** (`scripts/visits.gd`): seconds between callers by the best kit delivered: none 8-18, cleaning 18-30, repair 25-45,
   advanced 35-60, precision 45-75. With tools but nothing to use them on, 8-18. Shut for a while, 45-75.
