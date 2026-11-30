@@ -27,6 +27,11 @@ body { background: #1b1420; overflow: hidden; touch-action: none; color: #f6e7c4
 #fill { height: 100%; width: 0; background: linear-gradient(#f6cf7a, #c98f35 45%, #8e5a1d); transition: width .25s; }
 #fill.busy { width: 30% !important; animation: slide 1.2s ease-in-out infinite alternate; }
 @keyframes slide { from { margin-left: 0; } to { margin-left: 70%; } }
+#track.warming { position: relative; }
+#track.warming::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 22%; background: rgba(255,244,214,.75);
+	animation: warm 1.4s linear infinite; will-change: transform; }
+@keyframes warm { from { transform: translateX(-100%); } to { transform: translateX(460%); } }
+#percent { text-align: center; padding: 0 4vw; }
 #percent { font-size: 16px; text-shadow: 0 2px 0 #000; min-height: 1.2em; }
 #tip { font-size: min(18px, 3.6vw); color: #ffe3ae; text-align: center; padding: 0 4vw; min-height: 1.4em; text-shadow: 0 2px 0 #000; transition: opacity .4s; }
 #credit { font-size: 11px; color: #b9a7ad; text-align: center; padding: 0 4vw; }
@@ -136,7 +141,8 @@ const engine = new Engine(GODOT_CONFIG);
 				const part = Math.min(1, current / total);
 				fill.classList.remove('busy');
 				fill.style.width = (part * 100) + '%';
-				el('percent').textContent = part >= 1 ? 'Lighting the stove...' : 'Loading ' + Math.floor(part * 100) + '%';
+				fill.parentElement.classList.toggle('warming', part >= 1);      // moves on the compositor while the page is busy
+				el('percent').textContent = part >= 1 ? 'Warming up the shop… this can take half a minute. No need to click.' : 'Loading ' + Math.floor(part * 100) + '%';
 			}
 		},
 	}).then(finish, fail);

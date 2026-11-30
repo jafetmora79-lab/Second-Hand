@@ -13,6 +13,7 @@ const SPEECH_TOP := -128.0                 ## where the speech box rests (offset
 const SPEECH_BOTTOM := -14.0
 const SPEECH_W := 610.0
 const PORTRAIT := 76.0                     ## the speaker's picture, square
+const CHOICES_W := 360.0                   ## the column of questions, bottom left, clear of whoever you're talking to
 const PORTRAITS := "res://assets/ui/portraits/%s.png"
 var loupe_at := Vector2.ZERO
 var loupe_on := false
@@ -56,6 +57,7 @@ var _hint_label: Label
 var _summary: Control = null
 var _tip: PanelContainer                   ## the guided first customer's tips, top left
 var _tip_text: Label
+var _tip_ok: Button
 var _title: Label
 var _sub: Label
 var _toast_t := 0.0
@@ -88,18 +90,16 @@ func _ready() -> void:
 	_actions.alignment = BoxContainer.ALIGNMENT_END
 	_actions.add_theme_constant_override("separation", 8)
 	add_child(_actions)
-	_choices = VBoxContainer.new()                           ## just above the speech box, on its left: what you could say
-	_choices.anchor_left = 0.5
-	_choices.anchor_right = 0.5
+	_choices = VBoxContainer.new()                           ## what you could say: bottom left, beside the speech box, never over the caller
 	_choices.anchor_top = 1.0
 	_choices.anchor_bottom = 1.0
-	_choices.offset_left = -SPEECH_W * 0.5
-	_choices.offset_right = SPEECH_W * 0.5 - 250.0
-	_choices.offset_top = SPEECH_TOP - 44.0                  ## above the caller's tag ("Been in 3 times.") on the speech box's corner
-	_choices.offset_bottom = SPEECH_TOP - 42.0
+	_choices.offset_left = 24.0
+	_choices.offset_right = 24.0 + CHOICES_W
+	_choices.offset_top = -16.0
+	_choices.offset_bottom = -14.0
 	_choices.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_choices.alignment = BoxContainer.ALIGNMENT_END
-	_choices.add_theme_constant_override("separation", 3)
+	_choices.add_theme_constant_override("separation", 6)
 	add_child(_choices)
 	_build_inspect()
 	_build_haggle()
@@ -129,7 +129,7 @@ func _ready() -> void:
 
 func _build_speech() -> void:
 	_speech = PanelContainer.new()
-	_speech.add_theme_stylebox_override("panel", UiStyle.wood_box(9.0))
+	_speech.add_theme_stylebox_override("panel", UiStyle.wood_box(16.0))      ## (the words stay clear of the frame)
 	_speech.anchor_left = 0.5
 	_speech.anchor_right = 0.5
 	_speech.anchor_top = 1.0
@@ -162,6 +162,7 @@ func _build_speech() -> void:
 	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(v)
 	_speech_name = UiStyle.text_label("", 18, UiStyle.AMBER)
+	_speech_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(_speech_name)
 	_speech_text = RichTextLabel.new()
 	_speech_text.bbcode_enabled = true
@@ -372,12 +373,22 @@ func _build_tip() -> void:
 	_tip_text.custom_minimum_size = Vector2(230, 0)
 	_tip_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(_tip_text)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(col)
+	_tip_ok = Button.new()
+	_tip_ok.text = "Got it"
+	UiStyle.style_button(_tip_ok, "go", 11)
+	_tip_ok.focus_mode = Control.FOCUS_NONE
+	_tip_ok.pressed.connect(func() -> void: game.close_hint())
+	col.add_child(_tip_ok)
 	var skip := Button.new()
 	skip.text = "Skip tips"
 	UiStyle.style_button(skip, "paper", 11)
-	skip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	skip.pressed.connect(func() -> void: game.skip_tutorial())
-	h.add_child(skip)
+	skip.focus_mode = Control.FOCUS_NONE
+	skip.pressed.connect(func() -> void: game.skip_tips())
+	col.add_child(skip)
 
 # ---- the ledger: customers, antiques, accounts (only what you've found out) -------------------------------------------------------
 
@@ -461,7 +472,14 @@ func toggle_ledger() -> void:
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 8)
 	_ledger_tabs.clear()
-	for t: Array in [["customers", "Customers"], ["antiques", "Antiques"], ["accounts", "Accounts"]]:
+	var pages: Array = [["customers", "Customers"], ["antiques", "Antiques"], ["accounts", "Accounts"]]
+	if not (game.story.state["found"] as Array).is_empty():
+		pages.append(["case", "Private notes"])
+	if not (game.story.state["mail"] as Array).is_empty():
+		pages.append(["post", "Post"])
+	if not pages.any(func(p: Array) -> bool: return p[0] == _ledger_tab):
+		_ledger_tab = "customers"
+	for t: Array in pages:
 		var tb := Button.new()
 		tb.text = t[1]
 		var key: String = t[0]
@@ -489,6 +507,14 @@ func _fill_ledger() -> void:
 		c.queue_free()
 	var rows: Array
 	match _ledger_tab:
+		"case":
+			_fill_case()
+		"post":
+			var mail: Array = (game.story.state["mail"] as Array).duplicate()
+			mail.reverse()                                    ## the newest on top
+			for id: String in mail:
+				_post_body(_ledger_body, Story.POST[id], 660.0)
+				_ledger_body.add_child(_rule())
 		"customers":
 			rows = game.ledger_customers()
 			if rows.is_empty():
@@ -631,7 +657,7 @@ func _fits(t: String) -> bool:
 	var font := UiStyle.ui_font()
 	var fs := UiStyle.px(18)
 	var box_w := _speech.size.x if _speech.size.x > 300.0 else SPEECH_W      ## the box's own width (the label's is its minimum until laid out)
-	var w := box_w - PORTRAIT - 12.0 - 52.0                                  ## less the portrait, the gap, the margins and a little to spare
+	var w := box_w - PORTRAIT - 12.0 - 64.0                                  ## less the portrait, the gap, the margins and a little to spare
 	return font.get_multiline_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, w, fs).y <= font.get_height(fs) * PAGE_LINES + 2.0
 
 ## True while there's more of the line to read.
@@ -649,18 +675,16 @@ func _next_page() -> void:
 		pg = [pg[0], cut[0]]
 	_page_n += 1
 	var who := String(pg[0])
-	var counter := ("   %d/%d" % [_page_n, _page_total]) if _page_total > 1 else ""
-	if not _pages.is_empty():
-		counter += "   SPACE >"
-	_say_now(who, String(pg[1]), counter)
-	_more.visible = false
+	_say_now(who, String(pg[1]))
+	_more.visible = not _pages.is_empty()                    ## no page numbers: just that there is more, and the key for it
 
-func _say_now(who: String, text: String, counter: String = "") -> void:
+func _say_now(who: String, text: String) -> void:
 	if _fade_tween != null and _fade_tween.is_valid():
 		_fade_tween.kill()
 	_speech_alpha = 1.0
-	_speech_name.text = who.to_upper() + counter
-	_speech_text.text = "[hop]" + text.replace("[", "[lb]") + "[/hop]"
+	_speech_name.text = who.to_upper()
+	_speech_name.visible = who != ""
+	_speech_text.text = "[center][hop]" + text.replace("[", "[lb]") + "[/hop][/center]"
 	_hop.restart()
 	_babble_said = -BABBLE_EVERY                          ## the first syllable with the first letter
 	_babble_pitch = _voice_for(who)
@@ -704,6 +728,99 @@ func _action(text: String, cb: Callable, kind: String = "wood") -> void:
 	UiStyle.style_button(b, kind, 18)
 	b.pressed.connect(cb)
 	_actions.add_child(b)
+
+## A caller about the Harlan affair: your answers.
+func show_story_actions(choices: Array) -> void:
+	hide_actions()
+	actions_owner = "story"
+	for c: Dictionary in choices:
+		var id := String(c["id"])
+		_action(String(c["label"]), func() -> void:
+			hide_actions()
+			game.story_answer(id), String(c.get("kind", "wood")))
+
+var _post: Control = null
+
+## True while the morning's post is open.
+func reading() -> bool:
+	return _post != null and is_instance_valid(_post)
+
+## The morning's letters and newspapers, one sheet at a time. They stay in the ledger.
+func show_post(ids: Array) -> void:
+	if reading():
+		_post.queue_free()
+	var p: Dictionary = Story.POST[ids[0]]
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(center)
+	_post = center
+	var sheet := PanelContainer.new()
+	sheet.add_theme_stylebox_override("panel", UiStyle.parchment_box(30.0, "parch_tall"))
+	sheet.custom_minimum_size = Vector2(600, 0)
+	center.add_child(sheet)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 12)
+	sheet.add_child(v)
+	_post_body(v, p, 540.0)
+	var b := Button.new()
+	b.text = "Next" if ids.size() > 1 else "Keep it"
+	UiStyle.style_button(b, "go", 18)
+	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(func() -> void:
+		Sound.play("page", -4.0)
+		center.queue_free()
+		_post = null
+		if ids.size() > 1:
+			show_post(ids.slice(1)))
+	v.add_child(b)
+
+## A newspaper sets its headline large; a letter is headed by who it's from.
+func _post_body(v: VBoxContainer, p: Dictionary, wide: float) -> void:
+	var text := String(p["text"])
+	var paper := String(p["kind"]) == "paper"
+	v.add_child(_ink(String(p["title"]), 13 if paper else 18, UiStyle.INK_SOFT))
+	if paper:
+		var cut := text.find("\n\n")
+		var head := _ink(text.substr(0, cut), 26)
+		head.custom_minimum_size = Vector2(wide, 0)
+		v.add_child(head)
+		text = text.substr(cut + 2)
+	v.add_child(_rule())
+	var l := _ink(text, 15 if paper else 18)
+	l.custom_minimum_size = Vector2(wide, 0)
+	v.add_child(l)
+
+## The private notes: what has been found out about the Harlan business, and what the sheriff has.
+func _fill_case() -> void:
+	var st: Dictionary = game.story.state
+	if (st["found"] as Array).is_empty():
+		_ledger_body.add_child(_ink("Nothing written down yet.", 13, UiStyle.INK_SOFT))
+	for cat: String in Story.CATEGORIES:
+		var mine: Array = (st["found"] as Array).filter(func(s: String) -> bool: return Story.SOURCES[s][0] == cat)
+		if mine.is_empty():
+			continue
+		_ledger_body.add_child(_ink(String(Story.CATEGORY_NAMES[cat]), 18))
+		for s: String in mine:
+			var l := _ink("- %s%s" % [Story.SOURCES[s][1], "  (Reed has it)" if s in st["submitted"] else ""], 13)
+			l.custom_minimum_size = Vector2(680, 0)
+			_ledger_body.add_child(l)
+	if game.story.can_send_word():
+		var b := Button.new()
+		b.text = "Send word to Sheriff Reed"
+		UiStyle.style_button(b, "go", 13)
+		b.pressed.connect(func() -> void:
+			toggle_ledger()
+			game.send_word())
+		_ledger_body.add_child(b)
+	elif st["send_word"]:
+		_ledger_body.add_child(_ink("You have sent word to Sheriff Reed.", 13, UiStyle.INK_SOFT))
+	if game.story.over():
+		_ledger_body.add_child(_rule())
+		var e: Array = Story.ENDINGS[st["conclusion"]]
+		_ledger_body.add_child(_ink(String(e[0]), 18))
+		var l2 := _ink(String(e[1]), 13)
+		l2.custom_minimum_size = Vector2(680, 0)
+		_ledger_body.add_child(l2)
 
 ## Someone rang: what you can tell about them (they're on the desk monitor, and their picture in the box), and the two choices.
 func show_door(title: String, look: String, note: String) -> void:
@@ -1213,12 +1330,11 @@ func show_choices() -> void:
 		var slot := String(e["slot"])
 		var b := Button.new()
 		b.text = "%d   %s" % [n, String(e["player_say"])]
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		b.clip_text = true
-		b.custom_minimum_size = Vector2(0, 26)
+		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART     ## a long question takes a second line rather than being cut short
+		b.custom_minimum_size = Vector2(0, 40)
 		b.focus_mode = Control.FOCUS_NONE                    ## Space turns the speech page, never presses a choice
-		UiStyle.style_button(b, "paper", 11)
+		UiStyle.style_button(b, "paper", 18)
 		b.pressed.connect(func() -> void: game.talk(slot))
 		_choices.add_child(b)
 	_choices.visible = n > 0
@@ -1368,7 +1484,7 @@ func bell() -> void:
 const BABBLE_EVERY := 4                     ## a syllable every few letters as they land
 ## Each caller's voice, as a pitch: Amos low and slow, Toby high, and so on.
 const VOICE_PITCH := {"trapper": 0.72, "collector": 1.22, "widow": 1.08, "kid": 1.55, "drifter": 0.82, "robber": 0.68,
-	"collector_b": 0.92, "decorator": 1.3}
+	"collector_b": 0.92, "decorator": 1.3, "sheriff": 0.78, "mercer": 0.9}
 var _babble_said := 0                       ## letters of the current page already voiced
 var _babble_pitch := 0.0                    ## 0: nobody talking (narration, the shop's own notes)
 
@@ -1377,7 +1493,7 @@ func _voice_for(who: String) -> float:
 	if who == "":
 		return 0.0
 	for id: String in VOICE_PITCH:
-		for book: Dictionary in [People.FOLK, People.ROBBERS, People.BUYERS]:
+		for book: Dictionary in [People.FOLK, People.ROBBERS, People.BUYERS, People.STORY]:
 			if book.has(id) and who.begins_with(String(book[id]["name"]).split(",")[0]):
 				return VOICE_PITCH[id]
 	if who == "Cal":
@@ -1395,8 +1511,9 @@ func _babble() -> void:
 		var at_door: bool = game != null and game.state == "at_door"
 		Sound.voice(_babble_pitch, -7.0 if at_door else 0.0)      ## through the porch speaker it's quieter
 
-func show_tip(text: String) -> void:
+func show_tip(text: String, can_close: bool = false) -> void:
 	_tip_text.text = text
+	_tip_ok.visible = can_close                              ## a passing hint can be put away; the guided steps move on by themselves
 	_tip.visible = true
 
 func hide_tip() -> void:
@@ -1473,11 +1590,15 @@ func _process(delta: float) -> void:
 	var limit := vw - 24.0                                         ## the furthest right its edge may go
 	if _actions.get_child_count() > 0:
 		limit = minf(vw + _actions.offset_left, _actions.position.x) - 18.0     ## its real left edge, if a long label widened it
-	var w := minf(SPEECH_W, limit - 24.0)
-	var side := -vw * 0.5 + 24.0 if (_inspect.visible or _haggle.visible) else minf(-w * 0.5, limit - vw * 0.5 - w)
+	var from := 24.0                                               ## ...and the furthest left: beside the questions, while there are any
+	if _choices_wanted and not (_inspect.visible or _haggle.visible):
+		from = 24.0 + CHOICES_W + 14.0
+	var w := minf(SPEECH_W, limit - from)
+	var side := -vw * 0.5 + 24.0 if (_inspect.visible or _haggle.visible) else maxf(from - vw * 0.5, minf(-w * 0.5, limit - vw * 0.5 - w))
 	_speech.offset_left = lerpf(_speech.offset_left, side, clampf(delta * 10.0, 0.0, 1.0))
 	_speech.offset_right = _speech.offset_left + w
 	_fold_notes(delta)
+	_stack_right()
 	_fit_notes()
 	_fit_supplies()
 	_arbitrate()
@@ -1488,6 +1609,19 @@ func _process(delta: float) -> void:
 	_cash_fx = _cash_fx.filter(func(f: Array) -> bool: return f[1] > 0.0)
 	_shown_money = lerpf(_shown_money, float(game.money), clampf(delta * 6.0, 0.0, 1.0))
 	queue_redraw()
+
+## The top right corner holds the caller's notice (or "Resume") and the bench's appraisal: the notice on top, the appraisal's tab and
+## card moved down under it while it shows.
+func _stack_right() -> void:
+	var top := 70.0
+	if _notice != null and _notice.visible:
+		top = _notice.offset_top + _notice.size.y + 8.0
+	if _appraisal_tab != null:
+		_appraisal_tab.offset_top = top
+		_appraisal_tab.reset_size()
+	if _appraisal != null:
+		_appraisal.offset_top = maxf(112.0, top + (_appraisal_tab.size.y + 8.0 if _appraisal_tab != null else 42.0))
+		_appraisal.reset_size()
 
 ## What may share the screen. A page held up (the catalogue, the ledger, the day's accounts) has it to itself; the ledger button
 ## stays away from the work, the inspection and the haggling.
@@ -1678,6 +1812,9 @@ func _draw_overlays(size: Vector2, font: Font) -> void:
 		elif _haggle.visible:
 			t_right = _haggle.position.x - 14.0
 		var t_top := 74.0 if bench_progress < 0.0 else 130.0     ## under the cleaning slip while there is one
+		for c: Control in [_appraisal, _appraisal_tab, _notice]:      ## ...and clear of whatever holds the top right corner
+			if c != null and c.is_visible_in_tree() and c.modulate.a > 0.0:
+				t_right = minf(t_right, c.position.x - 14.0)
 		if t_right - t_left < 420.0 and _tip.visible:            ## too narrow up there: the free space under the tip card instead
 			t_left = _tip.position.x
 			t_right = _tip.position.x + _tip.size.x

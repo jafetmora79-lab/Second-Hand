@@ -48,6 +48,8 @@ static func wonder(c: Dictionary) -> String:
 static func category(c: Dictionary) -> String:
 	var id := String(c.get("id", ""))
 	var part := String(c.get("part", ""))
+	if c.has("story"):
+		return String(c.get("title", "Of interest"))
 	if part == "numbers":
 		return "Serial numbers"
 	if id in Items.MARK_IDS:
@@ -84,7 +86,7 @@ static func noticed(c: Dictionary) -> String:
 static func points(it: Dictionary) -> Array:
 	var out: Array = []
 	for c: Dictionary in it.get("clues", []):
-		if c["id"] in it.get("found", []) or c.get("ear_only", false):
+		if c["id"] in it.get("found", []) or c.get("ear_only", false) or c.has("story"):   ## (a story detail is for your own eyes)
 			continue
 		out.append({"id": c["id"], "pos": c.get("pos", Vector3.ZERO), "normal": c.get("normal", Vector3(0, 0, 1)), "line": wonder(c),
 			"source": "piece"})

@@ -381,6 +381,20 @@ static func _part_at(root: Node3D, kind: String, pos: Vector3, n: Vector3, text:
 			var flat := _mat(col, 0.95)
 			for k in 3:
 				_bit(f, _cyl(0.009 - k * 0.002, 0.009 - k * 0.002, 0.0006, 14), Vector3(k * 0.009 - 0.009, k * 0.004 - 0.004, 0), flat, Vector3(PI * 0.5, 0, 0))
+		"engraving":                                               ## a small brass plate, lines of lettering too fine to read without the notes
+			_bit(f, _box(0.032, 0.018, 0.0012), Vector3.ZERO, _mat(Color(0.78, 0.62, 0.3), 0.3, 0.85))
+			for k in 3:
+				_bit(f, _box(0.024 - k * 0.004, 0.0013, 0.0008), Vector3(0, 0.005 - k * 0.005, 0.001), dark)
+		"paper":                                                   ## a folded slip of paper tucked into a seam, with a red stamp
+			_bit(f, _box(0.036, 0.024, 0.001), Vector3.ZERO, _mat(Color(0.9, 0.84, 0.66), 0.95), Vector3(0, 0, 0.12))
+			for k in 3:
+				_bit(f, _box(0.022, 0.001, 0.0006), Vector3(-0.004, 0.006 - k * 0.005, 0.0009), dark, Vector3(0, 0, 0.12))
+			_bit(f, _cyl(0.0035, 0.0035, 0.0008, 10), Vector3(0.011, -0.006, 0.001), _mat(Color(0.55, 0.1, 0.08), 0.6), Vector3(PI * 0.5, 0, 0))
+		"photo":                                                   ## the corner of a photograph: white border, brown picture
+			_bit(f, _box(0.034, 0.026, 0.001), Vector3.ZERO, _mat(Color(0.93, 0.9, 0.82), 0.7), Vector3(0, 0, -0.18))
+			_bit(f, _box(0.028, 0.019, 0.0006), Vector3(0, 0.001, 0.0008), _mat(Color(0.34, 0.24, 0.14), 0.8), Vector3(0, 0, -0.18))
+			for k in 3:
+				_bit(f, _box(0.005, 0.007, 0.0005), Vector3(-0.008 + k * 0.008, -0.001, 0.0013), _mat(Color(0.7, 0.58, 0.4), 0.8), Vector3(0, 0, -0.18))
 		"bubble":                                                  ## an air bubble in the liquid under the glass
 			var b := _mat(Color(0.9, 0.95, 1.0, 0.5), 0.05)
 			b.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

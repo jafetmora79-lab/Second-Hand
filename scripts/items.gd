@@ -100,6 +100,20 @@ NÜRNBERG", "ink": "printed", "tex": "toy_car/brandt", "w": 0.08, "face": "botto
 	},
 }
 
+## Kinds that never come in with ordinary callers: only the story brings one (scripts/story.gd), and only the genuine piece.
+const STORY_KINDS := {
+	"carriage_clock": {
+		"name": "Carriage clock", "cat": "curios", "base": 200, "fake_value": 15,
+		"clues": [
+			{"id": "maker", "from": "bottom", "at": Vector2(0, 0), "pos": Vector3.ZERO, "text": "Engraved under the base: \"Ansonia, New York, 1898\". A good American maker.", "mult": 1.3, "part": "engraving"},
+			{"id": "pane", "from": "front", "at": Vector2(0.25, 0.1), "pos": Vector3.ZERO, "text": "A chip in the front glass.", "mult": 0.85, "damage": true, "part": "chip_glass"},
+		],
+	},
+}
+
+static func kind_info(kind: String) -> Dictionary:
+	return KINDS[kind] if KINDS.has(kind) else STORY_KINDS.get(kind, {})
+
 ## Every kind comes in five versions: number 0 is the real piece, 1 to 4 are copies. Each copy is physically different on the model:
 ## its finish (a tint, and gloss for plastic and resin), and its tell, which is either its mark (printed instead of struck, a wrong
 ## name or date, a give-away line) or a part added to it where you can find it with the loupe (cross-head screws, a mould seam, spot welds,
@@ -186,7 +200,7 @@ const COPIES := {
 
 ## One object as it comes through the door: a kind, which version (0 real, 1-4 copies), which of its clues apply, and so what it is really worth.
 static func make(kind: String, rng: RandomNumberGenerator, fake_chance: float = 0.2, force_variant: int = -1) -> Dictionary:
-	var k: Dictionary = KINDS[kind]
+	var k: Dictionary = kind_info(kind)
 	var fake := rng.randf() < fake_chance
 	var variant := 0 if not fake else 1 + rng.randi() % 4
 	if force_variant >= 0:                               ## tests: this exact piece (0 the real one, 1-4 the copies)
@@ -229,7 +243,7 @@ static func make(kind: String, rng: RandomNumberGenerator, fake_chance: float = 
 ## The estimate the player can make from what they have found so far. It narrows with each clue found, by the same amount whatever the
 ## object, so it never gives away how many details are still hidden on it (or that there are none left).
 static func estimate(item: Dictionary) -> Vector2:
-	var k: Dictionary = KINDS[item["kind"]]
+	var k: Dictionary = kind_info(item["kind"])
 	var known := float(k["base"])
 	var fake_found := false
 	var n_found := 0
