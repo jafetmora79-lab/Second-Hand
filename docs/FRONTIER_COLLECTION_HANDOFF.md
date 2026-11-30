@@ -3,7 +3,7 @@
 Branch `art/frontier-collection`, cut from `5321309`. **Not merged.** No shared script, scene or setting of the game is changed
 on this branch: the wiring is a separate patch (below).
 
-Collection commit: `COMMIT_HASH`.
+Collection commit: `a9dd229`.
 
 Five antiques (belt buckle, revolver, canteen, hip flask, lawman's badge), five variants each: four genuine and one
 reproduction. 25 variants on 5 shared meshes.
