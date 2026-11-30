@@ -990,7 +990,8 @@ func start_restore(st: Dictionary) -> void:
 	restore_st = st
 	_turning = false
 	_scrubbing = false
-	tool_down = false
+	_right_from = Vector2.INF
+	tool_down = true                                     ## nothing in your hand until you pick it up off the bench
 	ui.hide_actions()
 	var n: Node3D = st["node"]
 	Condition.ensure(st["item"])
@@ -1010,9 +1011,7 @@ func start_restore(st: Dictionary) -> void:
 	Models.set_floor(n, BENCH_SPOT.y)
 	if not tool_kind in tools_owned:
 		tool_kind = String(tools_owned[0])
-	bench_tools.pick(tool_kind)                          ## your hand goes to the tool as the piece comes down
 	ui.show_restore_actions()
-	ui.show_tools(BenchTools.KINDS, tool_kind, tools_owned)
 	ui.show_appraisal(Condition.appraisal(st["item"]))
 	var mech := Mechanism.of(n)
 	if mech != null:
@@ -1040,7 +1039,6 @@ func select_tool(kind: String) -> void:
 	tool_down = false
 	if restoring:
 		bench_tools.pick(kind)
-		ui.show_tools(BenchTools.KINDS, kind, tools_owned)
 		_show_repair()
 
 ## Puts the piece back on its shelf (progress kept).
@@ -2091,6 +2089,9 @@ func _place_item() -> void:
 		Mechanism.attach(item_node, item)                ## the working insides (and the model fixed so they can move)
 		Dirt.prepare(item_node)
 	pivot.add_child(item_node)
+	if item.has("seller"):
+		Condition.presoil(item)                          ## (a caller's piece: its dirt, tarnish and rust, as it will be on the bench)
+	Dirt.show(item_node, item)
 	Models.set_floor(item_node, MAT_TOP)
 	_windup()
 	if _lift_tw != null:
@@ -2374,7 +2375,7 @@ func _save_data() -> Dictionary:
 	var data := {"version": SAVE_VERSION, "day": day, "money": money, "standing": standing, "week_profit": week_profit, "rep": rep,
 		"town": town, "purchases": purchases, "accounts": accounts, "tutorial": tutorial, "seed": game_seed, "rng_state": rng.state,
 		"stock": shelf, "rent_paid_total": rent_paid_total, "ending": ending, "tools": tools_owned, "craft": craft.to_save(),
-		"suspended": stock.find(suspended) if not suspended.is_empty() else -1, "story": story.state.duplicate(true), "hints": hints.duplicate(true), "lessons": lessons.duplicate(), "marks": marks.duplicate()}
+		"suspended": stock.find(suspended) if not suspended.is_empty() else -1, "bench_lamp": bench_lamp, "story": story.state.duplicate(true), "hints": hints.duplicate(true), "lessons": lessons.duplicate(), "marks": marks.duplicate()}
 	return data
 
 func _write_save(data: Dictionary) -> bool:
@@ -2444,6 +2445,8 @@ func load_game() -> bool:
 	story.load_state((d.get("story", {}) as Dictionary).duplicate(true), day)
 	hints = (d.get("hints", {"off": true, "seen": []}) as Dictionary).duplicate(true)      ## an older week isn't walked through anything
 	lessons = (d.get("lessons", craft.seen) as Array).duplicate()                          ## tools already used need no lesson
+	bench_lamp = bool(d.get("bench_lamp", false))
+	Shop.set_work_lamp(shop["node"], bench_lamp)
 	marks = (d.get("marks", {}) as Dictionary).duplicate()
 	marks.erase("_lids")
 	game_seed = int(d["seed"])
@@ -2934,6 +2937,8 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and not event.pressed:
 		if not _look_dragging and state in VIEW_STATES and not restoring and _clicked_lamp(_look_from):
 			pull_lamp()
+		elif not _look_dragging and state in VIEW_STATES and not restoring and lamp_at(_look_from):
+			toggle_bench_lamp()
 		_end_drag()
 
 func _end_drag() -> void:
@@ -2947,6 +2952,7 @@ func _notification(what: int) -> void:
 			dragging = false
 			_scrubbing = false
 			_turning = false
+			_right_from = Vector2.INF
 
 ## C: the porch monitor (answering, if someone is waiting). Q: back to the counter. E: the workbench.
 func look_at_porch() -> void:
@@ -3003,6 +3009,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo \
 			and (event as InputEventKey).keycode == KEY_ESCAPE and not ui.cinema:
 		get_viewport().set_input_as_handled()
+		if restoring and not tool_down:
+			put_tool_down()                              ## first Escape lays the tool down; the next pauses
+			return
 		menus.show_pause()
 		return
 	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo \
@@ -3049,15 +3058,39 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 			var down := (event as InputEventMouseButton).pressed
-			## with a tool in hand a press on the piece works it; with none, or beside the piece, it turns the piece. Never both.
-			var works := down and not tool_down and _on_piece((event as InputEventMouseButton).position)
-			_scrubbing = works
-			_turning = down and not works
+			var at := (event as InputEventMouseButton).position
+			if down and lamp_at(at):
+				toggle_bench_lamp()
+				return
+			if down and _right_from == Vector2.INF:
+				var tool := tool_at(at)
+				if tool != "":                              ## a tool on the bench: take it (the one in hand: lay it back)
+					choose_tool(tool)
+					return
+				_scrubbing = not tool_down and _on_piece(at)
+			else:
+				_scrubbing = false
 		elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_RIGHT:
-			if (event as InputEventMouseButton).pressed and not _scrubbing and not _turning:
-				_operate_part((event as InputEventMouseButton).position)
-		elif event is InputEventMouseMotion and _turning:
-			_turn_bench((event as InputEventMouseMotion).relative)
+			## held and moved on the piece it turns it; let go where it went down, it works the part there
+			var rb := event as InputEventMouseButton
+			if rb.pressed:
+				if not _scrubbing and _on_piece(rb.position):
+					_right_from = rb.position
+			else:
+				if _right_from != Vector2.INF and not _turning:
+					_operate_part(rb.position)
+				_right_from = Vector2.INF
+				_turning = false
+		elif event is InputEventMouseMotion and _right_from != Vector2.INF:
+			var mm := event as InputEventMouseMotion
+			if mm.button_mask & MOUSE_BUTTON_MASK_RIGHT == 0:    ## (let go where we didn't hear of it)
+				_right_from = Vector2.INF
+				_turning = false
+			elif _turning or mm.position.distance_to(_right_from) >= CLICK_SLIP:
+				_turning = true
+				_scrubbing = false
+				turned_bench += mm.relative.length()
+				_turn_bench(mm.relative)
 		elif event is InputEventMouseMotion and _scrubbing:
 			_scrub((event as InputEventMouseMotion).relative, (event as InputEventMouseMotion).position)
 		return
@@ -3125,7 +3158,58 @@ func _unhandled_input(event: InputEvent) -> void:
 		var right := cam.global_transform.basis.x
 		want_q = (Quaternion(Vector3.UP, mm.relative.x * 0.008) * Quaternion(right, mm.relative.y * 0.008) * want_q).normalized()
 
-var tool_down := false                     ## the chosen tool is back on the roll: your hand is free for turning the piece
+var tool_down := false                     ## the chosen tool is back on the roll: nothing in your hand
+var _right_from := Vector2.INF             ## where the right button went down on the piece at the bench (INF: it isn't down)
+var bench_lamp := false                    ## the work lamp, as you left it
+
+## True if screen point `at` is on the work lamp's shade, while you stand at the bench.
+func lamp_at(at: Vector2) -> bool:
+	if not at_bench or cam.is_position_behind(Shop.WORK_LAMP_HEAD):
+		return false
+	return cam.unproject_position(Shop.WORK_LAMP_HEAD).distance_to(at) < 56.0 * get_viewport().get_visible_rect().size.y / 720.0
+
+func toggle_bench_lamp() -> void:
+	bench_lamp = not bench_lamp
+	Shop.set_work_lamp(shop["node"], bench_lamp)
+	Sound.play("click", -8.0, 0.9)
+
+var turned_bench := 0.0                    ## pixels the piece on the bench has been turned by hand (the tutorial notices)
+
+## The screen box of an owned tool lying on the bench or in your hand.
+func tool_rect(kind: String) -> Rect2:
+	if bench_tools == null or not kind in tools_owned or not bench_tools.models.has(kind):
+		return Rect2()
+	var model: Node3D = bench_tools.models[kind]
+	var out := Rect2()
+	var first := true
+	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		var box := mi.get_aabb()
+		for k in 8:
+			var p := mi.global_transform * (box.position + box.size * Vector3(k & 1, (k >> 1) & 1, (k >> 2) & 1))
+			if cam.is_position_behind(p):
+				return Rect2()
+			var s := cam.unproject_position(p)
+			out = Rect2(s, Vector2.ZERO) if first else out.expand(s)
+			first = false
+	return out
+
+## The tool under screen point `at` that can be taken up (one lying on the bench; the one in your hand counts at its own place), or "".
+func tool_at(at: Vector2) -> String:
+	var best := ""
+	var near := 1e9
+	for kind: String in tools_owned:
+		var r := Rect2()
+		if not tool_down and kind == tool_kind:             ## the place on the roll it came from
+			var rest: Vector3 = (bench_tools.rests[kind] as Transform3D).origin
+			r = Rect2(cam.unproject_position(rest), Vector2.ZERO).grow(24.0)
+		else:
+			r = tool_rect(kind).grow(10.0)
+		if r.has_area() and r.has_point(at):
+			var d := r.get_center().distance_to(at)
+			if d < near:
+				near = d
+				best = kind
+	return best
 
 ## Your own choice of a tool (its key or button): choosing the one already in your hand puts it back on the roll.
 func choose_tool(kind: String) -> void:
@@ -3141,7 +3225,6 @@ func put_tool_down() -> void:
 	tool_down = true
 	_scrubbing = false
 	bench_tools.put_down()
-	ui.show_tools(BenchTools.KINDS, "", tools_owned)
 	_show_repair()
 
 ## Right button on the bench: opens, shuts or winds the part under the mouse, unless the works are held for a repair step.

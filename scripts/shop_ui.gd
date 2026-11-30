@@ -336,7 +336,7 @@ func _frame_guidance(delta: float) -> void:
 	_guide_box.position = at.clamp(Vector2(8, 8), get_viewport_rect().size - _guide_box.size - Vector2(8, 8)).round()
 	move_child(_guide_box, get_child_count() - 1)
 
-## At the bench, a small sign by the mouse says what the left button will do there: work the tool (its name), or turn the piece.
+## At the bench, a small label by the pointer: the name of the tool you are over, or of the one in your hand where it will work.
 var _cursor_sign: HBoxContainer
 var _cursor_pic: TextureRect
 var _cursor_word: Label
@@ -348,20 +348,36 @@ func _frame_bench_cursor() -> void:
 		_cursor_pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		_cursor_pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_cursor_sign.add_child(_cursor_pic)
-		_cursor_word = UiStyle.text_label("", 13, UiStyle.CREAM)
-		_cursor_word.add_theme_color_override("font_outline_color", Color(0.08, 0.05, 0.03))
-		_cursor_word.add_theme_constant_override("outline_size", 6)
-		_cursor_word.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_cursor_word = Label.new()
+		_cursor_word.add_theme_font_size_override("font_size", 26)
+		_cursor_word.add_theme_color_override("font_color", Color(0.98, 0.91, 0.72))
+		_cursor_word.add_theme_color_override("font_outline_color", Color(0.1, 0.06, 0.03))
+		_cursor_word.add_theme_constant_override("outline_size", 8)
 		_cursor_sign.add_child(_cursor_word)
 		add_child(_cursor_sign)
 	var at := get_viewport().get_mouse_position()
-	_cursor_sign.visible = game.restoring and game._bench_ready and get_viewport().gui_get_hovered_control() == null
+	var word := ""
+	var pic := ""
+	if game.restoring and game._bench_ready and get_viewport().gui_get_hovered_control() == null:
+		var over: String = game.tool_at(at)
+		if over != "":
+			word = String(BenchTools.INFO[over]["name"])
+			pic = "mouse_left"
+		elif game._turning:
+			pic = "mouse_right"
+		elif game.lamp_at(at):
+			word = "Turn lamp off" if game.bench_lamp else "Turn lamp on"
+	elif game.station() == game.Station.BENCH and get_viewport().gui_get_hovered_control() == null and game.lamp_at(at):
+		word = "Turn lamp off" if game.bench_lamp else "Turn lamp on"
+	_cursor_sign.visible = word != "" or pic != ""
 	if not _cursor_sign.visible:
 		return
-	var works: bool = game._scrubbing or (not game._turning and not game.tool_down and game._on_piece(at))
-	_cursor_pic.texture = load("res://assets/ui/tutorial/%s.png" % ("pointer" if works else "mouse_drag")) as Texture2D
-	_cursor_word.text = String(BenchTools.INFO[game.tool_kind]["name"]) if works else "Turn"
-	_cursor_sign.position = (at + Vector2(22, 18)).round()
+	_cursor_pic.visible = pic != ""
+	if pic != "":
+		_cursor_pic.texture = load("res://assets/ui/tutorial/%s.png" % pic) as Texture2D
+	_cursor_word.text = word
+	_cursor_sign.reset_size()
+	_cursor_sign.position = (at + Vector2(22, 18)).clamp(Vector2(8, 8), get_viewport_rect().size - _cursor_sign.size - Vector2(8, 8)).round()
 	move_child(_cursor_sign, get_child_count() - 1)
 
 ## A thought of your own, along the foot of the screen, clear of the piece. A click or Space puts it away sooner.
@@ -1532,7 +1548,7 @@ func _build_guide() -> void:
 	_guide.anchor_bottom = 1.0
 	_guide.offset_left = -410
 	_guide.offset_right = 322
-	_guide.offset_bottom = -56
+	_guide.offset_bottom = -14
 	_guide.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_guide.visible = false
 	var row := HBoxContainer.new()
@@ -1566,8 +1582,9 @@ func show_repair(note: String, button_text: String, cb: Callable, stuck := false
 	_guide_button.text = button_text
 	_guide_button.visible = button_text != ""
 	_guide_shop.visible = stuck
-	_guide_show.visible = not stuck
-	_guide_note.text = (note + "    " if note != "" else "") + "Drag beside it to turn   0 tool down   Right-click: lids   F flip   R reset"
+	_guide_show.visible = false
+	_guide_note.text = note
+	_guide_note.visible = note != ""
 	_guide.offset_top = _guide.offset_bottom
 
 func hide_repair() -> void:
@@ -1578,6 +1595,9 @@ func hide_repair() -> void:
 func show_guide(task: String) -> void:
 	if _guide == null:
 		_build_guide()
+	if game.tutor.active() or task == "":                   ## (one instruction at a time)
+		_guide.visible = false
+		return
 	if _guide_task.text != task or not _guide.visible:
 		_guide_task.text = task
 		_guide.visible = true

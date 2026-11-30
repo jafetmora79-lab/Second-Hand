@@ -483,33 +483,29 @@ static func _workstation(shop: Node3D) -> void:
 			b.call(Vector3(fx - 0.004, hy, hinge - 0.007), Vector3(fx + 0.004, hy + 0.05, hinge + 0.007), brass)
 	for kz: float in [dm - 0.028, dm + 0.028]:
 		_cyl(holder, Vector3(fx - 0.006, 0.6, kz), 0.011, 0.014, 0.018, brass).rotation.z = PI * 0.5
-	# the mat: a thin pad, woven, bound and stitched
-	var ma := Vector3(x0 + 0.08, top + 0.0008, -0.08)
-	var mb := Vector3(x0 + 0.54, top + 0.0046, 0.35)
-	b.call(ma, Vector3(mb.x, mb.y - 0.0004, mb.z), _mat(Color(0.03, 0.09, 0.06), 0.97))
-	var cloth := MeshInstance3D.new()
-	var cq := PlaneMesh.new()
-	cq.size = Vector2(mb.x - ma.x, mb.z - ma.z)
-	cloth.mesh = cq
-	cloth.material_override = Finish.mat_cloth()
-	cloth.position = Vector3((ma.x + mb.x) * 0.5, mb.y, (ma.z + mb.z) * 0.5)
-	holder.add_child(cloth)
+	_felt(holder, "bench", Vector3(x0 + 0.31, top + 0.0002, 0.135))      ## the restoration mat (tools/make_mats.py)
 	_parts_tray(holder, WORK_TRAY)
 	_work_lamp(holder)
 	_tool_board(holder, z0, z1)
 
-## The mat on the counter, made as the bench's is but red: a thin pad, woven, bound and stitched. Its face is what a piece rests on.
+## The mat on the counter: burgundy velvet, a little padded. Its face is what a piece rests on.
 static func _counter_mat(shop: Node3D) -> void:
-	var top := COUNTER_TOP + 0.011
-	_box(shop, Vector3(MAT.x, top - 0.0064, MAT.z), Vector3(MAT_SIZE.x, 0.012, MAT_SIZE.y), _mat(Color(0.14, 0.025, 0.03), 0.97))
-	var cloth := MeshInstance3D.new()
-	cloth.name = "CounterMat"
-	var q := PlaneMesh.new()
-	q.size = MAT_SIZE
-	cloth.mesh = q
-	cloth.material_override = Finish.mat_cloth(114, 56, Color(0.34, 0.06, 0.07))
-	cloth.position = Vector3(MAT.x, top, MAT.z)
-	shop.add_child(cloth)
+	_felt(shop, "counter", Vector3(MAT.x, COUNTER_TOP + 0.0008, MAT.z)).name = "CounterMat"
+
+## One of the two mats: Blender's shape, its own pixel texture laid flat over it.
+static func _felt(parent: Node3D, which: String, at: Vector3) -> Node3D:
+	var model := (load("res://assets/shop/mat_%s.glb" % which) as PackedScene).instantiate() as Node3D
+	var skin := StandardMaterial3D.new()
+	skin.albedo_texture = load("res://assets/shop/mat_%s.png" % which) as Texture2D
+	skin.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	skin.roughness = 1.0
+	skin.metallic_specular = 0.15
+	for m: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		m.material_override = skin
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	model.position = at
+	parent.add_child(model)
+	return model
 
 ## A shallow wooden tray in three compartments: screws, washers, and a few little brass pieces.
 static func _parts_tray(holder: Node3D, t: Vector3) -> void:
@@ -548,6 +544,19 @@ static func _parts_tray(holder: Node3D, t: Vector3) -> void:
 		_cyl(holder, t + Vector3(p[0], 0.012, p[1]), 0.0018, 0.0018, 0.005, steel)
 	_kit_group(holder, mark, "precision")
 
+const BENCH_LIGHT := 2.2                  ## the work lamp's light (modest: brass mustn't burn out)
+
+static func set_work_lamp(shop: Node3D, on: bool) -> void:
+	var light := shop.find_child("BenchLight", true, false) as SpotLight3D
+	if light != null:
+		light.light_energy = BENCH_LIGHT if on else 0.0
+	var face := shop.find_child("LampGlow", true, false) as MeshInstance3D
+	if face != null:
+		var m := face.material_override as StandardMaterial3D
+		m.emission_enabled = on
+		m.emission = Color(1.0, 0.82, 0.5)
+		m.emission_energy_multiplier = 1.4
+
 ## The jointed lamp: a weighted foot, two pairs of arms with knurled knobs at the joints, and a spun shade, its paint rubbed.
 static func _work_lamp(holder: Node3D) -> void:
 	var paint := Finish.enamel(Color(0.1, 0.25, 0.18), 31)
@@ -574,10 +583,22 @@ static func _work_lamp(holder: Node3D) -> void:
 			[0.064, 0.062, 0.071, 0.014, paint]]:                                            ## back to front, widening toward the piece
 		_cyl(holder, head + aim * (float(ring[0]) + 0.004), ring[1], ring[2], ring[3], ring[4]).basis = turn
 	var mouth := head + aim * 0.076
-	var inner := _mat(Color(0.95, 0.88, 0.68), 0.7)                     ## the lit inside of the shade, and its rolled brass rim
-	inner.emission_enabled = true
-	inner.emission = Color(0.4, 0.32, 0.18)
-	_cyl(holder, mouth, 0.062, 0.062, 0.003, inner).basis = turn
+	var inner := _mat(Color(0.7, 0.66, 0.55), 0.7)                      ## the inside of the shade (it glows with the lamp on)
+	var face := _cyl(holder, mouth, 0.062, 0.062, 0.003, inner)
+	face.basis = turn
+	face.name = "LampGlow"
+	var light := SpotLight3D.new()                                      ## its warm pool on the mat
+	light.name = "BenchLight"
+	light.position = mouth + aim * 0.02
+	light.basis = Basis.looking_at(WORK_SPOT + Vector3(0, 0.03, 0) - light.position)
+	light.spot_angle = 42.0
+	light.spot_angle_attenuation = 0.7
+	light.spot_range = 1.2
+	light.spot_attenuation = 0.5
+	light.light_color = Color(1.0, 0.9, 0.72)
+	light.light_energy = 0.0
+	light.shadow_enabled = false
+	holder.add_child(light)
 	var rim := MeshInstance3D.new()
 	var torus := TorusMesh.new()
 	torus.inner_radius = 0.065

@@ -71,6 +71,22 @@ static func layers(item: Dictionary) -> Array:
 
 ## Gives a freshly bought piece (or one from an older save) its condition: how much of each layer it carries as found, from its own
 ## wear seed (so the dice of the day are untouched), and its value as found. Does nothing to a piece that already has one.
+## The grime a piece comes in with, set before it is ever shown, so what you appraise is what you later clean. The same figures
+## `ensure` would give it when bought (its own dice); nothing about its value is touched.
+static func presoil(item: Dictionary) -> void:
+	if item.has("as_found"):
+		return
+	var r := RandomNumberGenerator.new()
+	r.seed = int(item.get("wear_seed", hash(String(item["kind"])))) + 7919
+	if not item.has("grime"):
+		item["grime"] = 1.0                                  ## straight out of an attic: it wants a clean
+	for layer: String in layers(item):
+		if layer == "dirt":
+			continue
+		var amount := r.randf_range(0.45, 0.9) if layer == "tarnish" else r.randf_range(0.3, 0.75)
+		if not item.has(KEYS[layer][0]):
+			item[KEYS[layer][0]] = 0.0 if item.get("restored", false) else amount
+
 static func ensure(item: Dictionary) -> void:
 	if item.has("as_found"):
 		return

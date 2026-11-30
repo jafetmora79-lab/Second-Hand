@@ -219,11 +219,11 @@ static func tool_lesson(g: Node3D, tool: String) -> Array:
 	var left := func() -> float: return g.work_left(tool)
 	var work0: float = left.call()
 	var steps0: int = g.tool_steps_done(tool)
-	var button := func() -> Rect2: return _button(g.ui._tools, "%d " % (BenchTools.KINDS.find(tool) + 1))
+	var button := func() -> Rect2: return g.tool_rect(tool)
 	var in_hand := func() -> bool: return g.restoring and not g.tool_down and g.tool_kind == tool
 	return [
 		{"id": "tool_use", "dim": false, "text": String(LESSONS[tool]),
-			"icons": func() -> Array: return ["mouse_left"] if in_hand.call() else ["mouse_left", "key:%d" % (BenchTools.KINDS.find(tool) + 1)],
+			"icons": func() -> Array: return ["mouse_left"] if in_hand.call() else ["mouse_left"],
 			"target": func() -> Rect2: return Rect2() if in_hand.call() else button.call(),
 			"enter": func() -> void: g.bench_show(),
 			"done": func() -> bool:
