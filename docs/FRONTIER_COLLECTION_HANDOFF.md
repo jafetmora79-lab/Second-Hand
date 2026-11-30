@@ -23,6 +23,7 @@ cp assets/frontier/sheriff_badge/icon.png  assets/ui/items/sheriff_badge.png
 godot --headless --path . --import
 godot --headless --path . -s tests/frontier_check.gd
 godot --headless --path . -s tests/frontier_bench.gd
+godot --headless --path . -s tests/frontier_dialogue.gd
 godot --headless --path . -s tests/clue_reach.gd
 godot --headless --path . -s tests/smoke.gd
 ```
@@ -35,7 +36,8 @@ godot --headless --path . -s tests/smoke.gd
 | `scripts/restore.gd` | a step may name the `kit` it waits for |
 | `scripts/condition.gd` | frontier layers; each finished task adds its share; a mendable fault doesn't hold back cleaning gains; mended faults leave the damage line |
 | `scripts/expert.gd` | a clue may carry its own `insight` and `noticed` lines |
-| `scripts/main.gd` | one line: the completion message says "is restored" for these kinds |
+| `scripts/main.gd` | frontier lines at arrival, haggling, buyer request and offer; frontier bench messages; **both buyers now collect the `frontier` category** |
+| `scripts/dialogue/dialogue_manager.gd` | merges `data/frontier/dialogue/<caller>.json` into each caller's lines; `restored` and `repaired` conditions; six new categories |
 | `tools/item_icons.gd`, `tests/clue_reach.gd`, `tests/smoke.gd` | allow for kinds with four genuine variants |
 
 No change to customer scheduling, saving, the storyline, menus, equipment prices or kit contents.
@@ -44,7 +46,8 @@ Decide when wiring:
 
 - **Frequency.** Sellers pick evenly among kinds, so these five take 5 of every 17 or so visits. Weight the pick in `main.gd` if
   that is too many.
-- **Dialogue.** `FrontierItems.DIALOGUE` holds suggested seller lines; nothing reads it. No buyer lines were written.
+- **Buyer fix.** Before this patch version no buyer collected the `frontier` category, so these pieces could not be sold
+  (except on rent day). An earlier patch must not be used.
 
 ## Items
 
@@ -56,7 +59,42 @@ Decide when wiring:
 | `flask` | 3,684 | `flask_longhorn_leather`, `flask_silver_gentleman`, `flask_mountain_hunter`, `flask_copper_traveler`, `flask_tourist_replica` |
 | `sheriff_badge` | 1,425 | `badge_county_sheriff`, `badge_deputy_sheriff`, `badge_frontier_marshal`, `badge_commemorative`, `badge_souvenir_replica` |
 
-Name, year, maker, description, authenticity, rarity weight, base value, clues, dialogue: `scripts/frontier/frontier_items.gd`.
+Name, year, maker, description, authenticity, rarity weight, base value, clues: `scripts/frontier/frontier_items.gd`.
+
+## Writing
+
+The project owner supplies the writing. It is in data files, used word for word:
+
+| File | Holds |
+|---|---|
+| `data/frontier/dialogue/<caller>.json` | 95 lines, in the game's dialogue format |
+| `data/frontier/messages.json` | 18 restoration messages, and which task says which |
+| `data/frontier/expert_insight.json` | a blank for every item and clue (**no Expert Insight lines have been supplied**) |
+
+| Category | Said by | When |
+|---|---|---|
+| `frontier_intro` | sellers | arriving with that kind, in place of an ordinary greeting |
+| `frontier_observe` | Old Amos, Mrs. Holt, Miss Vale, Toby | sometimes, in the place of an aside |
+| `frontier_haggle` | sellers | the first low offer of the visit (before the counter line, which keeps the price; instead of the insult line) |
+| `frontier_request` | Mr. Pell, Jo | arriving, if that kind is among the pieces you can show |
+| `frontier_restored` | Mr. Pell, Jo | making an offer on a piece with every task done |
+| `frontier_mended` | Mr. Pell | the same, if that canteen strap or flask seam was replaced |
+| `frontier_remark` | Sheriff Reed | **never: preserved only** |
+
+- Tutorial and story callers say only their own lines; an ordinary-priority greeting or aside is all that is replaced.
+- Lines rotate through the game's dialogue memory: unheard first, never the same one twice running. Where a caller has one
+  line for a kind, they fall back to their usual line rather than repeat it straight away.
+- Reed is only ever in the shop for scheduled story events, which must not be interrupted. To use the three remarks, a
+  non-story moment with Reed present and the badge on view would be needed; `sheriff` is deliberately not in
+  `DialogueManager.NPCS`.
+- The counterfeit message shows only if the player has found the copy out; otherwise the ordinary completion message does.
+- "The wood grain is clearer" is used for every revolver grip, the reproduction's included, so the message gives nothing away.
+- Taking a part off has no supplied message; the game's usual "Done: ..." line shows.
+
+**Still developer-written, awaiting the owner:** item names, descriptions, clue texts, the "I noticed ..." phrases, task
+names on the repair card, and the appraisal's "restored: ..." and mended-part texts (all in `frontier_items.gd` and
+`frontier_bench.gd`). Earlier developer-written seller lines and Expert Insight lines were removed; with the insight file
+blank, Expert Insight uses the game's own general lines.
 
 ## Restoration
 
@@ -141,7 +179,8 @@ Run headless in Godot 4.3 on `aabb316` with the patch, each with 0 failures:
 | `frontier_bench` (new) | all 25 ids build with every fault; task order and places; kit-by-kit eligibility on one genuine piece per kind; every task of those five done with the real tools at reachable marks; costs charged once; no value from repeating a task; a reproduction restored without gaining; setting work aside mid-task; shelving with a part off; save and load |
 | `frontier_check` (new) | 25 ids, years, textures, one mark per kind, clue rays on their intended spots, nothing crowded |
 | `clue_reach` | every clue on every kind reachable by the loupe |
-| `smoke`, `repairs`, `bench`, `save`, `progression` | the existing game |
+| `frontier_dialogue` (new) | 95 lines and the messages present; each line only from its caller, about its kind, at its moment; rotation; seller introductions in the shop; buyer request, restored and strap remarks; buyers collect the pieces |
+| `smoke`, `story`, `harlan`, `repairs`, `bench`, `save`, `progression`, `interrupt` | the existing game |
 
 - Web: a temporary build showing one antique of each kind, dirty and restored, ran in headless Chrome at 60 fps with no GL
   errors or warnings. It was a probe scene, not the played game.

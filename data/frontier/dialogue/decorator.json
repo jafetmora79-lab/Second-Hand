@@ -1,0 +1,191 @@
+{
+ "npc": "decorator",
+ "about": "Frontier Collection lines, supplied by the project owner and used word for word.",
+ "lines": [
+  {
+   "id": "frontier_request.buckle.1",
+   "cat": "frontier_request",
+   "text": "I need something for the lodge's western display. An old buckle would do nicely.",
+   "when": {
+    "kind": [
+     "belt_buckle"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_request.buckle.2",
+   "cat": "frontier_request",
+   "text": "Have you got a buckle with a bit of character? Something that catches the light.",
+   "when": {
+    "kind": [
+     "belt_buckle"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_restored.buckle.1",
+   "cat": "frontier_restored",
+   "text": "Now that's something our guests would stop to look at.",
+   "when": {
+    "kind": [
+     "belt_buckle"
+    ],
+    "restored": true
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_request.revolver.1",
+   "cat": "frontier_request",
+   "text": "We're putting together a little frontier exhibition at the lodge.",
+   "when": {
+    "kind": [
+     "revolver"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_request.revolver.2",
+   "cat": "frontier_request",
+   "text": "Have you any old western display pieces? Something with a bit of history behind it.",
+   "when": {
+    "kind": [
+     "revolver"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_restored.revolver.1",
+   "cat": "frontier_restored",
+   "text": "That'll look rather handsome in a display case.",
+   "when": {
+    "kind": [
+     "revolver"
+    ],
+    "restored": true
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_request.canteen.1",
+   "cat": "frontier_request",
+   "text": "I'm arranging a display about the mountain expeditions. Do you have a canteen?",
+   "when": {
+    "kind": [
+     "canteen"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_request.canteen.2",
+   "cat": "frontier_request",
+   "text": "Something the old ranch hands might have carried would look right at the lodge.",
+   "when": {
+    "kind": [
+     "canteen"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_restored.canteen.1",
+   "cat": "frontier_restored",
+   "text": "That looks a good deal better. It'll suit the display perfectly.",
+   "when": {
+    "kind": [
+     "canteen"
+    ],
+    "restored": true
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_request.flask.1",
+   "cat": "frontier_request",
+   "text": "We're decorating the lodge's old hunting room. A flask would fit rather well.",
+   "when": {
+    "kind": [
+     "flask"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_request.flask.2",
+   "cat": "frontier_request",
+   "text": "Have you anything with that old hunting-lodge look? Leather, copper, that sort of thing.",
+   "when": {
+    "kind": [
+     "flask"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_restored.flask.1",
+   "cat": "frontier_restored",
+   "text": "Lovely. It looks cared for, rather than brand new. That's exactly what I wanted.",
+   "when": {
+    "kind": [
+     "flask"
+    ],
+    "restored": true
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_request.badge.1",
+   "cat": "frontier_request",
+   "text": "We're putting together a frontier law display. Have you any old badges?",
+   "when": {
+    "kind": [
+     "sheriff_badge"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_request.badge.2",
+   "cat": "frontier_request",
+   "text": "Something from the old sheriff's offices would be splendid for the lodge.",
+   "when": {
+    "kind": [
+     "sheriff_badge"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_restored.badge.1",
+   "cat": "frontier_restored",
+   "text": "That will look wonderful against dark wood.",
+   "when": {
+    "kind": [
+     "sheriff_badge"
+    ],
+    "restored": true
+   },
+   "repeat": true,
+   "cooldown": 0
+  }
+ ]
+}

@@ -1,0 +1,45 @@
+{
+ "about": "Restoration messages for the frontier antiques, supplied by the project owner and used word for word.",
+ "messages": {
+  "surface": "Surface dirt removed. The original finish is clearer.",
+  "engraving": "The engraved details are visible again.",
+  "polish": "The metal has recovered its shine without losing its age.",
+  "wood": "The wood grain is clearer. The original markings remain intact.",
+  "leather": "The leather looks cleaner and better cared for.",
+  "cap": "A replacement cap has been fitted securely.",
+  "strap": "A new carrying strap is fitted. The original was beyond repair.",
+  "stitching": "The damaged seam has been restitched.",
+  "turquoise": "A matching turquoise has been fitted into the empty setting.",
+  "stud": "The damaged buckle stud has been replaced.",
+  "pin": "The badge now has a secure replacement pin.",
+  "point": "The point has been straightened. A faint crease remains.",
+  "complete": "Restoration complete. Ready for the display shelf.",
+  "counterfeit": "Appearance improved. Restoration does not change authenticity.",
+  "equipment": "Additional restoration equipment is required.",
+  "cash": "Not enough cash for the replacement materials.",
+  "waiting": "Someone is at the door. You can set your work aside and return to it later.",
+  "resuming": "Continue where you left off."
+ },
+ "steps": {
+  "case": "surface",
+  "decor": "surface",
+  "rust": "surface",
+  "engraving": "engraving",
+  "polish": "polish",
+  "grip": "wood",
+  "leather": "leather",
+  "covering": "surface",
+  "cap_on": "cap",
+  "strap_on": "strap",
+  "stitch": "stitching",
+  "stone": "turquoise",
+  "stud_on": "stud",
+  "pin_on": "pin",
+  "straighten": "point"
+ },
+ "leather_coverings": [
+  "ranchers_canteen",
+  "copper_traveler",
+  "tourist_reproduction"
+ ]
+}

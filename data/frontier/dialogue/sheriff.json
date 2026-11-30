@@ -1,0 +1,42 @@
+{
+ "npc": "sheriff",
+ "about": "Frontier Collection lines, supplied by the project owner and used word for word.",
+ "lines": [
+  {
+   "id": "frontier_remark.badge.1",
+   "cat": "frontier_remark",
+   "text": "Being a sheriff and owning a sheriff's badge are two different things.",
+   "when": {
+    "kind": [
+     "sheriff_badge"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_remark.badge.2",
+   "cat": "frontier_remark",
+   "text": "Had to polish mine this morning. Snow gets into everything.",
+   "when": {
+    "kind": [
+     "sheriff_badge"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_remark.badge.3",
+   "cat": "frontier_remark",
+   "text": "An interesting little piece of history. Just don't go deputizing anybody.",
+   "when": {
+    "kind": [
+     "sheriff_badge"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  }
+ ]
+}

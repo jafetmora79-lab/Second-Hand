@@ -1,0 +1,160 @@
+{
+ "about": "Expert Insight lines per item and clue. Fill in a line to use it; an empty one leaves the game's own general line.",
+ "items": {
+  "buckle_silver_eagle": {
+   "maker": "",
+   "stones": "",
+   "dent": "",
+   "stud_fault": "",
+   "stone_fault": ""
+  },
+  "buckle_brass_longhorn": {
+   "maker": "",
+   "relief": "",
+   "dent": "",
+   "stud_fault": ""
+  },
+  "buckle_rodeo_champion": {
+   "maker": "",
+   "lettering": "",
+   "dent": "",
+   "stud_fault": ""
+  },
+  "buckle_copper_horseshoe": {
+   "maker": "",
+   "verdigris": "",
+   "dent": "",
+   "stud_fault": ""
+  },
+  "buckle_tourist_replica": {
+   "maker": "",
+   "tell": "",
+   "stud_fault": ""
+  },
+  "revolver_frontier_standard": {
+   "maker": "",
+   "serial": "",
+   "dent": ""
+  },
+  "revolver_silver_presentation": {
+   "maker": "",
+   "engraving": "",
+   "dent": ""
+  },
+  "revolver_ranchers_companion": {
+   "maker": "",
+   "brand": "",
+   "dent": ""
+  },
+  "revolver_collectors_edition": {
+   "maker": "",
+   "serial": "",
+   "dent": ""
+  },
+  "revolver_western_replica": {
+   "maker": "",
+   "tell": "",
+   "serial": ""
+  },
+  "canteen_military_surplus": {
+   "maker": "",
+   "stencil": "",
+   "dent": "",
+   "cap_fault": "",
+   "strap_fault": ""
+  },
+  "canteen_ranchers": {
+   "maker": "",
+   "brand": "",
+   "dent": "",
+   "cap_fault": "",
+   "strap_fault": ""
+  },
+  "canteen_mountain_expedition": {
+   "maker": "",
+   "patch": "",
+   "dent": "",
+   "cap_fault": "",
+   "strap_fault": ""
+  },
+  "canteen_copper_traveler": {
+   "maker": "",
+   "initials": "",
+   "dent": "",
+   "cap_fault": "",
+   "strap_fault": ""
+  },
+  "canteen_tourist_reproduction": {
+   "maker": "",
+   "tell": "",
+   "cap_fault": "",
+   "strap_fault": ""
+  },
+  "flask_longhorn_leather": {
+   "maker": "",
+   "tooling": "",
+   "dent": "",
+   "cap_fault": "",
+   "stitch_fault": ""
+  },
+  "flask_silver_gentleman": {
+   "maker": "",
+   "initials": "",
+   "dent": "",
+   "cap_fault": ""
+  },
+  "flask_mountain_hunter": {
+   "maker": "",
+   "tooling": "",
+   "dent": "",
+   "cap_fault": "",
+   "stitch_fault": ""
+  },
+  "flask_copper_traveler": {
+   "maker": "",
+   "border": "",
+   "dent": "",
+   "cap_fault": ""
+  },
+  "flask_tourist_replica": {
+   "maker": "",
+   "tell": "",
+   "cap_fault": "",
+   "stitch_fault": ""
+  },
+  "badge_county_sheriff": {
+   "maker": "",
+   "lettering": "",
+   "dent": "",
+   "pin_fault": "",
+   "bent_fault": ""
+  },
+  "badge_deputy_sheriff": {
+   "maker": "",
+   "lettering": "",
+   "dent": "",
+   "pin_fault": "",
+   "bent_fault": ""
+  },
+  "badge_frontier_marshal": {
+   "maker": "",
+   "territory": "",
+   "dent": "",
+   "pin_fault": "",
+   "bent_fault": ""
+  },
+  "badge_commemorative": {
+   "maker": "",
+   "jubilee": "",
+   "dent": "",
+   "pin_fault": "",
+   "bent_fault": ""
+  },
+  "badge_souvenir_replica": {
+   "maker": "",
+   "tell": "",
+   "pin_fault": "",
+   "bent_fault": ""
+  }
+ }
+}

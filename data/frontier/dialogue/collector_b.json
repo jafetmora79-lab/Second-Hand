@@ -1,0 +1,281 @@
+{
+ "npc": "collector_b",
+ "about": "Frontier Collection lines, supplied by the project owner and used word for word.",
+ "lines": [
+  {
+   "id": "frontier_request.buckle.1",
+   "cat": "frontier_request",
+   "text": "Have you come across any old western buckles?",
+   "when": {
+    "kind": [
+     "belt_buckle"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_request.buckle.2",
+   "cat": "frontier_request",
+   "text": "I'm looking for something with distinctive metalwork.",
+   "when": {
+    "kind": [
+     "belt_buckle"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_request.buckle.3",
+   "cat": "frontier_request",
+   "text": "A decent buckle would fill a gap in my collection.",
+   "when": {
+    "kind": [
+     "belt_buckle"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_restored.buckle.1",
+   "cat": "frontier_restored",
+   "text": "You've brought out the detail without taking all the age off it. Nicely done.",
+   "when": {
+    "kind": [
+     "belt_buckle"
+    ],
+    "restored": true
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_request.revolver.1",
+   "cat": "frontier_request",
+   "text": "I'm looking for a historical frontier display piece.",
+   "when": {
+    "kind": [
+     "revolver"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_request.revolver.2",
+   "cat": "frontier_request",
+   "text": "Do you have anything with early western craftsmanship?",
+   "when": {
+    "kind": [
+     "revolver"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_request.revolver.3",
+   "cat": "frontier_request",
+   "text": "An old engraved revolver would suit my collection, provided the details are right.",
+   "when": {
+    "kind": [
+     "revolver"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_restored.revolver.1",
+   "cat": "frontier_restored",
+   "text": "The markings are much easier to appreciate now.",
+   "when": {
+    "kind": [
+     "revolver"
+    ],
+    "restored": true
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_request.canteen.1",
+   "cat": "frontier_request",
+   "text": "Have you anything from the old military surplus days?",
+   "when": {
+    "kind": [
+     "canteen"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_request.canteen.2",
+   "cat": "frontier_request",
+   "text": "I'm interested in early traveling equipment.",
+   "when": {
+    "kind": [
+     "canteen"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_request.canteen.3",
+   "cat": "frontier_request",
+   "text": "An old canteen would make a respectable addition to my collection.",
+   "when": {
+    "kind": [
+     "canteen"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_restored.canteen.1",
+   "cat": "frontier_restored",
+   "text": "You've done well to preserve the original character.",
+   "when": {
+    "kind": [
+     "canteen"
+    ],
+    "restored": true
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_mended.canteen.1",
+   "cat": "frontier_mended",
+   "text": "A replacement strap, I see. Sensible. At least you've kept the old character of the piece.",
+   "when": {
+    "kind": [
+     "canteen"
+    ],
+    "repaired": [
+     "strap_on"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_request.flask.1",
+   "cat": "frontier_request",
+   "text": "Have you any old silver or leather-covered flasks?",
+   "when": {
+    "kind": [
+     "flask"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_request.flask.2",
+   "cat": "frontier_request",
+   "text": "I'm looking for a flask with unusual decorative work.",
+   "when": {
+    "kind": [
+     "flask"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_request.flask.3",
+   "cat": "frontier_request",
+   "text": "Something from the twenties or thirties would interest me.",
+   "when": {
+    "kind": [
+     "flask"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_restored.flask.1",
+   "cat": "frontier_restored",
+   "text": "You've preserved the decoration beautifully.",
+   "when": {
+    "kind": [
+     "flask"
+    ],
+    "restored": true
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_mended.flask.1",
+   "cat": "frontier_mended",
+   "text": "Neat work on the seam. It doesn't distract from the original leather.",
+   "when": {
+    "kind": [
+     "flask"
+    ],
+    "repaired": [
+     "stitch"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_request.badge.1",
+   "cat": "frontier_request",
+   "text": "I'm looking for early law enforcement memorabilia.",
+   "when": {
+    "kind": [
+     "sheriff_badge"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_request.badge.2",
+   "cat": "frontier_request",
+   "text": "Have you come across any old county badges?",
+   "when": {
+    "kind": [
+     "sheriff_badge"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_request.badge.3",
+   "cat": "frontier_request",
+   "text": "A historically interesting badge would be worth examining.",
+   "when": {
+    "kind": [
+     "sheriff_badge"
+    ]
+   },
+   "repeat": true,
+   "cooldown": 0
+  },
+  {
+   "id": "frontier_restored.badge.1",
+   "cat": "frontier_restored",
+   "text": "The lettering is quite clear now. Excellent.",
+   "when": {
+    "kind": [
+     "sheriff_badge"
+    ],
+    "restored": true
+   },
+   "repeat": true,
+   "cooldown": 0
+  }
+ ]
+}
