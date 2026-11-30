@@ -77,7 +77,7 @@ var want_q := Quaternion.IDENTITY          ## where the held object is turning t
 var rest_q := Quaternion.IDENTITY          ## how it lay on the mat, for "Reset"
 const MAT_TOP := Shop.COUNTER_TOP + 0.011  ## the velvet's surface
 var _lift_tw: Tween                        ## the piece being raised or set down
-var lens: Loupe                            ## the jeweller's loupe (Z or the right button while inspecting)
+var lens: Loupe                            ## the jeweller's loupe (Z or its button while inspecting)
 var lens_up := false
 var eye: EyeOverlay                        ## Expert's Eye (V while inspecting)
 var eye_on := false
@@ -102,27 +102,10 @@ var day_total := 1                         ## callers today, for the time of day
 var day_time := 0.0                        ## 0 morning .. 1 night, shown through the window
 var tutorial := 0                          ## the guided first customer on day 1: the step shown (0 not started, -1 done or skipped)
 
-## The guidance for the first customer, one short line at a time. A step moves on when what it asks has been done; the whole of it can
-## be skipped, and it never holds up the deal.
-const TIPS := [
-	"",
-	"Someone's at the door. Check them on the porch camera, then let them in.",
-	"Old Amos has put a music box on the mat. Take a closer look.",
-	"Drag to turn it. Makers often mark the underside.",
-	"Scroll to bring it nearer or farther.",
-	"Press Z to take up the magnifying glass.",
-	"Press V for Expert Insight.",
-	"Open or shut the lid (click it, or E), or click the key to wind it.",
-	"Read your appraisal notes: details you find narrow the estimate.",
-	"When you're ready, make an offer.",
-	"Offer under their price. Push too hard and they walk out.",
-	"What you buy goes on your shelves. Rent is due on day 7.",
-]
-const TIP_NOTES := 8                       ## the step that moves on after a moment's reading
-const TIP_OFFER := 9
-var _tut_did := {}                         ## which of the inspection's steps have been done
-var _tut_read := 0.0
-var _tut_lid := -1.0                       ## where the lid stood when the piece was taken up
+## The tutorial itself is scripts/tutorial.gd and scripts/tutorial_steps.gd; `tutorial` above only says whether this week has had it.
+var tutor: Tutorial
+var lessons: Array = []                    ## workbench tools whose lesson has been had (or skipped), saved with the week
+var _steps_by_tool := {}                   ## repair steps finished this session, by the tool they took
 
 ## Frontier developer testing: its script exists only in debug builds (see export_presets.cfg).
 const FRONTIER_DEV := "res://scripts/frontier/dev/frontier_dev.gd"
@@ -167,6 +150,10 @@ func _ready() -> void:
 	ui = ShopUi.new()
 	ui.game = self
 	layer.add_child(ui)
+	tutor = Tutorial.new()
+	tutor.game = self
+	layer.add_child(tutor)
+	tutor.finished.connect(_tutor_finished)
 	Sound.attach(self)
 	bench_tools = BenchTools.new()
 	bench_tools.name = "BenchTools"
@@ -247,6 +234,9 @@ func why_no_save() -> String:
 func save_now() -> bool:
 	if why_no_save() != "":
 		return false
+	_morning["tutorial"] = tutorial                           ## what you've been shown stays shown (and a skipped tour skipped)
+	_morning["lessons"] = lessons.duplicate()
+	_morning["hints"] = hints.duplicate(true)
 	return _write_save(_morning)
 
 ## --seed=N among the user arguments (godot ... -- --seed=N) picks the run; otherwise DEFAULT_SEED.
@@ -351,6 +341,11 @@ func _start_day() -> void:
 	at_bench = false
 	walk_t = 0.0
 	visits.open_day(bool(queue[0].get("tutorial", false)))
+	tutor.drop()
+	if queue[0].get("tutorial", false):
+		tutor.start(TutorialSteps.tour(self), "tour")
+	elif day > 1:
+		tutorial = -1
 	_show_sign()
 	_deliveries()
 	_morning_post(told)
@@ -458,6 +453,92 @@ func _clear_of_rail(delta: float) -> void:
 	var want := 0.0 if back == INF else clampf(RAIL_CLEAR - (back - off), 0.0, 0.2)
 	pivot.position.z = Shop.MAT.z + move_toward(off, want, delta * 0.8)
 
+## What this seller has brought: rolled once, when they are let in (or on arrival, if nobody prepared it).
+func _roll_piece() -> Dictionary:
+	var kinds := Items.KINDS.keys()
+	var kind: String = kinds[rng.randi() % kinds.size()]
+	if visitor.get("tutorial", false):
+		kind = "music_box"                               ## the guided piece: a real one
+	var fake_chance := float(DialogueManager.style(visitor["id"]).get("fake_chance", 0.18))
+	if visitor.get("legit", false):
+		fake_chance = 0.0
+	var it: Dictionary
+	if visitor.has("story"):                              ## one of the five Harlan pieces (its own dice: the week's don't change)
+		var own := RandomNumberGenerator.new()
+		own.seed = game_seed * 31 + String(visitor["story"]).hash()
+		it = story.make_item(String(visitor["story"]), own)
+		story.moved(String(visitor["story"]), "offered", day)
+	else:
+		it = Items.make("jug" if visitor.get("epilogue", false) else kind, rng, 0.0 if visitor.get("epilogue", false) else fake_chance)
+	if visitor.has("test_item"):                          ## (developer testing: the piece chosen)
+		it = visitor["test_item"]
+	if visitor.get("epilogue", false):
+		story.state["epilogue"] = true
+	it["seller"] = visitor["id"]
+	visitor["piece"] = it
+	return it
+
+var _warm: Node3D                          ## where a piece waits, out of sight, while its owner walks to the counter
+
+## The slow work of putting a piece on the mat, done during the walk in and a step to a frame: the model and its textures, the
+## working parts, the grime, and then each mesh drawn once (tiny, under the counter) so the graphics are ready for it. On the web the
+## whole lot at once froze the game for about two seconds just as the piece appeared.
+func _prepare_piece() -> void:
+	var who := visit_n
+	var it := _roll_piece()
+	var still := func() -> bool: return who == visit_n and visitor.get("piece") == it and not visitor.has("node") and state == "walking"
+	var path := "res://assets/ui/portraits/%s.png" % String(visitor["id"])
+	if ResourceLoader.exists(path):
+		load(path)
+	await get_tree().process_frame
+	if not still.call():
+		return
+	var node := Models.build(it)
+	await get_tree().process_frame
+	if not still.call():
+		node.free()
+		return
+	Mechanism.attach(node, it)
+	await get_tree().process_frame
+	if not still.call():
+		node.free()
+		return
+	Dirt.prepare(node)
+	if _warm == null:
+		_warm = Node3D.new()
+		add_child(_warm)
+	for old in _warm.get_children():
+		old.queue_free()
+	var shown: Array = node.find_children("*", "GeometryInstance3D", true, false).filter(func(m: Node3D) -> bool: return m.visible)
+	for m: Node3D in shown:
+		m.visible = false
+	_warm.position = Shop.MAT + Vector3(0, -0.02, 0)         ## inside the counter's top: drawn, and not seen
+	_warm.scale = Vector3.ONE * 0.02
+	_warm.add_child(node)
+	visitor["warm"] = [node, shown]
+	for m: Node3D in shown:
+		await get_tree().process_frame
+		if not is_instance_valid(m) or who != visit_n or not visitor.has("warm"):
+			return
+		m.visible = true
+	await get_tree().process_frame
+	if who == visit_n and visitor.has("warm"):
+		node.visible = false
+
+## The prepared model of the piece, if it is ready for this visit (taking it out of waiting), else null.
+func _prepared_node() -> Node3D:
+	var w: Array = visitor.get("warm", [])
+	visitor.erase("warm")
+	if w.is_empty() or not is_instance_valid(w[0]) or visitor.get("piece") != item:
+		return null
+	var node: Node3D = w[0]
+	for m: Node3D in w[1]:
+		if is_instance_valid(m):
+			m.visible = true
+	node.visible = true
+	node.get_parent().remove_child(node)
+	return node
+
 ## Adds to `tw` a walk for `f` from `from` through `pts` at `speed`, turning to face each leg as it starts. Returns the last point.
 func _walk(tw: Tween, f: Node3D, from: Vector3, pts: Array, speed: float) -> Vector3:
 	var at := from
@@ -517,12 +598,14 @@ func _later(secs: float, what: Callable) -> void:
 func _visits_frame(delta: float) -> void:
 	if ui.reading():                                     ## the morning's post is open: nobody rings while you read
 		pass
+	elif tutor.holds_callers():                          ## the tour comes first: nobody is on the way yet
+		pass
 	elif state == "idle" and visits.tick_next(delta):
 		if visits.hours == "paused":
 			_missed_caller()
 		else:
 			_next_visitor()
-	elif state == "at_door" and visits.tick_wait(delta):
+	elif state == "at_door" and not tutor.holds_door() and visits.tick_wait(delta):
 		_caller_gives_up("Whoever was at the door has given up waiting and gone.")
 	ui.update_status(_status())
 
@@ -574,6 +657,8 @@ func _status() -> Dictionary:
 
 ## Opens the shop, shuts it for a while, or closes it for the day.
 func set_hours(to: String) -> void:
+	if not tutor.allows("hours"):
+		return
 	if not to in Visits.HOURS or to == visits.hours or not (state == "idle" or state == "at_door"):
 		return
 	if visits.hours == "closed":
@@ -630,7 +715,6 @@ func answer_door() -> void:
 		title = "Sheriff Reed"                           ## the badge says it
 	var porch := String(STORY_PORCH[id]) if STORY_PORCH.has(id) else _line(id, "porch")
 	ui.show_door(title, "*Bzzz.*  " + porch, _memory(id))
-	_tip(1)
 
 ## The caller on the step goes away unanswered.
 func _caller_gives_up(why: String) -> void:
@@ -710,6 +794,8 @@ func station() -> Station:
 
 ## Walk over to the bench (the button, or E).
 func to_bench() -> void:
+	if not tutor.allows("bench"):
+		return
 	if station() != Station.COUNTER or not _bench_open():          ## one trip at a time
 		return
 	ui.hide_speech()
@@ -720,6 +806,8 @@ func to_bench() -> void:
 
 ## Walk back to the till (Q), putting down whatever is in hand.
 func to_counter() -> void:
+	if at_bench and state != "at_door" and not tutor.allows("counter"):
+		return
 	ui.close_supplies()
 	if restoring:
 		stop_restore()
@@ -758,7 +846,7 @@ func bench_free() -> bool:
 # ---- the restoration bench: something to do between customers ---------------------------------------------------------------------
 ## The workstation on the right, behind the barrier (scripts/shop.gd places it). Look toward it while nobody needs you and you can bring a piece down off the shelves and scrub the
 ## grime off it: hold the left mouse button and rub over the piece, and only the part under the brush comes clean (scripts/dirt.gd keeps
-## the grime on the surface itself); drag with the right button (or the arrow keys / WASD) to turn it and reach every side. A genuine
+## the grime on the surface itself); drag beside it (or with no tool in hand, or the arrow keys / WASD) to turn it and reach every side. A genuine
 ## piece, cleaned, is worth more (RESTORE_GAIN, once); a copy, cleaned, gives itself away: its tell shows through. If someone rings, the
 ## piece goes back on its shelf, keeping exactly what was cleaned, through saving too.
 const BENCH_SPOT := Shop.WORK_SPOT           ## the workstation's places are all in Shop
@@ -775,11 +863,49 @@ const BRUSH := 0.08                        ## the brush's radius, as a fraction 
 const BRUSH_STEP := 6.0                    ## pixels between brush touches along a stroke
 const BRUSH_STRENGTH := 0.22               ## grime off per touch at the brush's middle (a few passes clean a spot)
 const CLEAN_ENOUGH := 0.03                 ## surface grime left when the last specks are wiped and the piece counts as clean
-const TURN_RATE := 0.008                   ## radians the piece turns per pixel of right-dragging
+const TURN_RATE := 0.008                   ## radians the piece turns per pixel of dragging
 const HOLD_LIFT := 0.08                    ## the piece is held this far above the bench spot, so turning it never meets the bench
-const BENCH_SCALE := 1.25                  ## the piece's size on the bench (room to turn it with every side in view)
+const BENCH_LEAN := 0.2                    ## the bench view: how far in from where you stand,
+const BENCH_FOV := 48.0                    ## its lens,
+const BENCH_AIM := 0.07                    ## and the height above the spot it looks at
+const BENCH_FILL := 0.27                   ## a piece's reach (its radius) as a share of the screen's height: clear of the panels
+
+## How large to hold `n` on the bench so that however it is turned, lid open or chain hanging, it stays inside the open middle of
+## the view, whatever its own size.
+func bench_scale(n: Node3D) -> float:
+	var eye: Vector3 = Shop.WORK_EYE + (BENCH_SPOT - Shop.WORK_EYE).normalized() * BENCH_LEAN
+	var half_view := eye.distance_to(BENCH_SPOT + Vector3(0, BENCH_AIM, 0)) * tan(deg_to_rad(BENCH_FOV) * 0.5)
+	return clampf(half_view * 2.0 * BENCH_FILL / maxf(reach_of(n), 0.02), 0.55, 2.2)
+
+## The radius of a piece about its middle, in its own units: every solid mesh of it (not the loupe's marks).
+static func reach_of(n: Node3D) -> float:
+	var box := AABB()
+	var first := true
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m.mesh == null or m.has_meta("clue") or m.has_meta("marker") or not m.visible:
+			continue
+		var b := Models._rel(n, m) * m.get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	return box.size.length() * 0.5 if not first else 0.17
+
+## The piece's outline on screen (for checking that nothing is drawn over it).
+func screen_rect_of(n: Node3D) -> Rect2:
+	var r := Rect2()
+	var first := true
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m.mesh == null or m.has_meta("clue") or m.has_meta("marker") or not m.is_visible_in_tree():
+			continue
+		var b := m.get_aabb()
+		for i in 8:
+			var p := cam.unproject_position(m.global_transform * b.get_endpoint(i))
+			r = Rect2(p, Vector2.ZERO) if first else r.expand(p)
+			first = false
+	return r
 var restoring := false
-var _turning := false                      ## dragging turns the piece: the right button, or the left one pressed beside it
+var _turning := false                      ## the left button is turning the piece (pressed beside it, or with no tool in hand)
 var bench_q0 := Quaternion.IDENTITY        ## how the piece lay when it came to the bench (the Reset button)
 var bench_q := Quaternion.IDENTITY         ## the piece's turn on the bench
 var _bench_ready := false                  ## it has arrived on the bench (the turn applies from then on)
@@ -856,6 +982,7 @@ func start_restore(st: Dictionary) -> void:
 	restore_st = st
 	_turning = false
 	_scrubbing = false
+	tool_down = false
 	ui.hide_actions()
 	var n: Node3D = st["node"]
 	Condition.ensure(st["item"])
@@ -866,7 +993,8 @@ func start_restore(st: Dictionary) -> void:
 	_bench_ready = false
 	var tw := create_tween()
 	tw.tween_property(n, "global_position", BENCH_SPOT + Vector3(0, HOLD_LIFT, 0), 0.6).set_trans(Tween.TRANS_SINE)
-	tw.parallel().tween_property(n, "scale", Vector3.ONE * BENCH_SCALE, 0.6)
+	FrontierBench.bench_size = bench_scale(n)
+	tw.parallel().tween_property(n, "scale", Vector3.ONE * FrontierBench.bench_size, 0.6)
 	tw.tween_callback(func() -> void:
 		if restoring and restore_st == st:
 			_bench_ready = true)
@@ -901,6 +1029,7 @@ func select_tool(kind: String) -> void:
 		return
 	_note_tried()
 	tool_kind = kind
+	tool_down = false
 	if restoring:
 		bench_tools.pick(kind)
 		ui.show_tools(BenchTools.KINDS, kind, tools_owned)
@@ -911,6 +1040,8 @@ func stop_restore(keep_open: bool = false) -> void:
 	if not restoring:
 		return
 	_note_tried()
+	if tutor.active() and tutor.tag != "tour":
+		tutor.drop()                                     ## a lesson broken off comes again
 	restoring = false
 	_scrubbing = false
 	_turning = false
@@ -1009,7 +1140,7 @@ func _tool_aim() -> Dictionary:
 		aim["normal"] = -nrm if nrm.dot(dir) > 0.0 else nrm
 	return aim
 
-## Turns the piece on the bench: `drag` in pixels, around the view's own axes (right-dragging, or the keys).
+## Turns the piece on the bench: `drag` in pixels, around the view's own axes (dragging, or the keys).
 func _turn_bench(drag: Vector2) -> void:
 	var b := cam.global_transform.basis
 	bench_q = (Quaternion(b.y, drag.x * TURN_RATE) * Quaternion(b.x, drag.y * TURN_RATE) * bench_q).normalized()
@@ -1189,10 +1320,14 @@ func bench_message(work: Array, waiting := false) -> String:
 
 ## The mail-order catalogue, from the bench.
 func open_catalogue(orders_only: bool = false) -> void:
+	if not tutor.allows("catalogue"):
+		return
 	ui.show_supplies(orders_only)
 
 ## Orders a kit: paid for now, delivered at the start of a later day. False if it can't be (no money, no earlier kit, ordered already).
 func order_kit(id: String) -> bool:
+	if not tutor.allows("order"):
+		return false
 	if not craft.order(id, day, money):
 		return false
 	var k := Craft.kit(id)
@@ -1254,6 +1389,9 @@ func _note_tried() -> void:
 
 ## A repair step done: say so, and the card and the appraisal catch up.
 func _repair_step(id: String, text: String) -> void:
+	for s: Dictionary in Mechanism.steps_of(restore_st.get("item", {})):
+		if s.get("id", "") == id and s.has("tool"):
+			_steps_by_tool[s["tool"]] = tool_steps_done(String(s["tool"])) + 1
 	if not restoring:
 		return
 	var it: Dictionary = restore_st["item"]
@@ -1432,6 +1570,8 @@ func can_confront() -> bool:
 
 ## One of the three things you can say to a seller, once a visit.
 func talk(slot: String) -> void:
+	if not tutor.allows("ask"):
+		return
 	var picked: Dictionary = {}
 	for e: Dictionary in talk_choices():
 		if e["slot"] == slot:
@@ -1457,6 +1597,8 @@ func talk(slot: String) -> void:
 
 ## You show the seller what gives the piece away. They take it back and go (whoever fooled them, it wasn't you).
 func confront() -> void:
+	if not tutor.allows("confront"):
+		return
 	if not can_confront():
 		return
 	visitor["confronted"] = true
@@ -1569,12 +1711,6 @@ func _animal_loop() -> void:
 			Outside.spawn_animal(self, fx_rng)
 
 ## Shows the guided first customer's tip for step `n`, only while that customer is here and only moving forward.
-func _tip(n: int) -> void:
-	if tutorial < 0 or not visitor.get("tutorial", false) or n <= tutorial:
-		return
-	tutorial = n
-	ui.show_tip(TIPS[n])
-
 ## What the shop points out when it first matters, one at a time, after the guided first customer.
 const HINTS := {
 	"sell": "A buyer. Show a piece to hear an offer: what you paid is on each button. They only look at what they collect.",
@@ -1616,7 +1752,7 @@ func _hint_due(id: String) -> bool:
 	return false
 
 func _hint_frame(delta: float) -> void:
-	if tutorial >= 0 or hints["off"]:
+	if tutorial >= 0 or hints["off"] or tutor.active():
 		_hint_left = 0.0
 		return
 	if _hint_left > 0.0:
@@ -1635,36 +1771,51 @@ func _hint_frame(delta: float) -> void:
 
 func skip_tutorial() -> void:
 	tutorial = -1
+	if tutor != null and tutor.active() and tutor.tag == "tour":
+		tutor.skip()
 	ui.hide_tip()
 
-## While the piece is held up: notice what has been done, and move the guidance past it.
-func _tutorial_frame(delta: float) -> void:
-	if tutorial < 3 or tutorial > TIP_OFFER or state != "inspect" or not visitor.get("tutorial", false):
+## The tour is over (or skipped): the day carries on as any other. A lesson, had or skipped, isn't given again.
+func _tutor_finished(tag: String, skipped: bool) -> void:
+	if tag == "tour":
+		tutorial = -1
+		if skipped:
+			hints["off"] = true
+		call_first_customer()
+	elif not tag in lessons:
+		lessons.append(tag)
+
+## The shop is ready for its first caller: the bell is a moment away.
+func call_first_customer() -> void:
+	if state == "idle" and visit_n == 0 and not queue.is_empty() and (visits.next_in < 0.0 or visits.next_in > 1.5):
+		visits.next_in = 1.5 * visits.scale
+
+## How much is left for `tool` to clean on the piece on the bench (0 when it cleans nothing).
+func work_left(tool: String) -> float:
+	if not restoring:
+		return 0.0
+	var it: Dictionary = restore_st["item"]
+	var total := 0.0
+	for layer: String in Condition.layers(it):
+		if Restore.LAYER_TOOL.get(layer, "") == tool:
+			total += Condition.amount(it, layer)
+	return total
+
+func tool_steps_done(tool: String) -> int:
+	return int(_steps_by_tool.get(tool, 0))
+
+## The first time there is work on the bench for a tool you own, its lesson.
+func _lesson_frame() -> void:
+	if not restoring or not _bench_ready or tutorial >= 0 or tutor.active():
 		return
-	var lv := _living()
-	var lid := 0.0
-	if lv != null:
-		for p: Dictionary in lv.parts:
-			if p["type"] == "hinge":
-				lid = float(p["target"])
-	if _tut_lid < 0.0:
-		_tut_lid = lid
-	if want_q.angle_to(rest_q) > 0.35:
-		_tut_did[3] = true
-	if absf(zoom - 0.75) > 0.01:
-		_tut_did[4] = true
-	if lens_up:
-		_tut_did[5] = true
-	if eye_on:
-		_tut_did[6] = true
-	if lv == null or absf(lid - _tut_lid) > 0.5 or lv.winding > 0.0:
-		_tut_did[7] = true
-	if tutorial == TIP_NOTES:
-		_tut_read += delta
-		if _tut_read > 6.0:
-			_tut_did[TIP_NOTES] = true
-	while tutorial < TIP_OFFER and _tut_did.get(tutorial, false):
-		_tip(tutorial + 1)
+	var it: Dictionary = restore_st["item"]
+	var repair := Restore.step(it, tools_owned, craft)
+	var order: Array = [tool_kind] + BenchTools.KINDS
+	for tool: String in order:
+		if tool in tools_owned and not tool in lessons and TutorialSteps.LESSONS.has(tool) \
+				and (work_left(tool) > 0.05 or String(repair.get("tool", "")) == tool):
+			tutor.start(TutorialSteps.tool_lesson(self, tool), tool)
+			return
 
 ## They ring. The porch camera comes on and shows them. At the bench you're told, and left to finish what you're doing; otherwise
 ## you turn to the monitor.
@@ -1686,9 +1837,10 @@ func _at_door() -> void:
 			_turning = false
 			_keep_dirt(restore_st)
 		ui.toast(FrontierText.message("waiting") if restoring and FrontierItems.has_kind(String(restore_st["item"].get("kind", ""))) else "Someone's at the door. Finish what you're doing, then check the monitor (C).")
-		_tip(1)
 		return
 	_bench_shown = false
+	if tutor.holds_door():
+		return                                            ## the first morning: checking the monitor is yours to do
 	answer_door()
 
 ## What the shop remembers about a caller, for the camera.
@@ -1731,6 +1883,8 @@ func _note(id: String, text: String) -> void:
 		notes.append(text)
 
 func buzz_in() -> void:
+	if not tutor.allows("admit"):
+		return
 	if state != "at_door":
 		return
 	if restoring:
@@ -1754,8 +1908,12 @@ func buzz_in() -> void:
 	tw.tween_callback(func() -> void: _door(false))                       ## shut once they're clear of its swing
 	_walk(tw, f, ROUTE_IN[0], ROUTE_IN.slice(1) + [Shop.CUSTOMER_SPOT], WALK_SPEED)      ## along the aisle, then straight up to the counter
 	tw.tween_callback(_arrived)
+	if visitor["type"] == "seller":
+		_prepare_piece()
 
 func turn_away() -> void:
+	if not tutor.allows("refuse"):
+		return
 	if state != "at_door":
 		return
 	if restoring:
@@ -1866,28 +2024,8 @@ func _arrived() -> void:
 		_story_arrived()
 		return
 	if visitor["type"] == "seller":
-		var kinds := Items.KINDS.keys()
-		var kind: String = kinds[rng.randi() % kinds.size()]
-		if visitor.get("tutorial", false):
-			kind = "music_box"                           ## the guided piece: a real one
-		var fake_chance := float(DialogueManager.style(visitor["id"]).get("fake_chance", 0.18))
-		if visitor.get("legit", false):
-			fake_chance = 0.0
-		if visitor.has("story"):                          ## one of the five Harlan pieces (its own dice: the week's don't change)
-			var own := RandomNumberGenerator.new()
-			own.seed = game_seed * 31 + String(visitor["story"]).hash()
-			item = story.make_item(String(visitor["story"]), own)
-			kind = String(item["kind"])
-			story.moved(String(visitor["story"]), "offered", day)
-		else:
-			item = Items.make("jug" if visitor.get("epilogue", false) else kind, rng, 0.0 if visitor.get("epilogue", false) else fake_chance)
-		if visitor.has("test_item"):                      ## (developer testing: the piece chosen)
-			item = visitor["test_item"]
-			kind = String(item["kind"])
-		if visitor.get("epilogue", false):
-			story.state["epilogue"] = true
-		item["seller"] = visitor["id"]
-		_tip(2)
+		item = visitor["piece"] if visitor.has("piece") else _roll_piece()
+		var kind := String(item["kind"])
 		_place_item()
 		var belief := float(info["belief"]) * (float(item["value"]) if not item["fake"] else float(Items.kind_info(kind)["base"]) * 1.3)
 		ask = maxi(5, roundi(belief * 1.25 / 5.0) * 5)
@@ -1924,9 +2062,11 @@ func _place_item() -> void:
 	pivot.basis = Basis(Vector3.UP, fx_rng.randf_range(-0.6, 0.6))
 	rest_q = pivot.quaternion
 	want_q = rest_q
-	item_node = Models.build(item)
-	Mechanism.attach(item_node, item)                    ## the working insides (and the model fixed so they can move)
-	Dirt.prepare(item_node)
+	item_node = _prepared_node()
+	if item_node == null:
+		item_node = Models.build(item)
+		Mechanism.attach(item_node, item)                ## the working insides (and the model fixed so they can move)
+		Dirt.prepare(item_node)
 	pivot.add_child(item_node)
 	Models.set_floor(item_node, MAT_TOP)
 	_windup()
@@ -1946,9 +2086,6 @@ func _leave(text: String, hurry: bool = false) -> void:
 	if visitor["type"] != "story" and (visitor["type"] != "robber" or visitor["id"] != "robber"):
 		var it_name := String(item.get("name", "")) if visitor["type"] == "seller" else String(visitor.get("sold_name", ""))
 		NpcMemory.end_visit(_rec(visitor["id"]), String(visitor.get("tx", "declined")), it_name, day)
-	if visitor.get("tutorial", false):
-		_tip(TIP_OFFER + 2)
-		get_tree().create_timer(9.0, false).timeout.connect(func() -> void: skip_tutorial())
 	var info: Dictionary = visitor["info"]
 	_say(info["name"], text)
 	ui.hide_actions()
@@ -2214,7 +2351,7 @@ func _save_data() -> Dictionary:
 	var data := {"version": SAVE_VERSION, "day": day, "money": money, "standing": standing, "week_profit": week_profit, "rep": rep,
 		"town": town, "purchases": purchases, "accounts": accounts, "tutorial": tutorial, "seed": game_seed, "rng_state": rng.state,
 		"stock": shelf, "rent_paid_total": rent_paid_total, "ending": ending, "tools": tools_owned, "craft": craft.to_save(),
-		"suspended": stock.find(suspended) if not suspended.is_empty() else -1, "story": story.state.duplicate(true), "hints": hints.duplicate(true)}
+		"suspended": stock.find(suspended) if not suspended.is_empty() else -1, "story": story.state.duplicate(true), "hints": hints.duplicate(true), "lessons": lessons.duplicate()}
 	return data
 
 func _write_save(data: Dictionary) -> bool:
@@ -2261,6 +2398,8 @@ func load_game() -> bool:
 	var d := migrate(_read_save())
 	if d.is_empty():
 		return false
+	if tutor != null:
+		tutor.drop()                                          ## the loaded morning starts its own, if it has one
 	day = int(d["day"])
 	money = int(d["money"])
 	standing = int(d["standing"])
@@ -2281,6 +2420,7 @@ func load_game() -> bool:
 	tutorial = int(d["tutorial"])
 	story.load_state((d.get("story", {}) as Dictionary).duplicate(true), day)
 	hints = (d.get("hints", {"off": true, "seen": []}) as Dictionary).duplicate(true)      ## an older week isn't walked through anything
+	lessons = (d.get("lessons", craft.seen) as Array).duplicate()                          ## tools already used need no lesson
 	game_seed = int(d["seed"])
 	rng.seed = game_seed
 	rng.state = int(d["rng_state"])
@@ -2360,21 +2500,31 @@ func _stock_value() -> int:
 # ---- inspecting --------------------------------------------------------------------------------------------------------------------
 
 func start_inspect() -> void:
+	if not tutor.allows("inspect"):
+		return
 	if item.is_empty():
 		return
 	state = "inspect"
-	zoom = 0.75
-	_tut_lid = -1.0
+	zoom = inspect_distance()
 	_lift(HELD_H)
 	ui.show_inspect(item)
-	_tip(3)
 
 func stop_inspect() -> void:
+	if not tutor.allows("putdown"):
+		return
 	state = "talk"
 	want_q = rest_q
 	_lift(rest_h)
 	_shop_view()
 	ui.show_seller_actions()
+
+const INSPECT_FILL := 0.27                 ## as BENCH_FILL, for a piece held up to look at
+
+## How far from the eye the piece on the mat is first held, by its size. (The wheel brings it nearer, as before.)
+func inspect_distance() -> float:
+	if item_node == null or not is_instance_valid(item_node):
+		return 0.75
+	return clampf(reach_of(item_node) / (2.0 * tan(deg_to_rad(INSPECT_FOV) * 0.5) * INSPECT_FILL), 0.5, 1.0)
 
 ## Raises the object off the mat to look at it, or sets it back down.
 func _lift(h: float) -> void:
@@ -2399,7 +2549,7 @@ func turn_item(how: String) -> void:
 			want_q = Quaternion(right, PI) * want_q
 		"reset":
 			want_q = rest_q
-			zoom = 0.75
+			zoom = inspect_distance()
 	want_q = want_q.normalized()
 
 ## Back to the view from behind the counter. The camera eases there by itself (_view, every frame); `instant` puts it there at once.
@@ -2432,11 +2582,11 @@ func _view(delta: float) -> void:
 	elif at_bench:
 		# at the workstation: leaning in over the piece, or standing before the bench, looking about
 		var toward := (BENCH_SPOT - Shop.WORK_EYE).normalized()
-		eye = Shop.WORK_EYE + toward * (0.3 if restoring else 0.12)
-		want = Basis.looking_at(BENCH_SPOT + Vector3(0, HOLD_LIFT if restoring else -0.02, 0) - eye)
+		eye = Shop.WORK_EYE + toward * BENCH_LEAN                ## the same place and lens whether or not a piece is in hand
+		want = Basis.looking_at(BENCH_SPOT + Vector3(0, BENCH_AIM, 0) - eye)
 		if not restoring:
 			want = Basis(Vector3.UP, bench_yaw) * want * Basis(Vector3.RIGHT, bench_pitch)
-		fov = 44.0 if restoring else 54.0
+		fov = BENCH_FOV
 		rate = TALK_EASE
 	elif talk_focus and figure != null and is_instance_valid(figure) and figure.global_position.z > -3.9:
 		var info: Dictionary = visitor.get("info", {})
@@ -2489,6 +2639,7 @@ func _process(delta: float) -> void:
 		_bench_frame()
 	_visits_frame(delta)
 	_case_frame()
+	_lesson_frame()
 	_clear_of_rail(delta)
 	_hint_frame(delta)
 	_stroke_t -= delta
@@ -2499,7 +2650,6 @@ func _process(delta: float) -> void:
 	if state == "inspect":
 		_loupe(delta)
 	_inspect_frame(delta)
-	_tutorial_frame(delta)
 	if figure != null and is_instance_valid(figure) and figure.has_meta("bob") and state in ["talk", "inspect", "haggle", "sell", "story"]:
 		figure.position.y = absf(sin(Time.get_ticks_msec() * 0.002)) * 0.01          ## a little breathing bob
 
@@ -2542,6 +2692,8 @@ func _inspect_frame(delta: float) -> void:
 		_eye_frame()
 
 func toggle_lens() -> void:
+	if not lens_up and not tutor.allows("lens"):
+		return
 	if state != "inspect":
 		return
 	lens_up = not lens_up
@@ -2551,6 +2703,8 @@ func toggle_lens() -> void:
 
 ## Expert's Eye on or off: the room's sound drops back while you concentrate.
 func set_eye(on: bool) -> void:
+	if on and not tutor.allows("eye"):
+		return
 	if on and state != "inspect":
 		return
 	eye_on = on
@@ -2742,7 +2896,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event is InputEventMouse:
 			bench_mouse = (event as InputEventMouse).position
 		if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo 				and (event as InputEventKey).keycode >= KEY_1 and (event as InputEventKey).keycode < KEY_1 + BenchTools.KINDS.size():
-			select_tool(BenchTools.KINDS[(event as InputEventKey).keycode - KEY_1])
+			choose_tool(BenchTools.KINDS[(event as InputEventKey).keycode - KEY_1])
 			return
 		if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo \
 				and (event as InputEventKey).keycode == KEY_I:
@@ -2756,13 +2910,19 @@ func _unhandled_input(event: InputEvent) -> void:
 				and (event as InputEventKey).keycode in [KEY_F, KEY_R]:
 			bench_turn("flip" if (event as InputEventKey).keycode == KEY_F else "reset")
 			return
+		if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo \
+				and (event as InputEventKey).keycode == KEY_0:
+			put_tool_down()
+			return
 		if event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 			var down := (event as InputEventMouseButton).pressed
-			var beside := down and not _on_piece((event as InputEventMouseButton).position)
-			_scrubbing = down and not beside
-			_turning = beside
+			## with a tool in hand a press on the piece works it; with none, or beside the piece, it turns the piece. Never both.
+			var works := down and not tool_down and _on_piece((event as InputEventMouseButton).position)
+			_scrubbing = works
+			_turning = down and not works
 		elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_RIGHT:
-			_turning = (event as InputEventMouseButton).pressed
+			if (event as InputEventMouseButton).pressed and not _scrubbing and not _turning:
+				_operate_part((event as InputEventMouseButton).position)
 		elif event is InputEventMouseMotion and _turning:
 			_turn_bench((event as InputEventMouseMotion).relative)
 		elif event is InputEventMouseMotion and _scrubbing:
@@ -2802,13 +2962,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT:
-			dragging = mb.pressed
-			if mb.pressed:
-				_press_at = mb.position
-			elif mb.position.distance_to(_press_at) < 6.0:
-				_click_part(mb.position)                     ## a click, not a drag: open or shut the lid under the mouse
+			dragging = mb.pressed                            ## the left button turns the piece, and only turns it
 		elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
-			toggle_lens()
+			_click_part(mb.position)                         ## the right button works the lid, cover or key under the mouse
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
 			if lens_up and not mb.shift_pressed:
 				lens.adjust(0.25)                              ## with the glass up the wheel sets its power (Shift: the distance)
@@ -2825,7 +2981,42 @@ func _unhandled_input(event: InputEvent) -> void:
 		var right := cam.global_transform.basis.x
 		want_q = (Quaternion(Vector3.UP, mm.relative.x * 0.008) * Quaternion(right, mm.relative.y * 0.008) * want_q).normalized()
 
-var _press_at := Vector2.ZERO
+var tool_down := false                     ## the chosen tool is back on the roll: your hand is free for turning the piece
+
+## Your own choice of a tool (its key or button): choosing the one already in your hand puts it back on the roll.
+func choose_tool(kind: String) -> void:
+	if restoring and kind == tool_kind and not tool_down:
+		put_tool_down()
+	else:
+		select_tool(kind)
+
+## Puts the tool in hand back on the roll (key 0, or choosing it again).
+func put_tool_down() -> void:
+	if not restoring or tool_down:
+		return
+	tool_down = true
+	_scrubbing = false
+	bench_tools.put_down()
+	ui.show_tools(BenchTools.KINDS, "", tools_owned)
+	_show_repair()
+
+## Right button on the bench: opens, shuts or winds the part under the mouse, unless the works are held for a repair step.
+func _operate_part(mp: Vector2) -> void:
+	if not restoring or not _bench_ready:
+		return
+	var n: Node3D = restore_st["node"]
+	var mech := Mechanism.of(n)
+	var lv := n.get_node_or_null("Living") as Living
+	if lv == null or (mech != null and mech.locked):
+		return
+	var from := cam.project_ray_origin(mp)
+	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + cam.project_ray_normal(mp) * 3.0))
+	if hit.is_empty() or hit.get("collider") != bench_tools.item_body:
+		return
+	var body := hit["collider"] as CollisionObject3D
+	var pname := Living.part_of(body.shape_owner_get_owner(body.shape_find_owner(int(hit["shape"]))) as Node)
+	if pname != "":
+		lv.toggle(pname)
 
 ## The banker's lamp: pull its chain (click the lamp). The chain dips, then springs back with a bounce and a little sway,
 ## and the lamp clicks on or off: its glow, and the light on the mat.
@@ -2952,7 +3143,8 @@ func _click_part(mp: Vector2) -> void:
 # ---- haggling ----------------------------------------------------------------------------------------------------------------------
 
 func start_haggle() -> void:
-	_tip(TIP_OFFER + 1)
+	if not tutor.allows("offer"):
+		return
 	state = "haggle"
 	ui.show_haggle(item, ask, patience)
 
@@ -3077,6 +3269,8 @@ func accept_ask() -> void:
 	_buy(ask)
 
 func decline() -> void:
+	if not tutor.allows("decline"):
+		return
 	visitor["tx"] = "lowball" if visitor.get("tx", "") == "lowball" else "declined"
 	_leave("\"%s\"" % _line(visitor["id"], "decline"))
 

@@ -15,11 +15,12 @@ const CONTROLS := [
 	["Around the shop", [["Look about", "Mouse to the screen's edge, WASD or arrows"], ["Answer the door", "C, or look at the porch monitor"],
 		["Walk to the workbench", "E, or the button"], ["Back to the counter", "Q"], ["Banker's lamp", "Click it"],
 		["Turn a page of speech", "Space, Enter or click the box"], ["Say something", "1, 2, 3"], ["Ledger", "L"], ["Music on and off", "M"], ["Pause", "Esc"]]],
-	["Looking a piece over", [["Turn it", "Drag, or WASD / arrows for a quarter turn"], ["Nearer or farther", "Mouse wheel"],
-		["Magnifying glass", "Z or right button"], ["Glass strength", "Wheel while it is up (Shift + wheel: distance)"],
-		["Expert Insight", "V"], ["Open a lid, wind a key", "Click it, or E"], ["Flip / reset", "F / R"]]],
-	["At the workbench", [["Pick a tool", "1 to 6, or click it"], ["Use it", "Hold the left button on the piece"],
-		["Turn the piece", "Drag beside it, right-drag, or WASD"], ["Flip / reset", "F / R"], ["Show the place", "H"], ["Appraisal", "I"], ["Put it back", "The button, or Q"]]],
+	["Looking a piece over", [["Turn it", "Hold the left button and drag, or WASD / arrows"], ["Work a lid, cover or key", "Right-click it, or E"],
+		["Nearer or farther", "Mouse wheel"], ["Magnifying glass", "Z, or its button"], ["Glass strength", "Wheel while it is up (Shift + wheel: distance)"],
+		["Expert Insight", "V, or its button"], ["Flip / reset", "F / R"]]],
+	["At the workbench", [["Pick a tool", "1 to 6, or click it"], ["Put the tool down", "0, or pick it again"], ["Use it", "Hold the left button on the piece"],
+		["Turn the piece", "Left-drag beside it (anywhere with no tool), or WASD"], ["Work a lid or cover", "Right-click it"],
+		["Flip / reset", "F / R"], ["Show the place", "H"], ["Appraisal", "I"], ["Put it back", "The button, or Q"]]],
 ]
 
 func _init() -> void:
@@ -173,6 +174,9 @@ func _pause() -> void:
 
 func _controls() -> void:
 	_title("CONTROLS", 22)
+	var again := _make_replay()
+	if again != null:
+		_box.add_child(again)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.custom_minimum_size = Vector2(700, minf(430.0, _root.get_viewport_rect().size.y - 220.0))
@@ -224,6 +228,20 @@ func _settings() -> void:
 		Prefs.save_prefs()
 		_build())
 	_button("Back", "paper", back)
+
+## "Teach me the workbench tools again": every lesson comes back the next time there is work for its tool.
+func _make_replay() -> Button:
+	if game == null or game.lessons.is_empty():
+		return null
+	var b := Button.new()
+	b.name = "Replay"
+	b.text = "Replay the tool lessons"
+	UiStyle.style_button(b, "paper", 13)
+	b.pressed.connect(func() -> void:
+		game.lessons.clear()
+		b.text = "They'll come again at the bench."
+		b.disabled = true)
+	return b
 
 func _credits() -> void:
 	_title("CREDITS", 22)

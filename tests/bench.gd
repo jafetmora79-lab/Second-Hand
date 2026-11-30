@@ -111,7 +111,7 @@ func tools_check(h: Node) -> void:
 		check((bt.models[was] as Node3D).global_position.distance_to((bt.rests[was] as Transform3D).origin) < 0.001 or was == k, "%s: the last one is back in its place" % k)
 		var g0 := float(tp["item"]["grime"])
 		var c0 := bt.contacts
-		var spot: Vector2 = mid + {"soft_brush": Vector2(0, -45), "cloth": Vector2(0, 45)}.get(k, Vector2.ZERO)   ## each cleaning tool on fresh grime
+		var spot: Vector2 = mid + {"soft_brush": Vector2(0, -60), "cloth": Vector2(0, 45)}.get(k, Vector2.ZERO)   ## each cleaning tool on fresh grime
 		h.bench_mouse = spot
 		h._scrubbing = true
 		var worst_gap := 0.0

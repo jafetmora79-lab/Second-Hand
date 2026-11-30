@@ -61,7 +61,7 @@ const PART := {"stud": "Stud", "cap": "Cap", "strap": "Strap", "pin": "PinBar", 
 const BUCKLE_LAYERS := {"engraving": {"Face": "engraving"}, "polish": {"Face": "polish_face", "Body": "polish_body"}}
 const BEND_FROM := 0.27                    ## the badge's top point bends from here out (model units)
 const BEND := 0.58                         ## ...by this much (radians)
-const BENCH_SIZE := 1.25                   ## main.gd BENCH_SCALE: parts laid in the tray are drawn as large as on the piece
+static var bench_size := 1.25              ## how large the piece in hand is drawn (main.gd sets it): parts in the tray match it
 
 static var _layer_mats := {}
 static var _props: PackedScene
@@ -430,7 +430,7 @@ func _show_tray() -> void:
 			for si in src.mesh.get_surface_count():
 				n.set_surface_override_material(si, src.get_active_material(si))
 			_tray.add_child(n)
-			var size := _model.scale.x * BENCH_SIZE * (0.6 if what[1] == "strap" else 1.0)
+			var size := _model.scale.x * bench_size * (0.6 if what[1] == "strap" else 1.0)
 			var lay := Basis(Vector3.BACK, PI * 0.5) if what[1] == "strap" else Basis.IDENTITY
 			var c := src.mesh.get_aabb().get_center()
 			n.global_transform = Transform3D(lay.scaled(Vector3.ONE * size), at - lay * c * size)

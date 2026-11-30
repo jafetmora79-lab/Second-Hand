@@ -231,10 +231,12 @@ func _build_inspect() -> void:
 	v.add_child(_estimate)
 	_asking = UiStyle.read_label("", 13)
 	v.add_child(_asking)
-	for pair: Array in [["Make an offer", "go", func() -> void: game.start_haggle()], ["Put it down", "paper", func() -> void:
-			_inspect.visible = false
-			game.stop_inspect()]]:
+	for pair: Array in [["Magnifying glass (Z)", "paper", func() -> void: game.toggle_lens(), "Glass"],
+			["Expert Insight (V)", "paper", func() -> void: game.set_eye(not game.eye_on), "Insight"],
+			["Make an offer", "go", func() -> void: game.start_haggle(), "Offer"], ["Put it down", "paper", func() -> void: game.stop_inspect(), "PutDown"]]:
 		var b := Button.new()
+		b.name = pair[3]
+		b.focus_mode = Control.FOCUS_NONE
 		b.text = pair[0]
 		UiStyle.style_button(b, pair[1], 18)
 		b.add_theme_font_size_override("font_size", 13)
@@ -247,7 +249,7 @@ var _notes_scroll: ScrollContainer
 func _fit_notes() -> void:
 	if _inspect == null or not _inspect.visible:
 		return
-	var room := maxf(90.0, get_viewport_rect().size.y - 330.0)
+	var room := maxf(90.0, get_viewport_rect().size.y - 400.0)
 	var want := minf(_clues.get_combined_minimum_size().y, room)
 	if absf(_notes_scroll.custom_minimum_size.y - want) > 0.5:
 		_notes_scroll.custom_minimum_size.y = want
@@ -346,8 +348,8 @@ func _build_hint() -> void:
 	_hint.offset_left = -430                                 ## left of the middle: the notes card takes the right side
 	_hint.offset_right = -90
 	_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_hint.offset_top = -214
-	_hint.offset_bottom = -184
+	_hint.offset_top = -44
+	_hint.offset_bottom = -10
 	_hint.visible = false
 	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_hint)
@@ -832,11 +834,15 @@ func show_door_actions(can_ask: bool) -> void:
 	hide_actions()
 	actions_owner = "door"
 	_action("Let them in", func() -> void:
+		if not game.tutor.allows("admit"):
+			return
 		hide_actions()
 		game.buzz_in(), "go")
 	if can_ask:                                              ## (no longer offered: they say why they're here when they come in)
 		_action("Ask what they want", func() -> void: game.ask_door())
 	_action("Turn them away", func() -> void:
+		if not game.tutor.allows("refuse"):
+			return
 		hide_actions()
 		game.turn_away(), "stop")
 
@@ -854,9 +860,13 @@ func show_seller_actions() -> void:
 	hide_actions()
 	actions_owner = "seller"
 	_action("Take a closer look", func() -> void:
+		if not game.tutor.allows("inspect"):
+			return
 		hide_actions()
 		game.start_inspect(), "go")
 	_action("Make an offer", func() -> void:
+		if not game.tutor.allows("offer"):
+			return
 		hide_actions()
 		game.start_haggle())
 	if game.can_confront():                                  ## only once you've found the tell
@@ -957,6 +967,7 @@ func _build_supplies() -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dim.add_child(center)
 	var page := PanelContainer.new()
+	page.name = "Page"
 	page.add_theme_stylebox_override("panel", UiStyle.parchment_box(26.0, "parch_tall"))
 	page.custom_minimum_size = Vector2(820, 0)
 	center.add_child(page)
@@ -987,6 +998,7 @@ func _build_supplies() -> void:
 		if _supplies_orders and state != "transit":
 			continue
 		var row := HBoxContainer.new()
+		row.name = "Kit_" + id
 		row.add_theme_constant_override("separation", 14)
 		var col := VBoxContainer.new()
 		col.add_theme_constant_override("separation", 2)
@@ -1159,7 +1171,7 @@ func show_tools(kinds: Array, held: String, owned: Array = []) -> void:
 		b.custom_minimum_size = Vector2(0, 36)
 		b.tooltip_text = String(BenchTools.INFO[kind]["name"])
 		UiStyle.style_button(b, "go" if kind == held else "paper", 13)
-		b.pressed.connect(func() -> void: game.select_tool(kind))
+		b.pressed.connect(func() -> void: game.choose_tool(kind))
 		_tools.add_child(b)
 	_tools.visible = true
 
@@ -1285,7 +1297,7 @@ func show_repair(note: String, button_text: String, cb: Callable, stuck := false
 	_guide_button.visible = button_text != ""
 	_guide_shop.visible = stuck
 	_guide_show.visible = not stuck
-	_guide_note.text = (note + "    " if note != "" else "") + "Drag beside it to turn   F flip   R reset"
+	_guide_note.text = (note + "    " if note != "" else "") + "Drag beside it to turn   0 tool down   Right-click: lids   F flip   R reset"
 	_guide.offset_top = _guide.offset_bottom
 
 func hide_repair() -> void:
@@ -1328,18 +1340,103 @@ func show_choices() -> void:
 		n += 1
 		var slot := String(e["slot"])
 		var b := Button.new()
-		b.text = "%d   %s" % [n, String(e["player_say"])]
+		b.name = "Ask_" + slot
+		b.text = wrap_text("%d   %s" % [n, String(e["player_say"])], CHOICES_W - 44.0, UiStyle.px(18))
 		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
-		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART     ## a long question takes a second line rather than being cut short
+		## (no autowrap on the button: Godot measures an autowrapped button's height at whatever width it has while hidden, one letter
+		## to a line, and keeps it; the lines are broken here instead, so its height is simply that of its text)
 		b.custom_minimum_size = Vector2(0, 40)
+		b.size_flags_vertical = Control.SIZE_SHRINK_END
 		b.focus_mode = Control.FOCUS_NONE                    ## Space turns the speech page, never presses a choice
 		UiStyle.style_button(b, "paper", 18)
 		b.pressed.connect(func() -> void: game.talk(slot))
 		_choices.add_child(b)
 	_choices.visible = n > 0
 	_choices_wanted = n > 0
+	_fit_choices()
+
+var _insight: PanelContainer              ## Expert Insight's note, at the left edge
+var _insight_text: Label
+var _insight_k := 0.0                     ## 0 away .. 1 in place
+const INSIGHT_W := 270.0
+
+func _build_insight() -> void:
+	_insight = PanelContainer.new()
+	_insight.add_theme_stylebox_override("panel", UiStyle.parchment_box(16.0))
+	_insight.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_insight.visible = false
+	_insight.anchor_top = 0.5
+	_insight.anchor_bottom = 0.5
+	add_child(_insight)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	_insight.add_child(v)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 8)
+	v.add_child(head)
+	var icon := TextureRect.new()
+	icon.texture = load("res://assets/ui/tutorial/eye.png") as Texture2D
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.custom_minimum_size = icon.texture.get_size() * 2.0
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	head.add_child(icon)
+	var title := _ink("Expert Insight (V)", 13, UiStyle.INK_SOFT)
+	title.autowrap_mode = TextServer.AUTOWRAP_OFF             ## (wrapped, it was measured at no width: a letter to a line)
+	head.add_child(title)
+	_insight_text = _ink("", 13)
+	_insight_text.autowrap_mode = TextServer.AUTOWRAP_OFF
+	v.add_child(_insight_text)
+
+## Slides the note in while the eye is on and there's a thought, and keeps it wholly left of the piece: if the piece reaches that
+## far across (brought close), the note draws back to the edge.
+func _frame_insight(delta: float) -> void:
+	if _insight == null:
+		_build_insight()
+	var on: bool = game.eye_on and game.state == "inspect" and game.eye != null and game.eye.thought != ""
+	if on:
+		var said := wrap_text(game.eye.thought, INSIGHT_W - 40.0, UiStyle.px(13))
+		if _insight_text.text != said:
+			_insight_text.text = said
+			_insight.reset_size()
+	_insight_k = move_toward(_insight_k, 1.0 if on else 0.0, delta * 5.0)
+	_insight.visible = _insight_k > 0.0
+	if not _insight.visible:
+		return
+	var w := maxf(INSIGHT_W, _insight.get_combined_minimum_size().x)
+	var room := w + 20.0
+	if game.item_node != null and is_instance_valid(game.item_node):
+		room = game.screen_rect_of(game.item_node).position.x - 12.0
+	var show := clampf((room - 40.0) / (w - 20.0), 0.0, 1.0)      ## how much of it fits beside the piece
+	var x := lerpf(-w + 40.0, 20.0, show) - (1.0 - _insight_k) * w
+	_insight.offset_left = x
+	_insight.offset_right = x + w
+	var h := _insight.get_combined_minimum_size().y
+	_insight.offset_top = -h * 0.5 - 40.0
+	_insight.offset_bottom = h * 0.5 - 40.0
+	_insight.modulate.a = _insight_k * (1.0 if show > 0.5 else 0.6)
 
 var _choices_wanted := false                ## there are things to say: shown once the line on screen has been read
+
+## The column takes just the height of its buttons, from its foot up (a container grows to fit but never shrinks back by itself).
+func _fit_choices() -> void:
+	_choices.offset_bottom = -14.0
+	_choices.offset_top = -14.0 - _choices.get_combined_minimum_size().y
+
+## `text` broken into lines no wider than `wide` in the game's font at `size`, between words.
+static func wrap_text(text: String, wide: float, size: int) -> String:
+	var font := UiStyle.ui_font()
+	var lines: Array = []
+	var line := ""
+	for word: String in text.split(" "):
+		var trial := word if line == "" else line + " " + word
+		if line != "" and font.get_string_size(trial, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > wide:
+			lines.append(line)
+			line = word
+		else:
+			line = trial
+	lines.append(line)
+	return "\n".join(lines)
 
 ## Hides the speech box at once (a caller walks in from the porch: what the camera saw is no longer news).
 func hide_speech() -> void:
@@ -1352,6 +1449,7 @@ func hide_speech() -> void:
 
 func hide_choices() -> void:
 	for c in _choices.get_children():
+		_choices.remove_child(c)                              ## at once, so the next set is measured alone
 		c.queue_free()
 	_choices.visible = false
 	_choices_wanted = false
@@ -1390,13 +1488,13 @@ func show_inspect(item: Dictionary) -> void:
 	var lv: Living = game._living()                       ## what clicking and E do on this piece, from the parts it has
 	var lid := lv != null and lv.has_hinges()
 	var key := lv != null and lv.has_key()
-	var parts: Array = []
+	var parts: Array = ["Left-drag: turn", "Wheel: nearer"]
 	if lid:
-		parts.append("E or click: open and shut")
+		parts.append("Right-click or E: open and shut")
 	if key:
-		parts.append("Click the key to wind it" if lid else "E or click the key to wind it")
+		parts.append("Right-click the key: wind" if lid else "Right-click the key or E: wind")
 	_hint_label.text = "    ".join(parts)
-	_hint.visible = not parts.is_empty() and game.tutorial < 0
+	_hint.visible = true
 	refresh_inspect(item)
 
 ## A finding's one heading: what kind of thing was noticed.
@@ -1469,6 +1567,8 @@ func found_clue(c: Dictionary) -> void:
 	toast("Noted: %s" % Expert.category(c).to_lower())          ## (the words are in your notes: nothing in the way of looking)
 
 func toast(text: String) -> void:
+	if game.tutor != null and game.tutor.holds_door():
+		return                                               ## the first morning: one instruction at a time
 	_toast_text = text
 	_toast_t = 3.5
 
@@ -1566,11 +1666,14 @@ var _fold := 0.0                           ## 0 open .. 1 folded away
 func _fold_notes(delta: float) -> void:
 	var want := 0.0
 	if _inspect.visible and game.state == "inspect":
-		want = clampf(inverse_lerp(0.7, 0.55, float(game.zoom)), 0.0, 1.0)
+		var near: float = minf(game.inspect_distance(), 0.85)     ## (a small piece starts closer: it is your leaning in that folds them)
+		want = clampf(inverse_lerp(near - 0.1, maxf(near - 0.22, 0.3), float(game.zoom)), 0.0, 1.0)
 		if game.lens_up or game.eye_on:
 			want = 1.0                                          ## looking hard: the notes stand aside
 		if want > 0.0 and _inspect.get_global_rect().has_point(get_viewport().get_mouse_position()):
 			want = 0.0                                          ## the mouse is on it: you want to read it
+		if game.tutor.step_id() in ["lens", "insight", "appraise"] and not (game.tutor.step_id() == "appraise" and (game.lens_up or game.eye_on)):
+			want = 0.0                                          ## the tutorial is pointing at one of its buttons
 	_fold = lerpf(_fold, want, clampf(delta * 8.0, 0.0, 1.0))
 	var shift := _fold * (NOTES_W + 24.0 - NOTES_PEEK)
 	_inspect.offset_left = -NOTES_W - 24.0 + shift
@@ -1578,8 +1681,10 @@ func _fold_notes(delta: float) -> void:
 	_inspect.modulate.a = 1.0 - 0.35 * _fold
 	var door_k := 1.0 if game.state != "at_door" or game.at_monitor else 0.0
 	_door_shown = move_toward(_door_shown, door_k, delta * 6.0)
-	_speech.modulate.a = _speech_alpha * (1.0 - 0.65 * _fold) * _door_shown
-	_choices.visible = _choices_wanted and not speaking() and _pages.is_empty()
+	## held up to look at, the piece has the screen: what was said waits until you put it down
+	_speech.modulate.a = _speech_alpha * (1.0 - 0.65 * _fold) * _door_shown * (0.0 if game.state == "inspect" else 1.0)
+	_speech.mouse_filter = Control.MOUSE_FILTER_IGNORE if game.state == "inspect" else Control.MOUSE_FILTER_STOP
+	_choices.visible = _choices_wanted and not speaking() and _pages.is_empty() and game.state != "inspect"
 	_hint.modulate.a = 1.0 - 0.5 * _fold
 
 func _process(delta: float) -> void:
@@ -1599,6 +1704,8 @@ func _process(delta: float) -> void:
 	_speech.offset_right = _speech.offset_left + w
 	_fold_notes(delta)
 	_stack_right()
+	_frame_insight(delta)
+	_dim_refused()
 	_fit_notes()
 	_fit_supplies()
 	_arbitrate()
@@ -1622,6 +1729,31 @@ func _stack_right() -> void:
 	if _appraisal != null:
 		_appraisal.offset_top = maxf(112.0, top + (_appraisal_tab.size.y + 8.0 if _appraisal_tab != null else 42.0))
 		_appraisal.reset_size()
+
+## A button the tutorial holds back stays in view, plainly not to be pressed.
+func _dim_refused() -> void:
+	if actions_owner != "door":
+		return
+	for c in _actions.get_children():
+		var b := c as Button
+		if b != null and b.text == "Turn them away":
+			b.disabled = not game.tutor.allows("refuse")
+			b.modulate.a = 0.45 if b.disabled else 1.0
+
+## What is on screen that a tutorial note shouldn't cover: the panels, the buttons, and the piece in hand.
+func occupied() -> Array:
+	var out: Array = []
+	for c: Control in [_speech, _choices, _inspect, _insight, _haggle, _guide, _tools, _appraisal, _appraisal_tab, _notice, _hours_row, _supplies.find_child("Page", true, false) if _supplies != null and is_instance_valid(_supplies) else null]:
+		if c != null and is_instance_valid(c) and c.is_visible_in_tree() and c.modulate.a > 0.1 and c.size.x > 1.0:
+			out.append(c.get_global_rect())
+	for c in _actions.get_children():
+		if c is Button and not c.is_queued_for_deletion():
+			out.append((c as Button).get_global_rect())
+	if game.restoring and is_instance_valid(game.restore_st.get("node")):
+		out.append(game.screen_rect_of(game.restore_st["node"]))
+	elif game.state == "inspect" and game.item_node != null and is_instance_valid(game.item_node):
+		out.append(game.screen_rect_of(game.item_node))
+	return out
 
 ## What may share the screen. A page held up (the catalogue, the ledger, the day's accounts) has it to itself; the ledger button
 ## stays away from the work, the inspection and the haggling.
@@ -1785,10 +1917,12 @@ func _draw_overlays(size: Vector2, font: Font) -> void:
 		_reticle(font)
 	# cleaning progress, a slip at the top
 	if bench_progress >= 0.0:
-		var br := Rect2(Vector2(size.x * 0.5 - 170, 74), Vector2(340, 46))
+		var br := Rect2(Vector2(24, 74), Vector2(300, 46))        ## at the left, off the piece
+		if _tip.visible:
+			br.position.y = _tip.position.y + _tip.size.y + 8.0
 		draw_style_box(UiStyle.parchment_box(0.0, "parch_strip"), br)
 		draw_string(font, Vector2(br.position.x + 16, _mid_y(font, br, 13)), "Clean", HORIZONTAL_ALIGNMENT_LEFT, -1, UiStyle.px(13), UiStyle.INK)
-		var bar := Rect2(br.position + Vector2(76, 17), Vector2(244, 12))
+		var bar := Rect2(br.position + Vector2(76, 17), Vector2(204, 12))
 		draw_rect(bar, Color(UiStyle.INK, 0.25))
 		draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(bench_progress, 0.0, 1.0), bar.size.y)), UiStyle.GREEN)
 	# the speaker's tag, above the portrait
@@ -1816,6 +1950,8 @@ func _draw_overlays(size: Vector2, font: Font) -> void:
 		for c: Control in [_appraisal, _appraisal_tab, _notice]:      ## ...and clear of whatever holds the top right corner
 			if c != null and c.is_visible_in_tree() and c.modulate.a > 0.0:
 				t_right = minf(t_right, c.position.x - 14.0)
+		if game.restoring and is_instance_valid(game.restore_st.get("node")):      ## at the bench, left of the piece
+			t_right = minf(t_right, maxf(320.0, game.screen_rect_of(game.restore_st["node"]).position.x - 14.0))
 		if t_right - t_left < 420.0 and _tip.visible:            ## too narrow up there: the free space under the tip card instead
 			t_left = _tip.position.x
 			t_right = _tip.position.x + _tip.size.x

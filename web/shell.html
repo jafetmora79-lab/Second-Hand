@@ -135,6 +135,8 @@ const engine = new Engine(GODOT_CONFIG);
 		fail('This browser cannot run the game. Missing: ' + missing.join(', '));
 		return;
 	}
+	// the right button works lids and moving parts: never the browser's own menu over the game
+	el('canvas').addEventListener('contextmenu', (e) => e.preventDefault());
 	engine.startGame({
 		'onProgress': function (current, total) {
 			if (current > 0 && total > 0) {

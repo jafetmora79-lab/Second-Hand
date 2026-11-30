@@ -163,6 +163,7 @@ func run() -> void:
 	g.visits.scale = 0.05
 	check(g.queue[0]["id"] == "trapper" and g.queue[0].get("story", "") == "box" and g.queue[0].get("tutorial", false), "day 1: Old Amos first, with the music box")
 	check(g.queue.filter(func(q: Dictionary) -> bool: return q["id"] == "trapper").size() == 1, "and only once")
+	g.skip_tutorial()                                      ## (the first morning's tour holds the callers: tests/tutorial.gd has it)
 	check(await until(func() -> bool: return g.state == "at_door"), "he rings")
 	g.buzz_in()
 	check(await until(func() -> bool: return g.state == "talk"), "he comes in")

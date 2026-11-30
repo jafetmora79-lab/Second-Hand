@@ -44,6 +44,9 @@ func run() -> void:
 	g.title_menu = false
 	root.add_child(g)
 	g.visits.scale = 0.1                                   ## (callers sooner than in play)
+	for i in 10:
+		await process_frame
+	g.skip_tutorial()                                      ## (the first morning's tour holds the callers: tests/tutorial.gd has it)
 	if not await wait_state(g, "at_door", 30.0):
 		fails += 1
 		print("FAIL: nobody rang at the door (state ", g.state, ")")
