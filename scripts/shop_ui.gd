@@ -1484,7 +1484,8 @@ func bell() -> void:
 const BABBLE_EVERY := 4                     ## a syllable every few letters as they land
 ## Each caller's voice, as a pitch: Amos low and slow, Toby high, and so on.
 const VOICE_PITCH := {"trapper": 0.72, "collector": 1.22, "widow": 1.08, "kid": 1.55, "drifter": 0.82, "robber": 0.68,
-	"collector_b": 0.92, "decorator": 1.3, "sheriff": 0.78, "mercer": 0.9}
+	"collector_b": 0.92, "decorator": 1.3, "sheriff": 0.78, "mercer": 0.9,
+	"hiker": 0.95, "peddler": 0.76, "craftswoman": 1.2, "oldwoman": 1.02, "youngman": 1.0}
 var _babble_said := 0                       ## letters of the current page already voiced
 var _babble_pitch := 0.0                    ## 0: nobody talking (narration, the shop's own notes)
 
@@ -1493,7 +1494,7 @@ func _voice_for(who: String) -> float:
 	if who == "":
 		return 0.0
 	for id: String in VOICE_PITCH:
-		for book: Dictionary in [People.FOLK, People.ROBBERS, People.BUYERS, People.STORY]:
+		for book: Dictionary in [People.FOLK, People.PASSERS, People.ROBBERS, People.BUYERS, People.STORY]:
 			if book.has(id) and who.begins_with(String(book[id]["name"]).split(",")[0]):
 				return VOICE_PITCH[id]
 	if who == "Cal":

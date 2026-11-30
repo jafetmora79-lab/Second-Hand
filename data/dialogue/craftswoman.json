@@ -1,0 +1,276 @@
+{
+ "npc": "craftswoman",
+ "style": {
+  "voice": "plain, practical",
+  "fake_chance": 0.1
+ },
+ "tactics": {
+  "damage": {
+   "cut": 0.08,
+   "trust": 0,
+   "patience": 0
+  },
+  "history": {
+   "cut": 0.02,
+   "trust": 1,
+   "patience": 1
+  },
+  "margin": {
+   "cut": 0.05,
+   "trust": 0,
+   "patience": 0
+  }
+ },
+ "lines": [
+  {
+   "id": "porch.1",
+   "cat": "porch",
+   "text": "A woman in a work apron, a tool tucked in her pocket.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "porch.2",
+   "cat": "porch",
+   "text": "Someone with sawdust on her skirt.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "greet.1",
+   "cat": "greet",
+   "text": "Hello. I've been clearing out my workshop.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "greet.2",
+   "cat": "greet",
+   "text": "Good day. I mend things, and this one I'm letting go.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "ask.1",
+   "cat": "ask",
+   "text": "I want {price} for the {item}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "ask.2",
+   "cat": "ask",
+   "text": "The {item}: {price}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "aside.1",
+   "cat": "aside",
+   "text": "Glue won't set in this cold.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "aside.2",
+   "cat": "aside",
+   "text": "I've more work than daylight lately.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "them.1",
+   "cat": "them",
+   "player": "What do you make?",
+   "text": "Chairs, mostly. Repairs, when asked.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "them.2",
+   "cat": "them",
+   "player": "Is the workshop yours?",
+   "text": "Mine, drafts and all.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "item.1",
+   "cat": "item",
+   "player": "Have you worked on the {item}?",
+   "text": "I dusted it. I leave old work alone.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "item.2",
+   "cat": "item",
+   "player": "Why sell the {item}?",
+   "text": "It takes up bench room.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "price.1",
+   "cat": "price",
+   "player": "Could you do better than {price}?",
+   "text": "I know what careful work is worth.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "counter.1",
+   "cat": "counter",
+   "text": "I'll go to {price}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "counter.2",
+   "cat": "counter",
+   "text": "{price} would suit.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "final.1",
+   "cat": "final",
+   "text": "{price}. I mean it.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "final.2",
+   "cat": "final",
+   "text": "No lower than {price}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "insult.1",
+   "cat": "insult",
+   "text": "That wouldn't buy the nails.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "insult.2",
+   "cat": "insult",
+   "text": "No, thank you.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "accept.1",
+   "cat": "accept",
+   "text": "Agreed.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "accept.2",
+   "cat": "accept",
+   "text": "Good. Look after it.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "leave.1",
+   "cat": "leave",
+   "text": "Then it stays on my shelf.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "leave.2",
+   "cat": "leave",
+   "text": "I'll hold on to it.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "decline.1",
+   "cat": "decline",
+   "text": "All right.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "decline.2",
+   "cat": "decline",
+   "text": "Back to work, then.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "fake.1",
+   "cat": "fake",
+   "text": "A copy? Then I was fooled too.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "fake.2",
+   "cat": "fake",
+   "text": "Hm. The joints did bother me.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "door_reject.1",
+   "cat": "door_reject",
+   "text": "I'll call again.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "door_reject.2",
+   "cat": "door_reject",
+   "text": "Busy, I see.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "tactic_damage.1",
+   "cat": "tactic_damage",
+   "text": "I saw that too. {price}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "tactic_damage.2",
+   "cat": "tactic_damage",
+   "text": "True. It wants mending. {price}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "tactic_history.1",
+   "cat": "tactic_history",
+   "text": "It came with the workshop.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "tactic_history.2",
+   "cat": "tactic_history",
+   "text": "Older than my tenancy, that's certain.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "tactic_margin.1",
+   "cat": "tactic_margin",
+   "text": "I run a trade myself. {price}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "tactic_margin.2",
+   "cat": "tactic_margin",
+   "text": "Fair is fair. {price}.",
+   "repeat": true,
+   "cooldown": 2
+  }
+ ]
+}

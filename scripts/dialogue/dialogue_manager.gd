@@ -20,7 +20,8 @@ class_name DialogueManager
 ##   note true (keep it in the ledger), request {...} (a buyer's standing order), town {field: n} (added to the town's tally).
 
 const DIR := "res://data/dialogue/"
-const NPCS := ["trapper", "collector", "widow", "kid", "drifter", "collector_b", "decorator", "robber"]
+const NPCS := ["trapper", "collector", "widow", "kid", "drifter", "collector_b", "decorator", "robber",
+	"hiker", "peddler", "craftswoman", "oldwoman", "youngman"]
 const PLACEHOLDERS := ["item", "price", "prev_item", "name", "weather", "maker", "buyer"]
 
 ## The plain fallbacks, by category: only used if a caller has nothing at all that fits (the dialogue test fails if any is ever needed).

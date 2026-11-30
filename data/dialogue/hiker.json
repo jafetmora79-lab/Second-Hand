@@ -1,0 +1,276 @@
+{
+ "npc": "hiker",
+ "style": {
+  "voice": "easy, outdoors",
+  "fake_chance": 0.2
+ },
+ "tactics": {
+  "damage": {
+   "cut": 0.08,
+   "trust": 0,
+   "patience": 0
+  },
+  "history": {
+   "cut": 0.02,
+   "trust": 1,
+   "patience": 1
+  },
+  "margin": {
+   "cut": 0.05,
+   "trust": 0,
+   "patience": 0
+  }
+ },
+ "lines": [
+  {
+   "id": "porch.1",
+   "cat": "porch",
+   "text": "Someone in a heavy jacket with a bedroll on their back.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "porch.2",
+   "cat": "porch",
+   "text": "A walker, knocking the snow off their boots.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "greet.1",
+   "cat": "greet",
+   "text": "Morning. I'm walking through, and this is more than I want to carry.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "greet.2",
+   "cat": "greet",
+   "text": "Hello. Saw your sign from the road.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "ask.1",
+   "cat": "ask",
+   "text": "I'd take {price} for the {item}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "ask.2",
+   "cat": "ask",
+   "text": "Say {price} and the {item} is yours.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "aside.1",
+   "cat": "aside",
+   "text": "The road over the pass is hard going.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "aside.2",
+   "cat": "aside",
+   "text": "Cold enough to freeze the straps on a pack.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "them.1",
+   "cat": "them",
+   "player": "Where are you headed?",
+   "text": "Over the pass, if it stays open.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "them.2",
+   "cat": "them",
+   "player": "Been walking long?",
+   "text": "Long enough to want a lighter pack.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "item.1",
+   "cat": "item",
+   "player": "Where did you come by the {item}?",
+   "text": "Traded for it a few valleys back.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "item.2",
+   "cat": "item",
+   "player": "Carried it far?",
+   "text": "Further than I'd like.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "price.1",
+   "cat": "price",
+   "player": "{price} is a lot.",
+   "text": "It's a long road. I need supper at the end of it.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "counter.1",
+   "cat": "counter",
+   "text": "Meet me at {price}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "counter.2",
+   "cat": "counter",
+   "text": "{price}, and I'll stop haggling.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "final.1",
+   "cat": "final",
+   "text": "{price}. Any lower and I'll carry it.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "final.2",
+   "cat": "final",
+   "text": "Last word: {price}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "insult.1",
+   "cat": "insult",
+   "text": "I've had better offers from a fence post.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "insult.2",
+   "cat": "insult",
+   "text": "No. Not for that.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "accept.1",
+   "cat": "accept",
+   "text": "Done. Lighter already.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "accept.2",
+   "cat": "accept",
+   "text": "That'll do nicely.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "leave.1",
+   "cat": "leave",
+   "text": "Back in the pack it goes.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "leave.2",
+   "cat": "leave",
+   "text": "I'll try the next town.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "decline.1",
+   "cat": "decline",
+   "text": "No harm done.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "decline.2",
+   "cat": "decline",
+   "text": "Fair enough. Mind if I warm up a minute? ...No, I'll get on.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "fake.1",
+   "cat": "fake",
+   "text": "A copy? I was told otherwise.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "fake.2",
+   "cat": "fake",
+   "text": "Well. So much for that trade.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "door_reject.1",
+   "cat": "door_reject",
+   "text": "All right. I'll keep walking.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "door_reject.2",
+   "cat": "door_reject",
+   "text": "Another day, maybe.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "tactic_damage.1",
+   "cat": "tactic_damage",
+   "text": "It has been on the road. {price}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "tactic_damage.2",
+   "cat": "tactic_damage",
+   "text": "Fair, it's knocked about. {price}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "tactic_history.1",
+   "cat": "tactic_history",
+   "text": "I got it as it is. That's all I know.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "tactic_history.2",
+   "cat": "tactic_history",
+   "text": "No story I can swear to.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "tactic_margin.1",
+   "cat": "tactic_margin",
+   "text": "You've a shop to run. {price}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "tactic_margin.2",
+   "cat": "tactic_margin",
+   "text": "All right, {price}.",
+   "repeat": true,
+   "cooldown": 2
+  }
+ ]
+}

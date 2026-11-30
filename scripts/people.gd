@@ -19,6 +19,20 @@ const FOLK := {
 		"belief": 1.25, "floor": 0.45, "patience": 2},
 }
 
+## Passers-by with something to sell: no story of their own, any kind of piece, a few extra chances to make money each day.
+const PASSERS := {
+	"hiker": {"model": "adventurer", "name": "A hiker", "coat": Color(0.34, 0.22, 0.14), "hat": Color(0.4, 0.27, 0.16), "skin": Color(0.86, 0.68, 0.55), "height": 1.78,
+		"belief": 1.0, "floor": 0.65, "patience": 3},
+	"peddler": {"model": "peddler", "name": "A peddler", "coat": Color(0.38, 0.25, 0.14), "hat": Color(0.3, 0.3, 0.3), "skin": Color(0.84, 0.66, 0.54), "height": 1.76,
+		"belief": 1.2, "floor": 0.6, "patience": 4},
+	"craftswoman": {"model": "craftswoman", "name": "A craftswoman", "coat": Color(0.42, 0.22, 0.18), "hat": Color(0.55, 0.18, 0.16), "skin": Color(0.88, 0.72, 0.6), "height": 1.65,
+		"belief": 1.05, "floor": 0.75, "patience": 3},
+	"oldwoman": {"model": "oldwoman", "name": "An old woman", "coat": Color(0.4, 0.24, 0.16), "hat": Color(0.5, 0.2, 0.15), "skin": Color(0.88, 0.72, 0.62), "height": 1.57,
+		"belief": 0.75, "floor": 0.65, "patience": 5},
+	"youngman": {"model": "youngman", "name": "A young man", "coat": Color(0.45, 0.28, 0.14), "hat": Color(0.32, 0.2, 0.12), "skin": Color(0.9, 0.72, 0.58), "height": 1.78,
+		"belief": 0.9, "floor": 0.55, "patience": 2},
+}
+
 ## People who come to take, not to trade. They ring like anyone else; let them in and they go for the till.
 const ROBBERS := {
 	"robber": {"name": "A man in a balaclava", "coat": Color(0.2, 0.28, 0.2), "hat": Color(0.08, 0.08, 0.08), "skin": Color(0.8, 0.64, 0.52), "height": 1.85},
@@ -41,7 +55,7 @@ const BUYERS := {
 static func figure(info: Dictionary, id: String) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Customer"
-	var path := "res://assets/people/%s.glb" % id
+	var path := "res://assets/people/%s.glb" % String(info.get("model", id))
 	if ResourceLoader.exists(path):
 		var m := (load(path) as PackedScene).instantiate() as Node3D
 		root.add_child(m)

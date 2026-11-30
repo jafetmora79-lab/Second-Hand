@@ -341,6 +341,7 @@ func _start_day() -> void:
 		for v: Dictionary in queue:
 			if v["type"] == "seller" and v["id"] == "drifter" and not v.get("legit", false) and rng.randf() < _drifter_risk():
 				v["type"] = "robber"
+	_add_passers(today)
 	var told := _plan_story()
 	ui.show_day_title("Day %d" % day, _day_line())
 	state = "idle"
@@ -352,6 +353,24 @@ func _start_day() -> void:
 	_show_sign()
 	_deliveries()
 	_morning_post(told)
+
+## Passers-by with something to sell, over and above the townsfolk: one on the first day, two after it (one fewer in a snowstorm).
+## Their own dice, so the week's other callers and goods are what they would have been; never ahead of the day's first caller, nor
+## among the rent day's last buyers.
+const PASSERS_A_DAY := 2
+func _add_passers(today: Array) -> void:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = game_seed * 977 + day
+	var ids: Array = People.PASSERS.keys()
+	var n := (1 if day == 1 else PASSERS_A_DAY) - (1 if "snowstorm" in today else 0)
+	for i in n:
+		var id: String = ids.pop_at(dice.randi() % ids.size())
+		var last := queue.size()
+		for k in queue.size():
+			if queue[k].get("many", false):
+				last = k
+				break
+		queue.insert(dice.randi_range(mini(1, last), last), {"type": "seller", "id": id, "legit": false})
 
 ## The day's subtitle: what's happening in town today, and the rent.
 func _day_line() -> String:
@@ -396,7 +415,7 @@ func _next_visitor() -> void:
 	var info: Dictionary
 	match String(visitor["type"]):
 		"seller":
-			info = People.FOLK[visitor["id"]]
+			info = _info_of(visitor["id"])
 			if visitor["id"] == "drifter" and (_rec("drifter")["heard"] as Dictionary).has("drifter.them.name2"):
 				info = info.duplicate()
 				info["name"] = "Cal"                     ## he told you his name, once he was staying
@@ -1464,7 +1483,7 @@ func ledger_customers() -> Array:
 			continue
 		var name := String(_info_of(id)["name"])
 		var facts: Array = ["%d visit%s" % [r["visits"], "" if int(r["visits"]) == 1 else "s"]]
-		if People.FOLK.has(id) or People.BUYERS.has(id):
+		if People.FOLK.has(id) or People.BUYERS.has(id) or People.PASSERS.has(id):
 			facts.append(NpcMemory.trust_word(int(r["trust"])))
 			if int(r["fair_deals"]) > 0:
 				facts.append("%d fair deal%s" % [r["fair_deals"], "" if int(r["fair_deals"]) == 1 else "s"])
@@ -3512,7 +3531,7 @@ const STORY_PORCH := {"sheriff": "A lawman stamps the snow off his boots and loo
 	"mercer": "A silver-haired man in a long charcoal coat smiles up at the camera as if he knows it well."}
 
 func _info_of(id: String) -> Dictionary:
-	for book: Dictionary in [People.FOLK, People.BUYERS, People.STORY, People.ROBBERS]:
+	for book: Dictionary in [People.FOLK, People.PASSERS, People.BUYERS, People.STORY, People.ROBBERS]:
 		if book.has(id):
 			return book[id]
 	return {}
