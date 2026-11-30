@@ -12,12 +12,44 @@ ready to run the shop."
 * Held back until Old Amos has gone: refusing or declining him, and closing the shop. "Skip tutorial" still asks first.
 * The first customer is scheduled as you reach the counter; the walk up the path still takes its normal time before the bell.
 
+## Addendum: the three appraisal techniques
+| Way (`scripts/inspect_rules.gd`) | To note it | Gold flecks |
+|---|---|---|
+| normal | click it | no |
+| magnifier | glass raised, click it under the glass | no |
+| insight | Expert Insight on, click it | yes |
+| combined | glass raised with Insight on (or Insight showed that spot earlier), click it | yes |
+
+* Pointing, turning and the wheel note nothing. The wheel only changes the glass's strength; the piece frames itself.
+* Winding and listening still find what is heard; bench findings are as before.
+* Genuine and copied marks take the same technique, and genuine pieces glint too, so the technique gives nothing away.
+* Old saves keep their found details; the way is read from the table, so nothing new is stored except the spots Insight has shown.
+* Every clue of every version is listed in `docs/CLUE_AUDIT.md`; `tests/clues.gd` tried each reachable one with and without each tool.
+* Tutorial: plain damage (only if this music box has any) → the small mark with the glass → Insight → the highlighted detail. The
+  music box has no combined detail, so that way is not demonstrated in the tutorial.
+
+**For the owner to check:** the classifications are judgement calls (the table is one line per clue). Some existing clue words describe
+touch or weight ("far too light", "cold") but are read here by looking; the models were not changed.
+
+## Addendum: catalogue, keycaps, tutorial arrows
+* Cause of the stray arrow: the tutorial pointed at "Back to the counter" while it was faded out behind the open catalogue. Arrows now
+  go only to a button that is visible, enabled, on the page in front and on screen (`TutorialSteps.usable`).
+* Order: open → read (about 7 s, or until you order) → "Close the catalogue when you're ready." → "Head back to the counter." The
+  tutorial is silent while the mail-order slip or receipt is up.
+* "Place order" opens a mail-order slip; "Confirm order" (live after 0.35 s) checks funds and prerequisites again and pays once; the
+  receipt closes itself after 3.5 s. Prices and delivery days are unchanged.
+* Kit pictures: `tools/render_kits.gd` from the bench's tool models; the precision kit (no models) and the typewriter keycaps:
+  `tools/make_keycap_art.py`. `scripts/key_cap.gd` draws every key and presses it while held.
+* Before: the owner's screenshot (long list, red "On its way", arrow at nothing). After: run `tests/catalogue.gd` windowed
+  (`tools/shots/cat_*.png`).
+
 ## Controls
 | Where | Control | Does |
 |---|---|---|
 | Shop | left-drag on scenery / WASD, arrows | look around (screen-edge panning removed) |
 | Shop | C / Q / E | porch monitor / counter / workbench |
-| Inspection | left-drag; right-click; Z; V; wheel | turn; moving part; glass; Expert Insight; nearer |
+| Inspection | left-drag; click; right-click; Z; V | turn; examine a detail; moving part; glass; Expert Insight |
+| Inspection | wheel (glass raised) | glass strength |
 | Inspection | the two emblems at the left | Expert Insight and the glass by mouse |
 | Inspection | click or Space during a discovery | end the close look |
 | Bench | tool button or key; left on the piece; left beside it; 0 | take a tool; use it; turn; put it down |
