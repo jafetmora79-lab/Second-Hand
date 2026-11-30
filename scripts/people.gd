@@ -116,7 +116,7 @@ static func play(figure: Node, what: String) -> bool:
 					var turn := player.get_meta("gesture", 0) as int + 1
 					player.set_meta("gesture", turn)
 					var ref: WeakRef = weakref(player)                ## the customer may have left (and been freed) before the timer fires
-					player.get_tree().create_timer(minf(a.length, GESTURE)).timeout.connect(func() -> void:
+					player.get_tree().create_timer(minf(a.length, GESTURE), false).timeout.connect(func() -> void:
 						var player2 := ref.get_ref() as AnimationPlayer
 						if player2 != null and player2.get_meta("gesture", 0) == turn and player2.assigned_animation == n:
 							for other in player2.get_animation_list():     ## back to standing idle when the model has one

@@ -129,7 +129,7 @@ static func build(root: Node3D) -> Dictionary:
 			var wx := (ROOM_L + 0.1) if side < 0.0 else (ROOM_R - 0.1)
 			_box(shop, Vector3(wx - side * 0.04, 2.62, z), Vector3(0.1, 0.24, 0.14), trim)
 			_rod(shop, Vector3(wx, 2.45, z), Vector3(wx - side * 0.3, 2.72, z), 0.035, trim)
-	# the counter: a pawn-shop glass case with security screens (Meshy), the shop's own collection inside, the velvet mat on top
+	# the counter: a pawn-shop glass case with security screens (Meshy), its places for the shop's own stock inside, the velvet mat on top
 	var case_spots := _glass_counter(shop)
 	# the counter's two wings coming back toward you, a U round where you stand (Timberline's plain counter, the same height as the
 	# glass case): the security monitor on the left wing, the restoration bench on the right
@@ -996,8 +996,8 @@ static func _u_cabinetry(shop: Node3D) -> void:
 				b.call(Vector3(minf(xin, xin - sd * 0.004), 0.09, half[0] + 0.01), Vector3(maxf(xin, xin - sd * 0.004) + (0.0 if sd > 0 else 0.0), CAB_FLOOR - t - 0.03, half[1] - 0.01), door)
 			for kz: float in [zm - 0.03, zm + 0.03]:
 				b.call(Vector3(minf(xin - sd * 0.004, xin - sd * 0.02), 0.36, kz - 0.012), Vector3(maxf(xin - sd * 0.004, xin - sd * 0.02), 0.384, kz + 0.012), brass)
-	for px: float in [CAB_IN + 0.02, CAB_OUT + 0.08]:                  ## brass posts finish the rail where the right arm stops
-		b.call(Vector3(px - 0.015, 0.985, ARM_CUT - 0.035), Vector3(px + 0.015, 1.19, ARM_CUT - 0.005), brass)
+	var px := CAB_OUT + 0.08                                          ## a brass post finishes the glass's rail where the right arm stops
+	b.call(Vector3(px - 0.015, 0.985, ARM_CUT - 0.035), Vector3(px + 0.015, 1.19, ARM_CUT - 0.005), brass)
 	b.call(Vector3(CAB_OUT + 0.0, 0.07, ARM_CUT - 0.04), Vector3(CAB_OUT + 0.11, 0.985, ARM_CUT - 0.01), wood)
 	_till(shop, Vector3(1.02, COUNTER_TOP, -0.2))
 
@@ -1021,6 +1021,9 @@ static func _till(shop: Node3D, at: Vector3) -> void:
 	amount.outline_size = 0
 	amount.position = Vector3(0.0108, 0.218, 0.0)
 	amount.rotation.y = -PI * 0.5
+	var window := model.find_child("PriceDisplay", true, false) as Node3D     ## a model may say where its window is
+	if window != null:
+		amount.position = holder.position * 0.0 + Models._rel(holder, window).origin + Vector3(-0.002, 0, 0)
 	holder.add_child(amount)
 
 ## A sale rung up: the crank goes round, the window shows the sum, the drawer slides out and shuts again.

@@ -39,6 +39,7 @@ func run() -> void:
 			print("FAIL: ", kind, " only ever came as versions ", seen.keys())
 	# a day in the shop
 	var g: Node3D = (load("res://main.tscn") as PackedScene).instantiate()
+	g.title_menu = false
 	root.add_child(g)
 	g.visits.scale = 0.1                                   ## (callers sooner than in play)
 	if not await wait_state(g, "at_door", 30.0):

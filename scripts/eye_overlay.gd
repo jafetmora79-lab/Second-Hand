@@ -3,7 +3,7 @@ class_name EyeOverlay
 ## Expert's Eye on screen: the surroundings fall back a little, a few small marks sit on the places worth looking at (only those on the
 ## side you can see), and a thought appears as you bring the mouse to one.
 
-const DIM := 0.42
+const DIM := 0.4
 const NEAR := 46.0                         ## screen units from a mark at which its thought comes
 
 var marks: Array = []                      ## [screen point, line]
@@ -46,7 +46,7 @@ func _draw() -> void:
 		draw_polyline(diamond, Color(UiStyle.AMBER, 0.65 + 0.3 * pulse), 2.0)
 	var font := UiStyle.ui_font()
 	var size := get_viewport_rect().size
-	draw_string(font, Vector2(24, 96), "Expert's Eye (V)", HORIZONTAL_ALIGNMENT_LEFT, -1, UiStyle.px(13), Color(UiStyle.AMBER, 0.9))
+	draw_string(font, Vector2(24, 96), "Expert Insight (V)", HORIZONTAL_ALIGNMENT_LEFT, -1, UiStyle.px(13), Color(UiStyle.AMBER, 0.9))
 	if thought != "":
 		var fs := UiStyle.px(15)
 		var w := minf(680.0, size.x - 80.0)

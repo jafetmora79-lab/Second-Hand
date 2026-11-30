@@ -11,6 +11,7 @@ func shot(name: String) -> void:
 	root.get_viewport().get_texture().get_image().save_png("res://tools/shots/a_%s.png" % name)
 func run() -> void:
 	var g: Node3D = (load("res://main.tscn") as PackedScene).instantiate()
+	g.title_menu = false
 	root.add_child(g)
 	await wait(7.0)
 	for id in ["trapper", "collector"]:

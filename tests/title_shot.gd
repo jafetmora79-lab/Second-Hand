@@ -35,12 +35,26 @@ func run() -> void:
 		deer.position = Vector3(7.6, 0, -4.4)
 		deer.rotation.y = -1.0
 	var views := [["a", 0.74, Vector3(-4.2, 2.0, -11.4), Vector3(0.1, 2.35, -4.0), 52.0]]
+	## drawn large (4K, with edges smoothed) and scaled down by make_web_shell.py, so it stays crisp on big and sharp screens
+	var big := SubViewport.new()
+	big.size = Vector2i(3840, 2160)
+	big.msaa_3d = Viewport.MSAA_4X
+	big.world_3d = g.get_world_3d()
+	big.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	g.add_child(big)
+	var wide := Camera3D.new()
+	big.add_child(wide)
 	for v: Array in views:
 		g._set_time(v[1], 0.1)
 		cam.fov = v[4]
 		cam.transform = Transform3D(Basis.looking_at((v[3] as Vector3) - (v[2] as Vector3)), v[2])
 		cam.current = true
-		await wait(1.2)
+		wide.fov = cam.fov
+		wide.cull_mask = cam.cull_mask
+		wide.far = cam.far
+		wide.global_transform = cam.global_transform
+		wide.current = true
+		await wait(1.5)
 		await RenderingServer.frame_post_draw
-		root.get_viewport().get_texture().get_image().save_png("res://tools/shots/title_%s.png" % v[0])
+		big.get_texture().get_image().save_png("res://tools/shots/title_%s.png" % v[0])
 	quit()

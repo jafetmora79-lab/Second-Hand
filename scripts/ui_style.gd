@@ -169,6 +169,15 @@ static func title_label(text: String, size: int, col: Color = AMBER) -> Label:
 	l.add_theme_constant_override("shadow_offset_x", 0)
 	return l
 
+## A label at exactly `size`, for pages that are read (notes, the catalogue).
+static func read_label(text: String, size: int, col: Color = INK) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", col)
+	return l
+
 static func text_label(text: String, size: int = 16, col: Color = MUTED) -> Label:
 	var l := Label.new()
 	l.text = text

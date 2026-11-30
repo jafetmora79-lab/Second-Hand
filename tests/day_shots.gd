@@ -12,6 +12,7 @@ func snap(n: String) -> void:
 	root.get_viewport().get_texture().get_image().save_png("res://tools/shots/day_%s.png" % n)
 func run() -> void:
 	var g: Node3D = (load("res://main.tscn") as PackedScene).instantiate()
+	g.title_menu = false
 	g.seed_override = 5
 	root.add_child(g)
 	for t: float in [0.9, 1.2, 1.4]:                     ## opening: 0.9, 2.1, 3.5 s in

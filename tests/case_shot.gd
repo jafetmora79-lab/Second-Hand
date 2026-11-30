@@ -8,6 +8,7 @@ func wait(t: float) -> void:
 		await process_frame
 func run() -> void:
 	var g: Node3D = (load("res://main.tscn") as PackedScene).instantiate()
+	g.title_menu = false
 	root.add_child(g)
 	await wait(4.0)
 	g.state = "over"

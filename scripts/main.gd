@@ -99,17 +99,27 @@ var day_total := 1                         ## callers today, for the time of day
 var day_time := 0.0                        ## 0 morning .. 1 night, shown through the window
 var tutorial := 0                          ## the guided first customer on day 1: the step shown (0 not started, -1 done or skipped)
 
-## The tips for the guided first customer, in order. Each shows when the player reaches that moment.
+## The guidance for the first customer, one short line at a time. A step moves on when what it asks has been done; the whole of it can
+## be skipped, and it never holds up the deal.
 const TIPS := [
 	"",
-	"Someone's at the door. Check them on the porch camera, then buzz them in.",
-	"Old Amos has put a music box on the mat. Take a closer look before you pay anything.",
-	"Drag to turn it, or use Turn over: makers stamp the underside. Take up the loupe (Z) and rest it on what catches your eye.",
-	"Found one. The music box in the glass case is a real Lindqvist: compare the stamp. Keep looking for more details.",
-	"Each detail narrows your estimate. When you're ready, make an offer.",
-	"Offer under their price. Watch their patience: push too hard and they walk out.",
-	"What you buy goes on your shelves. Buyers come later in the day: show them what they collect. Rent is due on day 7.",
+	"Someone's at the door. Check them on the porch camera, then let them in.",
+	"Old Amos has put a music box on the mat. Take a closer look.",
+	"Drag to turn it. Makers often mark the underside.",
+	"Scroll to bring it nearer or farther.",
+	"Press Z to take up the magnifying glass.",
+	"Press V for Expert Insight.",
+	"Open or shut the lid (click it, or E), or click the key to wind it.",
+	"Read your appraisal notes: details you find narrow the estimate.",
+	"When you're ready, make an offer.",
+	"Offer under their price. Push too hard and they walk out.",
+	"What you buy goes on your shelves. Rent is due on day 7.",
 ]
+const TIP_NOTES := 8                       ## the step that moves on after a moment's reading
+const TIP_OFFER := 9
+var _tut_did := {}                         ## which of the inspection's steps have been done
+var _tut_read := 0.0
+var _tut_lid := -1.0                       ## where the lid stood when the piece was taken up
 
 func _ready() -> void:
 	game_seed = seed_override if seed_override >= 0 else _seed_from_args()
@@ -120,7 +130,6 @@ func _ready() -> void:
 	shop = Shop.build(self)
 	shelf_slots = shop["shelves"]
 	_build_feed()
-	_decorate()
 	_animal_loop()
 	cam = Camera3D.new()
 	cam.fov = SHOP_FOV
@@ -157,18 +166,74 @@ func _ready() -> void:
 	cine_cam = Camera3D.new()
 	cine_cam.fov = 50.0
 	add_child(cine_cam)
-	if cinematics and has_save():
-		ui.veil_to(1.0, 0.0)
-		Sound.music("title", 0.0)
-		ui.show_menu(saved_day(), func() -> void:
-			load_game()
-			_open_day(), func() -> void:
-			delete_save()
-			_open_day())
-	elif cinematics:
-		_open_day()
+	menus = Menus.new()
+	menus.game = self
+	add_child(menus)
+	if cinematics:
+		Prefs.load_prefs()
+		Prefs.apply_audio()
+		Prefs.apply_screen()
+		if title_menu:
+			_title_view()
+		else:
+			_open_day()
 	else:
 		_start_day()
+
+# ---- the menus ----------------------------------------------------------------------------------------------------------------------
+
+var menus: Menus
+var title_menu := true                     ## tests of the day itself start past the main menu
+
+## The shop from the lane, still, snow falling: what the main menu stands in front of.
+func _title_view() -> void:
+	state = "menu"
+	ui.set_cinema(true)
+	Outside.light_front(true)
+	Shop.light_front(shop["node"], true)
+	Shop.set_sign(shop.get("sign"), 1.0)
+	_set_time(0.74, 0.1)
+	cine_cam.fov = 52.0
+	cine_cam.transform = Transform3D(Basis.looking_at(Vector3(0.1, 2.0, -4.0) - Vector3(-4.2, 2.0, -11.4)), Vector3(-4.2, 2.0, -11.4))
+	cine_cam.current = true
+	Sound.music("title", 0.0)
+	Sound.room(true)
+	menus.show_main()
+
+func menu_continue() -> void:
+	_leave_title()
+	load_game()
+	_open_day()
+
+func menu_new() -> void:
+	delete_save()
+	if Prefs.tutorial_done:
+		tutorial = -1
+	_leave_title()
+	_open_day()
+
+func _leave_title() -> void:
+	ui.veil_to(1.0, 0.0)                                   ## the day's own opening starts out of the dark
+	ui.set_cinema(false)
+	state = "idle"
+
+func to_main_menu() -> void:
+	Sound.hush(false)
+	get_tree().reload_current_scene()
+
+## "" if the week can be saved as it stands, else why not. The save holds a morning: a day under way can't be put back as it was.
+func why_no_save() -> String:
+	var untouched := state == "idle" and not restoring and queue.size() >= day_total \
+		and int(day_log.get("bought", 0)) + int(day_log.get("sold", 0)) + int(day_log.get("spent", 0)) + int(day_log.get("robbed", 0)) == 0
+	if untouched and not _morning.is_empty():
+		return ""
+	return "A day under way can't be saved. The week saves itself each night at closing."
+
+## Saves the week as this morning found it.
+func save_now() -> bool:
+	if why_no_save() != "":
+		return false
+	return _write_save(_morning)
 
 ## --seed=N among the user arguments (godot ... -- --seed=N) picks the run; otherwise DEFAULT_SEED.
 func _seed_from_args() -> int:
@@ -188,6 +253,7 @@ func _shuffle(a: Array) -> void:
 # ---- the day -----------------------------------------------------------------------------------------------------------------------
 
 func _start_day() -> void:
+	_morning = _save_data().duplicate(true)
 	Sound.music("shop", 4.0)                              ## the day's tune comes in as the shop opens (out of the title, on the first morning)
 	Sound.room(true)
 	day_log = {"bought": 0, "sold": 0, "spent": 0, "earned": 0, "profit": 0, "robbed": 0, "rent": 0, "equipment": 0}
@@ -345,6 +411,8 @@ func _trading_done() -> void:
 
 ## A caller has been seen to and is on their way: the wait for the next one starts now.
 func _encounter_over() -> void:
+	ui.hide_speech()                                      ## nothing said stays on screen after they have gone
+	ui.hide_choices()
 	state = "idle"
 	item = {}
 	door_engaged = false
@@ -358,7 +426,7 @@ func _encounter_over() -> void:
 ## Does `what` after `secs`, unless that encounter is over by then (or the day is).
 func _later(secs: float, what: Callable) -> void:
 	var n := visit_n
-	get_tree().create_timer(secs).timeout.connect(func() -> void:
+	get_tree().create_timer(secs, false).timeout.connect(func() -> void:
 		if n == visit_n and state != "day_end" and state != "over":
 			what.call())
 
@@ -391,7 +459,7 @@ func _missed_caller() -> void:
 func _status() -> Dictionary:
 	var playing := state in ["idle", "walking", "at_door", "talk", "inspect", "haggle", "sell", "robbery", "refused"] and not ui.cinema
 	var free := state == "idle" or state == "at_door"
-	return {"show": playing, "hours": visits.hours, "can_change": free and not restoring, "bench_prompt": looking_at_bench(), "bench_ready": not tools_owned.is_empty(),
+	return {"show": playing, "hours": visits.hours, "can_change": free and not restoring, "bench_prompt": station() == Station.COUNTER and state in VIEW_STATES and _bench_open(), "bench_ready": not tools_owned.is_empty(),
 		"door": ceili(visits.wait_left / maxf(visits.scale, 0.001)) if state == "at_door" and not door_engaged else -1,
 		"resume": String(suspended["item"]["name"]) if _can_resume() else ""}
 
@@ -509,10 +577,18 @@ func looking_at_bench() -> bool:
 	return not at_bench and walk_t <= 0.0 and state in VIEW_STATES and _bench_open() \
 		and (-cam.global_transform.basis.z).angle_to((BENCH_SPOT - SHOP_EYE).normalized()) < BENCH_SNAP
 
-## Walk over to the bench (E).
+## Where you are: at the counter, on the way to the bench, at it, or on the way back. The button and the keys set it at once; the
+## walk between is only the picture catching up.
+func station() -> Station:
+	if at_bench:
+		return Station.BENCH if walk_t >= 1.0 else Station.TO_BENCH
+	return Station.TO_COUNTER if walk_t > 0.0 else Station.COUNTER
+
+## Walk over to the bench (the button, or E).
 func to_bench() -> void:
-	if at_bench or not _bench_open():
+	if station() != Station.COUNTER or not _bench_open():          ## one trip at a time
 		return
+	ui.hide_speech()
 	at_bench = true
 	talk_focus = false
 	bench_yaw = 0.0
@@ -562,8 +638,9 @@ func bench_free() -> bool:
 ## piece, cleaned, is worth more (RESTORE_GAIN, once); a copy, cleaned, gives itself away: its tell shows through. If someone rings, the
 ## piece goes back on its shelf, keeping exactly what was cleaned, through saving too.
 const BENCH_SPOT := Shop.WORK_SPOT           ## the workstation's places are all in Shop
-const TRAVEL_EASE := 5.0                     ## how fast the view turns while you walk
-const WALK_TIME := 1.4                       ## seconds on foot between the till and the bench
+const TRAVEL_EASE := 14.0                    ## how fast the view turns while you walk
+const WALK_TIME := 0.45                      ## seconds on foot between the till and the bench
+enum Station {COUNTER, TO_BENCH, BENCH, TO_COUNTER}
 var at_bench := false                        ## you've gone (or are going) to the bench: E to go, Q to come back
 var walk_t := 0.0                            ## 0 at the till, 1 at the bench
 var bench_yaw := 0.0                         ## your look about while standing at the bench
@@ -604,7 +681,7 @@ func _grime(node: Node3D, item: Dictionary) -> void:
 ## The bench's choices, while you look at it and nobody needs you.
 func _bench_offer() -> void:
 	## The bench only ever puts up (and takes down) its own buttons: never a caller's.
-	var looking := at_bench and walk_t >= 1.0
+	var looking := station() == Station.BENCH
 	var free := bench_free() and not restoring
 	if looking and free and not _bench_shown and ui.actions_owner in ["", "bench"]:
 		_bench_shown = true
@@ -1341,7 +1418,7 @@ func _set_time(t: float, secs: float) -> void:
 ## Now and then an animal wanders past the window (a rabbit, a wolf, a bear far off, a raven overhead).
 func _animal_loop() -> void:
 	while is_inside_tree():
-		await get_tree().create_timer(fx_rng.randf_range(12.0, 30.0)).timeout
+		await get_tree().create_timer(fx_rng.randf_range(12.0, 30.0), false).timeout
 		if state != "inspect" and state != "haggle":
 			Outside.spawn_animal(self, fx_rng)
 
@@ -1353,8 +1430,40 @@ func _tip(n: int) -> void:
 	ui.show_tip(TIPS[n])
 
 func skip_tutorial() -> void:
+	if tutorial >= 0 and cinematics:                      ## seen: a returning player isn't walked through it again
+		Prefs.tutorial_done = true
+		Prefs.save_prefs()
 	tutorial = -1
 	ui.hide_tip()
+
+## While the piece is held up: notice what has been done, and move the guidance past it.
+func _tutorial_frame(delta: float) -> void:
+	if tutorial < 3 or tutorial > TIP_OFFER or state != "inspect" or not visitor.get("tutorial", false):
+		return
+	var lv := _living()
+	var lid := 0.0
+	if lv != null:
+		for p: Dictionary in lv.parts:
+			if p["type"] == "hinge":
+				lid = float(p["target"])
+	if _tut_lid < 0.0:
+		_tut_lid = lid
+	if want_q.angle_to(rest_q) > 0.35:
+		_tut_did[3] = true
+	if absf(zoom - 0.75) > 0.01:
+		_tut_did[4] = true
+	if lens_up:
+		_tut_did[5] = true
+	if eye_on:
+		_tut_did[6] = true
+	if lv == null or absf(lid - _tut_lid) > 0.5 or lv.winding > 0.0:
+		_tut_did[7] = true
+	if tutorial == TIP_NOTES:
+		_tut_read += delta
+		if _tut_read > 6.0:
+			_tut_did[TIP_NOTES] = true
+	while tutorial < TIP_OFFER and _tut_did.get(tutorial, false):
+		_tip(tutorial + 1)
 
 ## They ring. The porch camera comes on and shows them. At the bench you're told, and left to finish what you're doing; otherwise
 ## you turn to the monitor.
@@ -1533,18 +1642,6 @@ func _build_monitor() -> void:
 	mon.add_child(screen)
 	monitor_screen = mon.position + mon.basis * screen.position
 
-## The shop's own collection in the glass counter, not for sale: one of each kind of object, the real thing.
-var case_decor := {}                       ## the shop's own pieces in the glass case, by spot (a pricey purchase takes their place)
-func _decorate() -> void:
-	var kinds := Items.KINDS.keys()
-	var spots: Array = shop["decor"]
-	for i in spots.size():
-		var n := Models.build({"kind": kinds[i % kinds.size()], "clues": []})
-		var spot: Vector3 = spots[i]
-		add_child(n)
-		n.global_transform = _seat(n, spot)
-		case_decor[spot] = n
-
 func _arrived() -> void:
 	var info: Dictionary = visitor["info"]
 	figure.rotation = Vector3.ZERO                       ## face the counter
@@ -1558,7 +1655,7 @@ func _arrived() -> void:
 		var kinds := Items.KINDS.keys()
 		var kind: String = kinds[rng.randi() % kinds.size()]
 		if visitor.get("tutorial", false):
-			kind = "music_box"                           ## the guided piece: a real one, with the reference copy in the case to compare
+			kind = "music_box"                           ## the guided piece: a real one
 		var fake_chance := float(DialogueManager.style(visitor["id"]).get("fake_chance", 0.18))
 		if visitor.get("legit", false):
 			fake_chance = 0.0
@@ -1617,8 +1714,8 @@ func _leave(text: String, hurry: bool = false) -> void:
 		var it_name := String(item.get("name", "")) if visitor["type"] == "seller" else String(visitor.get("sold_name", ""))
 		NpcMemory.end_visit(_rec(visitor["id"]), String(visitor.get("tx", "declined")), it_name, day)
 	if visitor.get("tutorial", false):
-		_tip(7)
-		get_tree().create_timer(9.0).timeout.connect(func() -> void: skip_tutorial())
+		_tip(TIP_OFFER + 2)
+		get_tree().create_timer(9.0, false).timeout.connect(func() -> void: skip_tutorial())
 	var info: Dictionary = visitor["info"]
 	_say(info["name"], text)
 	ui.hide_actions()
@@ -1854,6 +1951,10 @@ func delete_save() -> void:
 func save_game() -> void:
 	if not cinematics:
 		return
+	_write_save(_save_data())
+
+## The week as it stands, ready to be written.
+func _save_data() -> Dictionary:
 	if restoring:
 		_keep_dirt(restore_st)
 	var shelf: Array = []
@@ -1863,12 +1964,18 @@ func save_game() -> void:
 		"town": town, "purchases": purchases, "accounts": accounts, "tutorial": tutorial, "seed": game_seed, "rng_state": rng.state,
 		"stock": shelf, "rent_paid_total": rent_paid_total, "ending": ending, "tools": tools_owned, "craft": craft.to_save(),
 		"suspended": stock.find(suspended) if not suspended.is_empty() else -1}
+	return data
+
+func _write_save(data: Dictionary) -> bool:
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f == null:
 		push_warning("couldn't save the week: %s" % FileAccess.get_open_error())
-		return
+		return false
 	f.store_var(data)
 	f.close()
+	return true
+
+var _morning := {}                         ## the week as this morning found it, before the day's callers were drawn
 
 func _read_save() -> Dictionary:
 	if not has_save():
@@ -2002,6 +2109,7 @@ func start_inspect() -> void:
 		return
 	state = "inspect"
 	zoom = 0.75
+	_tut_lid = -1.0
 	_lift(HELD_H)
 	ui.show_inspect(item)
 	_tip(3)
@@ -2133,6 +2241,7 @@ func _process(delta: float) -> void:
 	if state == "inspect":
 		_loupe(delta)
 	_inspect_frame(delta)
+	_tutorial_frame(delta)
 	if figure != null and is_instance_valid(figure) and figure.has_meta("bob") and state in ["talk", "inspect", "haggle", "sell"]:
 		figure.position.y = absf(sin(Time.get_ticks_msec() * 0.002)) * 0.01          ## a little breathing bob
 
@@ -2192,12 +2301,14 @@ func set_eye(on: bool) -> void:
 		eye.thought = ""
 		eye.marks = []
 	Sound.hush(on)
+	if on:
+		Sound.play("page", -12.0, 0.7)                      ## a quiet "hm": you have noticed something
 
-## The marks on the side of the piece facing you (a few at most, never one already found), and the thought for the one under the mouse.
+## One detail on the side facing you, picked out (the nearest to the mouse, never one already found), and the thought it brings.
 func _eye_frame() -> void:
 	var n := item_node
 	var mp := get_viewport().get_mouse_position()
-	var marks: Array = []
+	var seen_pts: Array = []
 	var hidden: Array = []
 	var space := get_world_3d().direct_space_state
 	for p: Dictionary in Expert.points(item):
@@ -2209,23 +2320,14 @@ func _eye_frame() -> void:
 			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(cam.global_position, at - to_eye * 0.02))
 			seen = hit.is_empty() or (hit["position"] as Vector3).distance_to(at) < LOUPE_REACH
 		if seen:
-			if marks.size() < Expert.LIMIT:
-				marks.append([cam.unproject_position(at), p["line"]])
+			seen_pts.append([cam.unproject_position(at), p["line"]])
 		else:
 			hidden.append(p)
-	eye.marks = marks
-	eye.centre = cam.unproject_position(n.global_position)
-	eye.radius = 175.0 / maxf(zoom, 0.3) * 0.75
-	var thought := ""
-	var best := EyeOverlay.NEAR
-	for m: Array in marks:
-		var d := (m[0] as Vector2).distance_to(mp)
-		if d < best:
-			best = d
-			thought = m[1]
-	if marks.is_empty():
-		thought = _eye_elsewhere(hidden)
-	eye.thought = thought
+	seen_pts.sort_custom(func(a: Array, b: Array) -> bool: return (a[0] as Vector2).distance_to(mp) < (b[0] as Vector2).distance_to(mp))
+	eye.marks = seen_pts.slice(0, Expert.LIMIT)
+	eye.centre = eye.marks[0][0] if not eye.marks.is_empty() else cam.unproject_position(n.global_position)
+	eye.radius = 150.0 if not eye.marks.is_empty() else 175.0 / maxf(zoom, 0.3) * 0.75
+	eye.thought = eye.marks[0][1] if not eye.marks.is_empty() else _eye_elsewhere(hidden)
 
 ## With nothing to see from here: where else to look, or what else to try.
 func _eye_elsewhere(hidden: Array) -> String:
@@ -2265,7 +2367,7 @@ func _loupe(delta: float) -> void:
 	if best == "" or (zoom > ZOOM_READ and not lens_up):          ## close enough by eye, or through the loupe
 		dwell = 0.0
 		ui.loupe_progress = 0.0
-		ui.loupe_hint = "Closer, or Z" if best != "" else ""
+		ui.loupe_hint = "Closer, or press Z" if best != "" else ""
 		return
 	ui.loupe_hint = ""
 	if best != dwell_clue:
@@ -2280,7 +2382,6 @@ func _loupe(delta: float) -> void:
 		for c2: Dictionary in item["clues"]:
 			if c2["id"] == best:
 				ui.found_clue(c2)
-				_tip(4 if item["found"].size() < 2 else 5)
 				if visitor.get("id", "") == "kid" and String(c2["id"]) in Items.MARK_IDS and not c2.get("fake", false) and not visitor.get("taught", false):
 					visitor["taught"] = true                 ## he watches you find it, and learns what a maker's mark is
 					_remember("kid", "taught_marks")
@@ -2352,6 +2453,13 @@ func _look(dyaw: float, dpitch: float) -> void:
 	look_pitch = clampf(look_pitch + dpitch, -0.55, 0.6)
 
 func _unhandled_input(event: InputEvent) -> void:
+	if state == "menu":
+		return
+	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo \
+			and (event as InputEventKey).keycode == KEY_ESCAPE and not ui.cinema:
+		get_viewport().set_input_as_handled()
+		menus.show_pause()
+		return
 	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo \
 			and (event as InputEventKey).keycode == KEY_M:
 		ui.toast("Music on." if Sound.toggle_music() else "Music off. (M turns it back on.)")
@@ -2447,12 +2555,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			toggle_lens()
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
 			if lens_up and not mb.shift_pressed:
-				lens.adjust(0.5)                               ## with the loupe up the wheel sets its power (Shift: the distance)
+				lens.adjust(0.25)                              ## with the glass up the wheel sets its power (Shift: the distance)
 			else:
 				zoom = clampf(zoom - 0.06, 0.28, 1.0)
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
 			if lens_up and not mb.shift_pressed:
-				lens.adjust(-0.5)
+				lens.adjust(-0.25)
 			else:
 				zoom = clampf(zoom + 0.06, 0.28, 1.0)
 	elif event is InputEventMouseMotion and dragging:
@@ -2588,7 +2696,7 @@ func _click_part(mp: Vector2) -> void:
 # ---- haggling ----------------------------------------------------------------------------------------------------------------------
 
 func start_haggle() -> void:
-	_tip(6)
+	_tip(TIP_OFFER + 1)
 	state = "haggle"
 	ui.show_haggle(item, ask, patience)
 
@@ -2762,8 +2870,8 @@ func _buy(price: int) -> void:
 
 const PRICEY := 150                        ## pay this much or more and the piece goes in the glass case, not on a shelf
 
-## Where a bought piece goes: a pricey one into the glass case (taking the place of one of the shop's own pieces there) while there's
-## room, everything else on the shelves.
+## Where a bought piece goes: a pricey one into the glass case while there's room, everything else on the shelves. Only what you own
+## is ever on show: a new week starts with the displays empty.
 func _free_slot(price: int = 0) -> Vector3:
 	if price >= PRICEY:
 		for spot: Vector3 in shop["decor"]:
@@ -2772,10 +2880,6 @@ func _free_slot(price: int = 0) -> Vector3:
 				if st["slot"] == spot:
 					taken = true
 			if not taken:
-				var d: Node3D = case_decor.get(spot)
-				if d != null and is_instance_valid(d):
-					d.queue_free()                            ## the shop's own piece makes way
-				case_decor.erase(spot)
 				return spot
 	return _free_shelf()
 

@@ -10,9 +10,10 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
 
-picture = Image.open("tools/shots/title_a.png").convert("RGB")
+full = Image.open("tools/shots/title_a.png").convert("RGB")
 jpg = io.BytesIO()
-picture.save(jpg, "JPEG", quality=82, optimize=True)
+full.resize((2560, 1440), Image.LANCZOS).save(jpg, "JPEG", quality=90, optimize=True, progressive=True)     ## the page: sharp on big screens
+picture = full.resize((1920, 1080), Image.LANCZOS)                                                         ## the engine's splash
 
 def uri(mime, data):
     return "data:%s;base64,%s" % (mime, base64.b64encode(data).decode("ascii"))
@@ -39,7 +40,7 @@ font = ImageFont.truetype("assets/fonts/VeilPixel.ttf", int(h * 0.15))
 text = "SECOND HAND"
 box = draw.textbbox((0, 0), text, font=font)
 x, y = (w - (box[2] - box[0])) // 2 - box[0], int(h * 0.06) - box[1]
-for dy, colour in ((19, (42, 18, 8)), (10, (107, 52, 20)), (0, (255, 233, 184))):
-    draw.text((x, y + dy), text, font=font, fill=colour)
+for dy, colour in ((h * 19 // 720, (42, 18, 8)), (h * 10 // 720, (107, 52, 20)), (0, (255, 233, 184))):
+    draw.text((x, y + dy), text, font=font, fill=colour, stroke_width=max(1, h // 540), stroke_fill=colour)      ## (closes the hairlines between the font's square pixels)
 splash.convert("RGB").save("assets/ui/boot_splash.png", optimize=True)
 print("web/shell.html %d KB, boot_splash.png %d KB" % (os.path.getsize("web/shell.html") // 1024, os.path.getsize("assets/ui/boot_splash.png") // 1024))

@@ -1,47 +1,48 @@
 extends RefCounted
 class_name Expert
-## Expert's Eye: what a practised eye would stop at, drawn only from the piece's own clues (Items). It points and wonders; it never
-## says whether a piece is genuine, what it's worth or what to offer, and it never makes anything up. A mark gets the same words whether
-## it is right or wrong. Finding the detail is still done by looking (or listening).
+## Expert Insight: the dealer's trained observation. It picks out one detail on the side you can see and puts a thought to it, drawn only
+## from the piece's own clues (Items). It reasons from what can be seen; it never says whether a piece is genuine, what it is worth or
+## what to offer, and it makes nothing up. A mark gets the same words whether it is right or wrong. Reading the detail is still done by
+## looking (or listening).
 ## Each point carries its "source" ("piece"), so observations about customers could later be listed beside them.
 
-const LIMIT := 3                           ## points shown at once
+const LIMIT := 1                           ## details picked out at once
 
-## The words for a detail not yet read.
+## The thought a detail not yet read puts in your head.
 static func wonder(c: Dictionary) -> String:
 	var id := String(c.get("id", ""))
 	var part := String(c.get("part", ""))
 	if id in Items.MARK_IDS:
-		return "A maker's mark. I should compare it with the piece in the reference case."
+		return "There's lettering here. How it was put on, and how it's spelled, will say a lot about who made this."
 	match part:
 		"screws":
-			return "These fixings. Are they the sort this maker used?"
+			return "These screw heads sit oddly against what's round them. Someone may have had this open."
 		"welds", "seam", "seam_short":
-			return "How was this joined, I wonder?"
+			return "A join runs along here. How a thing is put together narrows down who could have made it."
 		"paint", "rust", "brassy", "chips", "stain":
-			return "This wear: is it where years of handling would put it?"
+			return "The wear gathers in a curious place. Would years of handling really leave it there?"
 		"glaze":
-			return "That finish is very even."
+			return "The finish catches the light very evenly here. I'd want to see how it was laid on."
 		"grooves":
-			return "Look how these cuts repeat."
+			return "These cuts repeat closely. A hand usually wanders."
 		"glue":
-			return "There may have been work done here."
+			return "Something catches the light along this edge. It may have been worked on before."
 		"numbers":
-			return "Numbers. I should check whether they agree."
+			return "Numbers like these matter only if they agree with each other. Do they?"
 		"tin":
-			return "What is the movement really made of?"
+			return "The movement doesn't sit like the one I'd expect. Worth a close look, and a listen."
+		"bubble", "glitter", "scratches":
+			return "What's inside, or what it's made of, deserves a second look."
 	match id:
 		"comb":
-			return "The works. Count what ought to be there."
+			return "A comb should be even from one end to the other. Count the teeth."
 		"bellows":
-			return "Would light come through here?"
+			return "Folds crease and crease again. Would light come through anywhere?"
 		"water":
-			return "Look at the level under the glass."
+			return "The level under the glass tells how well it's been sealed."
 	if c.get("damage", false):
-		return "Something has happened to this spot."
-	if c.get("fake", false):
-		return "This deserves a second look."
-	return "Wear and materials here may say something."
+		return "The surface changes here. Something may have happened to it."
+	return "The material and the wear here may say how, and when, this was made."
 
 ## The kind of evidence a found detail is.
 static func category(c: Dictionary) -> String:

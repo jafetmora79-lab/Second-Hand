@@ -4,7 +4,7 @@ class_name Restore
 ## condition layers (Condition) and the catalogue (Craft); it never marks anything done. Steps keep their order, so a step that needs
 ## a tool you haven't got holds back those after it, and cleaning goes on layer by layer with whatever tools there are.
 
-const NONE := "No further work is possible with your current equipment."
+const NONE := "Further restoration requires additional equipment."
 const CLEAN_ENOUGH := 0.03
 const LAYER_TOOL := {"corrosion": "rust_brush", "tarnish": "cloth", "dirt": "soft_brush"}
 

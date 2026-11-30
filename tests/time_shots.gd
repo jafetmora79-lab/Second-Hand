@@ -11,6 +11,7 @@ func snap(n: String) -> void:
 	root.get_viewport().get_texture().get_image().save_png("res://tools/shots/%s.png" % n)
 func run() -> void:
 	var g: Node3D = (load("res://main.tscn") as PackedScene).instantiate()
+	g.title_menu = false
 	root.add_child(g)
 	await wait(7.0)                       ## let the day's own time-of-day tweens finish first
 	g.state = "over"

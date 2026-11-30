@@ -1,0 +1,240 @@
+extends CanvasLayer
+class_name Menus
+## The main menu and the pause menu, with their Controls, Settings and Credits pages. It keeps running while the game is paused.
+## The game does the work (scripts/main.gd: menu_continue, menu_new, save_now, to_main_menu); this only asks.
+
+var game: Node
+var open := ""                             ## "" (shut), "main" or "pause"
+var page := ""                             ## "" the menu itself, or "controls", "settings", "credits", "confirm"
+var _root: Control
+var _box: VBoxContainer
+var _note := ""
+var _ask := {}                             ## the question on the confirm page: {"text", "yes", "do"}
+
+const CONTROLS := [
+	["Around the shop", [["Look about", "Mouse to the screen's edge, WASD or arrows"], ["Answer the door", "C, or look at the porch monitor"],
+		["Walk to the workbench", "The button, or E while looking at it"], ["Back to the counter", "Q"], ["Banker's lamp", "E or click it"],
+		["Turn a page of speech", "Space, Enter or click the box"], ["Say something", "1, 2, 3"], ["Ledger", "L"], ["Music on and off", "M"], ["Pause", "Esc"]]],
+	["Looking a piece over", [["Turn it", "Drag, or WASD / arrows for a quarter turn"], ["Nearer or farther", "Mouse wheel"],
+		["Magnifying glass", "Z or right button"], ["Glass strength", "Wheel while it is up (Shift + wheel: distance)"],
+		["Expert Insight", "V"], ["Open a lid, wind a key", "Click it, or E"], ["Flip / reset", "F / R"]]],
+	["At the workbench", [["Pick a tool", "1 to 6, or click it"], ["Use it", "Hold the left button on the piece"],
+		["Turn the piece", "Drag beside it, right-drag, or WASD"], ["Flip / reset", "F / R"], ["Show the place", "H"], ["Appraisal", "I"], ["Put it back", "The button, or Q"]]],
+]
+
+func _init() -> void:
+	layer = 10
+	process_mode = Node.PROCESS_MODE_ALWAYS
+
+func show_main() -> void:
+	open = "main"
+	page = ""
+	_note = ""
+	_build()
+
+func show_pause() -> void:
+	open = "pause"
+	page = ""
+	_note = ""
+	get_tree().paused = true
+	_build()
+
+func close() -> void:
+	open = ""
+	page = ""
+	if _root != null:
+		_root.queue_free()
+		_root = null
+	get_tree().paused = false
+
+## Escape: back a page, or out of the pause menu.
+func back() -> void:
+	if page != "":
+		page = ""
+		_build()
+	elif open == "pause":
+		close()
+
+func _input(event: InputEvent) -> void:
+	if open != "" and event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo \
+			and (event as InputEventKey).keycode == KEY_ESCAPE:
+		get_viewport().set_input_as_handled()
+		back()
+
+func _go(to: String) -> void:
+	page = to
+	_note = ""
+	_build()
+
+func _build() -> void:
+	if _root != null:
+		_root.queue_free()
+	_root = Control.new()
+	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_root.theme = UiStyle.menu_theme()
+	add_child(_root)
+	var dim := ColorRect.new()
+	dim.color = Color(0.03, 0.02, 0.04, 0.55 if open == "pause" else 0.18)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_root.add_child(dim)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_root.add_child(center)
+	if open == "main" and page != "controls":
+		center.anchor_right = 0.5                                 ## to the left, so the shop stands clear
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", UiStyle.parchment_box(28.0, "parch_tall"))
+	card.custom_minimum_size = Vector2(760 if page == "controls" else 460, 0)
+	center.add_child(card)
+	_box = VBoxContainer.new()
+	_box.add_theme_constant_override("separation", 9)
+	card.add_child(_box)
+	match page:
+		"controls":
+			_controls()
+		"settings":
+			_settings()
+		"credits":
+			_credits()
+		"confirm":
+			_title(String(_ask["text"]), 17)
+			_button(String(_ask["yes"]), "stop", _ask["do"])
+			_button("No, go back", "paper", func() -> void: _go(""))
+		_:
+			if open == "main":
+				_main()
+			else:
+				_pause()
+
+func _title(text: String, size: int) -> void:
+	var l := UiStyle.read_label(text, size)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.custom_minimum_size = Vector2(380, 0)
+	_box.add_child(l)
+
+func _button(text: String, kind: String, cb: Callable, on := true) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.disabled = not on
+	b.custom_minimum_size = Vector2(0, 40)
+	UiStyle.style_button(b, kind, 18)
+	b.add_theme_font_size_override("font_size", 17)
+	b.add_theme_color_override("font_disabled_color", Color(UiStyle.INK, 0.55))
+	b.pressed.connect(cb)
+	_box.add_child(b)
+	return b
+
+func _confirm(text: String, yes: String, then: Callable) -> void:
+	_ask = {"text": text, "yes": yes, "do": then}
+	_go("confirm")
+
+func _main() -> void:
+	_title("SECOND HAND", 34)
+	_title("Pinecrest, winter 1956", 15)
+	var saved: int = game.saved_day()
+	if saved > 0:
+		_button("Continue: day %d" % saved, "go", func() -> void:
+			close()
+			game.menu_continue())
+	_button("New game", "go" if saved <= 0 else "paper", func() -> void:
+		var begin := func() -> void:
+			close()
+			game.menu_new()
+		if game.has_save():
+			_confirm("Start again? Your saved week will be lost.", "Yes, start a new game", begin)
+		else:
+			begin.call())
+	_button("Settings", "paper", func() -> void: _go("settings"))
+	_button("Controls", "paper", func() -> void: _go("controls"))
+	_button("Credits", "paper", func() -> void: _go("credits"))
+	if not OS.has_feature("web"):
+		_button("Quit", "stop", func() -> void: get_tree().quit())
+
+func _pause() -> void:
+	_title("PAUSED", 24)
+	_button("Resume", "go", close)
+	var why: String = game.why_no_save()
+	_button("Save game", "paper", func() -> void:
+		_note = "Saved." if game.save_now() else "The game couldn't be saved."
+		_build(), why == "")
+	if why != "" or _note != "":
+		_title(why if why != "" else _note, 14)
+	_button("Controls", "paper", func() -> void: _go("controls"))
+	_button("Settings", "paper", func() -> void: _go("settings"))
+	_button("Save and main menu" if why == "" else "Main menu", "stop", func() -> void:
+		if game.why_no_save() == "":
+			game.save_now()
+			close()
+			game.to_main_menu()
+		else:
+			_confirm("Leave without saving? What has happened since this morning will be lost.", "Yes, leave", func() -> void:
+				close()
+				game.to_main_menu()))
+
+func _controls() -> void:
+	_title("CONTROLS", 22)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.custom_minimum_size = Vector2(700, minf(430.0, _root.get_viewport_rect().size.y - 220.0))
+	_box.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(list)
+	for group: Array in CONTROLS:
+		list.add_child(UiStyle.read_label(group[0], 17, Color(0.5, 0.17, 0.08)))
+		var grid := GridContainer.new()
+		grid.columns = 2
+		grid.add_theme_constant_override("h_separation", 18)
+		list.add_child(grid)
+		for row: Array in group[1]:
+			for i in 2:
+				var l := UiStyle.read_label(row[i], 14)
+				l.custom_minimum_size = Vector2(230 if i == 0 else 440, 0)
+				grid.add_child(l)
+	_button("Back", "paper", back)
+
+func _settings() -> void:
+	_title("SETTINGS", 22)
+	for pair: Array in [["Music", "music"], ["Sound", "sound"]]:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 14)
+		var name := UiStyle.read_label(pair[0], 16)
+		name.custom_minimum_size = Vector2(90, 0)
+		row.add_child(name)
+		var s := HSlider.new()
+		s.min_value = 0.0
+		s.max_value = 1.0
+		s.step = 0.05
+		s.value = Prefs.music if pair[1] == "music" else Prefs.sound
+		s.custom_minimum_size = Vector2(260, 28)
+		s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var which: String = pair[1]
+		s.value_changed.connect(func(v: float) -> void:
+			if which == "music":
+				Prefs.music = v
+			else:
+				Prefs.sound = v
+			Prefs.apply_audio()
+			Prefs.save_prefs())
+		row.add_child(s)
+		_box.add_child(row)
+	_button("Full screen: %s" % ("on" if Prefs.fullscreen else "off"), "paper", func() -> void:
+		Prefs.fullscreen = not Prefs.fullscreen
+		Prefs.apply_screen()
+		Prefs.save_prefs()
+		_build())
+	_button("Show the first customer's tips again", "paper", func() -> void:
+		Prefs.tutorial_done = false
+		Prefs.save_prefs()
+		_note = "They'll appear with the next new game."
+		_build())
+	if _note != "":
+		_title(_note, 14)
+	_button("Back", "paper", back)
+
+func _credits() -> void:
+	_title("CREDITS", 22)
+	_title("Second Hand, made for OpenGame Game Jam #1.", 15)
+	_title("3D models made with Meshy AI, some rebuilt or modelled in Blender.", 15)
+	_title("Made with Godot Engine, (c) Godot Engine contributors, MIT licence.", 15)
+	_button("Back", "paper", back)

@@ -609,7 +609,7 @@ func work_lid() -> bool:
 	lv.toggle("")                                            ## shut ...
 	Sound.play("tool_down", -10.0, 1.4)
 	if kind == "compass" and root.is_inside_tree():
-		root.get_tree().create_timer(Living.HINGE_TIME + 0.35).timeout.connect(func() -> void:
+		root.get_tree().create_timer(Living.HINGE_TIME + 0.35, false).timeout.connect(func() -> void:
 			if is_instance_valid(lv) and not lid_open():
 				lv.toggle(""))                               ## ... and open again: worked through, and the dial in view for the test
 	return true

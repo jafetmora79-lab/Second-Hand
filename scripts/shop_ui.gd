@@ -53,7 +53,6 @@ var _offer_max := 50
 var _pips: Array = []                      ## patience as five drawn pips
 var _hint: PanelContainer                  ## the controls strip while inspecting
 var _hint_label: Label
-const HINT := "Drag: turn   Wheel: zoom   Z: loupe   V: eye   F: flip   R: reset"
 var _summary: Control = null
 var _tip: PanelContainer                   ## the guided first customer's tips, top left
 var _tip_text: Label
@@ -209,46 +208,46 @@ func _rule() -> ColorRect:
 	return r
 
 func _build_inspect() -> void:
-	_inspect = _card(400)
+	_inspect = _card(NOTES_W)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 8)
+	v.add_theme_constant_override("separation", 5)
 	_inspect.add_child(v)
-	v.add_child(_ink("APPRAISAL NOTES", 13, UiStyle.INK_SOFT))
-	_notes_title = _ink("", 26)
+	v.add_child(UiStyle.read_label("APPRAISAL NOTES", 12, UiStyle.INK_SOFT))
+	_notes_title = UiStyle.read_label("", 21)
 	v.add_child(_notes_title)
 	v.add_child(_rule())
+	_notes_scroll = ScrollContainer.new()
+	_notes_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(_notes_scroll)
 	_clues = VBoxContainer.new()
-	_clues.add_theme_constant_override("separation", 8)
-	v.add_child(_clues)
+	_clues.add_theme_constant_override("separation", 9)
+	_clues.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_notes_scroll.add_child(_clues)
 	v.add_child(_rule())
-	v.add_child(_ink("Estimated value", 13, UiStyle.INK_SOFT))
-	_estimate = _ink("", 26)
+	_estimate = UiStyle.read_label("", 17)
 	v.add_child(_estimate)
-	_asking = _ink("", 18, UiStyle.INK_SOFT)
+	_asking = UiStyle.read_label("", 15)
 	v.add_child(_asking)
-	var aids := HBoxContainer.new()
-	aids.add_theme_constant_override("separation", 6)
-	v.add_child(aids)
-	for pair: Array in [["Loupe (Z)", func() -> void: game.toggle_lens()], ["Eye (V)", func() -> void: game.set_eye(not game.eye_on)]]:
-		var a := Button.new()
-		a.text = pair[0]
-		a.focus_mode = Control.FOCUS_NONE
-		a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		UiStyle.style_button(a, "paper", 13)
-		a.pressed.connect(pair[1])
-		aids.add_child(a)
-	var offer := Button.new()
-	offer.text = "Make an offer"
-	UiStyle.style_button(offer, "go", 18)
-	offer.pressed.connect(func() -> void: game.start_haggle())
-	v.add_child(offer)
-	var back := Button.new()
-	back.text = "Put it down"
-	UiStyle.style_button(back, "paper", 18)
-	back.pressed.connect(func() -> void:
-		_inspect.visible = false
-		game.stop_inspect())
-	v.add_child(back)
+	for pair: Array in [["Make an offer", "go", func() -> void: game.start_haggle()], ["Put it down", "paper", func() -> void:
+			_inspect.visible = false
+			game.stop_inspect()]]:
+		var b := Button.new()
+		b.text = pair[0]
+		UiStyle.style_button(b, pair[1], 18)
+		b.add_theme_font_size_override("font_size", 16)
+		b.pressed.connect(pair[2])
+		v.add_child(b)
+
+## The notes grow with what's in them up to what the screen can spare, then scroll; the buttons below stay in reach.
+var _notes_scroll: ScrollContainer
+func _fit_notes() -> void:
+	if _inspect == null or not _inspect.visible:
+		return
+	var room := maxf(90.0, get_viewport_rect().size.y - 390.0)
+	var want := minf(_clues.get_combined_minimum_size().y, room)
+	if absf(_notes_scroll.custom_minimum_size.y - want) > 0.5:
+		_notes_scroll.custom_minimum_size.y = want
+		_inspect.reset_size()
 
 func _build_haggle() -> void:
 	_haggle = _card(380)
@@ -340,14 +339,15 @@ func _build_hint() -> void:
 	_hint.anchor_right = 0.5
 	_hint.anchor_top = 1.0
 	_hint.anchor_bottom = 1.0
-	_hint.offset_left = -610                                 ## left of the middle: the notes card takes the right side
-	_hint.offset_right = 30
+	_hint.offset_left = -430                                 ## left of the middle: the notes card takes the right side
+	_hint.offset_right = -90
+	_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_hint.offset_top = -214
 	_hint.offset_bottom = -184
 	_hint.visible = false
 	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_hint)
-	var l := UiStyle.text_label(HINT + "    Click lid or E: open/shut", 13, UiStyle.CREAM)
+	var l := UiStyle.text_label("", 13, UiStyle.CREAM)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint_label = l
 	_hint.add_child(l)
@@ -592,7 +592,8 @@ func advance() -> bool:
 	if not _pages.is_empty():
 		_next_page()
 		return true
-	return false
+	hide_speech()                                            ## read to the end: away it goes (buttons and choices stay)
+	return true
 
 const PAGE_LINES := 3                       ## lines of speech a page holds
 
@@ -827,7 +828,7 @@ func show_supplies(orders_only: bool = false) -> void:
 
 func _build_supplies() -> void:
 	var dim := ColorRect.new()                               ## the shop dims behind the page; clicks stop here
-	dim.color = Color(0, 0, 0, 0.5)
+	dim.color = Color(0, 0, 0, 0.55)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
 	_supplies = dim
@@ -836,13 +837,13 @@ func _build_supplies() -> void:
 	dim.add_child(center)
 	var page := PanelContainer.new()
 	page.add_theme_stylebox_override("panel", UiStyle.parchment_box(26.0, "parch_tall"))
-	page.custom_minimum_size = Vector2(780, 0)
+	page.custom_minimum_size = Vector2(820, 0)
 	center.add_child(page)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 7)
 	page.add_child(v)
 	var head := HBoxContainer.new()
-	var title := _ink("EQUIPMENT ORDERS" if _supplies_orders else "RESTORATION SUPPLIES", 26)
+	var title := UiStyle.read_label("EQUIPMENT ORDERS" if _supplies_orders else "RESTORATION SUPPLIES", 24)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
 	var close := _page_button("Close", "paper", func() -> void:
@@ -850,42 +851,51 @@ func _build_supplies() -> void:
 		game._bench_shown = false)
 	head.add_child(close)
 	v.add_child(head)
-	v.add_child(_ink("%s      In the till: $%d      Today: Day %d" % [Craft.SUPPLIER, game.money, game.day], 13, UiStyle.INK_SOFT))
+	v.add_child(UiStyle.read_label("In the till: $%d      Today: Day %d" % [game.money, game.day], 16, UiStyle.INK_SOFT))
 	v.add_child(_rule())
+	var scroll := ScrollContainer.new()                      ## on a short screen the list scrolls; the text keeps its size
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 9)
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(list)
 	for k: Dictionary in Craft.KITS:
 		var id: String = k["id"]
 		var state: String = game.craft.status(id, game.money)
 		if _supplies_orders and state != "transit":
 			continue
 		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 12)
+		row.add_theme_constant_override("separation", 14)
 		var col := VBoxContainer.new()
-		col.add_theme_constant_override("separation", 1)
+		col.add_theme_constant_override("separation", 2)
 		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		col.add_child(_ink("%s   $%d" % [k["name"], k["price"]], 18))
-		col.add_child(_ink("%s %s." % [k["contents"], "Unlocks " + String(k["unlocks"]).to_lower()], 13, UiStyle.INK_SOFT))
-		if k.has("note") and state != "delivered":
-			col.add_child(_ink(k["note"], 12, UiStyle.INK_SOFT))
+		col.add_child(UiStyle.read_label(k["name"], 20))
+		col.add_child(UiStyle.read_label("$%d" % k["price"], 18))
+		var holds := UiStyle.read_label(String(k["contents"]), 17, UiStyle.INK)
+		holds.custom_minimum_size = Vector2(480, 0)
+		col.add_child(holds)
 		var line := ""
 		match state:
 			"delivered":
 				line = "Delivered."
 			"transit":
-				line = "In transit. Expected delivery: Day %d." % game.craft.order_of(id)["arrives"]
+				line = "On its way: Day %d." % game.craft.order_of(id)["arrives"]
 			"locked":
-				line = "Requires previous kit: the %s." % Craft.kit(k["needs"])["name"]
+				line = "Needs the %s first." % Craft.kit(k["needs"])["name"]
 			"poor":
-				line = "Insufficient funds: $%d short." % (int(k["price"]) - game.money)
+				line = "$%d short." % (int(k["price"]) - game.money)
 			_:
-				line = "Available to order. Would arrive Day %d." % (game.day + int(k["days"]))
-		col.add_child(_ink(line, 13, Color(0.25, 0.45, 0.2) if state in ["delivered", "available"] else Color(0.55, 0.22, 0.12)))
+				line = "Would arrive Day %d." % (game.day + int(k["days"]))
+		col.add_child(UiStyle.read_label(line, 17, Color(0.18, 0.36, 0.13) if state in ["delivered", "available"] else Color(0.5, 0.17, 0.08)))
 		if state == "available" and _confirming == id:          ## before you pay: what it leaves you against the rent
-			col.add_child(_ink(game.rent_note(int(k["price"])), 14, Color(0.62, 0.18, 0.13) if game.money - int(k["price"]) < game.rent_for(game.next_rent_day(game.day)) else UiStyle.INK))
+			col.add_child(UiStyle.read_label(game.rent_note(int(k["price"])), 16, Color(0.62, 0.18, 0.13) if game.money - int(k["price"]) < game.rent_for(game.next_rent_day(game.day)) else UiStyle.INK))
 		row.add_child(col)
-		var buttons := HBoxContainer.new()
-		buttons.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var buttons := VBoxContainer.new()                      ## one column, the same width on every line
+		buttons.custom_minimum_size = Vector2(230, 0)
+		buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 		if state == "available" and _confirming == id:
-			buttons.add_child(_page_button("Pay $%d, arrives Day %d" % [k["price"], game.day + int(k["days"])], "go", func() -> void:
+			buttons.add_child(_page_button("Pay $%d" % k["price"], "go", func() -> void:
 				game.order_kit(id)
 				_confirming = ""
 				_redraw_supplies()))
@@ -897,10 +907,18 @@ func _build_supplies() -> void:
 				_confirming = id
 				_redraw_supplies()))
 		row.add_child(buttons)
-		v.add_child(row)
-		v.add_child(_rule())
+		list.add_child(row)
+		list.add_child(_rule())
 	if _supplies_orders and game.craft.orders.is_empty():
-		v.add_child(_ink("Nothing on its way.", 15))
+		list.add_child(UiStyle.read_label("Nothing on its way.", 17))
+	_supplies_scroll = scroll
+	_supplies_list = list
+
+var _supplies_scroll: ScrollContainer
+var _supplies_list: VBoxContainer
+func _fit_supplies() -> void:
+	if _supplies != null and is_instance_valid(_supplies_scroll):
+		_supplies_scroll.custom_minimum_size.y = minf(_supplies_list.get_combined_minimum_size().y, get_viewport_rect().size.y - 190.0)
 
 func _redraw_supplies() -> void:
 	if _supplies != null:
@@ -1252,50 +1270,50 @@ func show_inspect(item: Dictionary) -> void:
 	var lv: Living = game._living()                       ## what clicking and E do on this piece, from the parts it has
 	var lid := lv != null and lv.has_hinges()
 	var key := lv != null and lv.has_key()
-	if lid and key:
-		_hint_label.text = HINT + "   E: lid   Key: wind"
-	elif key:
-		_hint_label.text = HINT + "   E: wind"
-	elif lid:
-		_hint_label.text = HINT + "   E: open/shut"
-	else:
-		_hint_label.text = HINT
+	var parts: Array = []
+	if lid:
+		parts.append("E or click: open and shut")
+	if key:
+		parts.append("Click the key to wind it" if lid else "E or click the key to wind it")
+	_hint_label.text = "    ".join(parts)
+	_hint.visible = not parts.is_empty() and game.tutorial < 0
 	refresh_inspect(item)
 
-## A finding's heading, from what kind of clue it is.
+## A finding's one heading: what kind of thing was noticed.
 static func _finding_title(c: Dictionary) -> String:
+	var kind := Expert.category(c)
 	if c.get("fake", false):
-		return "Something's not right"
+		return "Doubtful: %s" % kind.to_lower()
 	if c.get("damage", false):
-		return "Damage"
-	if String(c["id"]) in Items.MARK_IDS:
-		return "Maker's mark"
-	return "A good sign"
+		return "Damaged mechanism" if kind == "Mechanism" else "Damage"
+	return kind
 
 func refresh_inspect(item: Dictionary) -> void:
 	_notes_title.text = String(item["name"])
 	for c in _clues.get_children():
+		_clues.remove_child(c)
 		c.queue_free()
 	if item["found"].is_empty():
-		_clues.add_child(_ink("Nothing found yet. Turn it over; look closely.", 13, UiStyle.INK_SOFT))
+		_clues.add_child(UiStyle.read_label("Nothing noted yet. Turn it over and look closely.", 14))
 	for cl: Dictionary in item["clues"]:
 		if not cl["id"] in item["found"]:
 			continue
 		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
-		row.add_child(Mark.new("bad" if cl.get("fake", false) else ("warn" if cl.get("damage", false) else "good")))
+		row.add_theme_constant_override("separation", 8)
+		var mark := Mark.new("bad" if cl.get("fake", false) else ("warn" if cl.get("damage", false) else "good"))
+		mark.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		row.add_child(mark)
 		var col := VBoxContainer.new()
-		col.add_theme_constant_override("separation", 2)
+		col.add_theme_constant_override("separation", 1)
 		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		col.add_child(_ink(_finding_title(cl), 18))
-		col.add_child(_ink(Expert.category(cl), 11, Color(UiStyle.INK_SOFT, 0.8)))
-		var detail := _ink(String(cl["text"]), 13, UiStyle.INK_SOFT)
-		detail.custom_minimum_size = Vector2(320, 0)
+		col.add_child(UiStyle.read_label(_finding_title(cl), 16))
+		var detail := UiStyle.read_label(String(cl["text"]), 14)
+		detail.custom_minimum_size = Vector2(NOTES_W - 100.0, 0)
 		col.add_child(detail)
 		row.add_child(col)
 		_clues.add_child(row)
 	var est := Items.estimate(item)
-	_estimate.text = "$%d - $%d" % [int(est.x), int(est.y)]
+	_estimate.text = "Estimated value: $%d - $%d" % [int(est.x), int(est.y)]
 	_asking.text = "Asking price: $%d" % int(game.ask)
 
 func show_haggle(item: Dictionary, ask: int, patience: int) -> void:
@@ -1455,9 +1473,9 @@ func _process(delta: float) -> void:
 	_speech.offset_left = lerpf(_speech.offset_left, side, clampf(delta * 10.0, 0.0, 1.0))
 	_speech.offset_right = _speech.offset_left + w
 	_fold_notes(delta)
-	var lb := get_node_or_null("LedgerButton") as Control
-	if lb != null:
-		lb.visible = not cinema and not game.restoring       ## no ledger over the title card, the day's shots or the work
+	_fit_notes()
+	_fit_supplies()
+	_arbitrate()
 	_update_portrait()
 	_toast_t = maxf(0.0, _toast_t - delta)
 	for fx: Array in _cash_fx:
@@ -1465,6 +1483,44 @@ func _process(delta: float) -> void:
 	_cash_fx = _cash_fx.filter(func(f: Array) -> bool: return f[1] > 0.0)
 	_shown_money = lerpf(_shown_money, float(game.money), clampf(delta * 6.0, 0.0, 1.0))
 	queue_redraw()
+
+## What may share the screen. A page held up (the catalogue, the ledger, the day's accounts) has it to itself; the ledger button
+## stays away from the work, the inspection and the haggling.
+func _arbitrate() -> void:
+	var page := _supplies != null or _ledger != null or (_summary != null and is_instance_valid(_summary))
+	for c: Control in [_actions, _guide, _tools, _appraisal, _appraisal_tab, _note_panel, _tip, _bench_prompt, _notice, _hours_row, _inspect, _haggle, _hint, _choices]:
+		if c != null and is_instance_valid(c):
+			if page:
+				c.modulate.a = 0.0
+				c.set_meta("under_page", true)
+			elif c.has_meta("under_page"):
+				c.remove_meta("under_page")
+				c.modulate.a = 1.0
+	if page:
+		_speech.modulate.a = 0.0
+	if _bench_prompt != null and (_speech.visible or _haggle.visible or _inspect.visible):
+		_bench_prompt.visible = false                        ## not while someone is talking, haggling or being looked after
+	var lb := get_node_or_null("LedgerButton") as Control
+	if lb != null:
+		lb.visible = not cinema and not game.restoring and not page and not game.state in ["inspect", "haggle"]
+
+## The pointer while you look a piece over: a small square sight, brighter on the piece, filling square by square as a detail is read.
+func _reticle(font: Font) -> void:
+	var at := loupe_at.round()
+	var col := Color(UiStyle.CREAM, 0.9 if loupe_on else 0.4)
+	var shade := Color(0, 0, 0, 0.45 if loupe_on else 0.25)
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+		var c := at + corner * 11.0
+		for arm: Rect2 in [Rect2(c - Vector2(3 if corner.x > 0 else 0, 1.5), Vector2(3, 3)), Rect2(c - Vector2(1.5, 3 if corner.y > 0 else 0), Vector2(3, 3)),
+				Rect2(c - corner * Vector2(3, 0) - Vector2(1.5, 1.5), Vector2(3, 3)), Rect2(c - corner * Vector2(0, 3) - Vector2(1.5, 1.5), Vector2(3, 3))]:
+			draw_rect(Rect2(arm.position + Vector2(1, 1), arm.size), shade)
+			draw_rect(arm, col)
+	draw_rect(Rect2(at - Vector2(1.5, 1.5), Vector2(3, 3)), col)
+	for i in int(ceil(clampf(loupe_progress, 0.0, 1.0) * 12.0)):
+		var a := -PI * 0.5 + TAU * float(i) / 12.0
+		draw_rect(Rect2((at + Vector2(cos(a), sin(a)) * 21.0).round() - Vector2(2, 2), Vector2(4, 4)), UiStyle.AMBER)
+	if loupe_hint != "":
+		draw_string(font, at + Vector2(-70, 46), loupe_hint, HORIZONTAL_ALIGNMENT_CENTER, 140, UiStyle.px(13), UiStyle.AMBER)
 
 ## The portrait: the set picture of whoever is at the door or the counter; none when there's nobody (or no picture of them).
 var _portrait_of := ""
@@ -1517,44 +1573,6 @@ func veil_to(a: float, secs: float) -> Tween:
 	tw.tween_property(_veil, "color:a", a, secs).set_trans(Tween.TRANS_SINE)
 	return tw
 
-## The title card when a week is saved: carry on from the day it reached, or start a new week.
-func show_menu(day: int, on_continue: Callable, on_new: Callable) -> void:
-	cinema = true
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
-	var card := PanelContainer.new()
-	card.add_theme_stylebox_override("panel", UiStyle.parchment_box(32.0, "parch_tall"))
-	card.custom_minimum_size = Vector2(440, 0)
-	center.add_child(card)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 14)
-	card.add_child(v)
-	var t := _ink("SECOND HAND", 34)
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(t)
-	var sub := _ink("Pinecrest, winter 1956", 13, UiStyle.INK_SOFT)
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(sub)
-	v.add_child(_rule())
-	var go := Button.new()
-	go.text = "Continue: day %d" % day
-	UiStyle.style_button(go, "go", 18)
-	go.pressed.connect(func() -> void:
-		center.queue_free()
-		cinema = false
-		on_continue.call())
-	v.add_child(go)
-	var fresh := Button.new()
-	fresh.text = "New week"
-	UiStyle.style_button(fresh, "paper", 18)
-	fresh.pressed.connect(func() -> void:
-		center.queue_free()
-		cinema = false
-		on_new.call())
-	v.add_child(fresh)
-
-## The opening or closing shot: everything on screen is put away (or the plaques come back).
 ## A full-screen overlay (the loupe, Expert's Eye): over the 3D view, under every card and button.
 func add_overlay(c: Control) -> void:
 	add_child(c)
@@ -1624,14 +1642,7 @@ func _draw_overlays(size: Vector2, font: Font) -> void:
 	if game.state == "inspect" and lens_up:
 		pass                                              ## (the loupe draws itself, and how far it has read)
 	elif game.state == "inspect":
-		var r := 34.0
-		draw_arc(loupe_at, r, 0, TAU, 48, Color(UiStyle.CREAM, 0.85 if loupe_on else 0.35), 2.5, true)
-		draw_arc(loupe_at, r + 4, 0, TAU, 48, Color(0, 0, 0, 0.35), 2.0, true)
-		draw_line(loupe_at + Vector2(r * 0.7, r * 0.7), loupe_at + Vector2(r * 1.4, r * 1.4), Color(UiStyle.BRASS, 0.95), 5.0, true)
-		if loupe_progress > 0.0:
-			draw_arc(loupe_at, r - 5, -PI * 0.5, -PI * 0.5 + TAU * clampf(loupe_progress, 0.0, 1.0), 48, UiStyle.AMBER, 4.0, true)
-		if loupe_hint != "":
-			draw_string(font, loupe_at + Vector2(-40, r + 22), loupe_hint, HORIZONTAL_ALIGNMENT_CENTER, 80, UiStyle.px(13), UiStyle.AMBER)
+		_reticle(font)
 	# cleaning progress, a slip at the top
 	if bench_progress >= 0.0:
 		var br := Rect2(Vector2(size.x * 0.5 - 170, 74), Vector2(340, 46))
