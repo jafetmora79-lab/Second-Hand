@@ -3,7 +3,7 @@
 Branch `art/frontier-collection` (cut from `5321309`). **Not merged.** The branch only adds files; the changes to shared
 game scripts are in a separate patch.
 
-Restoration expansion commit: `f837b14`. Official writing: `7331613`. Final polish and developer testing: `@@HASH@@`
+Restoration expansion commit: `f837b14`. Official writing: `7331613`. Final polish and developer testing: `0f21ee3`
 (take the branch tip).
 
 Five antiques (belt buckle, revolver, canteen, hip flask, lawman's badge), five variants each (four genuine, one
