@@ -206,10 +206,7 @@ func menu_continue() -> void:
 	_open_day()
 
 func menu_new() -> void:
-	delete_save()
-	if Prefs.tutorial_done:
-		tutorial = -1
-		hints["off"] = true
+	delete_save()                                         ## a new week is always walked through; "Skip tips" is that week's own
 	_leave_title()
 	if cinematics:
 		_play_intro()
@@ -572,6 +569,7 @@ func answer_door() -> void:
 	if restoring:
 		suspend_restore()
 	door_engaged = true
+	to_counter()                                         ## (at once: nothing of the bench's can come back while they are seen to)
 	_bench_shown = false
 	ui.hide_actions()
 	talk_focus = false
@@ -596,6 +594,14 @@ func _caller_gives_up(why: String) -> void:
 		ui.hide_actions()
 	ui.hide_speech()
 	ui.toast(why)
+	if visitor.get("tutorial", false) and tutorial >= 0 and visits.hours == "open":      ## the guided first caller tries again
+		var again := {}
+		for key: String in ["type", "id", "legit", "tutorial", "story", "hello"]:
+			if visitor.has(key):
+				again[key] = visitor[key]
+		queue.push_front(again)
+		tutorial = 0
+		ui.hide_tip()
 	if visitor["type"] != "robber":
 		NpcMemory.end_visit(_rec(visitor["id"]), "turned_away", "", day)
 	_walk_off()
@@ -635,7 +641,7 @@ func suspend_restore() -> void:
 	ui.toast("The %s is set aside on its shelf, just as it was." % String(st["item"]["name"]).to_lower())
 
 func _can_resume() -> bool:
-	return not suspended.is_empty() and suspended in stock and not restoring and (state == "idle" or (state == "at_door" and not door_engaged))
+	return not suspended.is_empty() and suspended in stock and not restoring and _bench_open()
 
 func resume_restore() -> void:
 	if _can_resume():
@@ -751,7 +757,7 @@ func _grime(node: Node3D, item: Dictionary) -> void:
 func _bench_offer() -> void:
 	## The bench only ever puts up (and takes down) its own buttons: never a caller's.
 	var looking := station() == Station.BENCH
-	var free := bench_free() and not restoring
+	var free := _bench_open() and not restoring       ## ...and while a caller is still out in the lane, coming or going
 	if looking and free and not _bench_shown and ui.actions_owner in ["", "bench"]:
 		_bench_shown = true
 		var work: Array = []                          ## only what the equipment here can do something about
@@ -1557,9 +1563,6 @@ func _hint_frame(delta: float) -> void:
 			return
 
 func skip_tutorial() -> void:
-	if tutorial >= 0 and cinematics:                      ## seen: a returning player isn't walked through it again
-		Prefs.tutorial_done = true
-		Prefs.save_prefs()
 	tutorial = -1
 	ui.hide_tip()
 
@@ -1689,6 +1692,8 @@ func turn_away() -> void:
 	_porch_off()
 	_aim_at(Vector3.ZERO)
 	var vid: String = visitor["id"]
+	if visitor.get("tutorial", false):
+		skip_tutorial()                                  ## sending the first caller away is an answer too: on to the hints
 	if visitor.has("story") or visitor.has("enc"):
 		story.refused(visitor, day)                      ## they may come back, or take it elsewhere
 	if visitor["type"] == "story":

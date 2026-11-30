@@ -104,7 +104,7 @@ func run() -> void:
 	check(g.tutorial == 10, "offering (%d)" % g.tutorial)
 	g.skip_tips()
 	check(g.hints["off"], "skipping the tips turns the hints off for this week")
-	check(g.tutorial == -1 and g.state == "haggle" and Prefs.tutorial_done, "skipping leaves the deal as it was, and is remembered")
+	check(g.tutorial == -1 and g.state == "haggle", "skipping leaves the deal as it was")
 	g.accept_ask()
 	check(await until(func() -> bool: return g.state == "idle", 40.0) and g.stock.size() == 1 and not g.ui._speech.visible, "bought, they leave, nothing said stays up")
 	# stations

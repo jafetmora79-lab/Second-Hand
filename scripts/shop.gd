@@ -996,10 +996,31 @@ static func _u_cabinetry(shop: Node3D) -> void:
 				b.call(Vector3(minf(xin, xin - sd * 0.004), 0.09, half[0] + 0.01), Vector3(maxf(xin, xin - sd * 0.004) + (0.0 if sd > 0 else 0.0), CAB_FLOOR - t - 0.03, half[1] - 0.01), door)
 			for kz: float in [zm - 0.03, zm + 0.03]:
 				b.call(Vector3(minf(xin - sd * 0.004, xin - sd * 0.02), 0.36, kz - 0.012), Vector3(maxf(xin - sd * 0.004, xin - sd * 0.02), 0.384, kz + 0.012), brass)
+	# the left arm's screens have wooden backs up to their rail: through the glass, the counter's own end and the wall's rail beyond it
+	# (and the barrier's cupboard at the front) read as a second, crooked counter running off the corner
+	for run: Array in [[Vector2(-1.246, -0.37), Vector2(-1.246, 0.585)], [Vector2(-1.246, 0.585), Vector2(-0.9, 0.79)]]:
+		_screen_back(shop, run[0], run[1], wood, dark)
 	var px := CAB_OUT + 0.08                                          ## a brass post finishes the glass's rail where the right arm stops
 	b.call(Vector3(px - 0.015, 0.985, ARM_CUT - 0.035), Vector3(px + 0.015, 1.19, ARM_CUT - 0.005), brass)
 	b.call(Vector3(CAB_OUT + 0.0, 0.07, ARM_CUT - 0.04), Vector3(CAB_OUT + 0.11, 0.985, ARM_CUT - 0.01), wood)
 	_till(shop, Vector3(1.02, COUNTER_TOP, -0.2))
+
+## A wooden board with a darker raised panel along the counter's screen, from `a` to `b` (x, z), standing on the countertop.
+static func _screen_back(shop: Node3D, a: Vector2, b: Vector2, wood: Material, panel: Material) -> void:
+	var d := b - a
+	var inward := Vector2(-d.y, d.x).normalized()
+	if inward.x < 0.0:
+		inward = -inward                                     ## toward you, inside the counter
+	for slab: Array in [[d.length(), 0.975, 1.25, 0.018, 0.0, wood], [d.length() - 0.08, 1.03, 1.205, 0.006, 0.011, panel]]:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(float(slab[0]), float(slab[2]) - float(slab[1]), float(slab[3]))
+		mi.mesh = bm
+		mi.material_override = slab[5]
+		var mid := (a + b) * 0.5 + inward * float(slab[4])
+		mi.position = Vector3(mid.x, (float(slab[1]) + float(slab[2])) * 0.5, mid.y)
+		mi.rotation.y = atan2(-d.y, d.x)
+		shop.add_child(mi)
 
 ## The cash register (tools/build_register.py), its keys and drawer toward you (-x), with the amount written in its window.
 static func _till(shop: Node3D, at: Vector3) -> void:

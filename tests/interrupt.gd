@@ -279,7 +279,29 @@ func run() -> void:
 	g.craft.delivered = kept[0]
 	g.tools_owned = kept[1]
 	g.stock = kept[2]
+	# ---------------- the bench's choices don't wait for the lane to empty
+	g.visits.next_in = -1.0
+	g.queue = [{"type": "seller", "id": "kid", "legit": true}]
+	g._next_visitor()
+	await frames(2)
+	check(g.state == "walking" and g.figure.global_position.z <= -3.9, "a caller is still out in the lane")
+	g.to_bench()
+	var asked := Time.get_ticks_msec()
+	await wait(1.4)
+	check(g.station() == g.Station.BENCH and g.state == "walking" and g.ui.actions_owner == "bench",
+		"the bench's choices are up on arrival (%.1f s), without waiting for them" % ((Time.get_ticks_msec() - asked) / 1000.0))
+	g.to_counter()
+	await until("at_door", 30.0)
+	g.turn_away()
+	await wait(0.3)
+	g.to_bench()
+	await wait(1.4)
+	check(g.state == "walking" and g.ui.actions_owner == "bench", "and while one is going back up it")
+	g.to_counter()
+	await until("idle", 30.0)
+	await wait(1.4)
 	# ---------------- hours
+	g.visits.hours = "open"
 	g.queue = [{"type": "seller", "id": "widow"}, {"type": "seller", "id": "trapper"}, {"type": "buyer", "id": "decorator", "many": true}]
 	g.set_hours("paused")
 	g.visits.next_in = 0.05

@@ -223,13 +223,6 @@ func _settings() -> void:
 		Prefs.apply_screen()
 		Prefs.save_prefs()
 		_build())
-	_button("Show the first customer's tips again", "paper", func() -> void:
-		Prefs.tutorial_done = false
-		Prefs.save_prefs()
-		_note = "They'll appear with the next new game."
-		_build())
-	if _note != "":
-		_title(_note, 14)
 	_button("Back", "paper", back)
 
 func _credits() -> void:
