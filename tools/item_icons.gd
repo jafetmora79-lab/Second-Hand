@@ -29,8 +29,8 @@ func run() -> void:
 	var cam := Camera3D.new()
 	cam.fov = 30.0
 	vp.add_child(cam)
-	for kind: String in Items.KINDS.keys():
-		var k: Dictionary = Items.KINDS[kind]
+	for kind: String in Items.KINDS.keys() + Items.STORY_KINDS.keys():
+		var k: Dictionary = Items.kind_info(kind)
 		var clues: Array = []
 		for c: Dictionary in k["clues"]:
 			clues.append(c.duplicate())

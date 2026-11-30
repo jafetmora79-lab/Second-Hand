@@ -12,8 +12,10 @@ class_name Visits
 ## Seconds, [least, most]. Starting balance figures (docs/SHOP_EXPANSION.md): change them here.
 const PACE := {
 	"first": [10.0, 15.0],       ## from opening to the first ring
-	"gap": [45.0, 75.0],         ## from one caller gone to the next ring
-	"quiet": [90.0, 120.0],      ## ...now and then, a quiet spell instead
+	## from one caller wholly gone to the next ring, by the best equipment delivered: the less there is to do at the bench, the sooner
+	"gap": {"none": [8.0, 18.0], "cleaning": [18.0, 30.0], "mechanical": [25.0, 45.0], "advanced": [35.0, 60.0], "precision": [45.0, 75.0]},
+	"idle": "none",              ## ...and with equipment but nothing at the bench to use it on, this tier's gap
+	"quiet": [90.0, 120.0],      ## ...now and then, a quiet spell instead (only in a fully equipped shop with work waiting)
 	"quiet_chance": 0.15,
 	"wait": [45.0, 60.0],        ## how long a caller waits on the step before giving up
 	"resume": 40.0,              ## taking a job back up: at least this long before the next ring
@@ -25,13 +27,14 @@ var scale := 1.0                 ## tests shorten every wait by this (never the 
 var hours := "open"
 var next_in := -1.0              ## seconds to the next ring (-1: none counting)
 var wait_left := -1.0            ## seconds the caller on the step will still wait (-1: nobody waiting)
+var tier := "precision"           ## which "gap" applies (main.gd sets it before each countdown)
 var dice := RandomNumberGenerator.new()   ## its own, so the day's callers and goods don't change with the pacing
 
 func _init(seed_value: int = 0) -> void:
 	dice.seed = seed_value + 4211
 
 func _between(key: String) -> float:
-	var r: Array = PACE[key]
+	var r: Array = PACE["gap"][tier] if key == "gap" else PACE[key]
 	return dice.randf_range(float(r[0]), float(r[1])) * scale
 
 ## A new day: the door open, the first caller on the way.
@@ -46,7 +49,8 @@ func schedule(more: bool) -> void:
 	if not more or hours == "closed":
 		next_in = -1.0
 		return
-	next_in = _between("quiet") if dice.randf() < float(PACE["quiet_chance"]) else _between("gap")
+	var quiet := dice.randf() < float(PACE["quiet_chance"]) and tier == "precision"
+	next_in = _between("quiet") if quiet else _between("gap")
 
 ## They've rung: how long they'll wait.
 func ring() -> void:

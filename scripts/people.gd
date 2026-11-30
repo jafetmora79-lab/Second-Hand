@@ -24,6 +24,12 @@ const ROBBERS := {
 	"robber": {"name": "A man in a balaclava", "coat": Color(0.2, 0.28, 0.2), "hat": Color(0.08, 0.08, 0.08), "skin": Color(0.8, 0.64, 0.52), "height": 1.85},
 }
 
+## Characters of the Harlan affair (scripts/story.gd). They only come when the story brings them.
+const STORY := {
+	"sheriff": {"name": "Sheriff Reed", "coat": Color(0.36, 0.25, 0.16), "hat": Color(0.3, 0.2, 0.12), "skin": Color(0.86, 0.68, 0.55), "height": 1.8},
+	"mercer": {"name": "Victor Mercer", "coat": Color(0.22, 0.22, 0.24), "hat": Color(0.6, 0.6, 0.62), "skin": Color(0.88, 0.72, 0.62), "height": 1.76},
+}
+
 ## People who come to buy: what they collect, how well they pay, and how sharp their eye is for a copy.
 const BUYERS := {
 	"collector_b": {"name": "Mr. Pell, a collector", "coat": Color(0.25, 0.3, 0.26), "hat": Color(0.3, 0.22, 0.15), "skin": Color(0.84, 0.7, 0.6), "height": 1.75,

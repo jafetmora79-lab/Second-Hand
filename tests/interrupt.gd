@@ -252,7 +252,33 @@ func run() -> void:
 	await until("walking")
 	check(g.visits.next_in < 0.0, "nor while they're leaving")
 	await until("idle", 30.0)
-	check(g.visits.next_in >= 45.0 - 1.0, "the next wait starts once they're gone (%.0f s)" % g.visits.next_in)
+	check(g.visits.next_in >= 7.0 and g.visits.next_in <= 18.0, "the next wait starts once they're gone, short with no equipment (%.0f s)" % g.visits.next_in)
+	for tier: String in Visits.PACE["gap"]:
+		var want: Array = Visits.PACE["gap"][tier]
+		v.tier = tier
+		var least := 999.0
+		var most := 0.0
+		for k in 200:
+			v.schedule(true)
+			if v.next_in < Visits.PACE["quiet"][0]:
+				least = minf(least, v.next_in)
+				most = maxf(most, v.next_in)
+		check(least >= want[0] and most <= want[1], "%s: %.0f-%.0f s between callers" % [tier, least, most])
+	var kept: Array = [g.craft.delivered, g.tools_owned, g.stock]
+	g.craft.delivered = ["cleaning", "mechanical"]
+	g.tools_owned = g.craft.tools()
+	g.stock = []
+	check(g._pace_tier() == "none", "equipment but nothing to work on: callers come sooner")
+	var dirty := Items.make("music_box", RandomNumberGenerator.new(), 0.0)
+	dirty["grime"] = 1.0
+	g.stock = [{"item": dirty, "paid": 1, "node": null}]
+	check(g._pace_tier() == "mechanical", "with work waiting, the repair kit's gap (%s)" % g._pace_tier())
+	g.visits.hours = "paused"
+	check(g._pace_tier() == "precision", "shut for a while: the long gap")
+	g.visits.hours = "open"
+	g.craft.delivered = kept[0]
+	g.tools_owned = kept[1]
+	g.stock = kept[2]
 	# ---------------- hours
 	g.queue = [{"type": "seller", "id": "widow"}, {"type": "seller", "id": "trapper"}, {"type": "buyer", "id": "decorator", "many": true}]
 	g.set_hours("paused")

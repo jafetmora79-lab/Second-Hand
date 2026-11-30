@@ -68,7 +68,7 @@ var visits: Visits                         ## when callers come, how long they w
 var door_engaged := false                  ## you are answering the caller on the step (until then they wait while you finish up)
 var visit_n := 0                           ## which encounter this is: a delayed reply meant for an earlier one is dropped
 var suspended: Dictionary = {}             ## the shelf entry of a job set aside for a caller, to take up again ({} none)
-const VIEW_STATES := ["idle", "walking", "at_door", "talk", "sell", "robbery", "refused"]
+const VIEW_STATES := ["idle", "walking", "at_door", "talk", "sell", "robbery", "refused", "story"]
 const MONITOR_SNAP := 0.26                 ## look within this angle (radians) of the monitor and the view zooms in to it
 var want_q := Quaternion.IDENTITY          ## where the held object is turning to (drags and the turn buttons set it; it eases there)
 var rest_q := Quaternion.IDENTITY          ## how it lay on the mat, for "Reset"
@@ -209,8 +209,12 @@ func menu_new() -> void:
 	delete_save()
 	if Prefs.tutorial_done:
 		tutorial = -1
+		hints["off"] = true
 	_leave_title()
-	_open_day()
+	if cinematics:
+		_play_intro()
+	else:
+		_open_day()
 
 func _leave_title() -> void:
 	ui.veil_to(1.0, 0.0)                                   ## the day's own opening starts out of the dark
@@ -249,6 +253,38 @@ func _shuffle(a: Array) -> void:
 		var t = a[i]
 		a[i] = a[j]
 		a[j] = t
+
+# ---- the opening (a new game only; scripts/intro.gd) -----------------------------------------------------------------------------
+
+var intro: Intro = null
+
+func _play_intro() -> void:
+	state = "intro"                                      ## no caller is counted down to until the day starts
+	Sound.music("title", 1.0)
+	Sound.room(false)
+	_set_time(0.0, 0.0)
+	Shop.set_sign(shop.get("sign"), 1.0)
+	_shot_begin()
+	ui.veil_to(0.0, 0.0)                                 ## (the intro does its own fades)
+	intro = Intro.new()
+	intro.game = self
+	intro.done.connect(_intro_over)
+	add_child(intro)
+
+func intro_view(eye: Vector3, at: Vector3) -> void:
+	cine_cam.transform = Transform3D(Basis.looking_at(at - eye), eye)
+
+## The shot front's lights for the views from the lane; the shop's own inside.
+func intro_lights(outside: bool) -> void:
+	Outside.light_front(outside)
+	Shop.light_front(shop["node"], outside)
+
+func _intro_over() -> void:
+	intro = null
+	_shot_end()
+	_shop_view(true)
+	ui.veil_to(0.0, 0.0)
+	_start_day()
 
 # ---- the day -----------------------------------------------------------------------------------------------------------------------
 
@@ -296,6 +332,7 @@ func _start_day() -> void:
 		for v: Dictionary in queue:
 			if v["type"] == "seller" and v["id"] == "drifter" and not v.get("legit", false) and rng.randf() < _drifter_risk():
 				v["type"] = "robber"
+	var told := _plan_story()
 	ui.show_day_title("Day %d" % day, _day_line())
 	state = "idle"
 	day_total = maxi(1, queue.size())
@@ -305,6 +342,7 @@ func _start_day() -> void:
 	visits.open_day(bool(queue[0].get("tutorial", false)))
 	_show_sign()
 	_deliveries()
+	_morning_post(told)
 
 ## The day's subtitle: what's happening in town today, and the rent.
 func _day_line() -> String:
@@ -355,6 +393,8 @@ func _next_visitor() -> void:
 				info["name"] = "Cal"                     ## he told you his name, once he was staying
 		"buyer":
 			info = People.BUYERS[visitor["id"]]
+		"story":
+			info = _info_of(visitor["id"])
 		_:
 			info = People.ROBBERS["robber"].duplicate()
 			if visitor["id"] != "robber":                ## someone you know, come to rob you
@@ -419,7 +459,7 @@ func _encounter_over() -> void:
 	if queue.is_empty():
 		_trading_done()
 	else:
-		visits.schedule(true)
+		_schedule_next()
 	if _can_resume():
 		ui.toast("The %s is where you left it: take it up again when you like." % String(suspended["item"]["name"]).to_lower())
 
@@ -432,7 +472,9 @@ func _later(secs: float, what: Callable) -> void:
 
 ## Each frame: the countdown to the next caller, and the patience of the one on the step.
 func _visits_frame(delta: float) -> void:
-	if state == "idle" and visits.tick_next(delta):
+	if ui.reading():                                     ## the morning's post is open: nobody rings while you read
+		pass
+	elif state == "idle" and visits.tick_next(delta):
 		if visits.hours == "paused":
 			_missed_caller()
 		else:
@@ -453,11 +495,35 @@ func _missed_caller() -> void:
 	if queue.is_empty():
 		_trading_done()
 	else:
-		visits.schedule(true)
+		_schedule_next()
+
+## Starts the countdown to the next caller, as quick as the shop's equipment and waiting work allow.
+func _schedule_next() -> void:
+	visits.tier = _pace_tier()
+	visits.schedule(true)
+
+## The best kit delivered ("none" without one); Visits.PACE["idle"] if there is nothing at the bench to use it on. A shop shut for a
+## while keeps the longest gap, so stepping away doesn't use up the day's callers any faster than before.
+func _pace_tier() -> String:
+	if visits.hours == "paused":
+		return "precision"
+	var tier := "none"
+	for k: Dictionary in Craft.KITS:
+		if k["id"] in craft.delivered:
+			tier = k["id"]
+	if tier != "none" and not _work_waiting():
+		return String(Visits.PACE["idle"])
+	return tier
+
+## A job set aside, or anything on the shelf the tools can still do something to.
+func _work_waiting() -> bool:
+	if not suspended.is_empty() and suspended in stock:
+		return true
+	return stock.any(func(st: Dictionary) -> bool: return Restore.actionable(st["item"], tools_owned, craft))
 
 ## What the status buttons at the top show.
 func _status() -> Dictionary:
-	var playing := state in ["idle", "walking", "at_door", "talk", "inspect", "haggle", "sell", "robbery", "refused"] and not ui.cinema
+	var playing := state in ["idle", "walking", "at_door", "talk", "inspect", "haggle", "sell", "robbery", "refused", "story"] and not ui.cinema
 	var free := state == "idle" or state == "at_door"
 	return {"show": playing, "hours": visits.hours, "can_change": free and not restoring, "bench_prompt": station() == Station.COUNTER and state in VIEW_STATES and _bench_open(), "bench_ready": not tools_owned.is_empty(),
 		"door": ceili(visits.wait_left / maxf(visits.scale, 0.001)) if state == "at_door" and not door_engaged else -1,
@@ -475,7 +541,7 @@ func set_hours(to: String) -> void:
 	match to:
 		"open":
 			if visits.next_in < 0.0 and state == "idle" and not queue.is_empty():
-				visits.schedule(true)
+				_schedule_next()
 			ui.toast("Open again.")
 		"paused":
 			ui.toast("Closed for a while. Whoever calls now will find the door shut.")
@@ -513,7 +579,10 @@ func answer_door() -> void:
 	var id: String = visitor["id"]
 	var r: Dictionary = rep.get(id, {})
 	var title := String(visitor["info"]["name"]) if int(r.get("visits", 0)) > 0 else "Someone at the door"
-	ui.show_door(title, "*Bzzz.*  " + _line(id, "porch"), _memory(id))
+	if id == "sheriff":
+		title = "Sheriff Reed"                           ## the badge says it
+	var porch := String(STORY_PORCH[id]) if STORY_PORCH.has(id) else _line(id, "porch")
+	ui.show_door(title, "*Bzzz.*  " + porch, _memory(id))
 	_tip(1)
 
 ## The caller on the step goes away unanswered.
@@ -1217,6 +1286,12 @@ func _restored(st: Dictionary, stay := false) -> void:
 			(rec["findings"] as Array).append(tell)
 		ui.toast("Under the grime: %s" % tell)
 	else:
+		if it.has("story"):                              ## under the grime, the one detail that matters
+			for c: Dictionary in it["clues"]:
+				if c.has("story") and not c["id"] in it["found"]:
+					it["found"].append(c["id"])
+					if rec.has("findings"):
+						(rec["findings"] as Array).append(String(c["text"]))
 		if it.has("as_found"):
 			Condition.revalue(it)                        ## worked out from what's left on it (nothing): the same however often
 		else:
@@ -1330,13 +1405,7 @@ func ledger_customers() -> Array:
 		var r := _rec(id)
 		if int(r["visits"]) == 0:
 			continue
-		var name: String
-		if People.FOLK.has(id):
-			name = People.FOLK[id]["name"]
-		elif People.BUYERS.has(id):
-			name = People.BUYERS[id]["name"]
-		else:
-			name = People.ROBBERS[id]["name"]
+		var name := String(_info_of(id)["name"])
 		var facts: Array = ["%d visit%s" % [r["visits"], "" if int(r["visits"]) == 1 else "s"]]
 		if People.FOLK.has(id) or People.BUYERS.has(id):
 			facts.append(NpcMemory.trust_word(int(r["trust"])))
@@ -1428,6 +1497,64 @@ func _tip(n: int) -> void:
 		return
 	tutorial = n
 	ui.show_tip(TIPS[n])
+
+## What the shop points out when it first matters, one at a time, after the guided first customer.
+const HINTS := {
+	"sell": "A buyer. Show a piece to hear an offer: what you paid is on each button. They only look at what they collect.",
+	"catalogue": "You own a piece. Walk to the workbench (E) and open the Equipment Catalogue to order tools by post.",
+	"restore": "Your tools can work on a piece. Walk to the bench (E) and take it down: clean, genuine pieces fetch more.",
+	"ledger": "The ledger (L) keeps your callers, your pieces and your accounts.",
+	"rent": "Rent falls due every seventh day, at closing. Keep enough in the till.",
+	"post": "Something came in the post. Letters and newspapers stay in the ledger, under Post.",
+	"notes": "You've written something in your private notes: open the ledger. You can send word to the sheriff from there.",
+	"closing": "The buttons at the top shut the shop for a while, or for the day.",
+	"saving": "The week saves itself each night at closing.",
+}
+const HINT_TIME := 14.0
+var hints := {"off": false, "seen": []}
+var _hint_left := 0.0
+
+## "Skip tips": no more guidance in this week at all.
+func skip_tips() -> void:
+	hints["off"] = true
+	_hint_left = 0.0
+	skip_tutorial()
+
+func close_hint() -> void:
+	_hint_left = 0.0
+	ui.hide_tip()
+
+func _hint_due(id: String) -> bool:
+	var calm := state == "idle"
+	match id:
+		"sell": return state == "sell" and not stock.is_empty()
+		"catalogue": return calm and not stock.is_empty() and craft.delivered.is_empty() and craft.orders.is_empty()
+		"restore": return calm and not tools_owned.is_empty() and _work_waiting()
+		"ledger": return calm and not purchases.is_empty()
+		"rent": return calm and day >= 2
+		"post": return calm and not (story.state["mail"] as Array).is_empty()
+		"notes": return calm and not (story.state["found"] as Array).is_empty()
+		"closing": return calm and day >= 2 and visits.hours == "open"
+		"saving": return calm and day >= 2
+	return false
+
+func _hint_frame(delta: float) -> void:
+	if tutorial >= 0 or hints["off"]:
+		_hint_left = 0.0
+		return
+	if _hint_left > 0.0:
+		_hint_left -= delta
+		if _hint_left <= 0.0:
+			ui.hide_tip()
+		return
+	if ui.cinema or ui.reading() or restoring:
+		return
+	for id: String in HINTS:
+		if not id in hints["seen"] and _hint_due(id):
+			(hints["seen"] as Array).append(id)
+			_hint_left = HINT_TIME
+			ui.show_tip(HINTS[id], true)
+			return
 
 func skip_tutorial() -> void:
 	if tutorial >= 0 and cinematics:                      ## seen: a returning player isn't walked through it again
@@ -1562,6 +1689,13 @@ func turn_away() -> void:
 	_porch_off()
 	_aim_at(Vector3.ZERO)
 	var vid: String = visitor["id"]
+	if visitor.has("story") or visitor.has("enc"):
+		story.refused(visitor, day)                      ## they may come back, or take it elsewhere
+	if visitor["type"] == "story":
+		ui.say("", "They wait a moment, then go back down the lane.")
+		ui.fade_speech(3.5)
+		_walk_off()
+		return
 	var said := _line(vid, "door_reject")
 	var reject := said if said.begins_with("\"") or visitor["type"] == "robber" and vid == "robber" else "\"%s\" They trudge off up the lane." % said
 	if visitor["type"] != "robber" and int(_rec(vid)["robbed"]) == 0:
@@ -1651,6 +1785,9 @@ func _arrived() -> void:
 	if visitor["type"] == "robber":
 		_robbery(info)
 		return
+	if visitor["type"] == "story":
+		_story_arrived()
+		return
 	if visitor["type"] == "seller":
 		var kinds := Items.KINDS.keys()
 		var kind: String = kinds[rng.randi() % kinds.size()]
@@ -1659,11 +1796,20 @@ func _arrived() -> void:
 		var fake_chance := float(DialogueManager.style(visitor["id"]).get("fake_chance", 0.18))
 		if visitor.get("legit", false):
 			fake_chance = 0.0
-		item = Items.make(kind, rng, fake_chance)
+		if visitor.has("story"):                          ## one of the five Harlan pieces (its own dice: the week's don't change)
+			var own := RandomNumberGenerator.new()
+			own.seed = game_seed * 31 + String(visitor["story"]).hash()
+			item = story.make_item(String(visitor["story"]), own)
+			kind = String(item["kind"])
+			story.moved(String(visitor["story"]), "offered", day)
+		else:
+			item = Items.make("jug" if visitor.get("epilogue", false) else kind, rng, 0.0 if visitor.get("epilogue", false) else fake_chance)
+		if visitor.get("epilogue", false):
+			story.state["epilogue"] = true
 		item["seller"] = visitor["id"]
 		_tip(2)
 		_place_item()
-		var belief := float(info["belief"]) * (float(item["value"]) if not item["fake"] else float(Items.KINDS[kind]["base"]) * 1.3)
+		var belief := float(info["belief"]) * (float(item["value"]) if not item["fake"] else float(Items.kind_info(kind)["base"]) * 1.3)
 		ask = maxi(5, roundi(belief * 1.25 / 5.0) * 5)
 		item["floor"] = maxi(3, roundi(belief * float(info["floor"])))
 		patience = int(info["patience"])
@@ -1674,11 +1820,12 @@ func _arrived() -> void:
 		if hello == "":
 			hello = _line(id, "greet")
 		var text := "\"%s\"" % hello
-		if DialogueManager.dice(_ctx(id), id, "aside?").randf() < 0.5:     ## now and then, what's going on in town
-			var aside := _try_line(id, "aside")
-			if aside != "":
-				text += "\n\"%s\"" % aside
-		text += "\n\"%s\"" % _line(id, "ask")
+		if not visitor.has("story") and not visitor.get("epilogue", false):
+			if DialogueManager.dice(_ctx(id), id, "aside?").randf() < 0.5:     ## now and then, what's going on in town
+				var aside := _try_line(id, "aside")
+				if aside != "":
+					text += "\n\"%s\"" % aside
+			text += "\n\"%s\"" % _line(id, "ask")
 		_say(info["name"], text)
 		state = "talk"
 		ui.show_seller_actions()
@@ -1710,7 +1857,9 @@ func _leave(text: String, hurry: bool = false) -> void:
 	if visitor.get("leaving", false):                    ## already on their way out: never send the same person off twice
 		return
 	visitor["leaving"] = true
-	if visitor["type"] != "robber" or visitor["id"] != "robber":
+	if visitor.has("story") and story.where(String(visitor["story"])) == "offered":
+		story.moved(String(visitor["story"]), "elsewhere", day)          ## not bought: it's sold down the road
+	if visitor["type"] != "story" and (visitor["type"] != "robber" or visitor["id"] != "robber"):
 		var it_name := String(item.get("name", "")) if visitor["type"] == "seller" else String(visitor.get("sold_name", ""))
 		NpcMemory.end_visit(_rec(visitor["id"]), String(visitor.get("tx", "declined")), it_name, day)
 	if visitor.get("tutorial", false):
@@ -1804,6 +1953,8 @@ func rob_alarm() -> void:
 	stock.erase(best)
 	var lost: Dictionary = best.get("record", {})
 	lost["status"] = "stolen"
+	if best["item"].has("story"):
+		story.moved(String(best["item"]["story"]), "stolen", day)
 	_leave("%s (The %s.)" % [_line(id, "grab"), String(best["item"]["name"]).to_lower()], true)
 
 func _end_day() -> void:
@@ -1831,6 +1982,18 @@ func _end_day() -> void:
 		money, stock.size(), "" if stock.size() == 1 else "s", _stock_value()]
 	if int(day_log.get("equipment", 0)) > 0:
 		books += "\nRestoration supplies: $%d (in the cash out)." % day_log["equipment"]
+	if day == Story.LAST_DAY and not story.over():
+		var c := story.conclude(day)
+		if not c.is_empty():                             ## how the affair ends, whatever the till says
+			var text := String(c["text"])
+			if "paper_reopened" in story.state["mail"]:
+				text += "\n\n" + String(Story.POST["paper_reopened"]["text"])
+			ui.show_summary(String(c["title"]), text, "Close the ledger", func() -> void: _close_books(books, due, paid))
+			return
+	_close_books(books, due, paid)
+
+## The day's books, once anything else about the day has been said: the rent, the endings, tomorrow.
+func _close_books(books: String, due: int, paid: bool) -> void:
 	if due > 0 and not paid:
 		_ending(books, due)
 		return
@@ -1963,7 +2126,7 @@ func _save_data() -> Dictionary:
 	var data := {"version": SAVE_VERSION, "day": day, "money": money, "standing": standing, "week_profit": week_profit, "rep": rep,
 		"town": town, "purchases": purchases, "accounts": accounts, "tutorial": tutorial, "seed": game_seed, "rng_state": rng.state,
 		"stock": shelf, "rent_paid_total": rent_paid_total, "ending": ending, "tools": tools_owned, "craft": craft.to_save(),
-		"suspended": stock.find(suspended) if not suspended.is_empty() else -1}
+		"suspended": stock.find(suspended) if not suspended.is_empty() else -1, "story": story.state.duplicate(true), "hints": hints.duplicate(true)}
 	return data
 
 func _write_save(data: Dictionary) -> bool:
@@ -2026,6 +2189,8 @@ func load_game() -> bool:
 	purchases = d["purchases"]
 	accounts = d["accounts"]
 	tutorial = int(d["tutorial"])
+	story.load_state((d.get("story", {}) as Dictionary).duplicate(true), day)
+	hints = (d.get("hints", {"off": true, "seen": []}) as Dictionary).duplicate(true)      ## an older week isn't walked through anything
 	game_seed = int(d["seed"])
 	rng.seed = game_seed
 	rng.state = int(d["rng_state"])
@@ -2233,6 +2398,8 @@ func _process(delta: float) -> void:
 	if restoring:
 		_bench_frame()
 	_visits_frame(delta)
+	_case_frame()
+	_hint_frame(delta)
 	_stroke_t -= delta
 	if bench_tools != null:
 		bench_tools.update(delta, _tool_aim())
@@ -2242,7 +2409,7 @@ func _process(delta: float) -> void:
 		_loupe(delta)
 	_inspect_frame(delta)
 	_tutorial_frame(delta)
-	if figure != null and is_instance_valid(figure) and figure.has_meta("bob") and state in ["talk", "inspect", "haggle", "sell"]:
+	if figure != null and is_instance_valid(figure) and figure.has_meta("bob") and state in ["talk", "inspect", "haggle", "sell", "story"]:
 		figure.position.y = absf(sin(Time.get_ticks_msec() * 0.002)) * 0.01          ## a little breathing bob
 
 ## A customer's line in the speech panel; the figure gestures while saying it (when its model has a talking clip).
@@ -2844,6 +3011,8 @@ func _buy(price: int) -> void:
 			found.append(String(c["text"]))
 	var bought := {"name": String(item["name"]), "kind": String(item["kind"]), "from": String(info["name"]), "day": day, "paid": price, "status": "shelf", "findings": found}
 	purchases.append(bought)
+	if item.has("story"):
+		story.moved(String(item["story"]), "owned", day, "", price)
 	day_log["bought"] += 1
 	day_log["spent"] += price
 	ui.cash(-price)
@@ -2995,6 +3164,8 @@ func sell_accept() -> void:
 	sold["status"] = "sold"
 	sold["sold_for"] = ask
 	sold["to"] = String(visitor["info"]["name"])
+	if it.has("story"):
+		story.moved(String(it["story"]), "sold", day, id, ask)
 	town["pell_sales" if id == "collector_b" else "jo_sales"] += 1
 	r["sold_to_them"] = int(r["sold_to_them"]) + 1
 	var req := _request_for(id, it)
@@ -3208,3 +3379,163 @@ func _story_tick() -> void:
 	for d: int in town["jo_fakes"]:
 		if day - d >= 2:
 			NpcMemory.set_flag(jo, "burned", day)         ## a guest knew better
+
+# ---- the Harlan affair (scripts/story.gd holds what happens; here it is put on the shop floor) -------------------------------------
+
+var story := Story.new()
+const STORY_PORCH := {"sheriff": "A lawman stamps the snow off his boots and looks up into the camera.",
+	"mercer": "A silver-haired man in a long charcoal coat smiles up at the camera as if he knows it well."}
+
+func _info_of(id: String) -> Dictionary:
+	for book: Dictionary in [People.FOLK, People.BUYERS, People.STORY, People.ROBBERS]:
+		if book.has(id):
+			return book[id]
+	return {}
+
+## Asks the story who is due today and puts them among the day's callers (never more than one at the door: it is one queue). Returns
+## the morning's news: {"mail", "income"}.
+func _plan_story() -> Dictionary:
+	var hostile: Array = rep.keys().filter(func(id: String) -> bool: return int(_rec(id)["robbed"]) > 0 or int(_rec(id)["trust"]) < 30)
+	var plan := story.plan(day, {"hostile": hostile})
+	var at := 1
+	for e: Dictionary in plan["callers"]:
+		var entry := e.duplicate()
+		var id: String = entry["id"]
+		var tutored := false
+		var kept_legit := false
+		for i in range(queue.size() - 1, -1, -1):
+			var q: Dictionary = queue[i]
+			if q["id"] == id and q["type"] in ["seller", "robber"]:      ## their ordinary call today gives way to this one
+				tutored = tutored or bool(q.get("tutorial", false))
+				kept_legit = kept_legit or bool(q.get("legit", false))
+				queue.remove_at(i)
+		if kept_legit and entry["type"] == "story":      ## the day's sure sale passes to another seller
+			for q2: Dictionary in queue:
+				if q2["type"] == "seller":
+					q2["legit"] = true
+					break
+		if entry.has("story"):
+			entry["hello"] = Story.ITEMS[entry["story"]]["hello"]
+		if tutored:
+			entry["tutorial"] = true
+			if entry.has("story"):
+				entry["hello"] = "Morning! You're the new fellow, then? Thought I'd see if you were buying.\"\n\"" + String(entry["hello"])
+		if entry.get("epilogue", false):
+			entry["hello"] = "You know, my brother used to say an old thing's only worth what someone's willing to give for it.\"\n\"Never quite agreed with him myself."
+		if tutored or entry.get("enc", "") == "reed_word":
+			queue.push_front(entry)
+		else:
+			queue.insert(mini(at, queue.size()), entry)
+			at += 2
+	if int(plan["income"]) > 0:
+		money += int(plan["income"])
+		day_log["earned"] += int(plan["income"])
+	return plan
+
+func _morning_post(plan: Dictionary) -> void:
+	if int(plan["income"]) > 0:
+		ui.toast("An envelope under the door: $%d, no note." % int(plan["income"]))
+	var posts: Array = plan["mail"]
+	if posts.is_empty():
+		return
+	if cinematics:
+		ui.show_post(posts)
+	else:
+		ui.toast("The post has come: it is in the ledger.")
+
+func _story_arrived() -> void:
+	state = "story"
+	var enc: String = visitor["enc"]
+	var d := story.open(enc, day)
+	var choices: Array = d["choices"]
+	if choices.is_empty():
+		choices = [{"id": "bye", "label": "Thank you for telling me.", "kind": "go"}]
+	_say(String(visitor["info"]["name"]), String(d["say"]))
+	ui.show_story_actions(choices)
+
+## One of your answers to a story caller.
+func story_answer(choice: String) -> void:
+	if state != "story" or visitor.get("leaving", false):
+		return
+	var enc: String = visitor["enc"]
+	if choice == "bye":
+		story.finish(enc, day)
+		_leave("\"Good day to you.\"")
+		return
+	var r := story.answer(enc, choice, day)
+	var sale: Dictionary = r["sell"]
+	if not sale.is_empty():
+		var st := _story_stock(String(sale["item"]))
+		if not st.is_empty():
+			_hand_over(st, int(sale["price"]), String(visitor["info"]["name"]))
+	if int(r["pay"]) > 0:
+		money += int(r["pay"])
+		day_log["earned"] += int(r["pay"])
+		week_profit += int(r["pay"])
+		Sound.play("till", -3.0)
+		ui.cash(int(r["pay"]))
+		for id: String in story.held():                  ## what he came for goes with him
+			var st2 := _story_stock(id)
+			if not st2.is_empty() and story.state["items"][id].get("recover", false):
+				_hand_over(st2, 0, String(visitor["info"]["name"]))
+	if not (r["choices"] as Array).is_empty():
+		_say(String(visitor["info"]["name"]), String(r["say"]))
+		ui.show_story_actions(r["choices"])
+		return
+	_leave(String(r["say"]))
+
+func _story_stock(id: String) -> Dictionary:
+	for st: Dictionary in stock:
+		if String(st["item"].get("story", "")) == id:
+			return st
+	return {}
+
+## A Harlan piece leaves the shelf with the private buyer (or with Mercer's money already paid): it is back where he wants it.
+func _hand_over(st: Dictionary, price: int, to: String) -> void:
+	money += price
+	if price > 0:
+		Sound.play("till", -3.0)
+		Shop.ring_up(shop["node"], price)
+		ui.cash(price)
+		day_log["sold"] += 1
+		day_log["earned"] += price
+		day_log["profit"] += price - int(st["paid"])
+		week_profit += price - int(st["paid"])
+	var rec: Dictionary = st.get("record", {})
+	rec["status"] = "sold"
+	rec["sold_for"] = price
+	rec["to"] = to
+	story.moved(String(st["item"]["story"]), "mercer", day, to, price)
+	if st["node"] != null and is_instance_valid(st["node"]):
+		(st["node"] as Node3D).queue_free()
+	if suspended == st:
+		suspended = {}
+	stock.erase(st)
+
+## Evidence is written down the moment the detail it rests on has been seen, on the mat or on a piece of your own.
+func _case_frame() -> void:
+	if not story.on() or story.over():
+		return
+	var seen: Array = stock.map(func(st: Dictionary) -> Dictionary: return st["item"])
+	if not item.is_empty():
+		seen.append(item)
+	for it: Dictionary in seen:
+		var source := story.looked(it)
+		if source != "":
+			ui.toast("Written in your private notes: %s." % String(Story.CATEGORY_NAMES[Story.SOURCES[source][0]]).to_lower())
+
+## From the ledger: ask Sheriff Reed to call. Today if the shop is still open to callers, otherwise tomorrow.
+func send_word() -> void:
+	if not story.can_send_word():
+		return
+	story.state["send_word"] = true
+	var busy: bool = visitor.get("enc", "") == "reed_word" and state != "idle"
+	if visits.hours != "closed" and not busy and not queue.any(func(q: Dictionary) -> bool: return q.get("enc", "") == "reed_word"):
+		var was_empty := queue.is_empty()
+		queue.push_front({"type": "story", "id": "sheriff", "enc": "reed_word"})
+		day_total += 1
+		if state == "idle" and (was_empty or visits.next_in < 0.0):
+			_schedule_next()
+		ui.toast("You've sent word. Sheriff Reed will call today.")
+	else:
+		ui.toast("You've sent word. Sheriff Reed will call tomorrow.")

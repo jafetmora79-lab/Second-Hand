@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://gtp3qly2yvb0"
+path="res://.godot/imported/mercer_Image_0.png-88802109b971d05b79b9c388eb7f11f0.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "18591363e974c0f59d460462f2ed20af"
+}
+
+[deps]
+
+source_file="res://assets/people/mercer_Image_0.png"
+dest_files=["res://.godot/imported/mercer_Image_0.png-88802109b971d05b79b9c388eb7f11f0.ctex"]
+
+[params]
+
+compress/mode=1
+compress/high_quality=false
+compress/lossy_quality=0.85
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=1024
+detect_3d/compress_to=0
