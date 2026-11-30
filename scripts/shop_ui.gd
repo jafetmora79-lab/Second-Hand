@@ -1039,7 +1039,7 @@ func show_seller_actions() -> void:
 
 ## The workbench: the way back, the catalogue, any orders on their way, and (once there are tools) the pieces that want work.
 ## `message` is a note, not a button.
-func show_bench_choices(dirty: Array, message: String = "", pending: bool = false) -> void:
+func show_bench_choices(can_choose: bool, message: String = "", pending: bool = false) -> void:
 	hide_actions()
 	actions_owner = "bench"
 	_action("Back to the counter", func() -> void: game.to_counter(), "paper")
@@ -1047,13 +1047,109 @@ func show_bench_choices(dirty: Array, message: String = "", pending: bool = fals
 	_action("Equipment Catalogue", func() -> void: game.open_catalogue(), "paper")
 	if pending:
 		_action("Equipment Orders", func() -> void: game.open_catalogue(true), "paper")
+	if can_choose:
+		_action("Select an antique", func() -> void: game.open_selection(), "go")
 	_show_note(message)
-	for st: Dictionary in dirty.slice(0, 4):
-		var it: Dictionary = st["item"]
-		var left := int(round(float(it.get("grime", 1.0)) * 100.0))
-		var label := ("Repair the %s" % String(it["name"]).to_lower()) if left <= 0 else ("Clean the %s%s" % [String(it["name"]).to_lower(), "" if left >= 100 else " (%d%% left)" % left])
-		_action(label, func() -> void:
-			game.start_restore(st), "wood")
+
+## While choosing a piece: back, and the other displays.
+func show_selection(several: bool) -> void:
+	hide_actions()
+	actions_owner = "select"
+	_action("Back", func() -> void: game.close_selection(), "paper")
+	if several:
+		_action(">", func() -> void: game.turn_selection(1), "paper")
+		_action("<", func() -> void: game.turn_selection(-1), "paper")
+
+## Over the displays: the pointed-at piece's name and what can be done for it; now and then a glint on the finished ones.
+var _tag: PanelContainer
+var _tag_name: Label
+var _tag_state: Label
+var _glints: Control
+func _frame_selection() -> void:
+	if _tag == null:
+		_glints = Control.new()
+		_glints.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_glints.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_glints.draw.connect(_draw_glints)
+		add_child(_glints)
+		_tag = PanelContainer.new()
+		_tag.add_theme_stylebox_override("panel", UiStyle.parchment_box(14.0, "parch_strip"))
+		_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var v := VBoxContainer.new()
+		_tag.add_child(v)
+		_tag_name = UiStyle.read_label("", 26)
+		_tag_name.autowrap_mode = TextServer.AUTOWRAP_OFF
+		v.add_child(_tag_name)
+		_tag_state = UiStyle.read_label("", 13, UiStyle.INK_SOFT)
+		_tag_state.autowrap_mode = TextServer.AUTOWRAP_OFF
+		v.add_child(_tag_state)
+		add_child(_tag)
+	_glints.visible = game.browsing != "" or game._finishing
+	if _glints.visible:
+		_glints.queue_redraw()
+	var st: Dictionary = game.browse_over
+	_tag.visible = game.browsing != "" and not st.is_empty()
+	if not _tag.visible:
+		return
+	_tag_name.text = String(st["item"]["name"])
+	_tag_state.text = game.restore_state(st)
+	_tag_state.visible = _tag_state.text != ""
+	_tag.reset_size()
+	var at: Vector2 = game.cam.unproject_position((st["node"] as Node3D).global_position)
+	_tag.position = (at + Vector2(-_tag.size.x * 0.5, 34)).clamp(Vector2(8, 8), get_viewport_rect().size - _tag.size - Vector2(8, 8)).round()
+
+func _draw_glints() -> void:
+	var now := Time.get_ticks_msec() * 0.001
+	var spots: Array = []                    ## [node, how much of the time it glints]
+	if game.browsing != "":
+		for k in game.stock.size():
+			var st: Dictionary = game.stock[k]
+			if game.area_of(st["slot"]) == game.browsing and game.restore_state(st) != "":
+				spots.append([st["node"], fposmod(now * 0.35 + k * 0.37, 1.0) * 3.0])
+	elif game._finishing and not game.restore_st.is_empty():
+		spots.append([game.restore_st["node"], fposmod(now * 0.9, 1.0)])
+		spots.append([game.restore_st["node"], fposmod(now * 0.9 + 0.5, 1.0)])
+	for s: Array in spots:
+		var n: Node3D = s[0]
+		var life: float = s[1]
+		if n == null or not is_instance_valid(n) or life >= 1.0:
+			continue
+		var box: Rect2 = game.screen_rect_of(n)
+		for j in 5:
+			var at := box.position + box.size * Vector2(fposmod(j * 0.618 + floorf(now * 0.9) * 0.23, 1.0), fposmod(j * 0.377 + 0.2, 1.0))
+			var q := ((at - Vector2(0, life * 18.0)) / 2.0).floor() * 2.0
+			var a := sin(PI * life) * 0.95
+			_glints.draw_rect(Rect2(q - Vector2(2, 2), Vector2(8, 8)), Color(0.2, 0.1, 0.02, a * 0.5))
+			_glints.draw_rect(Rect2(q, Vector2(4, 4)), Color(1.0, 0.86, 0.4, a))
+
+## The finished piece's worth, in a small card at the left, clear of the piece.
+var _result: PanelContainer
+func show_result(pristine: bool, before: Vector2i, after: Vector2i, gain: int) -> void:
+	hide_result()
+	hide_actions()
+	hide_guide()
+	hide_appraisal()
+	_result = PanelContainer.new()
+	_result.add_theme_stylebox_override("panel", UiStyle.parchment_box(20.0, "parch_tall"))
+	_result.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_result.position = Vector2(24, 150)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 4)
+	_result.add_child(v)
+	if pristine:
+		v.add_child(UiStyle.text_label("Pristine!", 39, UiStyle.INK))
+	for pair: Array in [["Previous estimated value:", "$%d - $%d" % [before.x, before.y]], ["New estimated value:", "$%d - $%d" % [after.x, after.y]]]:
+		v.add_child(UiStyle.text_label(pair[0], 13, UiStyle.INK_SOFT))
+		v.add_child(UiStyle.text_label(pair[1], 26, UiStyle.INK))
+	if gain > 0:
+		v.add_child(UiStyle.text_label("+$%d in value" % gain, 26, Color(0.17, 0.34, 0.12)))
+	v.add_child(UiStyle.text_label("Returning to the display shelf...", 13, UiStyle.INK_SOFT))
+	add_child(_result)
+
+func hide_result() -> void:
+	if _result != null and is_instance_valid(_result):
+		_result.queue_free()
+	_result = null
 
 var _note_panel: PanelContainer
 var _note_label: Label
@@ -2017,6 +2113,7 @@ func _process(delta: float) -> void:
 	_frame_insight(delta)
 	_frame_look_tools()
 	_frame_bench_cursor()
+	_frame_selection()
 	_frame_guidance(delta)
 	_frame_thought(delta)
 	_dim_refused()

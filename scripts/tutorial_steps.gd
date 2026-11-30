@@ -204,6 +204,96 @@ const LESSONS := {
 	"oiler": "Touch the glowing mark: one drop is enough. Oil costs money each time it's used up.",
 }
 
+## The first time at the bench with something to do and the means to do it (the owner's words). Each step waits for the real thing;
+## what has been done already is passed over; put the piece down and it says to choose one again; nothing left to do ends it.
+static func bench_tour(g: Node3D) -> Array:
+	var m := {}                                              ## what has happened since it began
+	var note := func() -> void:
+		if g.browsing != "" or g.restoring:
+			m["chose"] = true
+		if g.restoring:
+			m["fetched"] = true
+			if g.bench_lamp != m.get("lamp0", g.bench_lamp):
+				m["lamp"] = true
+			if not g.tool_down and g.tool_kind == "soft_brush":
+				m["brush"] = true
+			var dirt: float = Condition.amount(g.restore_st["item"], "dirt")
+			if not m.has("dirt0"):
+				m["dirt0"] = dirt
+				m["lamp0"] = g.bench_lamp
+				m["turned0"] = g.turned_bench
+			elif dirt <= float(m["dirt0"]) - minf(0.15, float(m["dirt0"]) * 0.6):
+				m["brushed"] = true
+			if g.turned_bench > float(m["turned0"]) + 60.0:
+				m["turned"] = true
+			var lv := g.restore_st["node"].get_node_or_null("Living") as Living
+			if lv != null:
+				var now: Array = lv.parts.filter(func(p: Dictionary) -> bool: return p["type"] == "hinge").map(func(p: Dictionary) -> float: return p["target"])
+				if not m.has("lids"):
+					m["lids"] = now
+				elif now != m["lids"]:
+					m["part"] = true
+		if g._finishing or (m.get("fetched", false) and not g.restoring and m.get("brushed", false)):
+			m["finished"] = true
+	var over := func() -> bool:                              ## nothing left that this could teach
+		note.call()
+		return m.get("finished", false) or (not g.restoring and g.browsing == "" and not g._fetching and not g.stock.any(func(st: Dictionary) -> bool: return g.restore_state(st) == ""))
+	var lamp := func() -> Rect2: return Rect2(g.cam.unproject_position(Shop.WORK_LAMP_HEAD), Vector2.ZERO).grow(48.0) if not g.cam.is_position_behind(Shop.WORK_LAMP_HEAD) else Rect2()
+	var select := func() -> Rect2: return _button(g.ui._actions, "Select an antique")
+	var eligible := func() -> Rect2:
+		for st: Dictionary in g.stock:
+			if g.browsing != "" and g.area_of(st["slot"]) == g.browsing and g.restore_state(st) == "":
+				return g.screen_rect_of(st["node"])
+		return Rect2()
+	var hinge := func() -> String:
+		if not g.restoring:
+			return ""
+		var lv := g.restore_st["node"].get_node_or_null("Living") as Living
+		var mech := Mechanism.of(g.restore_st["node"])
+		if lv == null or (mech != null and mech.locked):
+			return ""
+		for p: Dictionary in lv.parts:
+			if p["type"] == "hinge":
+				return String(p["name"]).to_lower()
+		return ""
+	var steps: Array = [
+		{"id": "select", "dim": false, "text": "Let's find something that could use a little care.", "icons": ["mouse_left"], "target": select,
+			"done": func() -> bool: note.call(); return m.get("chose", false) or over.call()},
+		{"id": "choose", "dim": false, "text": "Choose a piece from your shelves to work on.", "icons": ["mouse_left"],
+			"target": func() -> Rect2: return eligible.call() if g.browsing != "" else select.call(),
+			"done": func() -> bool: note.call(); return m.get("fetched", false) or over.call()},
+	]
+	var held: Array = [
+		["lamp", "A little more light might help.", ["mouse_left"], lamp, func() -> bool: return false, 9.0],
+		["brush", "Pick up the soft brush.", ["mouse_left"], func() -> Rect2: return g.tool_rect("soft_brush"),
+			func() -> bool: return not "soft_brush" in g.tools_owned or (g.restoring and Condition.amount(g.restore_st["item"], "dirt") <= 0.03), 0.0],
+		["brushed", "Hold the left mouse button and gently brush away the dirt.", ["mouse_left"], func() -> Rect2: return Rect2(),
+			func() -> bool: return g.restoring and Condition.amount(g.restore_st["item"], "dirt") <= 0.03, 0.0],
+		["turned", "Hold the right mouse button and drag the piece to examine another side.", ["mouse_right", "mouse_drag"], func() -> Rect2: return Rect2(),
+			func() -> bool: return false, 0.0],
+		["part", "", ["mouse_right"], func() -> Rect2: return Rect2(), func() -> bool: return g.restoring and g._bench_ready and hinge.call() == "", 0.0],
+		["finished", "Looking after your stock can make it worth considerably more.", [], func() -> Rect2: return Rect2(), func() -> bool: return false, 25.0],
+	]
+	for h: Array in held:
+		var key: String = h[0]
+		var words: String = h[1]
+		var where: Callable = h[3]
+		var cannot: Callable = h[4]
+		var s := {"id": key, "dim": false, "icons": h[2],
+			"text": func() -> String:
+				if not g.restoring:
+					return "Choose a piece from your shelves to work on."
+				return ("Right-click the %s to open or close it." % hinge.call()) if key == "part" else words,
+			"target": func() -> Rect2:
+				if g.restoring:
+					return where.call()
+				return eligible.call() if g.browsing != "" else select.call(),
+			"done": func() -> bool: note.call(); return m.get(key, false) or cannot.call() or over.call()}
+		if float(h[5]) > 0.0:
+			s["linger"] = h[5]
+		steps.append(s)
+	return steps
+
 ## The first detail that wants both tools: two sentences beside it until it is read (or a quarter of a minute), once in a week.
 static func combined_lesson(g: Node3D, id: String) -> Array:
 	return [

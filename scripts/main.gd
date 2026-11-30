@@ -645,7 +645,7 @@ func _pace_tier() -> String:
 	for k: Dictionary in Craft.KITS:
 		if k["id"] in craft.delivered:
 			tier = k["id"]
-	if tier != "none" and not _work_waiting():
+	if not _work_waiting():                                  ## (no kit on its way counts, and no tools with nothing to use them on)
 		return String(Visits.PACE["idle"])
 	return tier
 
@@ -939,8 +939,10 @@ func _grime(node: Node3D, item: Dictionary) -> void:
 ## The bench's choices, while you look at it and nobody needs you.
 func _bench_offer() -> void:
 	## The bench only ever puts up (and takes down) its own buttons: never a caller's.
+	if browsing != "" and (not at_bench or not _bench_open()):
+		close_selection()                                 ## (someone needs you, or you walked off)
 	var looking := station() == Station.BENCH
-	var free := _bench_open() and not restoring       ## ...and while a caller is still out in the lane, coming or going
+	var free := _bench_open() and not restoring and browsing == "" and not _fetching     ## ...and while a caller is still out in the lane
 	if looking and free and not _bench_shown and ui.actions_owner in ["", "bench"]:
 		_bench_shown = true
 		var work: Array = []                          ## only what the equipment here can do something about
@@ -951,11 +953,124 @@ func _bench_offer() -> void:
 				work.append(st)
 			elif Restore.unfinished(seen_as):
 				waiting = true
-		ui.show_bench_choices(work, bench_message(work, waiting), not craft.orders.is_empty())
+		ui.show_bench_choices(not stock.is_empty() and not tools_owned.is_empty(), bench_message(work, waiting), not craft.orders.is_empty())
 	elif _bench_shown and (not looking or not free):
 		_bench_shown = false
 		if ui.actions_owner == "bench":
 			ui.hide_actions()
+
+# ---- choosing a piece from the displays ----------------------------------------------------------------------------------------------
+## "Select an antique": the view turns to the shelves or the case where your pieces stand; point at one and click it. Its door opens, it
+## comes out, the view returns to the bench and the work begins. No walking.
+const AREAS := ["left", "front", "case"]
+var browsing := ""                         ## the display being looked at ("" not choosing)
+var browse_over := {}                      ## the stock entry under the pointer
+var _fetching := false                     ## a piece is on its way out
+
+static func area_of(slot: Vector3) -> String:
+	return "front" if slot.z < -3.0 else ("left" if slot.x < -2.0 else "case")
+
+## The displays that have something of yours in them.
+func browse_areas() -> Array:
+	return AREAS.filter(func(a: String) -> bool: return stock.any(func(st: Dictionary) -> bool: return area_of(st["slot"]) == a))
+
+## [eye, point looked at] for a display.
+func _browse_view(area: String) -> Array:
+	match area:
+		"left":
+			return [Vector3(-Shop.SHELF_X + 1.85, 1.35, -2.1), Vector3(-Shop.SHELF_X, 1.02, -2.1)]
+		"front":
+			return [Shop.SHELF_FRONT + Vector3(0, 1.3, 1.85), Shop.SHELF_FRONT + Vector3(0, 0.98, 0)]
+	var mid := Vector3.ZERO
+	var decor: Array = shop["decor"]
+	for p: Vector3 in decor:
+		mid += p / float(decor.size())
+	return [mid + Vector3(0, 1.0, 0.95), mid + Vector3(0, 0.05, 0)]
+
+func open_selection() -> void:
+	if restoring or _fetching or not at_bench or stock.is_empty() or not tutor.allows("select"):
+		return
+	var areas := browse_areas()
+	browsing = areas[0]
+	for a: String in areas:                   ## begin where there is something to do
+		if stock.any(func(st: Dictionary) -> bool: return area_of(st["slot"]) == a and restore_state(st) == ""):
+			browsing = a
+			break
+	browse_over = {}
+	_bench_shown = false
+	ui.show_selection(areas.size() > 1)
+
+func turn_selection(by: int) -> void:
+	var areas := browse_areas()
+	if browsing == "" or areas.is_empty():
+		return
+	browsing = areas[posmod(areas.find(browsing) + by, areas.size())]
+
+func close_selection() -> void:
+	if browsing == "":
+		return
+	browsing = ""
+	browse_over = {}
+	_bench_shown = false
+	ui.hide_actions()
+
+## "" if the bench can do something for the piece now, else what to say about it (the owner's words).
+func restore_state(st: Dictionary) -> String:
+	var seen_as := _conditioned(st["item"])
+	if Restore.actionable(seen_as, tools_owned, craft):
+		return ""
+	return "Nothing more to restore with your current equipment." if Restore.unfinished(seen_as) else "Fully restored."
+
+## The piece of yours under screen point `at` in the display being looked at, or {}.
+func piece_at(at: Vector2) -> Dictionary:
+	var from := cam.project_ray_origin(at)
+	var q := PhysicsRayQueryParameters3D.create(from, from + cam.project_ray_normal(at) * 6.0)
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if not hit.is_empty():
+		for st: Dictionary in stock:
+			if st["node"] != null and st["node"].is_ancestor_of(hit["collider"]):
+				return st
+	var best := {}
+	var near := 60.0                          ## (a small piece is easier to point at than to hit)
+	for st: Dictionary in stock:
+		if area_of(st["slot"]) != browsing or st["node"] == null:
+			continue
+		var p: Vector3 = (st["node"] as Node3D).global_position + Vector3(0, 0.06, 0)
+		if not cam.is_position_behind(p) and cam.unproject_position(p).distance_to(at) < near:
+			near = cam.unproject_position(p).distance_to(at)
+			best = st
+	return best
+
+## Which way a piece comes out of its display.
+func _out_of(slot: Vector3) -> Vector3:
+	return {"left": Vector3(0.45, 0.05, 0), "front": Vector3(0, 0.05, 0.45), "case": Vector3(0, 0.42, 0)}[area_of(slot)]
+
+func _doors(slot: Vector3, from: float, to: float, secs: float, tw: Tween) -> void:
+	var unit: String = {"left": "L", "front": "R"}.get(area_of(slot), "")
+	if unit == "":
+		return
+	tw.tween_method(func(v: float) -> void: Shop.set_doors(shop["node"], unit, v), from, to, secs).set_trans(Tween.TRANS_SINE)
+	if to > from:
+		Sound.play("door_open", -16.0, 1.5)
+
+## Takes `st` out of its display and sets to work on it.
+func fetch_piece(st: Dictionary) -> void:
+	if _fetching or restoring or not st in stock or restore_state(st) != "" or not tutor.allows("fetch"):
+		return
+	_fetching = true
+	browse_over = {}
+	ui.hide_actions()
+	var n: Node3D = st["node"]
+	var slot: Vector3 = st["slot"]
+	var tw := create_tween()
+	_doors(slot, 0.0, 1.0, 0.3, tw)
+	tw.tween_property(n, "global_position", n.global_position + _out_of(slot), 0.35).set_trans(Tween.TRANS_SINE)
+	tw.tween_callback(func() -> void:
+		_fetching = false
+		browsing = ""
+		if at_bench and st in stock and not restoring:
+			start_restore(st))
+	_doors(slot, 1.0, 0.0, 0.3, tw)
 
 ## A copy of a shelf piece with its condition worked out (as the bench would), without touching the piece itself.
 func _conditioned(it: Dictionary) -> Dictionary:
@@ -997,6 +1112,8 @@ func start_restore(st: Dictionary) -> void:
 	Condition.ensure(st["item"])
 	Dirt.show(n, st["item"])                             ## the item says how grimy (tarnished, rusty) it is, and where
 	_wire_warned = false
+	_finishing = false
+	_session = {"before": value_range(st["item"]), "changed": false, "settle": 0.0, "layers": _layers_left(st["item"])}
 	bench_q = n.quaternion
 	bench_q0 = bench_q
 	_bench_ready = false
@@ -1046,7 +1163,10 @@ func stop_restore(keep_open: bool = false) -> void:
 	if not restoring:
 		return
 	_note_tried()
-	if tutor.active() and tutor.tag != "tour":
+	_finishing = false
+	_session = {}
+	ui.hide_result()
+	if tutor.active() and tutor.tag != "tour" and tutor.tag != "bench":
 		tutor.drop()                                     ## a lesson broken off comes again
 	restoring = false
 	_scrubbing = false
@@ -1069,7 +1189,64 @@ func stop_restore(keep_open: bool = false) -> void:
 	_keep_dirt(st)
 	if n != null and is_instance_valid(n):
 		var tw := create_tween()
-		tw.tween_property(n, "global_transform", _seat(n, st["slot"]), 0.6).set_trans(Tween.TRANS_SINE)
+		var home := _seat(n, st["slot"])
+		var at_door := Transform3D(home.basis, home.origin + _out_of(st["slot"]))
+		_doors(st["slot"], 0.0, 1.0, 0.25, tw)
+		tw.tween_property(n, "global_transform", at_door, 0.45).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(n, "global_transform", home, 0.25).set_trans(Tween.TRANS_SINE)
+		_doors(st["slot"], 1.0, 0.0, 0.25, tw)
+
+var _session := {}                         ## this sitting at the piece: what it was worth before, and whether anything was done
+var _finishing := false                    ## the finished piece is being shown
+
+## What the piece is worth to you now, as the appraisal says it (from what you've found; a known copy gains nothing).
+func value_range(it: Dictionary) -> Vector2i:
+	var est := Items.estimate(it)
+	var g := 1.0 if Items.known_fake(it) else Condition.gain(it, true)
+	return Vector2i(roundi(est.x * g), roundi(est.y * g))
+
+func _layers_left(it: Dictionary) -> Array:
+	return Condition.layers(it).filter(func(l: String) -> bool: return Condition.amount(it, l) > CLEAN_ENOUGH)
+
+## While a piece is worked: a word as a surface comes clean, and once nothing more can be done here, the finish.
+func _check_finished(delta: float) -> void:
+	if not restoring or _finishing or not _bench_ready or _session.is_empty():
+		return
+	var it: Dictionary = restore_st["item"]
+	var left := _layers_left(it)
+	if left.size() < (_session["layers"] as Array).size():
+		var gone: Array = (_session["layers"] as Array).filter(func(l: String) -> bool: return not l in left)
+		_session["layers"] = left
+		_session["changed"] = true
+		ui.think("That brought the old shine back." if "tarnish" in gone else "Much better. Look at that finish.", 3.0)
+	if not _session["changed"] or Restore.actionable(it, tools_owned, craft):
+		_session["settle"] = 0.0
+		return
+	_session["settle"] = float(_session["settle"]) + delta
+	if float(_session["settle"]) >= 0.7:                    ## (the last movement finished)
+		_finish_session()
+
+func _finish_session() -> void:
+	_finishing = true
+	var st := restore_st
+	var it: Dictionary = st["item"]
+	put_tool_down()
+	_scrubbing = false
+	bench_q = Quaternion(Vector3.UP, 0.55) * bench_q0       ## turned a little, to be admired
+	var before: Vector2i = _session["before"]
+	var after := value_range(it)
+	var gain := roundi((after.x + after.y) * 0.5 - (before.x + before.y) * 0.5)
+	var pristine := not Restore.unfinished(it)
+	var said := "Pristine! Couldn't ask for better." if pristine else "That's as good as I can get it with what I have."
+	if gain <= 0 and not pristine:
+		said = "Looks better, at least."
+	ui.think(said, 3.4)
+	ui.show_result(pristine, before, after, gain)
+	Sound.play("clink", -6.0)
+	Sound.play("clue", -9.0)
+	get_tree().create_timer(3.4, false).timeout.connect(func() -> void:
+		if restoring and restore_st == st and _finishing:
+			stop_restore())
 
 ## Writes what the bench has done to the piece's grime back into its item (so the shelves, the save and the bench list agree).
 func _keep_dirt(st: Dictionary) -> void:
@@ -1401,6 +1578,11 @@ func _repair_step(id: String, text: String) -> void:
 		return
 	var it: Dictionary = restore_st["item"]
 	Condition.revalue(it)
+	if not _session.is_empty():
+		_session["changed"] = true
+		if Restore.actionable(it, tools_owned, craft):
+			if Mechanism.fixed(it):
+				ui.think("There we go. Working as it should.", 2.6)
 	if id == "new_spring":                                   ## it runs now: its sounds with it
 		_windup_bench(restore_st["node"], it)
 	Sound.play("clink", -8.0)
@@ -1440,7 +1622,12 @@ func _bench_frame() -> void:
 	if n == null or not is_instance_valid(n):
 		return
 	if _bench_ready:
-		n.quaternion = n.quaternion.slerp(bench_q, 0.5)
+		n.quaternion = n.quaternion.slerp(bench_q, 0.08 if _finishing else 0.5)
+	if _finishing:
+		return
+	_check_finished(get_process_delta_time())
+	if _finishing:
+		return
 	ui.show_guide(bench_guide())
 	var it: Dictionary = restore_st["item"]
 	if bench_tools.touching and not bench_tools.held in craft.seen:
@@ -1484,7 +1671,6 @@ func _restored(st: Dictionary, stay := false) -> void:
 		if stay:
 			_show_repair()
 			return
-		stop_restore()
 		return
 	it["restored"] = true
 	if it["fake"]:
@@ -1519,11 +1705,10 @@ func _restored(st: Dictionary, stay := false) -> void:
 			ui.toast(FrontierText.message("complete" if Mechanism.fixed(it) else "surface"))
 		else:
 			ui.toast("Clean as the day it was made. The %s should fetch more now." % String(it["name"]).to_lower())
-	if stay:
-		ui.show_appraisal(Condition.appraisal(it))
-		_show_repair()
-		return
-	stop_restore()
+	ui.show_appraisal(Condition.appraisal(it))
+	_show_repair()
+	if not _session.is_empty():
+		_session["changed"] = true
 
 # ---- talking ------------------------------------------------------------------------------------------------------------------------
 
@@ -1789,11 +1974,13 @@ func _tutor_finished(tag: String, skipped: bool) -> void:
 		call_first_customer()
 	elif not tag in lessons:
 		lessons.append(tag)
+		if tag == "bench" and not "soft_brush" in lessons:
+			lessons.append("soft_brush")                      ## (the first tool has been taught with the bench)
 
 ## The shop is ready for its first caller: the bell is a moment away.
 func call_first_customer() -> void:
-	if state == "idle" and visit_n == 0 and not queue.is_empty() and (visits.next_in < 0.0 or visits.next_in > 1.5):
-		visits.next_in = 1.5 * visits.scale
+	if state == "idle" and visit_n == 0 and not queue.is_empty() and (visits.next_in < 0.0 or visits.next_in > 6.0):
+		visits.next_in = randf_range(3.0, 6.0) * visits.scale
 
 ## A detail needing both tools that Insight has picked out and is in view, or {}.
 func _spotted_in_sight() -> Dictionary:
@@ -1822,6 +2009,12 @@ func tool_steps_done(tool: String) -> int:
 
 ## The first time there is work on the bench for a tool you own, its lesson.
 func _lesson_frame() -> void:
+	if tutorial < 0 and not tutor.active() and not "bench" in lessons and station() == Station.BENCH and not restoring and browsing == "" \
+			and ui.actions_owner == "bench" and stock.any(func(st: Dictionary) -> bool: return restore_state(st) == ""):
+		tutor.start(TutorialSteps.bench_tour(self), "bench")      ## the first time there is something to restore and the means to
+		return
+	if tutor.active() and tutor.tag == "bench":
+		return
 	if tutorial < 0 and not tutor.active() and not "combined" in lessons and state == "inspect" and _focus.is_empty():
 		var shown := _spotted_in_sight()
 		if not shown.is_empty():
@@ -1833,7 +2026,7 @@ func _lesson_frame() -> void:
 	var repair := Restore.step(it, tools_owned, craft)
 	var order: Array = [tool_kind] + BenchTools.KINDS
 	for tool: String in order:
-		if tool in tools_owned and not tool in lessons and not tool in craft.seen and TutorialSteps.LESSONS.has(tool) \
+		if "bench" in lessons and tool in tools_owned and not tool in lessons and not tool in craft.seen and TutorialSteps.LESSONS.has(tool) \
 				and (work_left(tool) > 0.05 or String(repair.get("tool", "")) == tool):
 			tutor.start(TutorialSteps.tool_lesson(self, tool), tool)
 			return
@@ -2607,6 +2800,12 @@ func _view(delta: float) -> void:
 		at_monitor = true
 		if state == "at_door" and not door_engaged:        ## looking at them is answering
 			answer_door()
+	elif at_bench and browsing != "":
+		var view := _browse_view(browsing)
+		eye = view[0]
+		want = Basis.looking_at(view[1] - eye)
+		fov = 46.0
+		rate = TALK_EASE
 	elif at_bench:
 		# at the workstation: leaning in over the piece, or standing before the bench, looking about
 		var toward := (BENCH_SPOT - Shop.WORK_EYE).normalized()
@@ -2662,6 +2861,8 @@ func _process(delta: float) -> void:
 		walk_t = move_toward(walk_t, 1.0 if at_bench else 0.0, delta / WALK_TIME)
 		_view(delta)
 		_bench_offer()
+	if browsing != "" and not _fetching:
+		browse_over = piece_at(get_viewport().get_mouse_position()) if get_viewport().gui_get_hovered_control() == null else {}
 	if restoring:
 		_bench_frame()
 	_visits_frame(delta)
@@ -3012,6 +3213,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if restoring and not tool_down:
 			put_tool_down()                              ## first Escape lays the tool down; the next pauses
 			return
+		if browsing != "":
+			close_selection()
+			return
 		menus.show_pause()
 		return
 	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo \
@@ -3033,6 +3237,18 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo \
 			and (event as InputEventKey).keycode == KEY_C and state in VIEW_STATES:
 		look_at_porch()
+		return
+	if browsing != "":
+		if event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
+			var b := event as InputEventMouseButton
+			if b.button_index == MOUSE_BUTTON_LEFT:
+				var st := piece_at(b.position)
+				if not st.is_empty():
+					fetch_piece(st)
+			elif b.button_index == MOUSE_BUTTON_RIGHT:
+				close_selection()
+		elif event is InputEventKey and (event as InputEventKey).pressed and (event as InputEventKey).keycode in [KEY_A, KEY_LEFT, KEY_D, KEY_RIGHT]:
+			turn_selection(-1 if (event as InputEventKey).keycode in [KEY_A, KEY_LEFT] else 1)
 		return
 	if restoring:
 		if event is InputEventMouse:

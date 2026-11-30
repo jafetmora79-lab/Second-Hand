@@ -296,6 +296,18 @@ const DOOR_HALF := 0.745
 const DOOR_Y := Vector2(0.215, 2.195)
 const DOOR_Z := Vector2(0.165, 0.258)       ## the mounting frame's back (inside the posts) and its front (clear of them)
 
+const DOOR_SWING := 1.7                      ## radians each leaf swings, outward
+
+## Opens a shelving unit's doors by `open` (0 shut .. 1 wide). `unit`: "L" the left wall's, "R" the front wall's.
+static func set_doors(shop: Node3D, unit: String, open: float) -> void:
+	var holder := shop.find_child("ShelfDoors" + unit, true, false)
+	if holder == null:
+		return
+	for k in 2:
+		var leaf := holder.get_node_or_null("Leaf%d" % k) as Node3D
+		if leaf != null:
+			leaf.rotation.y = (-1.0 if k == 0 else 1.0) * DOOR_SWING * clampf(open, 0.0, 1.0)
+
 ## Locked glass doors on `unit`: a timber mounting frame in the unit's opening and two hinged leaves in it, each four timbers round a
 ## recessed sheet of glass. No two faces share a plane. Brass only for the hinges, the handles and the lock.
 static func _shelf_doors(shop: Node3D, name: String, unit: Node3D, h: float) -> void:
@@ -323,7 +335,9 @@ static func _shelf_doors(shop: Node3D, name: String, unit: Node3D, h: float) -> 
 	var z0 := z1 - 0.03
 	var y0 := lo + w + 0.003
 	var y1 := hi - w - 0.003
+	var leaves := {}
 	for s: float in [-1.0, 1.0]:
+		var first := holder.get_child_count()
 		var x0 := minf(s * 0.002, s * (inner - 0.003))
 		var x1 := maxf(s * 0.002, s * (inner - 0.003))
 		b.call(x0, x0 + w, y0, y1, z0, z1, leaf_wood)
@@ -344,8 +358,20 @@ static func _shelf_doors(shop: Node3D, name: String, unit: Node3D, h: float) -> 
 		for py: float in [1.09, 1.17]:
 			b.call(hx - 0.007, hx + 0.007, py - 0.007, py + 0.007, z1, z1 + 0.024, brass)
 		_cyl(holder, Vector3(hx, 1.13, z1 + 0.028), 0.0085, 0.0085, 0.115, brass)
-	b.call(0.012, 0.042, 0.955, 1.01, z1, z1 + 0.006, brass)                ## the lock under the right-hand handle
-	b.call(0.024, 0.030, 0.968, 0.992, z1 + 0.006, z1 + 0.0075, Finish.joint())
+		if s > 0.0:
+			b.call(0.012, 0.042, 0.955, 1.01, z1, z1 + 0.006, brass)            ## the lock under the right-hand handle
+			b.call(0.024, 0.030, 0.968, 0.992, z1 + 0.006, z1 + 0.0075, Finish.joint())
+		var leaf := Node3D.new()                                  ## the whole leaf swings about its hinges
+		leaf.name = "Leaf%d" % (0 if s < 0.0 else 1)
+		leaf.position = Vector3(s * (inner - 0.0015), 0.0, front)
+		var parts := holder.get_children().slice(first)
+		holder.add_child(leaf)
+		for part: Node3D in parts:
+			var at := part.position
+			holder.remove_child(part)
+			leaf.add_child(part)
+			part.position = at - leaf.position
+		leaves[s] = leaf
 
 ## The shelving unit's own wood (a plank cut from its texture).
 static func _cabinet_wood(tone: Color) -> StandardMaterial3D:
