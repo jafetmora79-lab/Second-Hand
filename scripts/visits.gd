@@ -11,11 +11,11 @@ class_name Visits
 
 ## Seconds, [least, most]. Starting balance figures (docs/SHOP_EXPANSION.md): change them here.
 const PACE := {
-	"first": [10.0, 15.0],       ## from opening to the first ring
+	"first": [4.0, 8.0] ,       ## from opening to the first ring
 	## from one caller wholly gone to the next ring, by the best equipment delivered: the less there is to do at the bench, the sooner
-	"gap": {"none": [8.0, 18.0], "cleaning": [18.0, 30.0], "mechanical": [25.0, 45.0], "advanced": [35.0, 60.0], "precision": [45.0, 75.0]},
-	"idle": "none",              ## ...and with equipment but nothing at the bench to use it on, this tier's gap
-	"quiet": [90.0, 120.0],      ## ...now and then, a quiet spell instead (only in a fully equipped shop with work waiting)
+	"gap": {"idle": [4.0, 8.0], "none": [3.0, 7.0], "cleaning": [8.0, 15.0], "mechanical": [15.0, 25.0], "advanced": [25.0, 40.0], "precision": [35.0, 60.0]},
+	"idle": "idle",              ## ...and with equipment but nothing at the bench to use it on, this tier's gap
+	"quiet": [60.0, 90.0],       ## ...now and then, a quiet spell instead (only in a fully equipped shop with work waiting)
 	"quiet_chance": 0.15,
 	"wait": [45.0, 60.0],        ## how long a caller waits on the step before giving up
 	"resume": 40.0,              ## taking a job back up: at least this long before the next ring

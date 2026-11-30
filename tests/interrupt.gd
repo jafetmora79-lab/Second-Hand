@@ -233,16 +233,16 @@ func run() -> void:
 		else:
 			lo = minf(lo, v.next_in)
 			hi = maxf(hi, v.next_in)
-	check(lo >= 45.0 and hi <= 75.0 and quiet > 20 and quiet < 120, "gaps run %.0f-%.0f s, with quiet spells now and then (%d of 400)" % [lo, hi, quiet])
+	check(lo >= 35.0 and hi <= 60.0 and quiet > 20 and quiet < 120, "gaps run %.0f-%.0f s, with quiet spells now and then (%d of 400)" % [lo, hi, quiet])
 	v.open_day(false)
-	check(v.next_in >= 10.0 and v.next_in <= 15.0, "the first caller comes %.1f s after opening" % v.next_in)
+	check(v.next_in >= 4.0 and v.next_in <= 8.0, "the first caller comes %.1f s after opening" % v.next_in)
 	v.ring()
 	check(v.wait_left >= 45.0 and v.wait_left <= 60.0 and v.next_in < 0.0, "they wait %.0f s, and no other countdown runs" % v.wait_left)
 	g.day = 2
 	g._start_day()
 	await frames(3)
 	var first: float = g.visits.next_in
-	check(g.state == "idle" and first > 9.0 and g.queue.size() >= 3, "a new day: the first caller in %.0f s" % first)
+	check(g.state == "idle" and first > 3.0 and g.queue.size() >= 3, "a new day: the first caller in %.0f s" % first)
 	await ring({"type": "seller", "id": "kid", "legit": true})
 	check(g.visits.next_in < 0.0, "while someone's at the door, nobody else is on the way")
 	g.buzz_in()
@@ -252,7 +252,7 @@ func run() -> void:
 	await until("walking")
 	check(g.visits.next_in < 0.0, "nor while they're leaving")
 	await until("idle", 30.0)
-	check(g.visits.next_in >= 7.0 and g.visits.next_in <= 18.0, "the next wait starts once they're gone, short with no equipment (%.0f s)" % g.visits.next_in)
+	check(g.visits.next_in >= 2.0 and g.visits.next_in <= 7.0, "the next wait starts once they're gone, short with no equipment (%.0f s)" % g.visits.next_in)
 	for tier: String in Visits.PACE["gap"]:
 		var want: Array = Visits.PACE["gap"][tier]
 		v.tier = tier
@@ -268,7 +268,7 @@ func run() -> void:
 	g.craft.delivered = ["cleaning", "mechanical"]
 	g.tools_owned = g.craft.tools()
 	g.stock = []
-	check(g._pace_tier() == "none", "equipment but nothing to work on: callers come sooner")
+	check(g._pace_tier() == "idle", "equipment but nothing to work on: callers come sooner")
 	var dirty := Items.make("music_box", RandomNumberGenerator.new(), 0.0)
 	dirty["grime"] = 1.0
 	g.stock = [{"item": dirty, "paid": 1, "node": null}]
