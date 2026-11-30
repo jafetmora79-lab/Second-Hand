@@ -12,7 +12,7 @@ index 97acb5a..a071565 100644
  encryption_include_filters=""
  encryption_exclude_filters=""
 diff --git a/scripts/condition.gd b/scripts/condition.gd
-index 528c1ae..b596df4 100644
+index 528c1ae..5923396 100644
 --- a/scripts/condition.gd
 +++ b/scripts/condition.gd
 @@ -61,6 +61,8 @@ const MECH_CLUES := {
@@ -20,7 +20,7 @@ index 528c1ae..b596df4 100644
  
  static func info(kind: String) -> Dictionary:
 +	if FrontierItems.CONDITION.has(kind):
-+		return FrontierItems.CONDITION[kind]
++		return FrontierItems.condition(kind)
  	return KINDS.get(kind, {"layers": ["dirt"], "patina": "honest wear"})
  
  ## The layers this piece can carry.
@@ -57,7 +57,7 @@ index 528c1ae..b596df4 100644
  	if inf.has("mech"):
  		var m := "untested"
 +		if FrontierItems.has_kind(String(item["kind"])):
-+			m = "not started"
++			m = FrontierText.appraisal("not_started")
  		for c: Dictionary in item["clues"]:
  			if MECH_CLUES.has(c["id"]) and c["id"] in item["found"]:
  				m = MECH_CLUES[c["id"]][0]
@@ -128,23 +128,32 @@ index d16be94..1d6bcfe 100644
  	var part := String(c.get("part", ""))
  	var by_part := {"screws": "the screws are not what the maker used", "welds": "the spot welds", "seam": "a moulding seam",
 diff --git a/scripts/items.gd b/scripts/items.gd
-index 478c693..9c010d7 100644
+index 478c693..ae7fdb9 100644
 --- a/scripts/items.gd
 +++ b/scripts/items.gd
 @@ -6,6 +6,12 @@ class_name Items
  ## the value: "mult" multiplies it; "fake" means the piece is a reproduction (worth `fake_value`).
  
  const KINDS := {
-+	## the frontier collection: their variants and clues live in scripts/frontier/frontier_items.gd
-+	"belt_buckle": {"name": "Belt buckle", "cat": "frontier", "base": 85, "fake_value": 7, "clues": []},
-+	"revolver": {"name": "Old revolver", "cat": "frontier", "base": 145, "fake_value": 14, "clues": []},
-+	"canteen": {"name": "Canteen", "cat": "frontier", "base": 65, "fake_value": 6, "clues": []},
-+	"flask": {"name": "Hip flask", "cat": "frontier", "base": 80, "fake_value": 8, "clues": []},
-+	"sheriff_badge": {"name": "Lawman's badge", "cat": "frontier", "base": 115, "fake_value": 8, "clues": []},
++	## the frontier collection: variants and clues in scripts/frontier/frontier_items.gd, names in data/frontier/writing.json
++	"belt_buckle": {"cat": "frontier", "base": 85, "fake_value": 7, "clues": []},
++	"revolver": {"cat": "frontier", "base": 145, "fake_value": 14, "clues": []},
++	"canteen": {"cat": "frontier", "base": 65, "fake_value": 6, "clues": []},
++	"flask": {"cat": "frontier", "base": 80, "fake_value": 8, "clues": []},
++	"sheriff_badge": {"cat": "frontier", "base": 115, "fake_value": 8, "clues": []},
  	"music_box": {
  		"name": "Music box", "cat": "curios", "base": 180, "fake_value": 15,
  		"clues": [
-@@ -200,6 +206,8 @@ const COPIES := {
+@@ -112,6 +118,8 @@ const STORY_KINDS := {
+ }
+ 
+ static func kind_info(kind: String) -> Dictionary:
++	if FrontierItems.has_kind(kind):
++		return FrontierItems.kind_info(kind)
+ 	return KINDS[kind] if KINDS.has(kind) else STORY_KINDS.get(kind, {})
+ 
+ ## Every kind comes in five versions: number 0 is the real piece, 1 to 4 are copies. Each copy is physically different on the model:
+@@ -200,6 +208,8 @@ const COPIES := {
  
  ## One object as it comes through the door: a kind, which version (0 real, 1-4 copies), which of its clues apply, and so what it is really worth.
  static func make(kind: String, rng: RandomNumberGenerator, fake_chance: float = 0.2, force_variant: int = -1) -> Dictionary:
@@ -153,7 +162,7 @@ index 478c693..9c010d7 100644
  	var k: Dictionary = kind_info(kind)
  	var fake := rng.randf() < fake_chance
  	var variant := 0 if not fake else 1 + rng.randi() % 4
-@@ -244,7 +252,7 @@ static func make(kind: String, rng: RandomNumberGenerator, fake_chance: float =
+@@ -244,7 +254,7 @@ static func make(kind: String, rng: RandomNumberGenerator, fake_chance: float =
  ## object, so it never gives away how many details are still hidden on it (or that there are none left).
  static func estimate(item: Dictionary) -> Vector2:
  	var k: Dictionary = kind_info(item["kind"])
@@ -163,7 +172,7 @@ index 478c693..9c010d7 100644
  	var n_found := 0
  	for c: Dictionary in item["clues"]:
 diff --git a/scripts/main.gd b/scripts/main.gd
-index c913d0f..7cf64e4 100644
+index c913d0f..2819b94 100644
 --- a/scripts/main.gd
 +++ b/scripts/main.gd
 @@ -124,7 +124,14 @@ var _tut_did := {}                         ## which of the inspection's steps ha
@@ -439,6 +448,15 @@ index c913d0f..7cf64e4 100644
  ## The same for the moments that are optional (an aside, a request): "" if nothing fits.
  func _try_line(id: String, cat: String) -> String:
  	var e := DialogueManager.pick(id, cat, _rec(id), _ctx(id))
+@@ -3362,7 +3462,7 @@ func _add_request(id: String, req: Dictionary) -> void:
+ 			return
+ 	var days := int(req.get("days", 7))
+ 	(r["active_requests"] as Array).append({"kind": kind, "bonus": float(req.get("bonus", 0.25)), "from_day": day, "until_day": day + days})
+-	var what := String(Items.KINDS[kind]["name"]).to_lower() if Items.KINDS.has(kind) else kind.replace("_", " ")
++	var what := String(Items.kind_info(kind)["name"]).to_lower() if Items.KINDS.has(kind) else kind.replace("_", " ")
+ 	_note(id, "Asked you to find a %s, and will pay over the odds for it (until day %d)." % [what, day + days])
+ 
+ ## The order of theirs this piece fills, or {}.
 @@ -3383,6 +3483,7 @@ func _request_in_stock(id: String) -> bool:
  ## What buyer `id` collects today. Once the lodge is open Jo buys toys too, for the guests' children's games room.
  func wants(id: String) -> Array:

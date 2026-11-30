@@ -225,7 +225,7 @@ func _fill_variants() -> void:
 	for id: String in FrontierItems.ITEMS:
 		var d: Dictionary = FrontierItems.ITEMS[id]
 		if d["kind"] == kind():
-			variant.add_item("%s  (%s)" % [d["name"], id])
+			variant.add_item("%s  (%s)" % [FrontierText.item(id, "name"), id])
 			variant.set_item_metadata(variant.item_count - 1, id)
 	variant.select(0)
 	_fill_damage()
@@ -451,7 +451,7 @@ func _restore_state(it: Dictionary, done: Array) -> void:
 	for c: Dictionary in it["clues"]:
 		if c.has("fault"):
 			c.erase("repaired")
-			c["text"] = FrontierItems.FAULTS[c["fault"]]["clue"]["text"]
+			c["text"] = FrontierText.fault(String(c["fault"]), "clue")
 	for s: Dictionary in Mechanism.steps_of(it):
 		if not s["id"] in done:
 			continue
@@ -465,7 +465,7 @@ func _restore_state(it: Dictionary, done: Array) -> void:
 			for c: Dictionary in it["clues"]:
 				if c["id"] == String(s["fault"]) + "_fault":
 					c["repaired"] = true
-					c["text"] = FrontierItems.FAULTS[s["fault"]]["after"]
+					c["text"] = FrontierText.fault(String(s["fault"]), "after_repair")
 	it["repair"]["fixed"] = Mechanism.next_step(it).is_empty()
 	Condition.revalue(it)
 

@@ -105,32 +105,31 @@ def flat_foot(bm):
     print("FOOT", moved)
 
 def torn_strap(strap):
-    """The strap as it arrives: worn through low in its loop, hanging by a thread, the ends frayed. The mesh stays closed."""
+    """The strap as it arrives: torn through low in its loop, the two frayed ends hanging apart. Each end stays closed."""
     torn = strap.copy()
     torn.data = strap.data.copy()
     torn.name = "StrapTorn"
     bpy.context.scene.collection.objects.link(torn)
     bm = bmesh.new()
     bm.from_mesh(torn.data)
-    for z in (-0.20, -0.17, -0.105, -0.075):
+    low, high = -0.185, -0.095
+    for z in (low, high):
         near = [f for f in bm.faces if f.calc_center_median().x < -0.31]
         geom = near + list({e for f in near for e in f.edges}) + list({v for f in near for v in f.verts})
         bmesh.ops.bisect_plane(bm, geom=geom, plane_co=(0, 0, z), plane_no=(0, 0, 1), dist=1e-5)
-    band = [v for v in bm.verts if v.co.x < -0.31 and -0.185 < v.co.z < -0.09]
-    made = [v.co.copy() for v in band]
-    for v, was in zip(band, made):
-        near = [u for u in made if (u.x - was.x) ** 2 + (u.y - was.y) ** 2 < 0.05 ** 2]      ## this limb of the loop only
-        mid = sum(near, Vector()) / len(near)
-        k = 0.12 if -0.175 < was.z < -0.10 else 0.55
-        v.co.x = mid.x + (was.x - mid.x) * k
-        v.co.y = mid.y + (was.y - mid.y) * k
+    gone = [f for f in bm.faces if f.calc_center_median().x < -0.31 and low < f.calc_center_median().z < high]
+    bmesh.ops.delete(bm, geom=gone, context="FACES")
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
     for v in bm.verts:
-        if v.co.x < -0.31 and (abs(v.co.z + 0.20) < 0.004 or abs(v.co.z + 0.075) < 0.004):
+        if v.co.x < -0.31 and (abs(v.co.z - low) < 0.004 or abs(v.co.z - high) < 0.004):
             v.co.z += 0.016 * math.sin(v.co.y * 260 + v.co.x * 190)          ## frayed
+    seal(bm)
     for v in bm.verts:
-        if v.co.x < -0.31 and v.co.z < -0.12:
-            k = max(0.0, min((-0.12 - v.co.z) / 0.16, 1.0))
-            v.co.x -= 0.03 * math.sin(k * math.pi)                           ## sagging away from the body
+        x, z = v.co.x, v.co.z
+        if x < -0.31 and z < low + 0.03:                                    ## the lower end falls away from the body
+            v.co.x -= 0.045 * max(0.0, 1.0 - abs(z - low) / 0.14)
+        elif x < -0.31 and z > high - 0.03:                                 ## the upper end hangs a little the other way
+            v.co.x -= 0.014 * max(0.0, 1.0 - abs(z - high) / 0.14)
     bm.to_mesh(torn.data)
     bm.free()
     print("PART StrapTorn", len(torn.data.polygons))

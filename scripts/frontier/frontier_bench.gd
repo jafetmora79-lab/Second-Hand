@@ -13,27 +13,27 @@ class_name FrontierBench
 ## step id -> what it is. "kit": the kit it needs beyond owning its tool. "share": what finishing it adds to a genuine piece's price.
 const TASKS := {
 	# cleaning kit
-	"engraving": {"text": "Clean out the engraving", "kind": "brush", "tool": "soft_brush", "mark": "engraving", "share": 0.02},
-	"grip": {"text": "Clean the wooden grip", "kind": "brush", "tool": "cloth", "mark": "grip", "share": 0.02},
-	"covering": {"text": "Clean the covering and straps", "kind": "brush", "tool": "soft_brush", "mark": "covering", "share": 0.03},
-	"leather": {"text": "Clean the leather", "kind": "brush", "tool": "soft_brush", "mark": "leather", "share": 0.03},
-	"decor": {"text": "Clean the decoration", "kind": "brush", "tool": "soft_brush", "mark": "decor", "share": 0.02},
+	"engraving": {"kind": "brush", "tool": "soft_brush", "mark": "engraving", "share": 0.02},
+	"grip": {"kind": "brush", "tool": "cloth", "mark": "grip", "share": 0.02},
+	"covering": {"kind": "brush", "tool": "soft_brush", "mark": "covering", "share": 0.03},
+	"leather": {"kind": "brush", "tool": "soft_brush", "mark": "leather", "share": 0.03},
+	"decor": {"kind": "brush", "tool": "soft_brush", "mark": "decor", "share": 0.02},
 	# mechanical repair kit
-	"stud_off": {"text": "Back out the bent hook stud", "kind": "tool", "tool": "screwdriver", "hold": 1.0, "fault": "stud"},
-	"stud_on": {"text": "Fit a new hook stud", "kind": "tool", "tool": "screwdriver", "hold": 1.1, "fault": "stud", "cost": 4, "uses": "a hook stud", "final": true},
-	"cap_off": {"text": "Take off the damaged cap", "kind": "tool", "tool": "screwdriver", "hold": 1.0, "fault": "cap"},
-	"cap_on": {"text": "Fit a replacement cap", "kind": "tool", "tool": "screwdriver", "hold": 1.2, "fault": "cap", "cost": 4, "uses": "a replacement cap", "final": true},
+	"stud_off": {"kind": "tool", "tool": "screwdriver", "hold": 1.0, "fault": "stud"},
+	"stud_on": {"kind": "tool", "tool": "screwdriver", "hold": 1.1, "fault": "stud", "cost": 4, "final": true},
+	"cap_off": {"kind": "tool", "tool": "screwdriver", "hold": 1.0, "fault": "cap"},
+	"cap_on": {"kind": "tool", "tool": "screwdriver", "hold": 1.2, "fault": "cap", "cost": 4, "final": true},
 	# advanced restoration kit
-	"rust": {"text": "Take the stains off the metal", "kind": "clean", "layers": ["corrosion"], "below": 0.15, "kit": "advanced"},
-	"polish": {"text": "Polish the metal to a finish", "kind": "brush", "tool": "cloth", "mark": "polish", "kit": "advanced", "cost": 2, "uses": "polishing compound", "share": 0.05},
-	"strap_off": {"text": "Draw out the torn strap", "kind": "tool", "tool": "tweezers", "hold": 1.0, "fault": "strap", "kit": "advanced"},
-	"strap_on": {"text": "Lace in a new strap", "kind": "tool", "tool": "tweezers", "hold": 1.4, "fault": "strap", "kit": "advanced", "cost": 6, "uses": "a leather strap", "final": true},
-	"stitch": {"text": "Stitch up the burst seam", "kind": "tool", "tool": "tweezers", "hold": 2.2, "fault": "stitch", "kit": "advanced", "cost": 2, "uses": "waxed thread", "final": true},
+	"rust": {"kind": "clean", "layers": ["corrosion"], "below": 0.15, "kit": "advanced"},
+	"polish": {"kind": "brush", "tool": "cloth", "mark": "polish", "kit": "advanced", "cost": 2, "share": 0.05},
+	"strap_off": {"kind": "tool", "tool": "tweezers", "hold": 1.0, "fault": "strap", "kit": "advanced"},
+	"strap_on": {"kind": "tool", "tool": "tweezers", "hold": 1.4, "fault": "strap", "kit": "advanced", "cost": 6, "final": true},
+	"stitch": {"kind": "tool", "tool": "tweezers", "hold": 2.2, "fault": "stitch", "kit": "advanced", "cost": 2, "final": true},
 	# precision restoration kit
-	"stone": {"text": "Set a matching turquoise", "kind": "tool", "tool": "tweezers", "hold": 1.6, "fault": "stone", "kit": "precision", "cost": 12, "uses": "a turquoise", "final": true},
-	"pin_off": {"text": "Take out the sprung pin", "kind": "tool", "tool": "tweezers", "hold": 0.9, "fault": "pin", "kit": "precision"},
-	"pin_on": {"text": "Seat a new pin", "kind": "tool", "tool": "tweezers", "hold": 1.2, "fault": "pin", "kit": "precision", "cost": 3, "uses": "a badge pin", "final": true},
-	"straighten": {"text": "Ease the bent point back", "kind": "tool", "tool": "tweezers", "hold": 2.0, "fault": "bent", "kit": "precision", "final": true},
+	"stone": {"kind": "tool", "tool": "tweezers", "hold": 1.6, "fault": "stone", "kit": "precision", "cost": 12, "final": true},
+	"pin_off": {"kind": "tool", "tool": "tweezers", "hold": 0.9, "fault": "pin", "kit": "precision"},
+	"pin_on": {"kind": "tool", "tool": "tweezers", "hold": 1.2, "fault": "pin", "kit": "precision", "cost": 3, "final": true},
+	"straighten": {"kind": "tool", "tool": "tweezers", "hold": 2.0, "fault": "bent", "kit": "precision", "final": true},
 }
 ## The order steps are done in (after "case"): by the equipment they need, so nothing waits behind a tool not yet delivered.
 const ORDER := ["engraving", "grip", "covering", "leather", "decor", "stud_off", "stud_on", "cap_off", "cap_on", "rust", "polish",
@@ -87,7 +87,7 @@ static func steps(it: Dictionary) -> Array:
 	var kind := String(it.get("kind", ""))
 	var layers: Array = FrontierItems.CONDITION[kind]["layers"]
 	var first := layers.filter(func(l: String) -> bool: return l != "corrosion")
-	var out: Array = [{"id": "case", "text": "Brush and wipe it clean", "kind": "clean", "layers": first, "below": 0.15}]
+	var out: Array = [{"id": "case", "text": FrontierText.task("case", "text"), "kind": "clean", "layers": first, "below": 0.15}]
 	for id: String in ORDER:
 		var t: Dictionary = TASKS[id]
 		var wanted := false
@@ -101,6 +101,9 @@ static func steps(it: Dictionary) -> Array:
 			continue
 		var s := t.duplicate()
 		s["id"] = id
+		s["text"] = FrontierText.task(id, "text")
+		if s.has("cost"):
+			s["uses"] = FrontierText.task(id, "uses")
 		if s["kind"] != "clean":
 			s["target"] = id
 			if s["kind"] == "brush":
@@ -139,8 +142,10 @@ static func _seen(it: Dictionary, s: Dictionary) -> bool:
 static func restored_text(it: Dictionary) -> String:
 	var mended: Array = []
 	for f: String in it.get("faults", []):
-		mended.append(FrontierItems.FAULTS[f]["done"])
-	return "restored: cleaned and finished" if mended.is_empty() else "restored: " + ", ".join(mended)
+		mended.append(FrontierText.fault(f, "appraisal"))
+	if mended.is_empty():
+		return FrontierText.appraisal("restored_clean")
+	return FrontierText.appraisal("restored_prefix") + ", ".join(mended)
 
 # ---------------------------------------------------------------- building
 
@@ -237,8 +242,6 @@ func _build_part(f: String) -> void:
 				worn.albedo_color = Color(0.55, 0.46, 0.4) if f != "pin" else Color(0.62, 0.5, 0.4)
 				worn.roughness = 0.92
 				worn.metallic = worn.metallic * 0.4
-				if f == "strap":                                  ## frayed leather: seen from both its sides
-					worn.cull_mode = BaseMaterial3D.CULL_DISABLED
 				old.set_surface_override_material(si, worn)
 		old.transform = good.transform * _broken(f, good.mesh)
 		_old[f] = old
@@ -288,6 +291,7 @@ static func layer_material(path: String) -> StandardMaterial3D:
 		m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 		m.roughness = 0.95
 		m.metallic_specular = 0.1
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED          ## (dirt lies on both sides, as the skin is drawn)
 		m.render_priority = 1
 		_layer_mats[path] = m
 	return _layer_mats[path]
@@ -588,7 +592,7 @@ func _complete(s: Dictionary) -> void:
 		for c: Dictionary in item["clues"]:
 			if c["id"] == String(t["fault"]) + "_fault":
 				c["repaired"] = true
-				c["text"] = FrontierItems.FAULTS[t["fault"]]["after"]
+				c["text"] = FrontierText.fault(String(t["fault"]), "after_repair")
 	match String(s["id"]):
 		"stud_off", "cap_off", "pin_off", "strap_off":
 			Sound.play("mech_pop", -14.0, 0.75)

@@ -1,7 +1,9 @@
 extends SceneTree
 ## Targeted check of the frontier collection with the game's own code, nothing else changed:
 ## all 25 variants have data and textures; every clue's ray meets the model and the spot it lands on is the intended one;
-## clues don't crowd each other; each kind has one mark id; the piece rests flat on the mat; Items-style fields are present.
+## clues don't crowd each other; each kind has one mark id; the piece rests flat on the mat; Items-style fields are present;
+## every surface is drawn from both sides; every name, clue and task has its words in data/frontier/writing.json; the torn
+## canteen strap is torn right through.
 ## Windowed, it also saves each kind's ledger icon (assets/frontier/<kind>/icon.png) and a close-up of every clue
 ## (tools/shots/clue_<id>_<clue>.png) from the inspection camera's closest distance.
 ##   godot --path . --resolution 480x360 -s tests/frontier_check.gd
@@ -67,6 +69,17 @@ func run() -> void:
 		var node := build(item)
 		w.add_child(node)
 		await frames(2)
+		for mi in node.get_child(0).find_children("*", "MeshInstance3D", true, false):
+			var m := mi as MeshInstance3D
+			for si in m.mesh.get_surface_count():
+				var mat := m.get_active_material(si) as BaseMaterial3D
+				check(mat != null and mat.cull_mode == BaseMaterial3D.CULL_DISABLED, "%s: %s is drawn from one side" % [id, m.name])
+		if kind == "canteen":
+			torn(node.get_child(0), id)
+		for key: String in ["name", "maker", "description"]:
+			check(FrontierText.item(id, key) != "", "%s: no %s written" % [id, key])
+		for c: Dictionary in item["clues"]:
+			check(String(c.get("text", "")) != "", "%s %s: no text written" % [id, c["id"]])
 		var low := Models.lowest(node)
 		check(low != INF and low < -0.005, id + ": no underside")
 		var marks := 0
@@ -108,10 +121,37 @@ func run() -> void:
 			rng.seed = i
 			var it := FrontierItems.make(kind, rng, 1.0 if i % 2 == 0 else 0.0)
 			check(it["fake"] == (i % 2 == 0), kind + ": authenticity roll")
+	for f: String in FrontierItems.FAULTS:
+		for key: String in ["clue", "noticed", "after_repair", "appraisal"]:
+			check(FrontierText.fault(f, key) != "", "fault %s: no %s written" % [f, key])
+	for t: String in ["case"] + FrontierBench.TASKS.keys():
+		check(FrontierText.task(t, "text") != "", "task %s: no text written" % t)
+		if (FrontierBench.TASKS.get(t, {}) as Dictionary).has("cost"):
+			check(FrontierText.task(t, "uses") != "", "task %s: no material written" % t)
+	for kind: String in FrontierItems.KINDS:
+		for key: String in ["name", "metal", "patina", "restoration_label"]:
+			check(FrontierText.family(kind, key) != "", "%s: no %s written" % [kind, key])
+	for key: String in ["not_started", "restored_clean", "restored_prefix"]:
+		check(FrontierText.appraisal(key) != "", "appraisal: no %s written" % key)
 	if windowed:
 		await icons()
 	print("frontier check: %d failures" % fails)
 	quit(1 if fails > 0 else 0)
+
+## The damaged strap: nothing of it crosses the middle of the gap.
+func torn(model: Node, id: String) -> void:
+	var mesh := model.get_meta("torn_strap", null) as Mesh
+	check(mesh != null, id + ": no torn strap")
+	if mesh == null:
+		return
+	var tris := mesh.get_faces()
+	var across := 0
+	for i in range(0, tris.size(), 3):
+		var lo := minf(tris[i].y, minf(tris[i + 1].y, tris[i + 2].y))
+		var hi := maxf(tris[i].y, maxf(tris[i + 1].y, tris[i + 2].y))
+		if maxf(tris[i].x, maxf(tris[i + 1].x, tris[i + 2].x)) < -0.34 and lo < -0.14 and hi > -0.14:
+			across += 1
+	check(across == 0, "%s: the torn strap is still joined (%d faces cross the gap)" % [id, across])
 
 ## The ledger's pictures, as tools/item_icons.gd makes them (each kind's first genuine variant).
 func icons() -> void:

@@ -6,7 +6,9 @@ class_name FrontierItems
 ##
 ## A clue's "spot" is a point on its side in the model's own units (as exported): top/bottom (x, z), front/back (x, y),
 ## right/left (z, y). make() turns it into the "at" fractions Models._aim_clues expects. Every clue describes something
-## painted or modelled on that variant at that spot. Expert Insight lines, when written, are in data/frontier/expert_insight.json.
+## painted or modelled on that variant at that spot.
+## No wording lives here: names, descriptions, clue texts and task names are in data/frontier/writing.json (FrontierText),
+## Expert Insight lines in data/frontier/expert_insight.json.
 
 ## Each kind's model bounds [min, max] (assets/frontier/<kind>/<kind>.glb), for the spots.
 const BOUNDS := {
@@ -19,21 +21,21 @@ const BOUNDS := {
 
 ## The entries Items.KINDS needs. "base" is what an unexamined reproduction passes for (the plain genuine piece's worth).
 const KINDS := {
-	"belt_buckle": {"name": "Belt buckle", "cat": "frontier", "base": 85, "fake_value": 7, "clues": []},
-	"revolver": {"name": "Old revolver", "cat": "frontier", "base": 145, "fake_value": 14, "clues": []},
-	"canteen": {"name": "Canteen", "cat": "frontier", "base": 65, "fake_value": 6, "clues": []},
-	"flask": {"name": "Hip flask", "cat": "frontier", "base": 80, "fake_value": 8, "clues": []},
-	"sheriff_badge": {"name": "Lawman's badge", "cat": "frontier", "base": 115, "fake_value": 8, "clues": []},
+	"belt_buckle": {"cat": "frontier", "base": 85, "fake_value": 7, "clues": []},
+	"revolver": {"cat": "frontier", "base": 145, "fake_value": 14, "clues": []},
+	"canteen": {"cat": "frontier", "base": 65, "fake_value": 6, "clues": []},
+	"flask": {"cat": "frontier", "base": 80, "fake_value": 8, "clues": []},
+	"sheriff_badge": {"cat": "frontier", "base": 115, "fake_value": 8, "clues": []},
 }
 
 ## The entries Condition.KINDS needs: which removable layers the bench's tools take off. "mech" puts the restoration's line on
 ## the appraisal card.
 const CONDITION := {
-	"belt_buckle": {"layers": ["dirt", "tarnish"], "metal": "belt metal", "patina": "edges rubbed bright where it was worn", "mech": "restoration", "mech_label": "Restoration"},
-	"revolver": {"layers": ["dirt", "tarnish"], "metal": "steel", "patina": "bluing worn at the muzzle and grip", "mech": "restoration", "mech_label": "Restoration"},
-	"canteen": {"layers": ["dirt", "corrosion"], "metal": "tin and brass", "patina": "straps darkened by hands", "mech": "restoration", "mech_label": "Restoration"},
-	"flask": {"layers": ["dirt", "tarnish"], "metal": "flask metal", "patina": "corners polished by a coat pocket", "mech": "restoration", "mech_label": "Restoration"},
-	"sheriff_badge": {"layers": ["dirt", "tarnish", "corrosion"], "metal": "badge metal", "patina": "wear on the ball tips", "mech": "restoration", "mech_label": "Restoration"},
+	"belt_buckle": {"layers": ["dirt", "tarnish"], "mech": "restoration"},
+	"revolver": {"layers": ["dirt", "tarnish"], "mech": "restoration"},
+	"canteen": {"layers": ["dirt", "corrosion"], "mech": "restoration"},
+	"flask": {"layers": ["dirt", "tarnish"], "mech": "restoration"},
+	"sheriff_badge": {"layers": ["dirt", "tarnish", "corrosion"], "mech": "restoration"},
 }
 
 ## Cosmetic wear in particular places that the bench can put right (never part of authenticity). Each turns up on 65% of pieces.
@@ -52,232 +54,193 @@ const STONES := ["silver_eagle"]
 ## pieces that can have it, real or reproduction. "mult": what it takes off the price until mended.
 const KIND_FAULTS := {"belt_buckle": ["stud", "stone"], "revolver": [], "canteen": ["cap", "strap"], "flask": ["cap", "stitch"], "sheriff_badge": ["pin", "bent"]}
 const FAULTS := {
-	"stud": {"mult": 0.88, "done": "a new hook stud", "after": "A new hook stud, seated square.",
-		"clue": {"from": "bottom", "spot": Vector2(-0.265, 0.0), "text": "The hook stud is bent right over: the belt would slip off it.",
-			"noticed": "the bent hook stud"}},
-	"stone": {"mult": 0.8, "done": "the stone replaced", "after": "A matching turquoise, newly set: not the old stone.",
-		"clue": {"from": "top", "spot": Vector2(0.293, 0.0), "text": "An empty setting: one of the two stones is gone.",
-			"noticed": "the missing stone"}},
-	"cap": {"mult": 0.9, "done": "a replacement cap", "after": "A replacement cap that seats squarely.",
-		"clue": {"from": "top", "spot": Vector2(0.0, 0.0), "text": "The cap is crushed and sits crooked: it would never seal.",
-			"noticed": "the crushed cap"}},
-	"strap": {"mult": 0.85, "done": "a new strap", "after": "A new leather strap, laced in: honest, if not original.",
-		"clue": {"from": "left", "spot": Vector2(0.09, -0.2), "text": "The carrying strap is torn through.",
-			"noticed": "the torn strap"}},
-	"stitch": {"mult": 0.88, "done": "the seam restitched", "after": "The seam has been restitched in waxed thread.",
-		"clue": {"from": "front", "spot": Vector2(-0.065, 0.172), "text": "The stitching along the top seam has burst, and the ends hang loose.",
-			"noticed": "the burst stitching"}},
-	"pin": {"mult": 0.85, "done": "a new pin", "after": "A new pin, snug in its catch.",
-		"clue": {"from": "bottom", "spot": Vector2(0.05, 0.0), "text": "The pin on the back has sprung from its catch and is bent.",
-			"noticed": "the sprung pin"}},
-	"bent": {"mult": 0.85, "done": "the point set straight", "after": "The top point has been eased back true; a faint crease shows where.",
-		"clue": {"from": "top", "spot": Vector2(0.0, -0.37), "text": "The top point is bent up out of true.",
-			"noticed": "the bent point"}},
+	"stud": {"mult": 0.88, "clue": {"from": "bottom", "spot": Vector2(-0.265, 0.0)}},
+	"stone": {"mult": 0.8, "clue": {"from": "top", "spot": Vector2(0.293, 0.0)}},
+	"cap": {"mult": 0.9, "clue": {"from": "top", "spot": Vector2(0.0, 0.0)}},
+	"strap": {"mult": 0.85, "clue": {"from": "left", "spot": Vector2(0.09, -0.2)}},
+	"stitch": {"mult": 0.88, "clue": {"from": "front", "spot": Vector2(-0.065, 0.172)}},
+	"pin": {"mult": 0.85, "clue": {"from": "bottom", "spot": Vector2(0.05, 0.0)}},
+	"bent": {"mult": 0.85, "clue": {"from": "top", "spot": Vector2(0.0, -0.37)}},
 }
 
 
 ## id -> variant. "weight": how often it turns up among the genuine pieces of its kind (rarity).
 const ITEMS := {
 	# ------------------------------------------------------------------------------------------------ belt buckles
-	"buckle_silver_eagle": {"kind": "belt_buckle", "skin": "silver_eagle", "name": "Silver eagle buckle", "year": 1912,
-		"maker": "Hale & Crow, Elko", "authentic": true, "rarity": "rare", "weight": 2, "base": 105,
-		"desc": "A beaded silver buckle with a spread eagle between two turquoise stones, made by a Nevada silversmith.",
+	"buckle_silver_eagle": {"kind": "belt_buckle", "skin": "silver_eagle", "year": 1912,
+		"authentic": true, "rarity": "rare", "weight": 2, "base": 105,
 		"clues": [
-			{"id": "maker", "from": "bottom", "spot": Vector2(0.0, 0.0), "mult": 1.5, "text": "Struck on the back: \"Hale & Crow, Sterling, Elko Nev. 1912\"."},
-			{"id": "stones", "noticed": "the turquoise", "from": "top", "spot": Vector2(-0.293, 0.0), "mult": 1.2, "text": "Real turquoise, veined all through, each stone in its own raised silver setting."},
-			{"id": "dent", "from": "top", "spot": Vector2(0.0, 0.31), "mult": 0.85, "damage": true, "tex": "frontier/dent", "w": 0.034, "text": "A dent in the rim from a hard knock."},
+			{"id": "maker", "from": "bottom", "spot": Vector2(0.0, 0.0), "mult": 1.5},
+			{"id": "stones", "from": "top", "spot": Vector2(-0.293, 0.0), "mult": 1.2},
+			{"id": "dent", "from": "top", "spot": Vector2(0.0, 0.31), "mult": 0.85, "damage": true, "tex": "frontier/dent", "w": 0.034},
 		]},
-	"buckle_brass_longhorn": {"kind": "belt_buckle", "skin": "brass_longhorn", "name": "Brass longhorn buckle", "year": 1898,
-		"maker": "Bitterroot Brass Works, Miles City", "authentic": true, "rarity": "common", "weight": 5, "base": 70,
-		"desc": "A heavy brass buckle with a longhorn skull standing proud of a darkened field.",
+	"buckle_brass_longhorn": {"kind": "belt_buckle", "skin": "brass_longhorn", "year": 1898,
+		"authentic": true, "rarity": "common", "weight": 5, "base": 70,
 		"clues": [
-			{"id": "maker", "from": "bottom", "spot": Vector2(0.0, 0.0), "mult": 1.4, "text": "Struck on the back: \"Bitterroot Brass Works, Miles City, 1898\"."},
-			{"id": "relief", "noticed": "how sharp the die was", "from": "top", "spot": Vector2(0.0, -0.06), "mult": 1.15, "text": "The skull is crisp, every horn ridge distinct: a sharp die, struck hard."},
-			{"id": "dent", "from": "top", "spot": Vector2(0.0, 0.31), "mult": 0.85, "damage": true, "tex": "frontier/dent", "w": 0.034, "text": "A dent in the rim."},
+			{"id": "maker", "from": "bottom", "spot": Vector2(0.0, 0.0), "mult": 1.4},
+			{"id": "relief", "from": "top", "spot": Vector2(0.0, -0.06), "mult": 1.15},
+			{"id": "dent", "from": "top", "spot": Vector2(0.0, 0.31), "mult": 0.85, "damage": true, "tex": "frontier/dent", "w": 0.034},
 		]},
-	"buckle_rodeo_champion": {"kind": "belt_buckle", "skin": "rodeo_champion", "name": "Rodeo champion buckle", "year": 1938,
-		"maker": "W. Dunne, silversmith", "authentic": true, "rarity": "rare", "weight": 2, "base": 120,
-		"desc": "A prize buckle from the Timber Fork rodeo, silver with brass lettering and a rope border.",
+	"buckle_rodeo_champion": {"kind": "belt_buckle", "skin": "rodeo_champion", "year": 1938,
+		"authentic": true, "rarity": "rare", "weight": 2, "base": 120,
 		"clues": [
-			{"id": "maker", "from": "bottom", "spot": Vector2(0.0, 0.0), "mult": 1.5, "text": "Engraved on the back: \"Saddle Bronc, 1st Prize, Timber Fork 1938, W. Dunne, Smith\"."},
-			{"id": "lettering", "noticed": "the laid-on lettering", "from": "top", "spot": Vector2(0.0, -0.17), "mult": 1.15, "text": "The brass lettering is laid on over the silver, evenly spaced round the curve: a silversmith's work."},
-			{"id": "dent", "from": "top", "spot": Vector2(0.0, 0.31), "mult": 0.85, "damage": true, "tex": "frontier/dent", "w": 0.034, "text": "A dent in the rope border."},
+			{"id": "maker", "from": "bottom", "spot": Vector2(0.0, 0.0), "mult": 1.5},
+			{"id": "lettering", "from": "top", "spot": Vector2(0.0, -0.17), "mult": 1.15},
+			{"id": "dent", "from": "top", "spot": Vector2(0.0, 0.31), "mult": 0.85, "damage": true, "tex": "frontier/dent", "w": 0.034},
 		]},
-	"buckle_copper_horseshoe": {"kind": "belt_buckle", "skin": "copper_horseshoe", "name": "Copper horseshoe buckle", "year": 1924,
-		"maker": "J. Ortega", "authentic": true, "rarity": "uncommon", "weight": 3, "base": 75,
-		"desc": "A hand-wrought copper buckle with a horseshoe, ends up to hold the luck in.",
+	"buckle_copper_horseshoe": {"kind": "belt_buckle", "skin": "copper_horseshoe", "year": 1924,
+		"authentic": true, "rarity": "uncommon", "weight": 3, "base": 75,
 		"clues": [
-			{"id": "maker", "from": "bottom", "spot": Vector2(0.0, 0.0), "mult": 1.4, "text": "Struck on the back: \"J. Ortega, Hand Wrought, 1924\"."},
-			{"id": "verdigris", "noticed": "the green in the low places", "from": "top", "spot": Vector2(-0.24, 0.1), "mult": 1.1, "text": "Green has gathered in the low places round the edge, where a cloth never reaches: honest age."},
-			{"id": "dent", "from": "top", "spot": Vector2(0.0, 0.31), "mult": 0.85, "damage": true, "tex": "frontier/dent", "w": 0.034, "text": "A dent in the rim."},
+			{"id": "maker", "from": "bottom", "spot": Vector2(0.0, 0.0), "mult": 1.4},
+			{"id": "verdigris", "from": "top", "spot": Vector2(-0.24, 0.1), "mult": 1.1},
+			{"id": "dent", "from": "top", "spot": Vector2(0.0, 0.31), "mult": 0.85, "damage": true, "tex": "frontier/dent", "w": 0.034},
 		]},
-	"buckle_tourist_replica": {"kind": "belt_buckle", "skin": "tourist_replica", "name": "Western buckle", "year": 1955,
-		"maker": "Souvenir maker, unnamed", "authentic": false, "rarity": "common", "weight": 1,
-		"desc": "A gilt buckle with a printed mountain scene, sold at roadside stands.",
+	"buckle_tourist_replica": {"kind": "belt_buckle", "skin": "tourist_replica", "year": 1955,
+		"authentic": false, "rarity": "common", "weight": 1,
 		"clues": [
-			{"id": "maker", "from": "bottom", "spot": Vector2(0.0, 0.0), "fake": true, "text": "Moulded on the back: \"Fronteir Souvenir Co., Genuine Westren\". Two words spelled wrong."},
-			{"id": "tell", "noticed": "the paint flaking off grey metal", "from": "top", "spot": Vector2(-0.26, 0.12), "fake": true, "text": "The gold is paint: it flakes in hard-edged patches to grey pot metal, and the picture is printed flat."},
+			{"id": "maker", "from": "bottom", "spot": Vector2(0.0, 0.0), "fake": true},
+			{"id": "tell", "from": "top", "spot": Vector2(-0.26, 0.12), "fake": true},
 		]},
 	# ------------------------------------------------------------------------------------------------ revolvers (display pieces)
-	"revolver_frontier_standard": {"kind": "revolver", "skin": "frontier_standard", "name": "Frontier revolver", "year": 1884,
-		"maker": "Whitmore Arms Co., Hartford", "authentic": true, "rarity": "common", "weight": 5, "base": 140,
-		"desc": "A plain working sidearm, dark steel and walnut, its works long since seized.",
+	"revolver_frontier_standard": {"kind": "revolver", "skin": "frontier_standard", "year": 1884,
+		"authentic": true, "rarity": "common", "weight": 5, "base": 140,
 		"clues": [
-			{"id": "maker", "from": "top", "spot": Vector2(-0.235, -0.158), "mult": 1.4, "text": "Along the barrel: \"Whitmore Arms Hartford\"."},
-			{"id": "serial", "noticed": "the serial number", "from": "top", "spot": Vector2(0.178, -0.076), "mult": 1.15, "text": "Serial 4127 on the frame, evenly struck."},
-			{"id": "dent", "from": "top", "spot": Vector2(0.29, 0.195), "mult": 0.85, "damage": true, "tex": "frontier/dent", "w": 0.034, "text": "The butt has been used to drive a nail or two."},
+			{"id": "maker", "from": "top", "spot": Vector2(-0.235, -0.158), "mult": 1.4},
+			{"id": "serial", "from": "top", "spot": Vector2(0.178, -0.076), "mult": 1.15},
+			{"id": "dent", "from": "top", "spot": Vector2(0.29, 0.195), "mult": 0.85, "damage": true, "tex": "frontier/dent", "w": 0.034},
 		]},
-	"revolver_silver_presentation": {"kind": "revolver", "skin": "silver_presentation", "name": "Silver presentation revolver", "year": 1892,
-		"maker": "Whitmore Arms Co.", "authentic": true, "rarity": "rare", "weight": 2, "base": 180,
-		"desc": "A silver-finished revolver with floral engraving, made to be given rather than carried.",
+	"revolver_silver_presentation": {"kind": "revolver", "skin": "silver_presentation", "year": 1892,
+		"authentic": true, "rarity": "rare", "weight": 2, "base": 180,
 		"clues": [
-			{"id": "maker", "from": "top", "spot": Vector2(-0.235, -0.158), "mult": 1.45, "text": "On the barrel: \"Whitmore Arms Co.\"."},
-			{"id": "engraving", "noticed": "the engraving", "from": "top", "spot": Vector2(0.06, -0.037), "mult": 1.2, "text": "Floral scrolls cut into the frame, the lines clean to their tips."},
-			{"id": "dent", "from": "top", "spot": Vector2(0.29, 0.195), "mult": 0.85, "damage": true, "tex": "frontier/dent", "w": 0.034, "text": "A dent in the butt."},
+			{"id": "maker", "from": "top", "spot": Vector2(-0.235, -0.158), "mult": 1.45},
+			{"id": "engraving", "from": "top", "spot": Vector2(0.06, -0.037), "mult": 1.2},
+			{"id": "dent", "from": "top", "spot": Vector2(0.29, 0.195), "mult": 0.85, "damage": true, "tex": "frontier/dent", "w": 0.034},
 		]},
-	"revolver_ranchers_companion": {"kind": "revolver", "skin": "ranchers_companion", "name": "Rancher's revolver", "year": 1878,
-		"maker": "Whitmore Arms Co.", "authentic": true, "rarity": "uncommon", "weight": 3, "base": 115,
-		"desc": "Worn to bare steel, with a brand burned into the grip.",
+	"revolver_ranchers_companion": {"kind": "revolver", "skin": "ranchers_companion", "year": 1878,
+		"authentic": true, "rarity": "uncommon", "weight": 3, "base": 115,
 		"clues": [
-			{"id": "maker", "from": "top", "spot": Vector2(-0.235, -0.158), "mult": 1.35, "text": "On the barrel: \"Whitmore Arms Co.\", softened by years of holsters."},
-			{"id": "brand", "noticed": "the brand on the grip", "from": "top", "spot": Vector2(0.377, 0.122), "mult": 1.2, "text": "\"R-C\" over a bar, burned into the grip, and a row of tally cuts above it. Someone's own."},
-			{"id": "dent", "from": "top", "spot": Vector2(0.29, 0.195), "mult": 0.85, "damage": true, "tex": "frontier/dent", "w": 0.034, "text": "A dent in the butt."},
+			{"id": "maker", "from": "top", "spot": Vector2(-0.235, -0.158), "mult": 1.35},
+			{"id": "brand", "from": "top", "spot": Vector2(0.377, 0.122), "mult": 1.2},
+			{"id": "dent", "from": "top", "spot": Vector2(0.29, 0.195), "mult": 0.85, "damage": true, "tex": "frontier/dent", "w": 0.034},
 		]},
-	"revolver_collectors_edition": {"kind": "revolver", "skin": "collectors_edition", "name": "Collector's revolver", "year": 1912,
-		"maker": "Whitmore Arms Co.", "authentic": true, "rarity": "rare", "weight": 1, "base": 200,
-		"desc": "Deep blued steel, gold inlay and an ivory-coloured grip, one of a numbered hundred.",
+	"revolver_collectors_edition": {"kind": "revolver", "skin": "collectors_edition", "year": 1912,
+		"authentic": true, "rarity": "rare", "weight": 1, "base": 200,
 		"clues": [
-			{"id": "maker", "from": "top", "spot": Vector2(-0.235, -0.158), "mult": 1.45, "text": "Inlaid in gold along the barrel: \"Whitmore, 1 of 100\"."},
-			{"id": "serial", "noticed": "the matching number", "from": "top", "spot": Vector2(0.178, -0.076), "mult": 1.2, "text": "Number 0042, inlaid to match: it belongs to the hundred."},
-			{"id": "dent", "from": "top", "spot": Vector2(0.29, 0.195), "mult": 0.85, "damage": true, "tex": "frontier/dent", "w": 0.034, "text": "A knock at the foot of the grip."},
+			{"id": "maker", "from": "top", "spot": Vector2(-0.235, -0.158), "mult": 1.45},
+			{"id": "serial", "from": "top", "spot": Vector2(0.178, -0.076), "mult": 1.2},
+			{"id": "dent", "from": "top", "spot": Vector2(0.29, 0.195), "mult": 0.85, "damage": true, "tex": "frontier/dent", "w": 0.034},
 		]},
-	"revolver_western_replica": {"kind": "revolver", "skin": "western_replica", "name": "Frontier revolver", "year": 1954,
-		"maker": "Unnamed novelty works", "authentic": false, "rarity": "common", "weight": 1,
-		"desc": "A cast display piece dressed up to look like a working man's sidearm.",
+	"revolver_western_replica": {"kind": "revolver", "skin": "western_replica", "year": 1954,
+		"authentic": false, "rarity": "common", "weight": 1,
 		"clues": [
-			{"id": "maker", "from": "top", "spot": Vector2(-0.235, -0.158), "fake": true, "text": "Painted on the barrel: \"Whitmoor Arms Co.\". The maker was Whitmore."},
-			{"id": "tell", "noticed": "the grip is printed plastic", "from": "top", "spot": Vector2(0.38, 0.12), "fake": true, "text": "The grip's grain runs in dead-straight, evenly spaced lines: printed plastic, not wood."},
-			{"id": "serial", "noticed": "a serial number of nought", "from": "top", "spot": Vector2(0.178, -0.076), "fake": true, "text": "Serial number 0000. No gunmaker sold a number nought."},
+			{"id": "maker", "from": "top", "spot": Vector2(-0.235, -0.158), "fake": true},
+			{"id": "tell", "from": "top", "spot": Vector2(0.38, 0.12), "fake": true},
+			{"id": "serial", "from": "top", "spot": Vector2(0.178, -0.076), "fake": true},
 		]},
 	# ------------------------------------------------------------------------------------------------ canteens
-	"canteen_military_surplus": {"kind": "canteen", "skin": "military_surplus", "name": "Army canteen", "year": 1918,
-		"maker": "Tarbell Mfg. Co.", "authentic": true, "rarity": "common", "weight": 5, "base": 55,
-		"desc": "An olive canvas cover over a dull metal body, surplus from the Great War.",
+	"canteen_military_surplus": {"kind": "canteen", "skin": "military_surplus", "year": 1918,
+		"authentic": true, "rarity": "common", "weight": 5, "base": 55,
 		"clues": [
-			{"id": "maker", "from": "back", "spot": Vector2(0.03, -0.11), "mult": 1.4, "text": "Stamped on the back of the cover: \"Tarbell Mfg. Co., 1918\"."},
-			{"id": "stencil", "noticed": "the army stencil", "from": "front", "spot": Vector2(0.03, -0.095), "mult": 1.15, "text": "\"U.S., 1917 Pattern\" stencilled into a real woven canvas."},
-			{"id": "dent", "from": "front", "spot": Vector2(0.03, -0.43), "mult": 0.85, "damage": true, "tex": "frontier/dent", "w": 0.034, "text": "A dent low in the metal body: it has been dropped."},
+			{"id": "maker", "from": "back", "spot": Vector2(0.03, -0.11), "mult": 1.4},
+			{"id": "stencil", "from": "front", "spot": Vector2(0.03, -0.095), "mult": 1.15},
+			{"id": "dent", "from": "front", "spot": Vector2(0.03, -0.43), "mult": 0.85, "damage": true, "tex": "frontier/dent", "w": 0.034},
 		]},
-	"canteen_ranchers": {"kind": "canteen", "skin": "ranchers_canteen", "name": "Rancher's canteen", "year": 1910,
-		"maker": "Oakes Saddlery, Sheridan", "authentic": true, "rarity": "common", "weight": 4, "base": 65,
-		"desc": "Brown saddle leather with a cattle brand burned into the face.",
+	"canteen_ranchers": {"kind": "canteen", "skin": "ranchers_canteen", "year": 1910,
+		"authentic": true, "rarity": "common", "weight": 4, "base": 65,
 		"clues": [
-			{"id": "maker", "from": "back", "spot": Vector2(0.03, -0.11), "mult": 1.4, "text": "Tooled into the back: \"Oakes Saddlery, Sheridan Wyo.\"."},
-			{"id": "brand", "noticed": "the burned brand", "from": "front", "spot": Vector2(0.03, -0.2), "mult": 1.15, "text": "A Rocking R brand, burned deep into the leather with a hot iron."},
-			{"id": "dent", "from": "front", "spot": Vector2(0.03, -0.43), "mult": 0.85, "damage": true, "tex": "frontier/dent", "w": 0.034, "text": "A dent low in the metal body."},
+			{"id": "maker", "from": "back", "spot": Vector2(0.03, -0.11), "mult": 1.4},
+			{"id": "brand", "from": "front", "spot": Vector2(0.03, -0.2), "mult": 1.15},
+			{"id": "dent", "from": "front", "spot": Vector2(0.03, -0.43), "mult": 0.85, "damage": true, "tex": "frontier/dent", "w": 0.034},
 		]},
-	"canteen_mountain_expedition": {"kind": "canteen", "skin": "mountain_expedition", "name": "Expedition canteen", "year": 1928,
-		"maker": "Summit Outfitters", "authentic": true, "rarity": "uncommon", "weight": 3, "base": 75,
-		"desc": "A tan cloth cover with a stitched mountain patch.",
+	"canteen_mountain_expedition": {"kind": "canteen", "skin": "mountain_expedition", "year": 1928,
+		"authentic": true, "rarity": "uncommon", "weight": 3, "base": 75,
 		"clues": [
-			{"id": "maker", "from": "back", "spot": Vector2(0.03, -0.11), "mult": 1.4, "text": "On the back: \"Summit Outfitters, 1928\"."},
-			{"id": "patch", "noticed": "the stitched patch", "from": "front", "spot": Vector2(0.03, -0.055), "mult": 1.15, "text": "The mountain patch is edged in thick gold thread, the peaks picked out cleanly."},
-			{"id": "dent", "from": "front", "spot": Vector2(0.03, -0.43), "mult": 0.85, "damage": true, "tex": "frontier/dent", "w": 0.034, "text": "A dent low in the metal body."},
+			{"id": "maker", "from": "back", "spot": Vector2(0.03, -0.11), "mult": 1.4},
+			{"id": "patch", "from": "front", "spot": Vector2(0.03, -0.055), "mult": 1.15},
+			{"id": "dent", "from": "front", "spot": Vector2(0.03, -0.43), "mult": 0.85, "damage": true, "tex": "frontier/dent", "w": 0.034},
 		]},
-	"canteen_copper_traveler": {"kind": "canteen", "skin": "copper_traveler", "name": "Copper canteen", "year": 1922,
-		"maker": "J. Ortega", "authentic": true, "rarity": "rare", "weight": 2, "base": 90,
-		"desc": "A copper body engraved with its owner's initials, carried on dark leather straps.",
+	"canteen_copper_traveler": {"kind": "canteen", "skin": "copper_traveler", "year": 1922,
+		"authentic": true, "rarity": "rare", "weight": 2, "base": 90,
 		"clues": [
-			{"id": "maker", "from": "back", "spot": Vector2(0.03, -0.11), "mult": 1.45, "text": "Struck into the copper: \"J. Ortega, Hand Wrought, 1922\"."},
-			{"id": "initials", "noticed": "the engraved initials", "from": "front", "spot": Vector2(0.03, -0.105), "mult": 1.1, "text": "\"E.M.W.\" engraved inside a double ring: ordered by someone."},
-			{"id": "dent", "from": "front", "spot": Vector2(0.03, -0.43), "mult": 0.85, "damage": true, "tex": "frontier/dent", "w": 0.034, "text": "A dent low in the metal body."},
+			{"id": "maker", "from": "back", "spot": Vector2(0.03, -0.11), "mult": 1.45},
+			{"id": "initials", "from": "front", "spot": Vector2(0.03, -0.105), "mult": 1.1},
+			{"id": "dent", "from": "front", "spot": Vector2(0.03, -0.43), "mult": 0.85, "damage": true, "tex": "frontier/dent", "w": 0.034},
 		]},
-	"canteen_tourist_reproduction": {"kind": "canteen", "skin": "tourist_reproduction", "name": "Frontier canteen", "year": 1955,
-		"maker": "Souvenir maker, unnamed", "authentic": false, "rarity": "common", "weight": 1,
-		"desc": "A bright orange canteen with a printed Old West scene.",
+	"canteen_tourist_reproduction": {"kind": "canteen", "skin": "tourist_reproduction", "year": 1955,
+		"authentic": false, "rarity": "common", "weight": 1,
 		"clues": [
-			{"id": "maker", "from": "back", "spot": Vector2(0.03, -0.11), "fake": true, "text": "Moulded on the back: \"Frontier Days, Genuine Leathur\". Leather makers can spell leather."},
-			{"id": "tell", "noticed": "the wear is all identical blots", "from": "front", "spot": Vector2(0.03, -0.24), "fake": true, "text": "The \"age\" is identical round blots, evenly spaced, and the stitching is only painted on."},
+			{"id": "maker", "from": "back", "spot": Vector2(0.03, -0.11), "fake": true},
+			{"id": "tell", "from": "front", "spot": Vector2(0.03, -0.24), "fake": true},
 		]},
 	# ------------------------------------------------------------------------------------------------ flasks
-	"flask_longhorn_leather": {"kind": "flask", "skin": "longhorn_leather", "name": "Longhorn hip flask", "year": 1919,
-		"maker": "Oakes Saddlery, Sheridan", "authentic": true, "rarity": "uncommon", "weight": 3, "base": 80,
-		"desc": "A flask in a stitched leather wrap with a longhorn skull raised on the front.",
+	"flask_longhorn_leather": {"kind": "flask", "skin": "longhorn_leather", "year": 1919,
+		"authentic": true, "rarity": "uncommon", "weight": 3, "base": 80,
 		"clues": [
-			{"id": "maker", "from": "bottom", "spot": Vector2(0.0, 0.0), "mult": 1.4, "text": "Stamped underneath: \"Oakes Saddlery, Sheridan Wyo.\"."},
-			{"id": "tooling", "noticed": "the raised skull", "from": "front", "spot": Vector2(0.0, -0.05), "mult": 1.2, "text": "The skull stands up out of the leather, moulded and finished by hand."},
-			{"id": "dent", "from": "right", "spot": Vector2(0.0, -0.43), "mult": 0.85, "damage": true, "tex": "frontier/dent", "w": 0.034, "text": "A dent in the metal foot."},
+			{"id": "maker", "from": "bottom", "spot": Vector2(0.0, 0.0), "mult": 1.4},
+			{"id": "tooling", "from": "front", "spot": Vector2(0.0, -0.05), "mult": 1.2},
+			{"id": "dent", "from": "right", "spot": Vector2(0.0, -0.43), "mult": 0.85, "damage": true, "tex": "frontier/dent", "w": 0.034},
 		]},
-	"flask_silver_gentleman": {"kind": "flask", "skin": "silver_gentleman", "name": "Gentleman's silver flask", "year": 1908,
-		"maker": "Hale & Crow", "authentic": true, "rarity": "rare", "weight": 2, "base": 125,
-		"desc": "An engraved silver flask with a gentleman's initials.",
+	"flask_silver_gentleman": {"kind": "flask", "skin": "silver_gentleman", "year": 1908,
+		"authentic": true, "rarity": "rare", "weight": 2, "base": 125,
 		"clues": [
-			{"id": "maker", "from": "bottom", "spot": Vector2(0.0, 0.0), "mult": 1.5, "text": "Struck underneath: \"Hale & Crow, Sterling\"."},
-			{"id": "initials", "noticed": "the engraved initials", "from": "front", "spot": Vector2(0.0, -0.095), "mult": 1.1, "text": "\"J.W.C.\" engraved in a ringed panel, with scrollwork round it."},
-			{"id": "dent", "from": "right", "spot": Vector2(0.0, -0.43), "mult": 0.85, "damage": true, "tex": "frontier/dent", "w": 0.034, "text": "A dent near the foot."},
+			{"id": "maker", "from": "bottom", "spot": Vector2(0.0, 0.0), "mult": 1.5},
+			{"id": "initials", "from": "front", "spot": Vector2(0.0, -0.095), "mult": 1.1},
+			{"id": "dent", "from": "right", "spot": Vector2(0.0, -0.43), "mult": 0.85, "damage": true, "tex": "frontier/dent", "w": 0.034},
 		]},
-	"flask_mountain_hunter": {"kind": "flask", "skin": "mountain_hunter", "name": "Hunter's flask", "year": 1931,
-		"maker": "Summit Outfitters", "authentic": true, "rarity": "common", "weight": 4, "base": 70,
-		"desc": "Dark leather over brass, tooled with the high country.",
+	"flask_mountain_hunter": {"kind": "flask", "skin": "mountain_hunter", "year": 1931,
+		"authentic": true, "rarity": "common", "weight": 4, "base": 70,
 		"clues": [
-			{"id": "maker", "from": "bottom", "spot": Vector2(0.0, 0.0), "mult": 1.4, "text": "Stamped underneath: \"Summit Outfitters, 1931\"."},
-			{"id": "tooling", "noticed": "the tooled mountains", "from": "front", "spot": Vector2(0.0, 0.025), "mult": 1.15, "text": "Peaks and pines raised from the dark leather, with a brass star set low."},
-			{"id": "dent", "from": "right", "spot": Vector2(0.0, -0.43), "mult": 0.85, "damage": true, "tex": "frontier/dent", "w": 0.034, "text": "A dent in the metal foot."},
+			{"id": "maker", "from": "bottom", "spot": Vector2(0.0, 0.0), "mult": 1.4},
+			{"id": "tooling", "from": "front", "spot": Vector2(0.0, 0.025), "mult": 1.15},
+			{"id": "dent", "from": "right", "spot": Vector2(0.0, -0.43), "mult": 0.85, "damage": true, "tex": "frontier/dent", "w": 0.034},
 		]},
-	"flask_copper_traveler": {"kind": "flask", "skin": "copper_traveler", "name": "Copper travelling flask", "year": 1924,
-		"maker": "J. Ortega", "authentic": true, "rarity": "uncommon", "weight": 3, "base": 80,
-		"desc": "A copper flask with an engraved border and a single star.",
+	"flask_copper_traveler": {"kind": "flask", "skin": "copper_traveler", "year": 1924,
+		"authentic": true, "rarity": "uncommon", "weight": 3, "base": 80,
 		"clues": [
-			{"id": "maker", "from": "bottom", "spot": Vector2(0.0, 0.0), "mult": 1.4, "text": "Struck underneath: \"J. Ortega, 1924\"."},
-			{"id": "border", "noticed": "the cut border", "from": "front", "spot": Vector2(0.0, -0.09), "mult": 1.15, "text": "A star in a stitched-pattern frame, scrollwork above and below, all cut into the copper."},
-			{"id": "dent", "from": "right", "spot": Vector2(0.0, -0.43), "mult": 0.85, "damage": true, "tex": "frontier/dent", "w": 0.034, "text": "A dent near the foot."},
+			{"id": "maker", "from": "bottom", "spot": Vector2(0.0, 0.0), "mult": 1.4},
+			{"id": "border", "from": "front", "spot": Vector2(0.0, -0.09), "mult": 1.15},
+			{"id": "dent", "from": "right", "spot": Vector2(0.0, -0.43), "mult": 0.85, "damage": true, "tex": "frontier/dent", "w": 0.034},
 		]},
-	"flask_tourist_replica": {"kind": "flask", "skin": "tourist_replica", "name": "Western hip flask", "year": 1954,
-		"maker": "Unnamed, Japan", "authentic": false, "rarity": "common", "weight": 1,
-		"desc": "A glossy flask with a longhorn printed on an orange wrap.",
+	"flask_tourist_replica": {"kind": "flask", "skin": "tourist_replica", "year": 1954,
+		"authentic": false, "rarity": "common", "weight": 1,
 		"clues": [
-			{"id": "maker", "from": "bottom", "spot": Vector2(0.0, 0.0), "fake": true, "text": "Underneath: \"Genune Leather, Japan\". Neither genuine nor spelled so."},
-			{"id": "tell", "noticed": "the decoration is only printed", "from": "front", "spot": Vector2(0.0, -0.06), "fake": true, "text": "The skull is printed flat and out of register, and the stitches are painted dashes."},
+			{"id": "maker", "from": "bottom", "spot": Vector2(0.0, 0.0), "fake": true},
+			{"id": "tell", "from": "front", "spot": Vector2(0.0, -0.06), "fake": true},
 		]},
 	# ------------------------------------------------------------------------------------------------ badges
-	"badge_county_sheriff": {"kind": "sheriff_badge", "skin": "county_sheriff", "name": "County sheriff's badge", "year": 1905,
-		"maker": "Parrish Stamp Co., Denver", "authentic": true, "rarity": "uncommon", "weight": 3, "base": 135,
-		"desc": "A silver star from Larkin County, Montana.",
+	"badge_county_sheriff": {"kind": "sheriff_badge", "skin": "county_sheriff", "year": 1905,
+		"authentic": true, "rarity": "uncommon", "weight": 3, "base": 135,
 		"clues": [
-			{"id": "maker", "from": "bottom", "spot": Vector2(0.0, -0.095), "mult": 1.5, "text": "Struck on the back: \"Parrish Stamp Co., Denver\"."},
-			{"id": "lettering", "noticed": "the county lettering", "from": "top", "spot": Vector2(0.0, 0.0), "mult": 1.15, "text": "\"Larkin County, Sheriff, Montana\", the title raised and the rest cut in."},
-			{"id": "dent", "from": "top", "spot": Vector2(0.2, -0.12), "mult": 0.85, "damage": true, "tex": "frontier/dent", "w": 0.034, "text": "A dent near one point."},
+			{"id": "maker", "from": "bottom", "spot": Vector2(0.0, -0.095), "mult": 1.5},
+			{"id": "lettering", "from": "top", "spot": Vector2(0.0, 0.0), "mult": 1.15},
+			{"id": "dent", "from": "top", "spot": Vector2(0.2, -0.12), "mult": 0.85, "damage": true, "tex": "frontier/dent", "w": 0.034},
 		]},
-	"badge_deputy_sheriff": {"kind": "sheriff_badge", "skin": "deputy_sheriff", "name": "Deputy's badge", "year": 1912,
-		"maker": "Parrish Stamp Co., Denver", "authentic": true, "rarity": "common", "weight": 5, "base": 100,
-		"desc": "A brass deputy's star from Larkin County.",
+	"badge_deputy_sheriff": {"kind": "sheriff_badge", "skin": "deputy_sheriff", "year": 1912,
+		"authentic": true, "rarity": "common", "weight": 5, "base": 100,
 		"clues": [
-			{"id": "maker", "from": "bottom", "spot": Vector2(0.0, -0.095), "mult": 1.4, "text": "Struck on the back: \"Parrish Stamp Co., Denver\"."},
-			{"id": "lettering", "noticed": "the deputy's lettering", "from": "top", "spot": Vector2(0.0, -0.042), "mult": 1.15, "text": "\"Larkin Co., Deputy Sheriff\": brass, as the county saved its silver for the sheriff."},
-			{"id": "dent", "from": "top", "spot": Vector2(0.2, -0.12), "mult": 0.85, "damage": true, "tex": "frontier/dent", "w": 0.034, "text": "A dent near one point."},
+			{"id": "maker", "from": "bottom", "spot": Vector2(0.0, -0.095), "mult": 1.4},
+			{"id": "lettering", "from": "top", "spot": Vector2(0.0, -0.042), "mult": 1.15},
+			{"id": "dent", "from": "top", "spot": Vector2(0.2, -0.12), "mult": 0.85, "damage": true, "tex": "frontier/dent", "w": 0.034},
 		]},
-	"badge_frontier_marshal": {"kind": "sheriff_badge", "skin": "frontier_marshal", "name": "Territorial marshal's badge", "year": 1884,
-		"maker": "J. Dubois, Helena", "authentic": true, "rarity": "rare", "weight": 1, "base": 175,
-		"desc": "A dark silver star from before Montana was a state.",
+	"badge_frontier_marshal": {"kind": "sheriff_badge", "skin": "frontier_marshal", "year": 1884,
+		"authentic": true, "rarity": "rare", "weight": 1, "base": 175,
 		"clues": [
-			{"id": "maker", "from": "bottom", "spot": Vector2(0.0, 0.095), "mult": 1.55, "text": "Struck on the back: \"J. Dubois, Smith, Helena 1884\"."},
-			{"id": "territory", "noticed": "it says Territory", "from": "top", "spot": Vector2(0.0, -0.14), "mult": 1.2, "text": "\"Territory of Montana\". It was a territory until 1889: the words and the date agree."},
-			{"id": "dent", "from": "top", "spot": Vector2(0.2, -0.12), "mult": 0.85, "damage": true, "tex": "frontier/dent", "w": 0.034, "text": "A dent near one point."},
+			{"id": "maker", "from": "bottom", "spot": Vector2(0.0, 0.095), "mult": 1.55},
+			{"id": "territory", "from": "top", "spot": Vector2(0.0, -0.14), "mult": 1.2},
+			{"id": "dent", "from": "top", "spot": Vector2(0.2, -0.12), "mult": 0.85, "damage": true, "tex": "frontier/dent", "w": 0.034},
 		]},
-	"badge_commemorative": {"kind": "sheriff_badge", "skin": "commemorative", "name": "Jubilee badge", "year": 1926,
-		"maker": "Parrish Stamp Co., Denver", "authentic": true, "rarity": "uncommon", "weight": 3, "base": 85,
-		"desc": "A gilt star struck for the peace officers' fiftieth jubilee. Honest about what it is.",
+	"badge_commemorative": {"kind": "sheriff_badge", "skin": "commemorative", "year": 1926,
+		"authentic": true, "rarity": "uncommon", "weight": 3, "base": 85,
 		"clues": [
-			{"id": "maker", "from": "bottom", "spot": Vector2(0.0, -0.095), "mult": 1.35, "text": "On the back: \"Parrish Stamp Co., Denver 1926\"."},
-			{"id": "jubilee", "noticed": "the jubilee dates", "from": "top", "spot": Vector2(0.0, 0.08), "mult": 1.15, "text": "\"Peace Officers Jubilee, 1876-1926\": a presentation piece, never a badge of office."},
-			{"id": "dent", "from": "top", "spot": Vector2(0.2, -0.12), "mult": 0.85, "damage": true, "tex": "frontier/dent", "w": 0.034, "text": "A dent near one point."},
+			{"id": "maker", "from": "bottom", "spot": Vector2(0.0, -0.095), "mult": 1.35},
+			{"id": "jubilee", "from": "top", "spot": Vector2(0.0, 0.08), "mult": 1.15},
+			{"id": "dent", "from": "top", "spot": Vector2(0.2, -0.12), "mult": 0.85, "damage": true, "tex": "frontier/dent", "w": 0.034},
 		]},
-	"badge_souvenir_replica": {"kind": "sheriff_badge", "skin": "souvenir_replica", "name": "Sheriff's badge", "year": 1949,
-		"maker": "Unnamed, Occupied Japan", "authentic": false, "rarity": "common", "weight": 1,
-		"desc": "A stamped tin star with printed lettering.",
+	"badge_souvenir_replica": {"kind": "sheriff_badge", "skin": "souvenir_replica", "year": 1949,
+		"authentic": false, "rarity": "common", "weight": 1,
 		"clues": [
-			{"id": "maker", "from": "bottom", "spot": Vector2(0.0, -0.095), "fake": true, "text": "Stamped on the bare tin back: \"Made in Occupied Japan\"."},
-			{"id": "tell", "noticed": "the state and the date don't agree", "from": "top", "spot": Vector2(0.0, 0.095), "fake": true, "text": "\"State of Montana, Est. 1875\". Montana wasn't a state until 1889."},
+			{"id": "maker", "from": "bottom", "spot": Vector2(0.0, -0.095), "fake": true},
+			{"id": "tell", "from": "top", "spot": Vector2(0.0, 0.095), "fake": true},
 		]},
 }
 
@@ -286,6 +249,26 @@ static func model_path(kind: String) -> String:
 
 static func has_kind(kind: String) -> bool:
 	return KINDS.has(kind)
+
+## KINDS' entry with its name: what Items.kind_info returns for these.
+static func kind_info(kind: String) -> Dictionary:
+	var k: Dictionary = (KINDS[kind] as Dictionary).duplicate()
+	k["name"] = FrontierText.family(kind, "name")
+	return k
+
+## CONDITION's entry with its wording: what Condition.info returns for these.
+static func condition(kind: String) -> Dictionary:
+	var c: Dictionary = (CONDITION[kind] as Dictionary).duplicate()
+	for key: String in ["metal", "patina"]:
+		c[key] = FrontierText.family(kind, key)
+	c["mech_label"] = FrontierText.family(kind, "restoration_label")
+	return c
+
+## A clue as the game wants it: its wording put on, an "I noticed ..." phrase only where one is written.
+static func _word(c: Dictionary, text: String, noticed: String) -> void:
+	c["text"] = text
+	if noticed != "":
+		c["noticed"] = noticed
 
 ## The n-th variant of a kind (0-4, the reproduction last), or "" for a negative n: Items.make's force_variant.
 static func id_at(kind: String, n: int) -> String:
@@ -324,6 +307,7 @@ static func make(kind: String, rng: RandomNumberGenerator, fake_chance: float = 
 			continue                                     ## not every piece is damaged
 		c["at"] = at(String(def["kind"]), String(c["from"]), c["spot"])
 		c["pos"] = Vector3.ZERO
+		_word(c, FrontierText.clue(id, String(c["id"]), "text"), FrontierText.clue(id, String(c["id"]), "noticed"))
 		_insight(id, c)
 		value *= float(c.get("mult", 1.0))
 		clues.append(c)
@@ -336,6 +320,7 @@ static func make(kind: String, rng: RandomNumberGenerator, fake_chance: float = 
 			var c: Dictionary = (FAULTS[f]["clue"] as Dictionary).duplicate()
 			c.merge({"id": f + "_fault", "fault": f, "damage": true, "mult": FAULTS[f]["mult"], "pos": Vector3.ZERO})
 			c["at"] = at(String(def["kind"]), String(c["from"]), c["spot"])
+			_word(c, FrontierText.fault(f, "clue"), FrontierText.fault(f, "noticed"))
 			_insight(id, c)
 			clues.append(c)
 			value *= float(FAULTS[f]["mult"])
@@ -347,7 +332,7 @@ static func make(kind: String, rng: RandomNumberGenerator, fake_chance: float = 
 			marks.append(m)
 	if not genuine:
 		value = float(k["fake_value"])
-	return {"kind": def["kind"], "id": id, "skin": def["skin"], "name": k["name"], "cat": k["cat"], "clues": clues, "fake": not genuine,
+	return {"kind": def["kind"], "id": id, "skin": def["skin"], "name": FrontierText.family(String(def["kind"]), "name"), "cat": k["cat"], "clues": clues, "fake": not genuine,
 		"value": roundi(value), "found": [], "base": base, "variant": 0 if genuine else 1, "tint": Color.WHITE, "gloss": -1.0,
 		"wear_seed": rng.randi(), "faults": faults, "marks": marks}
 

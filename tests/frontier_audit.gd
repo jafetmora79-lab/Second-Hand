@@ -1,12 +1,14 @@
 extends SceneTree
 ## Looks at every frontier piece from every side (needs docs/frontier/integration.patch for the damaged states).
 ##   default      six views and a three-quarter view of all 25 variants -> <out>/audit_<kind>_<variant>_<view>.png
-##   --holes      every kind, intact and with every fault, from 26 directions with back faces painted magenta: any magenta on
-##                screen is an opening or an inside-out face. Prints the share per kind and saves the worst view of each.
+##   --holes      every kind, intact and with every fault, from 26 directions: magenta wherever the game would draw nothing (a back
+##                face of a one-sided surface). Prints the count per kind and saves the worst view of each.
+##   --culled     with --holes: as if every surface were one-sided (what the meshes alone would leave open).
 ## Run windowed:  godot --path . --resolution 480x400 -s tests/frontier_audit.gd -- --out=C:/some/folder [--holes] [--kinds=flask]
 
 var out := "res://tools/shots"
 var only := ""
+var culled := false
 var cam: Camera3D
 
 func _initialize() -> void:
@@ -48,6 +50,8 @@ func run() -> void:
 			out = a.substr(6)
 		elif a.begins_with("--kinds="):
 			only = a.substr(8)
+		elif a == "--culled":
+			culled = true
 		elif a == "--holes":
 			holes = true
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out))
@@ -95,6 +99,10 @@ func hole_check() -> void:
 	shader.code = "shader_type spatial;\nrender_mode unshaded, cull_disabled;\nvoid fragment() { ALBEDO = FRONT_FACING ? vec3(0.35) : vec3(1.0, 0.0, 1.0); }"
 	var mat := ShaderMaterial.new()
 	mat.shader = shader
+	var both := Shader.new()
+	both.code = "shader_type spatial;\nrender_mode unshaded, cull_disabled;\nvoid fragment() { ALBEDO = vec3(0.35); }"
+	var plain := ShaderMaterial.new()
+	plain.shader = both
 	var dirs: Array = []
 	for x in [-1, 0, 1]:
 		for y in [-1, 0, 1]:
@@ -115,15 +123,9 @@ func hole_check() -> void:
 				if m.has_meta("clue") or m.has_meta("marker"):
 					m.visible = false
 					continue
-				m.material_override = mat
-				if String(m.name) == "WornStrap":            ## drawn from both sides in the game (a frayed strap), so no side is open
-					var both := Shader.new()
-					both.code = "shader_type spatial;
-render_mode unshaded, cull_disabled;
-void fragment() { ALBEDO = vec3(0.35); }"
-					var plain := ShaderMaterial.new()
-					plain.shader = both
-					m.material_override = plain
+				var own := m.get_active_material(0) as BaseMaterial3D          ## drawn from both sides in the game: no pinhole to see
+				var open := culled or own == null or own.cull_mode != BaseMaterial3D.CULL_DISABLED
+				m.material_override = mat if open else plain
 			var worst := 0
 			var total := 0
 			var worst_image: Image

@@ -3,8 +3,8 @@
 Branch `art/frontier-collection` (cut from `5321309`). **Not merged.** The branch only adds files; the changes to shared
 game scripts are in a separate patch.
 
-Restoration expansion commit: `f837b14`. Official writing: `7331613`. Final polish and developer testing: `0f21ee3`
-(take the branch tip).
+Restoration expansion commit: `f837b14`. Official writing: `7331613`. Final polish and developer testing: `0f21ee3`.
+Pinholes, torn strap, editable writing: `@@HASH2@@` (take the branch tip).
 
 Five antiques (belt buckle, revolver, canteen, hip flask, lawman's badge), five variants each (four genuine, one
 reproduction), with inspection clues, condition, bench restoration, bench props and item data.
@@ -14,14 +14,26 @@ reproduction), with inspection clues, condition, bench restoration, bench props 
 The patch was made and tested against main-line **`4c7dc8d`** ("Level porch, clean walk through the door, ..."), which
 this branch has merged.
 
+First, to see whether the patch still fits the branch you mean to merge into (a throw-away worktree; nothing is changed):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\frontier\apply_integration.ps1 -Check feature/harlan-affair
 ```
+
+It applies three-way, so lines that have moved or whose neighbours changed are still placed; real overlaps are listed by file.
+When you do want it in:
+
+```powershell
 git merge art/frontier-collection
-git apply docs/frontier/integration.patch
-cp assets/frontier/belt_buckle/icon.png    assets/ui/items/belt_buckle.png
-cp assets/frontier/revolver/icon.png       assets/ui/items/revolver.png
-cp assets/frontier/canteen/icon.png        assets/ui/items/canteen.png
-cp assets/frontier/flask/icon.png          assets/ui/items/flask.png
-cp assets/frontier/sheriff_badge/icon.png  assets/ui/items/sheriff_badge.png
+```
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\frontier\apply_integration.ps1 -Apply
+```
+
+`-Apply` applies the patch and copies the five ledger icons into `assets/ui/items/`. It commits nothing. Then:
+
+```
 godot --headless --path . --import
 godot --headless --path . -s tests/frontier_check.gd
 godot --headless --path . -s tests/frontier_bench.gd
@@ -33,7 +45,7 @@ godot --headless --path . -s tests/smoke.gd
 
 | File | Change in the patch |
 |---|---|
-| `scripts/items.gd` | five kinds in `KINDS`; `make()` hands them to `FrontierItems`; `estimate()` uses the item's own `base` |
+| `scripts/items.gd` | five kinds in `KINDS`; `kind_info()` and `make()` hand them to `FrontierItems`; `estimate()` uses the item's own `base` |
 | `scripts/models.gd` | loads `assets/frontier/<kind>/<kind>.glb`, calls `FrontierSkins.apply` |
 | `scripts/mechanism.gd` | `attach`, `ensure`, `steps_of`, `fixed_text` hand frontier kinds to `FrontierBench` |
 | `scripts/restore.gd` | a step may name the `kit` it waits for |
@@ -49,7 +61,7 @@ No change to customer scheduling, the save format, the storyline, menus, equipme
 Likely conflicts with the main session: `main.gd` and `export_presets.cfg`. In `main.gd` the testing hooks are a
 `FRONTIER_DEV` constant, a `test_session` flag, a few lines in `_ready`, an early return in `_write_save`, `delete_save`,
 `finish_day` and `_end_day`, and one `visitor.has("test_item")` branch in `_arrived`. All are inert unless a testing
-session is running. Re-apply them by hand if the patch no longer applies.
+session is running. One line elsewhere in `main.gd` now takes a requested kind's name from `Items.kind_info`.
 
 Decide when wiring:
 
@@ -68,7 +80,8 @@ Decide when wiring:
 | `flask` | 3,684 | `flask_longhorn_leather`, `flask_silver_gentleman`, `flask_mountain_hunter`, `flask_copper_traveler`, `flask_tourist_replica` |
 | `sheriff_badge` | 1,425 | `badge_county_sheriff`, `badge_deputy_sheriff`, `badge_frontier_marshal`, `badge_commemorative`, `badge_souvenir_replica` |
 
-Name, year, maker, description, authenticity, rarity weight, base value, clues: `scripts/frontier/frontier_items.gd`.
+Year, authenticity, rarity weight, base value, clue places and effects: `scripts/frontier/frontier_items.gd`. Their words:
+`data/frontier/writing.json`.
 
 ## Writing
 
@@ -79,6 +92,7 @@ The project owner supplies the writing. It is in data files, used word for word:
 | `data/frontier/dialogue/<caller>.json` | 95 lines, in the game's dialogue format |
 | `data/frontier/messages.json` | 18 restoration messages, and which task says which |
 | `data/frontier/expert_insight.json` | the 25 supplied Expert Insight lines, and which line each item's clue carries |
+| `data/frontier/writing.json` | the developer's placeholder text, for the owner to rewrite |
 
 | Category | Said by | When |
 |---|---|---|
@@ -100,12 +114,16 @@ The project owner supplies the writing. It is in data files, used word for word:
 - "The wood grain is clearer" is used for every revolver grip, the reproduction's included, so the message gives nothing away.
 - Taking a part off has no supplied message; the game's usual "Done: ..." line shows.
 
-**Still developer-written, awaiting the owner:** item names, descriptions, clue texts, the "I noticed ..." phrases, task
-names on the repair card, and the appraisal's "restored: ..." and mended-part texts (all in `frontier_items.gd` and
-`frontier_bench.gd`). In game the five are called by family name (Belt buckle, Canteen, Hip flask, Old revolver, Lawman's
-badge). `docs/FRONTIER_WRITING_REVIEW.md` lists all 25 variants with their text, where each clue is, what can be seen
-there, facts to verify and places where text and picture disagree (for one: the strap clue says "torn through", and the
-strap hangs by a thread).
+**Still developer-written, awaiting the owner:** everything in `data/frontier/writing.json`: family names, variant names,
+makers, descriptions, clue texts, the "I noticed ..." phrases, the clue and appraisal wording for each fault, repair task
+names and materials, and the appraisal's restoration wording. It moved there from the scripts word for word (the game's text
+was compared before and after). Edit the words between the quotes; no script needs touching. Pieces already in a saved game
+keep the words they arrived with.
+
+In game the five are called by family name (Belt buckle, Canteen, Hip flask, Old revolver, Lawman's badge); the variant
+names show only in the developer panel, and descriptions and makers are not shown yet. `docs/FRONTIER_WRITING_REVIEW.md`
+lists all 25 variants with their text, where each clue is, what can be seen there, facts to verify and places where text
+and picture disagree. Regenerate it after editing (see Rebuild).
 
 ## Expert Insight
 
@@ -236,20 +254,19 @@ money, equipment, pieces, reputation, story and endings are untouched. Changes m
 |---|---|
 | Buckle | baked-in relief replaced by a clean plate; mirrored back made plain; hook stud added; stud and stones separable |
 | Revolver | small open edges capped; laid flat on its real low points; painted engraving removed so variants carry their own |
-| Canteen | open edges capped (a few slivers remain); cap and strap separable; the dished underside is the original shape |
+| Canteen | open edges capped; cap and strap separable; the deep hollow underneath brought to a shallow flat foot and painted as metal |
 | Flask | back relief removed; front relief a separate part shown only on Longhorn Leather; cap separable |
 | Badge | shell with modelled-in "SHERIFF" and stray posts replaced by a clean star plate of the same outline; pin and catch added; Meshy ball tips kept |
 
 ## Final polish
 
-All 25 variants were viewed from seven sides (`tests/frontier_audit.gd`) and checked for see-through holes by painting back
-faces magenta over 26 views.
+All 25 variants were viewed from seven sides (`tests/frontier_audit.gd`) and checked for see-through pixels over 26 views.
 
 | Area | Correction |
 |---|---|
 | Open meshes | rims of damaged and removable parts closed; buckle slivers filled and a floor added under its rim groove |
-| Back-face pixels over 26 views | from over 12,000 down to: buckle 300, revolver 7, canteen 0 intact and 271 damaged, flask 50 and 64, badge 0 |
-| Canteen | dished underside made flat, so it stands properly; torn strap rebuilt as a frayed strap hanging by a thread |
+| Pinholes | every frontier surface is drawn from both sides, so the few slivers folded the wrong way no longer show through: **0 see-through pixels** for all five, intact and damaged. (`--culled` shows what the meshes alone would leave: at most a few hundred pixels) |
+| Canteen | flat foot, without the black shading the old hollow left in its paint; the strap is torn right through, its frayed ends apart, as its clue says |
 | Badge | ball tips closed; pin split into whole bar and mount; bent point creased |
 | Reproductions | colours, stripes, blots, seams and flaking toned down; less gloss |
 | Grime | lighter, so stamps stay readable on the appraisal mat |
@@ -267,14 +284,14 @@ Run headless in Godot 4.3 on `4c7dc8d` with the patch, each with 0 failures:
 |---|---|
 | `frontier_dev_test` (new) | the panel and its labels; all 25 at every condition; shelf, inventory, bench, task start, preview, interrupt and resume; callers; dialogue; no save written or removed, no day end; clean exit; Expert Insight data |
 | `frontier_bench` | all 25 ids build with every fault; task order, eligibility, real tools, costs, value; set aside, shelving, save and load |
-| `frontier_check` | 25 ids, years, textures, marks, clue rays on their spots |
+| `frontier_check` | 25 ids, years, textures, marks, clue rays on their spots, two-sided surfaces, no missing writing, the strap severed |
 | `frontier_dialogue` | supplied lines and messages, who says them and when; no Expert Insight line beyond the supplied ones |
 | `clue_reach` | every clue reachable by the loupe |
 | `smoke`, `story`, `harlan`, `repairs`, `bench`, `save`, `progression`, `interrupt` | the existing game |
 
-- Release web export: no file from `scripts/frontier/dev/` in the pack (about 40.2 MB). In headless Chrome with F8 pressed,
+- Release web export (checked at `0f21ee3`, not repeated since): no file from `scripts/frontier/dev/` in the pack (about 40.2 MB). In headless Chrome with F8 pressed,
   the title menu stayed as it was, 60 fps, no GL errors or warnings. The probe did not play a day.
-- `git apply --check` passes against the main folder.
+- `apply_integration.ps1 -Check feature/harlan-affair` passes; `-Apply` was tried in a throw-away worktree of this branch.
 - Tests ran with the dev copy's separate save folder.
 
 Review pictures (not in the repository): `C:\Users\Themo\Documents\SecondHand-frontier-review\`. `1_variants_*` shows each
@@ -284,7 +301,6 @@ family restored and damaged, front and rear; `2_clues_*` every clue; `3_replacem
 ## Outstanding
 
 - Not played by hand. The pictures and the scripted tests are the only checks of how the work feels.
-- A few back-face pixels remain on the buckle, flask and damaged canteen (counts above).
 - At maximum damage the pieces look dark on the shelf and bench until cleaned.
 - Optional artwork: `elk.png` (Mountain Hunter flask shows mountains and pines), a hand-painted horseshoe
   (`docs/frontier/ART_REQUESTS.md`).
@@ -312,7 +328,9 @@ godot --path . --resolution 640x520 -s tests/frontier_states.gd      # with the 
 python tools/frontier/compose_states.py
 godot --path . --resolution 1280x720 -s tests/frontier_review.gd -- --out=<folder>/pictures
 python tools/frontier/compose_review.py <folder>
-godot --path . --resolution 480x400 -s tests/frontier_audit.gd -- --out=<folder>/audit      # add --holes for the see-through check
+godot --headless --path . -s tools/frontier/dump_writing.gd           # with the patch applied, after editing writing.json
+python tools/frontier/writing_review.py                               # docs/FRONTIER_WRITING_REVIEW.md
+godot --path . --resolution 480x400 -s tests/frontier_audit.gd -- --out=<folder>/audit      # add --holes [--culled] for the see-through check
 ```
 
 Python needs Pillow, numpy and scipy, and the Windows Georgia Bold font.

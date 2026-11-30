@@ -6,9 +6,9 @@ noted from the models. Nothing here is new writing for the game.
 **In game, a piece is called by its family name** ("Belt buckle", "Old revolver" ...). The variant names below appear only in the
 developer panel; decide whether the shop should show them.
 
-Where the text lives: names, descriptions, clue texts, "noticed" phrases and mended-clue texts in
-`scripts/frontier/frontier_items.gd`; repair task names and the appraisal's restoration wording in
-`scripts/frontier/frontier_bench.gd`; Expert Insight, dialogue and messages (yours, verbatim) in `data/frontier/`.
+**To change any of it, edit `data/frontier/writing.json`**: names, descriptions, clue texts, "noticed" phrases, mended-clue
+texts, repair task names and the appraisal's restoration wording. Expert Insight, dialogue and messages (yours, verbatim) are
+in the other files of `data/frontier/`. This document is generated; regenerate it after editing (`tools/frontier/writing_review.py`).
 
 Applying to every variant:
 
@@ -151,13 +151,13 @@ Text and picture mismatches: none beyond the general ones above.
 | `stencil` | front (Godot +Z), (0.030, -0.095) | "U.S., 1917 Pattern" stencilled into a real woven canvas. | U.S. / 1917 PATTERN on an olive panel with a painted weave. | (game's general line) |
 | `dent` (damage) | front (Godot +Z), (0.030, -0.430) | A dent low in the metal body: it has been dropped. | A small painted hollow on the surface (a texture laid on the model, not a change of shape). | Most wear follows the places people touch. Does this pattern make sense? |
 | `cap_fault` (damage) | top face, (0.000, 0.000) | The cap is crushed and sits crooked: it would never seal. After repair: A replacement cap that seats squarely. | The cap sits tilted and squashed, in a duller tone. | (game's general line) |
-| `strap_fault` (damage) | left side, (0.090, -0.200) | The carrying strap is torn through. After repair: A new leather strap, laced in: honest, if not original. | The strap is worn to a thread low in its left loop, ends frayed. | (game's general line) |
+| `strap_fault` (damage) | left side, (0.090, -0.200) | The carrying strap is torn through. After repair: A new leather strap, laced in: honest, if not original. | The strap is torn right through low in its left loop; the two frayed ends hang apart. | (game's general line) |
 
 Restoration tasks (those with a fault or mark appear only on pieces that have it): Brush and wipe it clean [cloth and brush]; Clean the covering and straps [soft_brush]; Clean the decoration [soft_brush]; Take off the damaged cap [screwdriver]; Fit a replacement cap [screwdriver]; Take the stains off the metal [cloth and brush, advanced kit]; Draw out the torn strap [tweezers, advanced kit]; Lace in a new strap [tweezers, advanced kit].
 
 Claims to verify: "1917 Pattern" U.S. canteen with a 1918 maker: verify the pattern designation. Fictional maker.
 
-Text and picture mismatches: "Real woven canvas" is a painted weave. The strap fault text says "torn through"; the model shows it hanging by a thread.
+Text and picture mismatches: "Real woven canvas" is a painted weave.
 
 ### `canteen_ranchers`
 
@@ -175,13 +175,13 @@ Text and picture mismatches: "Real woven canvas" is a painted weave. The strap f
 | `brand` | front (Godot +Z), (0.030, -0.200) | A Rocking R brand, burned deep into the leather with a hot iron. | An R in a ring with a curved bar under it, dark on brown leather. | (game's general line) |
 | `dent` (damage) | front (Godot +Z), (0.030, -0.430) | A dent low in the metal body. | A small painted hollow on the surface (a texture laid on the model, not a change of shape). | Most wear follows the places people touch. Does this pattern make sense? |
 | `cap_fault` (damage) | top face, (0.000, 0.000) | The cap is crushed and sits crooked: it would never seal. After repair: A replacement cap that seats squarely. | The cap sits tilted and squashed, in a duller tone. | (game's general line) |
-| `strap_fault` (damage) | left side, (0.090, -0.200) | The carrying strap is torn through. After repair: A new leather strap, laced in: honest, if not original. | The strap is worn to a thread low in its left loop, ends frayed. | (game's general line) |
+| `strap_fault` (damage) | left side, (0.090, -0.200) | The carrying strap is torn through. After repair: A new leather strap, laced in: honest, if not original. | The strap is torn right through low in its left loop; the two frayed ends hang apart. | (game's general line) |
 
 Restoration tasks (those with a fault or mark appear only on pieces that have it): Brush and wipe it clean [cloth and brush]; Clean the covering and straps [soft_brush]; Clean the decoration [soft_brush]; Take off the damaged cap [screwdriver]; Fit a replacement cap [screwdriver]; Take the stains off the metal [cloth and brush, advanced kit]; Draw out the torn strap [tweezers, advanced kit]; Lace in a new strap [tweezers, advanced kit].
 
 Claims to verify: Fictional saddlery in Sheridan, Wyoming (also on the longhorn flask, 1919).
 
-Text and picture mismatches: "Rocking R" appears as an R in a ring over a curved bar. The strap fault text says "torn through"; the model shows it hanging by a thread.
+Text and picture mismatches: "Rocking R" appears as an R in a ring over a curved bar.
 
 ### `canteen_mountain_expedition`
 
@@ -199,13 +199,13 @@ Text and picture mismatches: "Rocking R" appears as an R in a ring over a curved
 | `patch` | front (Godot +Z), (0.030, -0.055) | The mountain patch is edged in thick gold thread, the peaks picked out cleanly. | Painted green oval with a gold-coloured edge, mountains and pines. | (game's general line) |
 | `dent` (damage) | front (Godot +Z), (0.030, -0.430) | A dent low in the metal body. | A small painted hollow on the surface (a texture laid on the model, not a change of shape). | Most wear follows the places people touch. Does this pattern make sense? |
 | `cap_fault` (damage) | top face, (0.000, 0.000) | The cap is crushed and sits crooked: it would never seal. After repair: A replacement cap that seats squarely. | The cap sits tilted and squashed, in a duller tone. | (game's general line) |
-| `strap_fault` (damage) | left side, (0.090, -0.200) | The carrying strap is torn through. After repair: A new leather strap, laced in: honest, if not original. | The strap is worn to a thread low in its left loop, ends frayed. | (game's general line) |
+| `strap_fault` (damage) | left side, (0.090, -0.200) | The carrying strap is torn through. After repair: A new leather strap, laced in: honest, if not original. | The strap is torn right through low in its left loop; the two frayed ends hang apart. | (game's general line) |
 
 Restoration tasks (those with a fault or mark appear only on pieces that have it): Brush and wipe it clean [cloth and brush]; Clean the covering and straps [soft_brush]; Clean the decoration [soft_brush]; Take off the damaged cap [screwdriver]; Fit a replacement cap [screwdriver]; Take the stains off the metal [cloth and brush, advanced kit]; Draw out the torn strap [tweezers, advanced kit]; Lace in a new strap [tweezers, advanced kit].
 
 Claims to verify: Fictional outfitter (also on the hunter's flask, 1931).
 
-Text and picture mismatches: "Thick gold thread" is a flat painted edge. The strap fault text says "torn through"; the model shows it hanging by a thread.
+Text and picture mismatches: "Thick gold thread" is a flat painted edge.
 
 ### `canteen_copper_traveler`
 
@@ -223,13 +223,13 @@ Text and picture mismatches: "Thick gold thread" is a flat painted edge. The str
 | `initials` | front (Godot +Z), (0.030, -0.105) | "E.M.W." engraved inside a double ring: ordered by someone. | E.M.W. inside a double ring with a star and flourishes. | (game's general line) |
 | `dent` (damage) | front (Godot +Z), (0.030, -0.430) | A dent low in the metal body. | A small painted hollow on the surface (a texture laid on the model, not a change of shape). | Most wear follows the places people touch. Does this pattern make sense? |
 | `cap_fault` (damage) | top face, (0.000, 0.000) | The cap is crushed and sits crooked: it would never seal. After repair: A replacement cap that seats squarely. | The cap sits tilted and squashed, in a duller tone. | (game's general line) |
-| `strap_fault` (damage) | left side, (0.090, -0.200) | The carrying strap is torn through. After repair: A new leather strap, laced in: honest, if not original. | The strap is worn to a thread low in its left loop, ends frayed. | (game's general line) |
+| `strap_fault` (damage) | left side, (0.090, -0.200) | The carrying strap is torn through. After repair: A new leather strap, laced in: honest, if not original. | The strap is torn right through low in its left loop; the two frayed ends hang apart. | (game's general line) |
 
 Restoration tasks (those with a fault or mark appear only on pieces that have it): Brush and wipe it clean [cloth and brush]; Clean the covering and straps [soft_brush]; Clean the decoration [soft_brush]; Take off the damaged cap [screwdriver]; Fit a replacement cap [screwdriver]; Take the stains off the metal [cloth and brush, advanced kit]; Draw out the torn strap [tweezers, advanced kit]; Lace in a new strap [tweezers, advanced kit].
 
 Claims to verify: Initials E.M.W. belong to nobody in the game.
 
-Text and picture mismatches: The strap fault text says "torn through"; the model shows it hanging by a thread.
+Text and picture mismatches: none beyond the general ones above.
 
 ### `canteen_tourist_reproduction`
 
@@ -246,13 +246,13 @@ Text and picture mismatches: The strap fault text says "torn through"; the model
 | `maker` (reproduction tell) | rear (Godot -Z), (0.030, -0.110) | Moulded on the back: "Frontier Days, Genuine Leathur". Leather makers can spell leather. | Back lettering set crooked: FRONTIER DAYS / GENUINE LEATHUR. | (game's general line) |
 | `tell` (reproduction tell) | front (Godot +Z), (0.030, -0.240) | The "age" is identical round blots, evenly spaced, and the stitching is only painted on. | Identical round dark spots in a regular grid; stitches are painted dashes. | Most wear follows the places people touch. Does this pattern make sense? |
 | `cap_fault` (damage) | top face, (0.000, 0.000) | The cap is crushed and sits crooked: it would never seal. After repair: A replacement cap that seats squarely. | The cap sits tilted and squashed, in a duller tone. | (game's general line) |
-| `strap_fault` (damage) | left side, (0.090, -0.200) | The carrying strap is torn through. After repair: A new leather strap, laced in: honest, if not original. | The strap is worn to a thread low in its left loop, ends frayed. | (game's general line) |
+| `strap_fault` (damage) | left side, (0.090, -0.200) | The carrying strap is torn through. After repair: A new leather strap, laced in: honest, if not original. | The strap is torn right through low in its left loop; the two frayed ends hang apart. | (game's general line) |
 
 Restoration tasks (those with a fault or mark appear only on pieces that have it): Brush and wipe it clean [cloth and brush]; Clean the covering and straps [soft_brush]; Clean the decoration [soft_brush]; Take off the damaged cap [screwdriver]; Fit a replacement cap [screwdriver]; Take the stains off the metal [cloth and brush, advanced kit]; Draw out the torn strap [tweezers, advanced kit]; Lace in a new strap [tweezers, advanced kit].
 
 Claims to verify: none noted.
 
-Text and picture mismatches: The strap fault text says "torn through"; the model shows it hanging by a thread.
+Text and picture mismatches: none beyond the general ones above.
 
 ## Hip flask
 

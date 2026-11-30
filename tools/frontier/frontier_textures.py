@@ -462,7 +462,9 @@ def canteen():
     for n, (variant, (pf, pv, sf, sv, mf, mv)) in enumerate(LOOKS.items()):
         p = Paint(k, 500 + n)
         cheap = variant == "tourist_reproduction"
-        p.fill(metal, mf, mv, 0.2 if cheap else 0.8, p.source(metal), 0.2 if cheap else 0.6)
+        # (the foot was a deep hollow in the Meshy model, its paint shaded black inside: underneath, one even tone instead)
+        under = (k.z < -0.38) & ((k.x / 0.22) ** 2 + (k.y / 0.21) ** 2 < 1.0)
+        p.fill(metal, mf, mv, 0.2 if cheap else 0.8, np.where(under, 0.62, p.source(metal)), 0.2 if cheap else 0.6)
         p.fill(brass, "pot_paint" if cheap else "brass", 0.5, 0.5, p.source(brass), 0.5)
         p.fill(strap, sf, sv, 0.2 if cheap else 0.7, p.source(strap), 0.15 if cheap else 0.55)
         # the panel: new paint inside the stitching, the Meshy leather's own shading outside it

@@ -80,9 +80,16 @@ static func apply(model: Node3D, kind: String, variant: String) -> void:
 			elif name == "Bezel":
 				m.set_surface_override_material(s, _mat(kind, "%s_body" % variant, look["metal"]))
 
+## Every surface of these antiques is drawn from both sides: the corrected Meshy shells still have a few slivers folded the wrong
+## way, and culled, each would show as a pinhole through the piece.
+static func _both_sides() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return m
+
 static func _socket() -> StandardMaterial3D:
 	if not _cache.has("socket"):
-		var m := StandardMaterial3D.new()
+		var m := _both_sides()
 		m.albedo_color = Color(0.09, 0.07, 0.05)
 		m.roughness = 0.95
 		_cache["socket"] = m
@@ -91,7 +98,7 @@ static func _socket() -> StandardMaterial3D:
 static func _mat(kind: String, tex: String, metal: Array) -> StandardMaterial3D:
 	var key := kind + "/" + tex
 	if not _cache.has(key):
-		var m := StandardMaterial3D.new()
+		var m := _both_sides()
 		m.resource_name = tex
 		m.albedo_texture = load(DIR % [kind, tex])
 		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
