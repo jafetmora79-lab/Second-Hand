@@ -8,8 +8,51 @@ class_name Expert
 
 const LIMIT := 1                           ## details picked out at once
 
+## The owner's lines for Expert Insight (polish brief 4.4): "kind/clue", said only when that clue is on this piece.
+const INSIGHT := {
+	"music_box/comb": "A comb should have an even row of teeth. Look closely.",
+	"pocket_watch/hallmark": "The markings may tell me more than the face.",
+	"belt_buckle/tell": "The raised edges and recessed areas haven't worn in quite the same way.",
+	"belt_buckle/verdigris": "The raised edges and recessed areas haven't worn in quite the same way.",
+	"revolver/tell": "That grain looks unusually regular. Worth a closer look.",
+	"canteen/tell": "Wear usually follows the places people handle most.",
+	"canteen/dent": "Wear usually follows the places people handle most.",
+	"flask/tell": "Is that decoration pressed into the leather, or sitting on its surface?",
+	"flask/tooling": "Is that decoration pressed into the leather, or sitting on its surface?",
+	"sheriff_badge/tell": "There's a date beneath the lettering. I wonder whether the dates agree.",
+	"sheriff_badge/jubilee": "There's a date beneath the lettering. I wonder whether the dates agree.",
+}
+
+## What you say to yourself on finding it (brief 5.5), or "" (the note's own words are shown instead).
+static func observed(kind: String, c: Dictionary) -> String:
+	var id := String(c.get("id", ""))
+	var key := "%s/%s" % [kind, id]
+	var text := String(c.get("text", ""))
+	if key == "music_box/comb":
+		return "One of the teeth is missing. That'll affect the melody."
+	if key == "sheriff_badge/maker" and "Parrish" in text and "1926" in text:
+		return "Parrish Stamp Company. Denver, 1926."
+	if key == "sheriff_badge/bent_fault":
+		return "That point's been bent. I could straighten it with the right tools."
+	if key == "sheriff_badge/jubilee":
+		return "A jubilee piece. Made to commemorate the occasion, not to serve as a badge of office."
+	if key == "sheriff_badge/pin_fault":
+		return "That shouldn't move quite so freely."
+	if key == "belt_buckle/stone_fault":
+		return "An empty setting. Shame, really."
+	if key == "flask/stitch_fault":
+		return "The stitching's coming apart. The leather itself might still be worth saving."
+	if id == "dent":
+		return "There's a dent here. Nothing a little careful work couldn't improve."
+	if id in Items.MARK_IDS and c.get("fake", false):
+		return "Something about that lettering doesn't look right."
+	return ""
+
 ## The thought a detail not yet read puts in your head.
-static func wonder(c: Dictionary) -> String:
+static func wonder(c: Dictionary, kind: String = "") -> String:
+	var key := "%s/%s" % [kind, String(c.get("id", ""))]
+	if INSIGHT.has(key):
+		return INSIGHT[key]
 	if c.has("insight"):
 		return c["insight"]
 	var id := String(c.get("id", ""))
@@ -92,6 +135,6 @@ static func points(it: Dictionary) -> Array:
 	for c: Dictionary in it.get("clues", []):
 		if c["id"] in it.get("found", []) or c.get("ear_only", false) or c.has("story"):   ## (a story detail is for your own eyes)
 			continue
-		out.append({"id": c["id"], "pos": c.get("pos", Vector3.ZERO), "normal": c.get("normal", Vector3(0, 0, 1)), "line": wonder(c),
+		out.append({"id": c["id"], "pos": c.get("pos", Vector3.ZERO), "normal": c.get("normal", Vector3(0, 0, 1)), "line": wonder(c, String(it.get("kind", ""))),
 			"source": "piece"})
 	return out
