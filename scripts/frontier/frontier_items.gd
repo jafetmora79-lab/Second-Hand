@@ -26,13 +26,53 @@ const KINDS := {
 	"sheriff_badge": {"name": "Lawman's badge", "cat": "frontier", "base": 115, "fake_value": 8, "clues": []},
 }
 
-## The entries Condition.KINDS needs: which removable layers the bench's existing tools take off. No new mechanisms.
+## The entries Condition.KINDS needs: which removable layers the bench's tools take off. "mech" puts the restoration's line on
+## the appraisal card.
 const CONDITION := {
-	"belt_buckle": {"layers": ["dirt", "tarnish"], "metal": "belt metal", "patina": "edges rubbed bright where it was worn"},
-	"revolver": {"layers": ["dirt", "tarnish", "corrosion"], "metal": "steel", "patina": "bluing worn at the muzzle and grip"},
-	"canteen": {"layers": ["dirt", "corrosion"], "metal": "tin and brass", "patina": "straps darkened by hands"},
-	"flask": {"layers": ["dirt", "tarnish"], "metal": "flask metal", "patina": "corners polished by a coat pocket"},
-	"sheriff_badge": {"layers": ["dirt", "tarnish"], "metal": "badge metal", "patina": "wear on the ball tips"},
+	"belt_buckle": {"layers": ["dirt", "tarnish"], "metal": "belt metal", "patina": "edges rubbed bright where it was worn", "mech": "restoration", "mech_label": "Restoration"},
+	"revolver": {"layers": ["dirt", "tarnish"], "metal": "steel", "patina": "bluing worn at the muzzle and grip", "mech": "restoration", "mech_label": "Restoration"},
+	"canteen": {"layers": ["dirt", "corrosion"], "metal": "tin and brass", "patina": "straps darkened by hands", "mech": "restoration", "mech_label": "Restoration"},
+	"flask": {"layers": ["dirt", "tarnish"], "metal": "flask metal", "patina": "corners polished by a coat pocket", "mech": "restoration", "mech_label": "Restoration"},
+	"sheriff_badge": {"layers": ["dirt", "tarnish", "corrosion"], "metal": "badge metal", "patina": "wear on the ball tips", "mech": "restoration", "mech_label": "Restoration"},
+}
+
+## Cosmetic wear in particular places that the bench can put right (never part of authenticity). Each turns up on 65% of pieces.
+const MARKS := {
+	"belt_buckle": ["engraving", "polish"],
+	"revolver": ["grip", "engraving", "polish"],
+	"canteen": ["covering", "decor"],
+	"flask": ["leather", "decor", "polish"],
+	"sheriff_badge": ["engraving", "polish"],
+}
+## Only these flasks have a leather wrap to clean or stitch (the others are bare metal); only this buckle was set with stones.
+const LEATHER := ["longhorn_leather", "mountain_hunter", "tourist_replica"]
+const STONES := ["silver_eagle"]
+
+## Broken things, each also a clue the loupe can find, put right at the bench (FrontierBench.TASKS). Each turns up on 40% of the
+## pieces that can have it, real or reproduction. "mult": what it takes off the price until mended.
+const KIND_FAULTS := {"belt_buckle": ["stud", "stone"], "revolver": [], "canteen": ["cap", "strap"], "flask": ["cap", "stitch"], "sheriff_badge": ["pin", "bent"]}
+const FAULTS := {
+	"stud": {"mult": 0.88, "done": "a new hook stud", "after": "A new hook stud, seated square.",
+		"clue": {"from": "bottom", "spot": Vector2(-0.265, 0.0), "text": "The hook stud is bent right over: the belt would slip off it.",
+			"noticed": "the bent hook stud", "insight": "What holds the belt on deserves a look."}},
+	"stone": {"mult": 0.8, "done": "the stone replaced", "after": "A matching turquoise, newly set: not the old stone.",
+		"clue": {"from": "top", "spot": Vector2(0.293, 0.0), "text": "An empty setting: one of the two stones is gone.",
+			"noticed": "the missing stone", "insight": "Two settings. Are there two stones?"}},
+	"cap": {"mult": 0.9, "done": "a replacement cap", "after": "A replacement cap that seats squarely.",
+		"clue": {"from": "top", "spot": Vector2(0.0, 0.0), "text": "The cap is crushed and sits crooked: it would never seal.",
+			"noticed": "the crushed cap", "insight": "Does that cap sit true?"}},
+	"strap": {"mult": 0.85, "done": "a new strap", "after": "A new leather strap, laced in: honest, if not original.",
+		"clue": {"from": "left", "spot": Vector2(0.09, -0.2), "text": "The carrying strap is torn through.",
+			"noticed": "the torn strap", "insight": "Follow the strap all the way round."}},
+	"stitch": {"mult": 0.88, "done": "the seam restitched", "after": "The seam has been restitched in waxed thread.",
+		"clue": {"from": "front", "spot": Vector2(-0.065, 0.172), "text": "The stitching along the top seam has burst, and the ends hang loose.",
+			"noticed": "the burst stitching", "insight": "Run your eye along the seam."}},
+	"pin": {"mult": 0.85, "done": "a new pin", "after": "A new pin, snug in its catch.",
+		"clue": {"from": "bottom", "spot": Vector2(0.05, 0.0), "text": "The pin on the back has sprung from its catch and is bent.",
+			"noticed": "the sprung pin", "insight": "See how it fastens."}},
+	"bent": {"mult": 0.85, "done": "the point set straight", "after": "The top point has been eased back true; a faint crease shows where.",
+		"clue": {"from": "top", "spot": Vector2(0.0, -0.37), "text": "The top point is bent up out of true.",
+			"noticed": "the bent point", "insight": "Is every point lying in the same plane?"}},
 }
 
 const MARK_INSIGHT := "There's lettering here. How it was put on, and how it's spelled, will say a lot about who made this."
@@ -127,7 +167,7 @@ const ITEMS := {
 		"clues": [
 			{"id": "maker", "from": "back", "spot": Vector2(0.03, -0.11), "mult": 1.4, "text": "Stamped on the back of the cover: \"Tarbell Mfg. Co., 1918\"."},
 			{"id": "stencil", "noticed": "the army stencil", "from": "front", "spot": Vector2(0.03, -0.095), "mult": 1.15, "text": "\"U.S., 1917 Pattern\" stencilled into a real woven canvas.", "insight": "The weave and the stencil should agree with each other."},
-			{"id": "dent", "from": "top", "spot": Vector2(0.0, 0.0), "mult": 0.85, "damage": true, "part": "dent", "text": "The cap is dented: it has been dropped."},
+			{"id": "dent", "from": "front", "spot": Vector2(0.03, -0.43), "mult": 0.85, "damage": true, "part": "dent", "text": "A dent low in the metal body: it has been dropped."},
 		]},
 	"canteen_ranchers": {"kind": "canteen", "skin": "ranchers_canteen", "name": "Rancher's canteen", "year": 1910,
 		"maker": "Oakes Saddlery, Sheridan", "authentic": true, "rarity": "common", "weight": 4, "base": 65,
@@ -135,7 +175,7 @@ const ITEMS := {
 		"clues": [
 			{"id": "maker", "from": "back", "spot": Vector2(0.03, -0.11), "mult": 1.4, "text": "Tooled into the back: \"Oakes Saddlery, Sheridan Wyo.\"."},
 			{"id": "brand", "noticed": "the burned brand", "from": "front", "spot": Vector2(0.03, -0.2), "mult": 1.15, "text": "A Rocking R brand, burned deep into the leather with a hot iron.", "insight": "A brand like that tells whose it was, if it's burned and not painted."},
-			{"id": "dent", "from": "top", "spot": Vector2(0.0, 0.0), "mult": 0.85, "damage": true, "part": "dent", "text": "A dented cap."},
+			{"id": "dent", "from": "front", "spot": Vector2(0.03, -0.43), "mult": 0.85, "damage": true, "part": "dent", "text": "A dent low in the metal body."},
 		]},
 	"canteen_mountain_expedition": {"kind": "canteen", "skin": "mountain_expedition", "name": "Expedition canteen", "year": 1928,
 		"maker": "Summit Outfitters", "authentic": true, "rarity": "uncommon", "weight": 3, "base": 75,
@@ -143,7 +183,7 @@ const ITEMS := {
 		"clues": [
 			{"id": "maker", "from": "back", "spot": Vector2(0.03, -0.11), "mult": 1.4, "text": "On the back: \"Summit Outfitters, 1928\"."},
 			{"id": "patch", "noticed": "the stitched patch", "from": "front", "spot": Vector2(0.03, -0.055), "mult": 1.15, "text": "The mountain patch is edged in thick gold thread, the peaks picked out cleanly.", "insight": "The emblem deserves a close look at its edges."},
-			{"id": "dent", "from": "top", "spot": Vector2(0.0, 0.0), "mult": 0.85, "damage": true, "part": "dent", "text": "A dented cap."},
+			{"id": "dent", "from": "front", "spot": Vector2(0.03, -0.43), "mult": 0.85, "damage": true, "part": "dent", "text": "A dent low in the metal body."},
 		]},
 	"canteen_copper_traveler": {"kind": "canteen", "skin": "copper_traveler", "name": "Copper canteen", "year": 1922,
 		"maker": "J. Ortega", "authentic": true, "rarity": "rare", "weight": 2, "base": 90,
@@ -151,7 +191,7 @@ const ITEMS := {
 		"clues": [
 			{"id": "maker", "from": "back", "spot": Vector2(0.03, -0.11), "mult": 1.45, "text": "Struck into the copper: \"J. Ortega, Hand Wrought, 1922\"."},
 			{"id": "initials", "noticed": "the engraved initials", "from": "front", "spot": Vector2(0.03, -0.105), "mult": 1.1, "text": "\"E.M.W.\" engraved inside a double ring: ordered by someone.", "insight": "Initials, and the cutting around them. Engraved by hand?"},
-			{"id": "dent", "from": "top", "spot": Vector2(0.0, 0.0), "mult": 0.85, "damage": true, "part": "dent", "text": "A dented cap."},
+			{"id": "dent", "from": "front", "spot": Vector2(0.03, -0.43), "mult": 0.85, "damage": true, "part": "dent", "text": "A dent low in the metal body."},
 		]},
 	"canteen_tourist_reproduction": {"kind": "canteen", "skin": "tourist_reproduction", "name": "Frontier canteen", "year": 1955,
 		"maker": "Souvenir maker, unnamed", "authentic": false, "rarity": "common", "weight": 1,
@@ -281,8 +321,10 @@ static func id_at(kind: String, n: int) -> String:
 	return ids[n % ids.size()]
 
 ## One frontier piece, shaped like Items.make()'s. A reproduction with the chance the seller carries (the same rule as every
-## other object); otherwise a genuine variant, the rarer ones less often. force_id: this exact variant (tests, story).
-static func make(kind: String, rng: RandomNumberGenerator, fake_chance: float = 0.2, force_id: String = "") -> Dictionary:
+## other object); otherwise a genuine variant, the rarer ones less often. Then its condition: which broken things and which dirty
+## places it has (independent of whether it is genuine). force_id: this exact variant; every: all of its damage, faults and
+## marks (tests, renders).
+static func make(kind: String, rng: RandomNumberGenerator, fake_chance: float = 0.2, force_id: String = "", every := false) -> Dictionary:
 	var id := force_id
 	if id == "":
 		var fake := rng.randf() < fake_chance
@@ -301,20 +343,37 @@ static func make(kind: String, rng: RandomNumberGenerator, fake_chance: float = 
 	var value := float(base)
 	for c0: Dictionary in def["clues"]:
 		var c := c0.duplicate()
-		if c.has("damage") and rng.randf() < 0.45:
+		if c.has("damage") and not every and rng.randf() < 0.45:
 			continue                                     ## not every piece is damaged
-		c["at"] = _at(String(def["kind"]), String(c["from"]), c["spot"])
+		c["at"] = at(String(def["kind"]), String(c["from"]), c["spot"])
 		c["pos"] = Vector3.ZERO
 		value *= float(c.get("mult", 1.0))
 		clues.append(c)
+	var faults: Array = []
+	for f: String in KIND_FAULTS[def["kind"]]:
+		if (f == "stone" and not def["skin"] in STONES) or (f == "stitch" and not def["skin"] in LEATHER):
+			continue
+		if every or rng.randf() < 0.4:
+			faults.append(f)
+			var c: Dictionary = (FAULTS[f]["clue"] as Dictionary).duplicate()
+			c.merge({"id": f + "_fault", "fault": f, "damage": true, "mult": FAULTS[f]["mult"], "pos": Vector3.ZERO})
+			c["at"] = at(String(def["kind"]), String(c["from"]), c["spot"])
+			clues.append(c)
+			value *= float(FAULTS[f]["mult"])
+	var marks: Array = []
+	for m: String in MARKS[def["kind"]]:
+		if m == "leather" and not def["skin"] in LEATHER:
+			continue
+		if every or rng.randf() < 0.65:
+			marks.append(m)
 	if not genuine:
 		value = float(k["fake_value"])
 	return {"kind": def["kind"], "id": id, "skin": def["skin"], "name": k["name"], "cat": k["cat"], "clues": clues, "fake": not genuine,
 		"value": roundi(value), "found": [], "base": base, "variant": 0 if genuine else 1, "tint": Color.WHITE, "gloss": -1.0,
-		"wear_seed": rng.randi()}
+		"wear_seed": rng.randi(), "faults": faults, "marks": marks}
 
 ## A spot in model units as fractions of the half-size on that side (Models._aim_clues).
-static func _at(kind: String, from: String, spot: Vector2) -> Vector2:
+static func at(kind: String, from: String, spot: Vector2) -> Vector2:
 	var lo: Vector3 = BOUNDS[kind][0]
 	var hi: Vector3 = BOUNDS[kind][1]
 	var c := (lo + hi) * 0.5

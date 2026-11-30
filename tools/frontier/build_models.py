@@ -133,6 +133,85 @@ def add_pin(ob, back_y):
     bm.to_mesh(ob.data)
     bm.free()
 
+# ---------------------------------------------------------------- parts the bench works on
+
+def split(ob, name, pick):
+    """The faces `pick` chooses become their own object `name` (same paint, same UVs); both openings are capped."""
+    part = ob.copy()
+    part.data = ob.data.copy()
+    part.name = name
+    bpy.context.scene.collection.objects.link(part)
+    for target, keep in ((part, True), (ob, False)):
+        bm = bmesh.new()
+        bm.from_mesh(target.data)
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if pick(f) != keep], context="FACES")
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+        if len(bm.faces):
+            close_holes(bm)
+        bm.to_mesh(target.data)
+        bm.free()
+    print("PART", name, len(part.data.polygons))
+    return part
+
+def canteen_parts(ob):
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bm.faces.ensure_lookup_table()
+    strap, cap = set(), set()
+    for comp in islands(bm):
+        lo, hi = box(comp)
+        if lo[0] < -0.40 and len(comp) > 400:                           ## the shoulder strap's loop
+            strap.update(f.index for f in comp)
+        elif hi[2] > 0.40 and lo[0] > 0.13 and lo[2] > 0.36:            ## the chain links that hang on the cap
+            cap.update(f.index for f in comp)
+    for f in bm.faces:
+        c = f.calc_center_median()
+        if c.z > 0.372 and abs(c.x) < 0.135 and abs(c.y) < 0.135:
+            cap.add(f.index)
+    bm.free()
+    return strap, cap
+
+def make_parts(kind, ob):
+    out = []
+    if kind == "canteen":
+        strap, cap = canteen_parts(ob)
+        mesh_index = {p.index: (p.index in strap, p.index in cap) for p in ob.data.polygons}
+        ## (indices shift as faces leave, so each part is chosen by place, from the centres noted now)
+        where = lambda ids: {tuple(round(c, 5) for c in ob.data.polygons[i].center) for i in ids}
+        strap_at, cap_at = where(strap), where(cap)
+        at = lambda f: tuple(round(c, 5) for c in f.calc_center_median())
+        out.append(split(ob, "Strap", lambda f: at(f) in strap_at))
+        out.append(split(ob, "Cap", lambda f: at(f) in cap_at))
+    elif kind == "flask":
+        out.append(split(ob, "Cap", lambda f: f.calc_center_median().z > 0.397 and -0.10 < f.calc_center_median().x < 0.20))
+    elif kind == "sheriff_badge":
+        pin = ob.data.materials.find("Pin")
+        def piece(f, bar):
+            if f.material_index != pin:
+                return False
+            xs = [v.co.x for v in f.verts]
+            long = max(xs) - min(xs) > 0.04 or (min(xs) >= 0.168 and max(xs) > 0.205)
+            return long == bar
+        out.append(split_open(ob, "PinBar", lambda f: piece(f, True)))
+        out.append(split_open(ob, "PinMount", lambda f: f.material_index == pin))
+    return out
+
+def split_open(ob, name, pick):
+    """As split, for parts that are closed solids already (no caps needed)."""
+    part = ob.copy()
+    part.data = ob.data.copy()
+    part.name = name
+    bpy.context.scene.collection.objects.link(part)
+    for target, keep in ((part, True), (ob, False)):
+        bm = bmesh.new()
+        bm.from_mesh(target.data)
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if pick(f) != keep], context="FACES")
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+        bm.to_mesh(target.data)
+        bm.free()
+    print("PART", name, len(part.data.polygons))
+    return part
+
 # ---------------------------------------------------------------- settling a flat piece
 
 def settle(objs):
@@ -252,6 +331,8 @@ def build(kind):
         bpy.ops.uv.smart_project(angle_limit=math.radians(50), island_margin=0.006)
         bpy.ops.object.mode_set(mode="OBJECT")
     ob.data.update()
+    parts = make_parts(kind, ob)
+    objs += parts
     dump(kind, objs)
     if kind in ("revolver", "sheriff_badge"):                ## lie flat, the front face up (Godot +Y)
         for o in objs:

@@ -1,0 +1,2 @@
+# a patch must reach `git apply` exactly as written
+*.patch -text

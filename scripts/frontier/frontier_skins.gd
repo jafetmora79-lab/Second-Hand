@@ -56,7 +56,8 @@ static func apply(model: Node3D, kind: String, variant: String) -> void:
 		if m.mesh == null or m.has_meta("clue"):
 			continue
 		## another variant's stones or emblem come off altogether: hidden, they would still catch clue rays and the loupe
-		if (String(m.name) == "Gems" and not look.get("gems", false)) or (String(m.name) == "Emblem" and not look.get("emblem", false)):
+		var stone := String(m.name).begins_with("Gem") or String(m.name).begins_with("Bezel")
+		if (stone and not look.get("gems", false)) or (String(m.name) == "Emblem" and not look.get("emblem", false)):
 			m.get_parent().remove_child(m)
 			m.queue_free()
 			continue
@@ -69,8 +70,18 @@ static func apply(model: Node3D, kind: String, variant: String) -> void:
 				m.set_surface_override_material(s, _mat(kind, "%s_%s" % [variant, SURFACES[name]], look["metal"]))
 			elif name == "Turquoise":
 				m.set_surface_override_material(s, _mat(kind, "turquoise", [0.25, 0.0]))
+			elif name == "Socket":
+				m.set_surface_override_material(s, _socket())
 			elif name == "Bezel":
 				m.set_surface_override_material(s, _mat(kind, "%s_body" % variant, look["metal"]))
+
+static func _socket() -> StandardMaterial3D:
+	if not _cache.has("socket"):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.09, 0.07, 0.05)
+		m.roughness = 0.95
+		_cache["socket"] = m
+	return _cache["socket"]
 
 static func _mat(kind: String, tex: String, metal: Array) -> StandardMaterial3D:
 	var key := kind + "/" + tex

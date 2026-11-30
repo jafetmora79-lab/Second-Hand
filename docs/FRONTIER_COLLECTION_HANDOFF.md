@@ -1,20 +1,20 @@
 # Frontier collection: handoff
 
-Branch `art/frontier-collection`, cut from `5321309`. **Not merged.** No shared script, scene or setting of the game is changed
-on this branch: the wiring is a separate patch (below).
+Branch `art/frontier-collection` (cut from `5321309`). **Not merged.** The branch only adds files; the changes to shared
+game scripts are in a separate patch.
 
-Collection commit: `a9dd229`. The supplied eagle was added to the Silver Eagle buckle in a later commit: take the branch tip.
+Restoration expansion commit: `COMMIT_HASH` (take the branch tip).
 
-Five antiques (belt buckle, revolver, canteen, hip flask, lawman's badge), five variants each: four genuine and one
-reproduction. 25 variants on 5 shared meshes.
+Five antiques (belt buckle, revolver, canteen, hip flask, lawman's badge), five variants each (four genuine, one
+reproduction), with inspection clues, condition, bench restoration, bench props and item data.
 
-## Integration (for the main development conversation)
+## Integration
 
-The patch was made and tested against `911bd03` ("The opening looks up the valley to the mountain").
+The patch was made and tested against **`aabb316`** ("Play-test fixes: bench options on arrival, ...").
 
 ```
-git merge art/frontier-collection                 # adds only new files
-git apply docs/frontier/integration.patch         # 7 shared files, 32 lines added
+git merge art/frontier-collection
+git apply docs/frontier/integration.patch
 cp assets/frontier/belt_buckle/icon.png    assets/ui/items/belt_buckle.png
 cp assets/frontier/revolver/icon.png       assets/ui/items/revolver.png
 cp assets/frontier/canteen/icon.png        assets/ui/items/canteen.png
@@ -22,53 +22,88 @@ cp assets/frontier/flask/icon.png          assets/ui/items/flask.png
 cp assets/frontier/sheriff_badge/icon.png  assets/ui/items/sheriff_badge.png
 godot --headless --path . --import
 godot --headless --path . -s tests/frontier_check.gd
+godot --headless --path . -s tests/frontier_bench.gd
 godot --headless --path . -s tests/clue_reach.gd
 godot --headless --path . -s tests/smoke.gd
 ```
 
-What the patch does:
-
-| File | Change |
+| File | Change in the patch |
 |---|---|
-| `scripts/items.gd` | five kinds added to `KINDS`; `make()` hands frontier kinds to `FrontierItems`; `estimate()` uses the item's own `base` |
-| `scripts/models.gd` | loads `assets/frontier/<kind>/<kind>.glb` and calls `FrontierSkins.apply` |
-| `scripts/condition.gd` | `info()` returns the frontier kinds' layers |
+| `scripts/items.gd` | five kinds in `KINDS`; `make()` hands them to `FrontierItems`; `estimate()` uses the item's own `base` |
+| `scripts/models.gd` | loads `assets/frontier/<kind>/<kind>.glb`, calls `FrontierSkins.apply` |
+| `scripts/mechanism.gd` | `attach`, `ensure`, `steps_of`, `fixed_text` hand frontier kinds to `FrontierBench` |
+| `scripts/restore.gd` | a step may name the `kit` it waits for |
+| `scripts/condition.gd` | frontier layers; each finished task adds its share; a mendable fault doesn't hold back cleaning gains; mended faults leave the damage line |
 | `scripts/expert.gd` | a clue may carry its own `insight` and `noticed` lines |
+| `scripts/main.gd` | one line: the completion message says "is restored" for these kinds |
 | `tools/item_icons.gd`, `tests/clue_reach.gd`, `tests/smoke.gd` | allow for kinds with four genuine variants |
 
-On `911bd03` with the patch: `clue_reach`, `frontier_check` and `smoke` each reported 0 failures. `git apply --check` also
-passed on the main folder as it stood then (with uncommitted changes in `main.gd` and `shop_ui.gd`). Other tests were not run.
+No change to customer scheduling, saving, the storyline, menus, equipment prices or kit contents.
 
 Decide when wiring:
 
-- **Frequency.** Sellers pick evenly among all kinds, so the five new ones take 5 of every 17 or so visits. Weight the pick in
-  `main.gd` if that is too many.
-- **Story.** Nothing here touches the Harlan affair.
-- **Dialogue.** `FrontierItems.DIALOGUE` holds suggested seller lines per customer and kind; nothing reads it yet.
+- **Frequency.** Sellers pick evenly among kinds, so these five take 5 of every 17 or so visits. Weight the pick in `main.gd` if
+  that is too many.
+- **Dialogue.** `FrontierItems.DIALOGUE` holds suggested seller lines; nothing reads it. No buyer lines were written.
 
-## Assets and ids
+## Items
 
-| Kind | Model (triangles) | Item ids (reproduction last) |
+| Kind | Triangles | Item ids (reproduction last) |
 |---|---|---|
-| `belt_buckle` | 2,571 | `buckle_silver_eagle`, `buckle_brass_longhorn`, `buckle_rodeo_champion`, `buckle_copper_horseshoe`, `buckle_tourist_replica` |
+| `belt_buckle` | 2,515 | `buckle_silver_eagle`, `buckle_brass_longhorn`, `buckle_rodeo_champion`, `buckle_copper_horseshoe`, `buckle_tourist_replica` |
 | `revolver` | 5,252 | `revolver_frontier_standard`, `revolver_silver_presentation`, `revolver_ranchers_companion`, `revolver_collectors_edition`, `revolver_western_replica` |
-| `canteen` | 5,250 | `canteen_military_surplus`, `canteen_ranchers`, `canteen_mountain_expedition`, `canteen_copper_traveler`, `canteen_tourist_reproduction` |
-| `flask` | 3,681 | `flask_longhorn_leather`, `flask_silver_gentleman`, `flask_mountain_hunter`, `flask_copper_traveler`, `flask_tourist_replica` |
+| `canteen` | 5,313 | `canteen_military_surplus`, `canteen_ranchers`, `canteen_mountain_expedition`, `canteen_copper_traveler`, `canteen_tourist_reproduction` |
+| `flask` | 3,684 | `flask_longhorn_leather`, `flask_silver_gentleman`, `flask_mountain_hunter`, `flask_copper_traveler`, `flask_tourist_replica` |
 | `sheriff_badge` | 1,425 | `badge_county_sheriff`, `badge_deputy_sheriff`, `badge_frontier_marshal`, `badge_commemorative`, `badge_souvenir_replica` |
 
-- `assets/frontier/<kind>/`: `<kind>.glb` (no embedded pictures), textures, `icon.png`. Buckle: `<variant>_{body,face,back}.png`.
-  Others: one 1024 px `<variant>.png` each. Imported textures come to about 4.5 MB, meshes 0.6 MB.
-- `scripts/frontier/frontier_items.gd`: all item data (name, year, maker, description, authenticity, rarity weight, base value,
-  clues, condition layers, dialogue).
-- `scripts/frontier/frontier_skins.gd`: which textures and material settings each variant uses.
-- Renders: `docs/frontier/<kind>_{face,mat,back,under}.png`, each beside the painted Meshy original.
+Name, year, maker, description, authenticity, rarity weight, base value, clues, dialogue: `scripts/frontier/frontier_items.gd`.
 
-## Values and condition
+## Restoration
 
-Genuine value as found = `base` × its clues' multipliers (the same rule as other pieces); damage clues appear on 55%.
-Reproductions are worth the kind's `fake_value` and cleaning never raises it.
+Each piece rolls its own condition, independent of authenticity: dirt layers (always), cosmetic **marks** (65% each) and
+**faults** (40% each where the piece can have them). Faults are also loupe clues and lower the price until mended.
+Every piece starts with "Brush and wipe it clean" (dirt and tarnish, existing tools). Tasks are ordered by equipment, so one
+that needs a later kit never holds back an available one; the card shows only the next task that can be done, otherwise the
+game's "requires additional equipment" line.
 
-| Kind | Genuine, as found (cheapest damaged to dearest undamaged) | Reproduction |
+| Task | Antiques | Kit | Tool | Material cost | Adds |
+|---|---|---|---|---|---|
+| Clean out the engraving | buckle, revolver, badge | cleaning | soft brush | | 2% |
+| Clean the wooden grip | revolver | cleaning | cloth | | 2% |
+| Clean the covering and straps | canteen | cleaning | soft brush | | 3% |
+| Clean the leather | leather flasks | cleaning | soft brush | | 3% |
+| Clean the decoration | canteen, flask | cleaning | soft brush | | 2% |
+| Replace the bent hook stud | buckle | repair | screwdriver | $4 | repair |
+| Replace the damaged cap | canteen, flask | repair | screwdriver | $4 | repair |
+| Take the stains off the metal | canteen, badge | advanced | rust brush | | the corrosion layer |
+| Polish the metal | buckle, revolver, flask, badge | advanced | cloth | $2 | 5% |
+| Replace the torn strap | canteen | advanced | tweezers | $6 | repair |
+| Stitch the burst seam | leather flasks | advanced | tweezers | $2 | repair |
+| Set a turquoise | Silver Eagle only | precision | tweezers | $12 | repair |
+| Replace the sprung pin | badge | precision | tweezers | $3 | repair |
+| Ease the bent point back | badge | precision | tweezers | | repair |
+
+The revolver is cosmetic work only: no moving parts, repairs or operation.
+
+A repair adds back 80% of what its fault took off: `0.8 * (1 / mult - 1)`. Fault multipliers: stud and seam 0.88, cap 0.90,
+strap, pin and bent point 0.85, stone 0.80. Gains are worked out from finished tasks, so nothing pays twice. Reproductions
+never gain; their wrong stamps and tells are untouched. Mending a cheap or counterfeit piece loses the material cost, as
+elsewhere in the game.
+
+Behaviour: progress lives in `item["repair"]`, with `item["faults"]` and `item["marks"]`, so the game's existing save covers
+it. Set aside for a caller, everything stays as it is. Put back on the shelf with a part off and no replacement fitted, the old
+part goes back on. Nothing here moves the camera to the monitor.
+
+On screen: damaged parts (crushed cap, bent stud, sprung pin, torn strap, empty setting, bent point, burst seam) show
+wherever the piece is. During a task the old part turns or draws out, waits in the bench's existing parts tray, and the new one
+goes in. Props (polish tin, thread spool, needle, awl, pliers) appear only for their task. The player uses the existing six
+tools and the existing sounds.
+
+## Values
+
+Genuine value as found = `base` x clue multipliers x fault multipliers; the "dent" damage appears on 55%.
+
+| Kind | Genuine, before faults (cheapest damaged to dearest undamaged) | Reproduction |
 |---|---|---|
 | Buckle | $96 to $207 | $7 |
 | Revolver | $158 to $348 | $14 |
@@ -76,29 +111,54 @@ Reproductions are worth the kind's `fake_value` and cleaning never raises it.
 | Flask | $96 to $206 | $8 |
 | Badge | $112 to $326 | $8 |
 
-Cleaning at the bench raises a genuine piece further (about 15 to 25% in the trial). For comparison, the existing kinds' base
-values run from $55 (jug) to $240 (pocket watch) before their clues' multipliers.
+## Assets
 
-Restoration is the existing bench cleaning only (dirt, tarnish, corrosion). No new tools, repairs or moving parts; caps do not open.
+- `assets/frontier/<kind>/`: `<kind>.glb` (shared mesh; removable parts are named objects `Cap`, `Strap`, `Stud`, `Gem0/1`,
+  `Bezel0/1`, `PinBar`, `PinMount`, `Emblem`), variant textures, `layer_*.png` (condition overlays, shared by a kind's
+  variants), `icon.png`.
+- `assets/frontier/bench/props.glb`: tin, spool, needle, awl, pliers.
+- `scripts/frontier/`: `frontier_items.gd`, `frontier_skins.gd`, `frontier_bench.gd` (restoration and its animations).
+- `art_src/frontier/` (ignored by Godot): untouched Meshy originals, editable `.blend` files, artwork, geometry data.
+- `docs/frontier/`: comparison renders per antique, `restoration_states.png` (in game, three stages),
+  `restoration_bench.png` (tasks under way), `blender_before_after.png`.
 
 ## Corrections to the Meshy models
 
 | Model | Corrected |
 |---|---|
-| Buckle | lumpy relief baked into the front replaced by a clean plate; the back, which repeated the front picture, made plain; hook stud added |
-| Revolver | small open edges capped; laid flat, resting on its real low points; painted engraving removed so variants carry their own |
-| Canteen | open edges capped (12 slivers remain); the dished underside is the original shape and is now painted as metal |
-| Flask | relief decoration on the back removed; front relief kept as a separate part shown only on Longhorn Leather |
-| Badge | shell with "SHERIFF" modelled into it and two stray posts replaced by a clean star plate of the same outline; pin and catch added; Meshy ball tips kept |
+| Buckle | baked-in relief replaced by a clean plate; mirrored back made plain; hook stud added; stud and stones separable |
+| Revolver | small open edges capped; laid flat on its real low points; painted engraving removed so variants carry their own |
+| Canteen | open edges capped (a few slivers remain); cap and strap separable; the dished underside is the original shape |
+| Flask | back relief removed; front relief a separate part shown only on Longhorn Leather; cap separable |
+| Badge | shell with modelled-in "SHERIFF" and stray posts replaced by a clean star plate of the same outline; pin and catch added; Meshy ball tips kept |
 
-Originals, painted and unpainted, are untouched in `art_src/frontier/meshy/` (`art_src` is ignored by Godot).
+## Validation
+
+Run headless in Godot 4.3 on `aabb316` with the patch, each with 0 failures:
+
+| Test | What it covers |
+|---|---|
+| `frontier_bench` (new) | all 25 ids build with every fault; task order and places; kit-by-kit eligibility on one genuine piece per kind; every task of those five done with the real tools at reachable marks; costs charged once; no value from repeating a task; a reproduction restored without gaining; setting work aside mid-task; shelving with a part off; save and load |
+| `frontier_check` (new) | 25 ids, years, textures, one mark per kind, clue rays on their intended spots, nothing crowded |
+| `clue_reach` | every clue on every kind reachable by the loupe |
+| `smoke`, `repairs`, `bench`, `save`, `progression` | the existing game |
+
+- Web: a temporary build showing one antique of each kind, dirty and restored, ran in headless Chrome at 60 fps with no GL
+  errors or warnings. It was a probe scene, not the played game.
+- `git apply --check` passed against the main folder, including its uncommitted changes at the time.
+- Tests ran with a separate save folder, so the real save was not used by them.
+
 
 ## Outstanding
 
-- Mountain Hunter flask shows mountains and pines; no wildlife until `elk.png` is supplied.
-- Not played by hand, and no web build was made.
-- Damage clues use the game's generic dent mesh, which reads as a dark spot on bright metal.
-- Tests that walk `Items.COPIES` or the glass-case comparison have no frontier entries; only the three tests above were run.
+- Not played by hand. The pictures and the scripted tests are the only checks of how the work feels.
+- Optional artwork: `elk.png` (Mountain Hunter flask shows mountains and pines), a hand-painted horseshoe
+  (`docs/frontier/ART_REQUESTS.md`).
+- No new hand tools: stitching, stone setting and straightening use the tweezers, with props shown beside the work.
+- The strap is swapped by a straight slide, and the chain links on the canteen's cap move with it.
+- The "dent" damage uses the game's generic mark, which reads as a dark spot on bright metal.
+- The badge's bent point is subtle seen straight from above.
+- Customer interruption was tested by setting work aside as the game does, not by waiting for a caller in a played day.
 
 ## Rebuild
 
@@ -107,10 +167,15 @@ blender -b --factory-startup -P tools/frontier/render_art_sources.py
 python tools/frontier/extract_art.py
 blender -b --factory-startup -P tools/frontier/build_buckle.py
 blender -b --factory-startup -P tools/frontier/build_models.py
+blender -b --factory-startup -P tools/frontier/build_bench_props.py
 python tools/frontier/buckle_textures.py
 python tools/frontier/frontier_textures.py
+python tools/frontier/condition_layers.py
+python tools/frontier/render_restoration.py
 godot --path . --resolution 640x520 -s tests/frontier_sheet.gd
 python tools/frontier/compose_sheet.py
+godot --path . --resolution 640x520 -s tests/frontier_states.gd      # with the patch applied
+python tools/frontier/compose_states.py
 ```
 
-Python needs Pillow, numpy and scipy, and the Windows Georgia Bold font. Editable files: `art_src/frontier/blend/`.
+Python needs Pillow, numpy and scipy, and the Windows Georgia Bold font.

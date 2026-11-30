@@ -193,7 +193,12 @@ for _ in range(3):                                 # slivers left where the cut 
     close_holes()
 
 # a hook stud on the back, opposite the loop: what the belt's other end catches on
+hull = bm                                  # the stud goes into its own mesh, so the bench can take it off
+stud_bm = bmesh.new()
+stud_uv = stud_bm.loops.layers.uv.new(uv.name)
+
 def drum(centre_x, y0, y1, r0, r1, sides=8, shaded=False):
+    bm, uv = stud_bm, stud_uv
     low = [bm.verts.new((centre_x + r0 * math.cos(2 * math.pi * k / sides), y0, r0 * math.sin(2 * math.pi * k / sides))) for k in range(sides)]
     high = [bm.verts.new((centre_x + r1 * math.cos(2 * math.pi * k / sides), y1, r1 * math.sin(2 * math.pi * k / sides))) for k in range(sides)]
     faces = [bm.faces.new((low[k], high[k], high[(k + 1) % sides], low[(k + 1) % sides])) for k in range(sides)]
@@ -218,6 +223,13 @@ drum(stud_x, 0.0545, 0.0615, 0.034, 0.025)
 bm.to_mesh(me)
 bm.free()
 me.update()
+stud_me = bpy.data.meshes.new("Stud")
+for m in me.materials:
+    stud_me.materials.append(m)
+stud_bm.to_mesh(stud_me)
+stud_bm.free()
+stud = bpy.data.objects.new("Stud", stud_me)
+bpy.context.scene.collection.objects.link(stud)
 # the imported normals say nothing about the new faces: drop them, and keep creases sharp
 if "custom_normal" in me.attributes:
     me.attributes.remove(me.attributes["custom_normal"])
@@ -253,27 +265,52 @@ def stone(name, x, z, rx, rz):
     g.free()
     return m
 
+def part_of(source, name, keep_material):
+    """The faces of a stone's mesh with one of its materials, as their own mesh."""
+    m = source.copy()
+    m.name = name
+    g = bmesh.new()
+    g.from_mesh(m)
+    bmesh.ops.delete(g, geom=[f for f in g.faces if f.material_index != keep_material], context="FACES")
+    bmesh.ops.delete(g, geom=[v for v in g.verts if not v.link_faces], context="VERTS")
+    g.to_mesh(m)
+    g.free()
+    return m
+
+def socket(mesh, x, z, rx, rz):
+    """The dark seat inside a bezel, seen when its stone is gone."""
+    g = bmesh.new()
+    g.from_mesh(mesh)
+    layer = g.loops.layers.uv.active
+    ring = [g.verts.new((x + rx * 1.02 * math.cos(2 * math.pi * k / 10), -0.0538, z + rz * 1.02 * math.sin(2 * math.pi * k / 10))) for k in range(10)]
+    f = g.faces.new(ring)
+    f.normal_update()
+    if f.normal.y > 0:
+        f.normal_flip()
+    f.material_index = 2
+    g.to_mesh(mesh)
+    g.free()
+
 turq = bpy.data.materials.new("Turquoise")
 bezel = bpy.data.materials.new("Bezel")
+dark = bpy.data.materials.new("Socket")
 stones = []
 for i, sx in enumerate([-1, 1]):
-    m = stone("Stone%d" % i, CX + sx * A * 0.665, 0.0, 0.030, 0.042)
-    m.materials.append(turq)
-    m.materials.append(bezel)
-    o = bpy.data.objects.new("Stone%d" % i, m)
-    bpy.context.scene.collection.objects.link(o)
-    stones.append(o)
-bpy.ops.object.select_all(action="DESELECT")
-for o in stones:
-    o.select_set(True)
-bpy.context.view_layer.objects.active = stones[0]
-bpy.ops.object.join()
-stones[0].name = "Gems"
-gems = stones[0]
+    at = CX + sx * A * 0.665
+    whole = stone("Stone%d" % i, at, 0.0, 0.030, 0.042)
+    whole.materials.append(turq)
+    whole.materials.append(bezel)
+    seat = part_of(whole, "Bezel%d" % i, 1)
+    seat.materials.append(dark)
+    socket(seat, at, 0.0, 0.030, 0.042)
+    for name, mesh in (("Gem%d" % i, part_of(whole, "Gem%d" % i, 0)), ("Bezel%d" % i, seat)):
+        o = bpy.data.objects.new(name, mesh)
+        bpy.context.scene.collection.objects.link(o)
+        stones.append(o)
 
 # lay it flat on its back, face up (Blender +Z, Godot +Y), the top of the picture away from the viewer
 turn = Matrix.Rotation(math.radians(-90), 4, "X") @ Matrix.Translation((-CX, 0, 0))
-for o in (ob, gems):
+for o in [ob, stud] + stones:
     world = o.matrix_world.copy()
     o.data.transform(turn @ world)
     o.matrix_world = Matrix.Identity(4)
