@@ -64,7 +64,7 @@ body { background: #1b1420; overflow: hidden; touch-action: none; color: #f6e7c4
 
 <script src="index.js"></script>
 <script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":38185632,"index.wasm":35376909},"focusCanvas":true,"gdextensionLibs":[]};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":41682800,"index.wasm":35376909},"focusCanvas":true,"gdextensionLibs":[]};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -137,6 +137,8 @@ const engine = new Engine(GODOT_CONFIG);
 		fail('This browser cannot run the game. Missing: ' + missing.join(', '));
 		return;
 	}
+	// the right button works lids and moving parts: never the browser's own menu over the game
+	el('canvas').addEventListener('contextmenu', (e) => e.preventDefault());
 	engine.startGame({
 		'onProgress': function (current, total) {
 			if (current > 0 && total > 0) {
