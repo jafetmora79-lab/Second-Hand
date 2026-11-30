@@ -161,8 +161,7 @@ func _build_speech() -> void:
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(v)
-	_speech_name = UiStyle.text_label("", 18, UiStyle.AMBER)
-	_speech_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_speech_name = UiStyle.text_label("", 18, UiStyle.AMBER)      ## the name and every line start at the same place, beside the picture
 	v.add_child(_speech_name)
 	_speech_text = RichTextLabel.new()
 	_speech_text.bbcode_enabled = true
@@ -793,7 +792,7 @@ func _say_now(who: String, text: String) -> void:
 	_speech_alpha = 1.0
 	_speech_name.text = who.to_upper()
 	_speech_name.visible = who != ""
-	_speech_text.text = "[center][hop]" + text.replace("[", "[lb]") + "[/hop][/center]"
+	_speech_text.text = "[hop]" + text.replace("[", "[lb]") + "[/hop]"
 	_hop.restart()
 	Sound.hush_voice()
 	_babble_said = -20                                    ## the first syllable with the first letter
