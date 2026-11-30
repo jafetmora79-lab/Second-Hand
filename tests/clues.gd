@@ -253,14 +253,62 @@ func run() -> void:
 	g.eye_on = true
 	check(g.guidance(inlay) == "Examine", "with Insight on: Examine")
 	g.eye_on = false
-	var bear := Items.make("lantern", rng, 0.0, 0)
+	var bear := Items.make("pocket_watch", rng, 1.0, 4)
 	g.item = bear
-	var stamp: Dictionary = bear["clues"].filter(func(c: Dictionary) -> bool: return c["id"] == "stamp")[0]
+	var stamp: Dictionary = bear["clues"].filter(func(c: Dictionary) -> bool: return c["id"] == "tell")[0]
 	check(g.guidance(stamp) == "", "a combined detail not yet shown says nothing")
-	bear["spotted"] = ["stamp"]
+	bear["spotted"] = ["tell"]
 	check(g.guidance(stamp) == "Look closer", "once Insight has shown it: Look closer, with Insight off")
 	check(g._eye_elsewhere([stamp]) == "I should examine the other side.", "hidden ones: the other side")
 	check(g._eye_elsewhere([]) == "Some details may need a closer look.", "small ones left: a closer look")
+	# the five with a maker's mark for the glass and their workmanship for Insight
+	for kind: String in Items.CRAFT:
+		var drawn := {}
+		for v in 5:
+			var it := Items.make(kind, rng, 1.0 if v > 0 else 0.0, v)
+			g.item = it
+			g.lens_up = false
+			g.eye_on = false
+			var craft: Dictionary = it["clues"].filter(func(c: Dictionary) -> bool: return c["id"] == "craft")[0]
+			var maker: Dictionary = it["clues"].filter(func(c: Dictionary) -> bool: return c["id"] in Items.MARK_IDS)[0]
+			check(g.guidance(maker) == "Look closer" and g.guidance(craft) == "", "%s v%d: the mark asks for the glass, without Insight" % [kind, v])
+			g.lens_up = true
+			check(InspectRules.readable(kind, maker, true, false) and not InspectRules.readable(kind, craft, true, false), "%s v%d: the glass alone reads the mark, not the workmanship" % [kind, v])
+			check(InspectRules.readable(kind, craft, false, true), "%s v%d: Insight alone reads the workmanship" % [kind, v])
+			check(not craft.has("fake") and not craft.has("mult") and String(craft["text"]) != "", "%s v%d: it prices nothing and accuses nothing" % [kind, v])
+			var how: Array = Items.CRAFT[kind][2 if v in Items.CRAFT[kind][0] else 1]
+			check(craft["tex"] == how[0] and craft["text"] == how[1], "%s v%d: the words are those of what is drawn" % [kind, v])
+			drawn[craft["text"]] = true
+			it["found"] = []
+			var before := Items.estimate(it)
+			it["found"] = ["craft"]
+			check(Items.estimate(it) == before, "%s v%d: noting it moves no estimate" % [kind, v])
+			check(g._found_types(it).is_empty(), "%s v%d: nothing to bargain with" % [kind, v])
+		check(drawn.size() == 2, "%s: both looks are in use" % kind)
+	# the first detail that needs both gets its two sentences, once, and the week remembers
+	var watch := Items.make("pocket_watch", rng, 1.0, 4)
+	await put(watch)
+	var tell: Dictionary = watch["clues"].filter(func(c: Dictionary) -> bool: return c["id"] == "tell")[0]
+	g.tutorial = -1
+	g.lessons = []
+	g.lens_up = false
+	await bring_round(tell)
+	await frames(10)
+	check(not g.tutor.active(), "not before Insight has shown it")
+	watch["spotted"] = ["tell"]
+	await frames(10)
+	check(g.tutor.active() and g.tutor.tag == "combined", "shown and in view: the note comes (%s)" % g.tutor.tag)
+	watch["found"].append("tell")
+	await create_timer(0.8).timeout
+	check(not g.tutor.active() and "combined" in g.lessons, "read: it goes, and is remembered")
+	g.queue.clear()
+	watch["found"] = []
+	await frames(10)
+	check(not g.tutor.active(), "never again")
+	var saved: Dictionary = g._save_data()
+	check("combined" in saved["lessons"], "and the save keeps it")
+	bear = Items.make("lantern", rng, 0.0, 0)
+	g.item = bear
 	bear["clues"] = bear["clues"].filter(func(c: Dictionary) -> bool: return InspectRules.way("lantern", c) == "normal")
 	bear["found"] = []
 	check(bear["clues"].is_empty() or g._eye_elsewhere([]) == "There's nothing else unusual here.", "only plain things left: nothing unusual")

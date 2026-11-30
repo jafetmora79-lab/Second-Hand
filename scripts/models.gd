@@ -317,12 +317,31 @@ static func _draw_clue(root: Node3D, c: Dictionary, tris: PackedVector3Array = P
 		if not old.is_empty():
 			tex = old[0]
 			wide = old[1]
-	if tex != "" and tris.size() > 0:
+	if c.get("surface", "") == "globe_paint":
+		var inside := root.find_child("Inside", true, false)
+		if inside != null:
+			_paint_cottage(inside, tex)
+	elif tex != "" and tris.size() > 0:
 		Marks.patch(root, tris, pos, n, tex, wide, String(c.get("fit", "")))
 	elif c.has("part"):
 		_part_at(root, String(c["part"]), pos, n, String(c.get("part_text", "")))
 	for k in range(before, root.get_child_count()):
 		root.get_child(k).set_meta("clue_id", String(c.get("id", "")))      ## (so it can go with the part it sits on)
+
+## The little cottage in a snow globe, brush marked or flat: laid over its own surfaces.
+static func _paint_cottage(inside: Node, tex: String) -> void:
+	var cottage: Node = inside.get_child(1) if inside.get_child_count() > 1 else null      ## (the mound, then the cottage)
+	if cottage == null or tex == "" or not ResourceLoader.exists(Marks.DIR % tex):
+		return
+	var paint := StandardMaterial3D.new()
+	paint.albedo_texture = load(Marks.DIR % tex) as Texture2D
+	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	paint.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	paint.uv1_triplanar = true
+	paint.uv1_scale = Vector3.ONE * 28.0
+	paint.roughness = 0.7
+	for m: MeshInstance3D in cottage.find_children("*", "MeshInstance3D", true, false) + ([cottage] if cottage is MeshInstance3D else []):
+		m.material_overlay = paint
 
 const ENGRAVED := {"dedication": ["music_box/dedication_plate", 0.052], "serial": ["pocket_watch/serial_18472", 0.04],
 	"gift": ["compass/arthur_vale", 0.066], "maker": ["carriage_clock/ansonia_1898", 0.06]}

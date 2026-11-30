@@ -1797,6 +1797,17 @@ func call_first_customer() -> void:
 	if state == "idle" and visit_n == 0 and not queue.is_empty() and (visits.next_in < 0.0 or visits.next_in > 1.5):
 		visits.next_in = 1.5 * visits.scale
 
+## A detail needing both tools that Insight has picked out and is in view, or {}.
+func _spotted_in_sight() -> Dictionary:
+	if item_node == null or not is_instance_valid(item_node):
+		return {}
+	var kind := String(item.get("kind", ""))
+	for c: Dictionary in item.get("clues", []):
+		if c["id"] in item.get("spotted", []) and not c["id"] in item["found"] \
+				and InspectRules.way(kind, c) == InspectRules.COMBINED and _in_sight(c):
+			return c
+	return {}
+
 ## How much is left for `tool` to clean on the piece on the bench (0 when it cleans nothing).
 func work_left(tool: String) -> float:
 	if not restoring:
@@ -1813,6 +1824,11 @@ func tool_steps_done(tool: String) -> int:
 
 ## The first time there is work on the bench for a tool you own, its lesson.
 func _lesson_frame() -> void:
+	if tutorial < 0 and not tutor.active() and not "combined" in lessons and state == "inspect" and _focus.is_empty():
+		var shown := _spotted_in_sight()
+		if not shown.is_empty():
+			tutor.start(TutorialSteps.combined_lesson(self, String(shown["id"])), "combined")
+			return
 	if not restoring or not _bench_ready or tutorial >= 0 or tutor.active():
 		return
 	var it: Dictionary = restore_st["item"]
@@ -3701,6 +3717,8 @@ static func _found_types(it: Dictionary) -> Array:
 	for c: Dictionary in it.get("clues", []):
 		if not c["id"] in it.get("found", []):
 			continue
+		if c.get("observation", false):
+			continue                                        ## (nothing to bargain with)
 		var t := "good"
 		if c.get("fake", false):
 			t = "tell"

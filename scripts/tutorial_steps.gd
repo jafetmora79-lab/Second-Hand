@@ -204,6 +204,15 @@ const LESSONS := {
 	"oiler": "Touch the glowing mark: one drop is enough. Oil costs money each time it's used up.",
 }
 
+## The first detail that wants both tools: two sentences beside it until it is read (or a quarter of a minute), once in a week.
+static func combined_lesson(g: Node3D, id: String) -> Array:
+	return [
+		{"id": "combined", "dim": false, "linger": 15.0, "icons": ["key:Z", "mouse_left"],
+			"text": "Some details need more than a trained eye. Use your magnifying glass to examine the highlighted area.",
+			"when": func() -> bool: return g.state == "inspect",
+			"done": func() -> bool: return id in g.item.get("found", [])},
+	]
+
 ## The lesson for `tool` on the piece now on the bench: one note, gone as soon as the tool has done some work. What there was to do is
 ## noted as it begins, so work done at any moment counts.
 static func tool_lesson(g: Node3D, tool: String) -> Array:

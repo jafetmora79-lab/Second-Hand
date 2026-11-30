@@ -56,10 +56,33 @@ touch or weight ("far too light", "cold") but are read here by looking; the mode
 * Insight says "I should examine the other side.", "Some details may need a closer look.", "There's nothing else unusual here." or
   "I've examined everything I can find."
 
-**For the owner:** the music box has no combined detail, so the tutorial skips "Take a closer look at the highlighted detail."
+**For the owner (since changed below):** the music box has no combined detail, so the tutorial skips "Take a closer look at the highlighted detail."
 Five antiques have only one detail they are sure to carry (carved bear, lantern, camera, snow globe, jug); that detail is now
 "combined" so Insight has a use on them, which hides their maker's mark until Insight is used. A second detail on each (artwork and a
 note) would let the mark go back to the glass alone.
+
+## Final balancing: a second detail on the five
+* The bear's signature, the lantern's stamp, the camera's lettering, the globe's plate and the jug's crown are the glass alone again
+  (the bear's and lantern's were plain-sight before this and the last pass; they now say "Look closer").
+* Each of the five has one new detail for Expert Insight, drawn on the model (`tools/make_wear_art.py`; the globe's cottage is
+  painted over its own surfaces). The words are the owner's and follow what is drawn, not whether the piece is genuine:
+
+| Antique | Drawn "hand-made / used" (versions) | Drawn "uniform / unworn" (versions) |
+|---|---|---|
+| Carved bear | 0, 2, 3 | 1 (machine cuts), 4 (resin) |
+| Lantern | 0, 2, 4 | 1 (spot welds), 3 (plastic globe) |
+| Folding camera | 0, 1, 2, 4 | 3 (vinyl bellows) |
+| Snow globe | 0, 2 | 1 (paper plate), 3 (glitter), 4 (dime store) |
+| Stoneware jug | 0, 2, 4 | 1 (tea stain), 3 (modern glaze) |
+
+  So a copy given away only by its mark can look well made. These notes move no estimate, don't narrow it, and can't be bargained
+  with. Pieces already on a saved shelf don't gain them.
+* Before/after renders: `tests/craft_shots.gd`.
+* Only the pocket watch's mismatched serials still needs both tools. The first time such a detail has been shown by Insight, two
+  sentences appear beside it, once per week of play (kept in the save). The opening tutorial is unchanged.
+* **For the owner:** the brief places the snow globe's marking underneath the base; the genuine plate is on the front, and was left
+  there. The new details are small pixel artwork and read faintly on the lantern's burner and the jug's even glaze. Appraisal
+  durations have not been measured by a person.
 
 ## Controls
 | Where | Control | Does |

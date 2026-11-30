@@ -2,7 +2,7 @@
 
 Made by `tests/clues.gd` (AUDIT=1) from the game's data; the ways are set in `scripts/inspect_rules.gd`.
 Version 0 is the genuine piece for the older kinds; the frontier kinds' versions are their five variants.
-Ways: { "magnifier": 83, "insight": 91, "normal": 97, "combined": 26 }.
+Ways: { "magnifier": 108, "insight": 116, "normal": 97, "combined": 1 }.
 
 | Antique | Version | Clue | Description | Place | Way | Seen | Mechanism | Affects |
 |---|---|---|---|---|---|---|---|---|
@@ -27,17 +27,22 @@ Ways: { "magnifier": 83, "insight": 91, "normal": 97, "combined": 26 }.
 | belt_buckle | 4 | stud_fault | The hook stud is bent right over: the belt would slip off it. | face bottom | normal | side facing you | - | condition |
 | belt_buckle | 4 | tell | The gold is paint: it flakes in hard-edged patches to grey pot metal, and the picture is printed flat. | face top | insight | side facing you | - | authenticity |
 | camera | 0 | bellows | Pinholes in the bellows: light leaks. | face right | magnifier | side facing you | - | condition |
-| camera | 0 | lens | The lens ring reads "Tessar 1:4.5": a good lens. | face front | combined | side facing you | - | value |
+| camera | 0 | craft | The leather has worn along the folds, just where I'd expect. | face left | insight | side facing you | - | observation |
+| camera | 0 | lens | The lens ring reads "Tessar 1:4.5": a good lens. | face front | magnifier | side facing you | - | value |
 | camera | 0 | photo | A developed photograph tucked behind the bellows: the Harlan pieces being packed into crates. The date on the calendar behind is a week before the burglary. | face right | normal | side facing you | - | story evidence |
 | camera | 1 | bellows | Pinholes in the bellows: light leaks. | face right | magnifier | side facing you | - | condition |
-| camera | 1 | lens | The ring says "TESSAR" and then nothing: no aperture, no serial. Zeiss engraved both. The lens is plastic. | face front | combined | side facing you | - | authenticity |
+| camera | 1 | craft | The leather has worn along the folds, just where I'd expect. | face left | insight | side facing you | - | observation |
+| camera | 1 | lens | The ring says "TESSAR" and then nothing: no aperture, no serial. Zeiss engraved both. The lens is plastic. | face front | magnifier | side facing you | - | authenticity |
 | camera | 2 | bellows | Pinholes in the bellows: light leaks. | face right | magnifier | side facing you | - | condition |
-| camera | 2 | lens | "Tesar" with one S: a fake lens ring. | face front | combined | side facing you | - | authenticity |
+| camera | 2 | craft | The leather has worn along the folds, just where I'd expect. | face left | insight | side facing you | - | observation |
+| camera | 2 | lens | "Tesar" with one S: a fake lens ring. | face front | magnifier | side facing you | - | authenticity |
 | camera | 3 | bellows | Pinholes in the bellows: light leaks. | face right | magnifier | side facing you | - | condition |
-| camera | 3 | lens | The lens ring reads "Tessar 1:4.5": a good lens. | face front | combined | side facing you | - | value |
+| camera | 3 | craft | Curious. The leather looks old, but the folds show hardly any wear. | face left | insight | side facing you | - | observation |
+| camera | 3 | lens | The lens ring reads "Tessar 1:4.5": a good lens. | face front | magnifier | side facing you | - | value |
 | camera | 3 | tell | The bellows are vinyl, not leather: no cracks at the folds, and a moulded seam along them. | face right | insight | side facing you | - | authenticity |
 | camera | 4 | bellows | Pinholes in the bellows: light leaks. | face right | magnifier | side facing you | - | condition |
-| camera | 4 | lens | The lens ring reads "Tessar 1:4.5": a good lens. | face front | combined | side facing you | - | value |
+| camera | 4 | craft | The leather has worn along the folds, just where I'd expect. | face left | insight | side facing you | - | observation |
+| camera | 4 | lens | The lens ring reads "Tessar 1:4.5": a good lens. | face front | magnifier | side facing you | - | value |
 | camera | 4 | tell | A plastic tripod socket held in with cross-head screws: put together recently. | face bottom | insight | side facing you | - | authenticity |
 | candlestick_phone | 0 | dent | A dent in the mouthpiece's rim: it has been knocked off a desk. | face front | normal | side facing you | - | condition |
 | candlestick_phone | 0 | earpiece | The earpiece is hard black rubber, gone brown at the edges with age: the original. | face left | insight | side facing you | - | value |
@@ -83,17 +88,22 @@ Ways: { "magnifier": 83, "insight": 91, "normal": 97, "combined": 26 }.
 | canteen | 4 | strap_fault | The carrying strap is torn through. | face left | normal | side facing you | - | condition |
 | canteen | 4 | tell | The "age" is identical round blots, evenly spaced, and the stitching is only painted on. | face front | insight | side facing you | - | authenticity |
 | carriage_clock | 0 | receipt | Folded flat under a loose plate in the base: a receipt to V. Mercer "for authentication of five replacements", signed R. Harlan and V. Mercer. | face bottom | normal | side facing you | - | story evidence |
+| carved_bear | 0 | craft | The cuts follow the grain. Whoever carved this knew his wood. | face back | insight | side facing you | - | observation |
 | carved_bear | 0 | ear | One ear was snapped off and glued back. | face top | magnifier | side facing you | - | condition |
-| carved_bear | 0 | signature | Carved under the base: "E.H." Eli Harlan, the trapper-carver up the mountain (1874-1949). | face bottom | combined | side facing you | - | value |
+| carved_bear | 0 | signature | Carved under the base: "E.H." Eli Harlan, the trapper-carver up the mountain (1874-1949). | face bottom | magnifier | side facing you | - | value |
+| carved_bear | 1 | craft | These marks look remarkably alike. I'd expect more variation in hand carving. | face back | insight | side facing you | - | observation |
 | carved_bear | 1 | ear | One ear was snapped off and glued back. | face top | magnifier | side facing you | - | condition |
-| carved_bear | 1 | signature | Carved under the base: "E.H." Eli Harlan, the trapper-carver up the mountain (1874-1949). | face bottom | combined | side facing you | - | value |
+| carved_bear | 1 | signature | Carved under the base: "E.H." Eli Harlan, the trapper-carver up the mountain (1874-1949). | face bottom | magnifier | side facing you | - | value |
 | carved_bear | 1 | tell | The knife cuts are all the same depth and spacing: machine-carved, then roughened by hand. | face right | insight | side facing you | - | authenticity |
+| carved_bear | 2 | craft | The cuts follow the grain. Whoever carved this knew his wood. | face back | insight | side facing you | - | observation |
 | carved_bear | 2 | ear | One ear was snapped off and glued back. | face top | magnifier | side facing you | - | condition |
-| carved_bear | 2 | signature | Signed "E.H. 1952". Eli Harlan died in 1949. | face bottom | combined | side facing you | - | authenticity |
+| carved_bear | 2 | signature | Signed "E.H. 1952". Eli Harlan died in 1949. | face bottom | magnifier | side facing you | - | authenticity |
+| carved_bear | 3 | craft | The cuts follow the grain. Whoever carved this knew his wood. | face back | insight | side facing you | - | observation |
 | carved_bear | 3 | ear | One ear was snapped off and glued back. | face top | magnifier | side facing you | - | condition |
-| carved_bear | 3 | signature | The initials are "E.K.", not Eli Harlan's "E.H.". | face bottom | combined | side facing you | - | authenticity |
+| carved_bear | 3 | signature | The initials are "E.K.", not Eli Harlan's "E.H.". | face bottom | magnifier | side facing you | - | authenticity |
+| carved_bear | 4 | craft | These marks look remarkably alike. I'd expect more variation in hand carving. | face back | insight | side facing you | - | observation |
 | carved_bear | 4 | ear | One ear was snapped off and glued back. | face top | magnifier | side facing you | - | condition |
-| carved_bear | 4 | signature | Carved under the base: "E.H." Eli Harlan, the trapper-carver up the mountain (1874-1949). | face bottom | combined | side facing you | - | value |
+| carved_bear | 4 | signature | Carved under the base: "E.H." Eli Harlan, the trapper-carver up the mountain (1874-1949). | face bottom | magnifier | side facing you | - | value |
 | carved_bear | 4 | tell | It's resin, not wood: cold, too light, with a mould seam down its back. | face back | insight | side facing you | - | authenticity |
 | compass | 0 | dent | A dent in the rim from a fall. | face right | normal | side facing you | - | condition |
 | compass | 0 | gift | "For Arthur Vale, with the gratitude of E. Harlan, 1946." | face bottom | magnifier | side facing you | - | story evidence |
@@ -174,29 +184,39 @@ Ways: { "magnifier": 83, "insight": 91, "normal": 97, "combined": 26 }.
 | flask | 4 | stitch_fault | The stitching along the top seam has burst, and the ends hang loose. | face front | normal | side facing you | - | condition |
 | flask | 4 | tell | The skull is printed flat and out of register, and the stitches are painted dashes. | face front | insight | side facing you | - | authenticity |
 | jug | 0 | chip | A chip on the lip of the neck. | face front | normal | side facing you | - | condition |
-| jug | 0 | crown | A blue crown stamp: the mark of Red Wing Union Stoneware, Minnesota, 1906 to 1936. | face front | combined | side facing you | - | value |
+| jug | 0 | craft | Small irregularities in the glaze. Quite consistent with older pottery. | face left | insight | side facing you | - | observation |
+| jug | 0 | crown | A blue crown stamp: the mark of Red Wing Union Stoneware, Minnesota, 1906 to 1936. | face front | magnifier | side facing you | - | value |
 | jug | 1 | chip | A chip on the lip of the neck. | face front | normal | side facing you | - | condition |
-| jug | 1 | crown | A blue crown stamp: the mark of Red Wing Union Stoneware, Minnesota, 1906 to 1936. | face front | combined | side facing you | - | value |
+| jug | 1 | craft | That surface is remarkably uniform for a piece of this supposed age. | face left | insight | side facing you | - | observation |
+| jug | 1 | crown | A blue crown stamp: the mark of Red Wing Union Stoneware, Minnesota, 1906 to 1936. | face front | magnifier | side facing you | - | value |
 | jug | 1 | tell | The unglazed foot is too clean under a brown tea stain: a new jug made to look old. | face back | insight | side facing you | - | authenticity |
 | jug | 2 | chip | A chip on the lip of the neck. | face front | normal | side facing you | - | condition |
-| jug | 2 | crown | The stamp says "Red Wings": the pottery was Red Wing. | face front | combined | side facing you | - | authenticity |
+| jug | 2 | craft | Small irregularities in the glaze. Quite consistent with older pottery. | face left | insight | side facing you | - | observation |
+| jug | 2 | crown | The stamp says "Red Wings": the pottery was Red Wing. | face front | magnifier | side facing you | - | authenticity |
 | jug | 3 | chip | A chip on the lip of the neck. | face front | normal | side facing you | - | condition |
-| jug | 3 | crown | A blue crown stamp: the mark of Red Wing Union Stoneware, Minnesota, 1906 to 1936. | face front | combined | side facing you | - | value |
+| jug | 3 | craft | That surface is remarkably uniform for a piece of this supposed age. | face left | insight | side facing you | - | observation |
+| jug | 3 | crown | A blue crown stamp: the mark of Red Wing Union Stoneware, Minnesota, 1906 to 1936. | face front | magnifier | side facing you | - | value |
 | jug | 3 | tell | The glaze on the shoulder is bright white and perfectly even: modern glaze. | face back | insight | side facing you | - | authenticity |
 | jug | 4 | chip | A chip on the lip of the neck. | face front | normal | side facing you | - | condition |
-| jug | 4 | crown | A ® beside the crown. Red Wing Union never marked it so; the sign wasn't used until 1946, after they stopped. | face front | combined | side facing you | - | authenticity |
+| jug | 4 | craft | Small irregularities in the glaze. Quite consistent with older pottery. | face left | insight | side facing you | - | observation |
+| jug | 4 | crown | A ® beside the crown. Red Wing Union never marked it so; the sign wasn't used until 1946, after they stopped. | face front | magnifier | side facing you | - | authenticity |
+| lantern | 0 | craft | The discoloration is concentrated around the burner. Consistent with years of use. | face front | insight | side facing you | - | observation |
 | lantern | 0 | glass | The glass globe has a chip near the top. | face front | normal | side facing you | - | condition |
-| lantern | 0 | stamp | Embossed on the tank: "Dietz No. 2 Blizzard". Collectors want these. | face back | combined | side facing you | - | value |
+| lantern | 0 | stamp | Embossed on the tank: "Dietz No. 2 Blizzard". Collectors want these. | face back | magnifier | side facing you | - | value |
+| lantern | 1 | craft | The finish looks aged, but there's remarkably little wear around the burner. | face front | insight | side facing you | - | observation |
 | lantern | 1 | glass | The glass globe has a chip near the top. | face front | normal | side facing you | - | condition |
-| lantern | 1 | stamp | Embossed on the tank: "Dietz No. 2 Blizzard". Collectors want these. | face back | combined | side facing you | - | value |
+| lantern | 1 | stamp | Embossed on the tank: "Dietz No. 2 Blizzard". Collectors want these. | face back | magnifier | side facing you | - | value |
 | lantern | 1 | tell | A row of spot welds where Dietz used rivets: a reproduction. | face right | insight | side facing you | - | authenticity |
+| lantern | 2 | craft | The discoloration is concentrated around the burner. Consistent with years of use. | face front | insight | side facing you | - | observation |
 | lantern | 2 | glass | The glass globe has a chip near the top. | face front | normal | side facing you | - | condition |
-| lantern | 2 | stamp | "Deitz", not Dietz: a knock-off. | face back | combined | side facing you | - | authenticity |
+| lantern | 2 | stamp | "Deitz", not Dietz: a knock-off. | face back | magnifier | side facing you | - | authenticity |
+| lantern | 3 | craft | The finish looks aged, but there's remarkably little wear around the burner. | face front | insight | side facing you | - | observation |
 | lantern | 3 | glass | The glass globe has a chip near the top. | face front | normal | side facing you | - | condition |
-| lantern | 3 | stamp | Embossed on the tank: "Dietz No. 2 Blizzard". Collectors want these. | face back | combined | side facing you | - | value |
+| lantern | 3 | stamp | Embossed on the tank: "Dietz No. 2 Blizzard". Collectors want these. | face back | magnifier | side facing you | - | value |
 | lantern | 3 | tell | The globe is plastic, not glass: it gives when you press it, and it's scratched all over. | face front | insight | side facing you | - | authenticity |
+| lantern | 4 | craft | The discoloration is concentrated around the burner. Consistent with years of use. | face front | insight | side facing you | - | observation |
 | lantern | 4 | glass | The glass globe has a chip near the top. | face front | normal | side facing you | - | condition |
-| lantern | 4 | stamp | Small letters under the name: "REPRO". An honest reproduction, sold as old. | face back | combined | side facing you | - | authenticity |
+| lantern | 4 | stamp | Small letters under the name: "REPRO". An honest reproduction, sold as old. | face back | magnifier | side facing you | - | authenticity |
 | music_box | 0 | comb | The steel comb is missing two teeth: it plays, but not every note. | face top | normal | side facing you | wind it | condition |
 | music_box | 0 | dedication | A little brass plate: "To Edward, Christmas 1931. E.H." | face back | magnifier | side facing you | - | story evidence |
 | music_box | 0 | inlay | The flower inlay is real pearwood, cut by hand. | face front | insight | side facing you | - | value |
@@ -272,16 +292,21 @@ Ways: { "magnifier": 83, "insight": 91, "normal": 97, "combined": 26 }.
 | sheriff_badge | 4 | maker | Stamped on the bare tin back: "Made in Occupied Japan". | face bottom | magnifier | side facing you | - | authenticity |
 | sheriff_badge | 4 | pin_fault | The pin on the back has sprung from its catch and is bent. | face bottom | normal | side facing you | - | condition |
 | sheriff_badge | 4 | tell | "State of Montana, Est. 1875". Montana wasn't a state until 1889. | face top | insight | side facing you | - | authenticity |
-| snow_globe | 0 | plate | The brass plate reads "Pinecrest 1952": made here in town, at the Pinecrest works. | face front | combined | side facing you | - | value |
+| snow_globe | 0 | craft | Look at the little brush marks. Someone painted that cabin by hand. | face front | insight | side facing you | - | observation |
+| snow_globe | 0 | plate | The brass plate reads "Pinecrest 1952": made here in town, at the Pinecrest works. | face front | magnifier | side facing you | - | value |
 | snow_globe | 0 | water | An air gap at the top of the dome: some water has leaked out. | face top | normal | side facing you | - | condition |
-| snow_globe | 1 | plate | Not a brass plate at all: a thin printed paper sticker. | face front | combined | side facing you | - | authenticity |
+| snow_globe | 1 | craft | The colors are unusually uniform. I'd like a closer look at the finish. | face front | insight | side facing you | - | observation |
+| snow_globe | 1 | plate | Not a brass plate at all: a thin printed paper sticker. | face front | magnifier | side facing you | - | authenticity |
 | snow_globe | 1 | water | An air gap at the top of the dome: some water has leaked out. | face top | normal | side facing you | - | condition |
-| snow_globe | 2 | plate | The plate says 1925. Pinecrest wasn't founded until 1938. | face front | combined | side facing you | - | authenticity |
+| snow_globe | 2 | craft | Look at the little brush marks. Someone painted that cabin by hand. | face front | insight | side facing you | - | observation |
+| snow_globe | 2 | plate | The plate says 1925. Pinecrest wasn't founded until 1938. | face front | magnifier | side facing you | - | authenticity |
 | snow_globe | 2 | water | An air gap at the top of the dome: some water has leaked out. | face top | normal | side facing you | - | condition |
-| snow_globe | 3 | plate | The brass plate reads "Pinecrest 1952": made here in town, at the Pinecrest works. | face front | combined | side facing you | - | value |
+| snow_globe | 3 | craft | The colors are unusually uniform. I'd like a closer look at the finish. | face front | insight | side facing you | - | observation |
+| snow_globe | 3 | plate | The brass plate reads "Pinecrest 1952": made here in town, at the Pinecrest works. | face front | magnifier | side facing you | - | value |
 | snow_globe | 3 | tell | The snow is metal glitter. Pinecrest globes used bone-white flakes. | face front | insight | side facing you | - | authenticity |
 | snow_globe | 3 | water | An air gap at the top of the dome: some water has leaked out. | face top | normal | side facing you | - | condition |
-| snow_globe | 4 | plate | The brass plate reads "Pinecrest 1952": made here in town, at the Pinecrest works. | face front | combined | side facing you | - | value |
+| snow_globe | 4 | craft | The colors are unusually uniform. I'd like a closer look at the finish. | face front | insight | side facing you | - | observation |
+| snow_globe | 4 | plate | The brass plate reads "Pinecrest 1952": made here in town, at the Pinecrest works. | face front | magnifier | side facing you | - | value |
 | snow_globe | 4 | tell | A Woolworth's price sticker under the base, 49¢: a dime-store souvenir, not Pinecrest work. | face bottom | normal | side facing you | - | authenticity |
 | snow_globe | 4 | water | An air gap at the top of the dome: some water has leaked out. | face top | normal | side facing you | - | condition |
 | toy_car | 0 | litho | The paint is printed on the tin before it was folded: the pattern runs unbroken into the seams. Proper German tinwork. | face left | insight | side facing you | - | value |

@@ -33,6 +33,7 @@ const KINDS := {
 		"clues": [
 			{"id": "signature", "from": "bottom", "at": Vector2(0, 0), "pos": Vector3(0, -0.06, 0), "text": "Carved under the base: \"E.H.\" Eli Harlan, the trapper-carver up the mountain (1874-1949).", "mult": 2.2, "label": "E.H.", "ink": "carved", "tex": "carved_bear/eh", "w": 0.06, "face": "bottom"},
 			{"id": "ear", "from": "top", "at": Vector2(0.35, 0.45), "pos": Vector3(0.05, 0.07, 0.03), "text": "One ear was snapped off and glued back.", "mult": 0.75, "damage": true, "part": "glue"},
+			{"id": "craft", "from": "back", "at": Vector2(-0.5, 0.0), "observation": true, "text": "", "w": 0.066},
 		],
 	},
 	"compass": {
@@ -48,6 +49,7 @@ const KINDS := {
 		"clues": [
 			{"id": "stamp", "from": "back", "at": Vector2(0.0, -0.71), "pos": Vector3(0, -0.1, 0.0), "text": "Embossed on the tank: \"Dietz No. 2 Blizzard\". Collectors want these.", "mult": 1.8, "label": "DIETZ No.2\nBLIZZARD", "ink": "embossed", "tex": "lantern/dietz_blizzard", "w": 0.066, "face": "bottom"},
 			{"id": "glass", "from": "front", "at": Vector2(0.2, 0.0), "pos": Vector3(0.04, 0.0, 0.0), "text": "The glass globe has a chip near the top.", "mult": 0.8, "damage": true, "part": "chip_glass"},
+			{"id": "craft", "from": "front", "at": Vector2(0.0, -0.56), "observation": true, "text": "", "w": 0.074},
 		],
 	},
 	"camera": {
@@ -55,6 +57,7 @@ const KINDS := {
 		"clues": [
 			{"id": "lens", "from": "front", "at": Vector2(-0.0008, -0.2588), "pos": Vector3(0, 0.0, 0.09), "text": "The lens ring reads \"Tessar 1:4.5\": a good lens.", "mult": 1.4, "label": "TESSAR 1:4.5", "ink": "engraved", "tex": "camera/tessar_145", "w": 0.0806, "fit": "lens", "face": "front"},
 			{"id": "bellows", "from": "right", "at": Vector2(0.4, 0.05), "pos": Vector3(0.04, 0.0, 0.04), "text": "Pinholes in the bellows: light leaks.", "mult": 0.7, "damage": true, "part": "pinholes"},
+			{"id": "craft", "from": "left", "at": Vector2(0.35, -0.05), "observation": true, "text": "", "w": 0.062},
 		],
 	},
 	"snow_globe": {
@@ -62,6 +65,7 @@ const KINDS := {
 		"clues": [
 			{"id": "plate", "from": "front", "at": Vector2(0.0, -0.615), "pos": Vector3(0, -0.035, 0.05), "text": "The brass plate reads \"Pinecrest 1952\": made here in town, at the Pinecrest works.", "mult": 1.7, "label": "PINECREST\n1952", "ink": "struck", "tex": "snow_globe/pinecrest_1952", "w": 0.06, "face": "front"},
 			{"id": "water", "from": "top", "at": Vector2(0.0, 0.0), "pos": Vector3(0.0, 0.07, 0.0), "text": "An air gap at the top of the dome: some water has leaked out.", "mult": 0.85, "damage": true, "part": "airgap"},
+			{"id": "craft", "from": "front", "at": Vector2(-0.12, 0.12), "observation": true, "text": "", "surface": "globe_paint"},
 		],
 	},
 	"toy_car": {
@@ -102,6 +106,7 @@ NÜRNBERG", "ink": "printed", "tex": "toy_car/brandt", "w": 0.08, "face": "botto
 		"clues": [
 			{"id": "crown", "from": "front", "at": Vector2(-0.1, -0.12), "pos": Vector3(0.0, 0.0, 0.075), "text": "A blue crown stamp: the mark of Red Wing Union Stoneware, Minnesota, 1906 to 1936.", "mult": 1.9, "label": "♛", "ink": "blue", "tex": "jug/crown", "w": 0.045, "face": "front"},
 			{"id": "chip", "from": "front", "at": Vector2(0.15, 0.85), "pos": Vector3(0.0, 0.13, 0.02), "text": "A chip on the lip of the neck.", "mult": 0.85, "damage": true, "part": "chip_ceramic"},
+			{"id": "craft", "from": "left", "at": Vector2(0.0, -0.1), "observation": true, "text": "", "w": 0.062},
 		],
 	},
 }
@@ -121,6 +126,22 @@ static func kind_info(kind: String) -> Dictionary:
 	if FrontierItems.has_kind(kind):
 		return FrontierItems.kind_info(kind)
 	return KINDS[kind] if KINDS.has(kind) else STORY_KINDS.get(kind, {})
+
+## What Expert Insight sees in the work of five kinds. Each version is drawn one of two ways and described by what is drawn: the
+## copies whose making differs have the second look; a copy given away only by its mark was well made, and looks it.
+## [the versions drawn the second way, [artwork, words] as made by hand and used, [artwork, words] without that]
+const CRAFT := {
+	"carved_bear": [[1, 4], ["carved_bear/cuts_hand", "The cuts follow the grain. Whoever carved this knew his wood."],
+		["carved_bear/cuts_even", "These marks look remarkably alike. I'd expect more variation in hand carving."]],
+	"lantern": [[1, 3], ["lantern/heat_used", "The discoloration is concentrated around the burner. Consistent with years of use."],
+		["lantern/heat_flat", "The finish looks aged, but there's remarkably little wear around the burner."]],
+	"camera": [[3], ["camera/folds_worn", "The leather has worn along the folds, just where I'd expect."],
+		["camera/folds_clean", "Curious. The leather looks old, but the folds show hardly any wear."]],
+	"snow_globe": [[1, 3, 4], ["snow_globe/paint_hand", "Look at the little brush marks. Someone painted that cabin by hand."],
+		["snow_globe/paint_flat", "The colors are unusually uniform. I'd like a closer look at the finish."]],
+	"jug": [[1, 3], ["jug/glaze_old", "Small irregularities in the glaze. Quite consistent with older pottery."],
+		["jug/glaze_even", "That surface is remarkably uniform for a piece of this supposed age."]],
+}
 
 ## Every kind comes in five versions: number 0 is the real piece, 1 to 4 are copies. Each copy is physically different on the model:
 ## its finish (a tint, and gloss for plastic and resin), and its tell, which is either its mark (printed instead of struck, a wrong
@@ -234,6 +255,10 @@ static func make(kind: String, rng: RandomNumberGenerator, fake_chance: float = 
 				c["text"] = copy["mark_text"]
 				c["fake"] = true
 				c.erase("mult")
+		if c["id"] == "craft":
+			var how: Array = CRAFT[kind][2 if variant in CRAFT[kind][0] else 1]
+			c["tex"] = how[0]
+			c["text"] = how[1]
 		clues.append(c)
 	if fake and not (copy["tell"] as Dictionary).is_empty():
 		var t: Dictionary = (copy["tell"] as Dictionary).duplicate()
@@ -259,7 +284,8 @@ static func estimate(item: Dictionary) -> Vector2:
 	var n_found := 0
 	for c: Dictionary in item["clues"]:
 		if c["id"] in item["found"]:
-			n_found += 1
+			if not c.get("observation", false):          ## (a note on the workmanship neither narrows the estimate nor moves it)
+				n_found += 1
 			if c.get("fake", false):
 				fake_found = true
 			known *= float(c.get("mult", 1.0))
