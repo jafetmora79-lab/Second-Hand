@@ -28,7 +28,7 @@ FINISH = {   # shadow, low, mid, high, light
     "gold_brass": hexc("2a1a07", "63431a", "9f7429", "c89c44", "ecce7e"),
     "old_silver": hexc("1c1a19", "423e39", "77716a", "a39c8f", "d2cbbb"),
     "copper": hexc("260d08", "5c2616", "9c4a2b", "c46e44", "eca476"),
-    "pot_paint": hexc("4a401c", "776628", "a48e3a", "bfa94e", "d6c478"),
+    "pot_paint": hexc("382c14", "5c4a22", "826a32", "a08648", "c2a86c"),
     "zinc": hexc("3c3e3e", "66696a", "8d9090", "a8abaa", "c6c8c4"),
 }
 
@@ -352,7 +352,7 @@ def face_tourist(rng):
     rgb[lettering] = np.array([112, 34, 24], np.float32)
     # the gilt has flaked to grey pot metal in hard-edged patches, thickest round the edge
     r = radius()
-    flake = (noise(W, H, 26, rng) * 0.75 + blocks(W, H, 6, rng) * 0.25 + 0.34 * np.clip((r - 0.45) / 0.5, 0, 1)) > 0.86
+    flake = (noise(W, H, 26, rng) * 0.75 + blocks(W, H, 6, rng) * 0.25 + 0.34 * np.clip((r - 0.45) / 0.5, 0, 1)) > 0.9
     flake &= ~ndimage.binary_dilation(lettering | m, iterations=5)        # (what's left of the picture still reads)
     bare = ramp(mottle(W, H, rng, 0.58, 0.5), "zinc")
     rgb[flake] = bare[flake]
@@ -428,14 +428,14 @@ def body(variant, rng):
     elif variant == "copper_horseshoe":
         v = 0.08 + v * 0.82
     else:
-        v = 0.52 + (v - 0.5) * 0.35                    # painted: the grain nearly gone
+        v = 0.52 + (v - 0.5) * 0.5                     # painted: the grain much softened
     rgb = ramp(v, f)
     if variant == "copper_horseshoe":
         green = (noise(512, 512, 14, rng) + 0.45 * blocks(512, 512, 6, rng) > 1.07) & (v < 0.55)
         tone = np.array([70, 124, 104], np.float32) + (blocks(512, 512, 3, rng)[..., None] - 0.5) * 50
         rgb[green] = rgb[green] * 0.3 + tone[green] * 0.7
     if variant == "tourist_replica":
-        flake = noise(512, 512, 22, rng) * 0.75 + blocks(512, 512, 7, rng) * 0.25 > 0.66
+        flake = noise(512, 512, 22, rng) * 0.75 + blocks(512, 512, 7, rng) * 0.25 > 0.71
         bare = ramp(mottle(512, 512, rng, 0.55, 0.5), "zinc")
         rgb[flake] = bare[flake]
         rgb[ndimage.binary_dilation(flake) & ~flake] *= 0.6

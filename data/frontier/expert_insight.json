@@ -1,159 +1,292 @@
 {
- "about": "Expert Insight lines per item and clue. Fill in a line to use it; an empty one leaves the game's own general line.",
+ "about": "Expert Insight lines supplied by the project owner, used word for word. 'items': the line for each item's clue (empty: the game's own general line). 'lines': every supplied line, and why any is switched off.",
+ "lines": [
+  {
+   "family": "belt_buckle",
+   "text": "The raised edges have worn differently from the recessed areas. That's worth a closer look.",
+   "enabled": true
+  },
+  {
+   "family": "belt_buckle",
+   "text": "The decoration is quite elaborate. I'd like to see how it was applied.",
+   "enabled": true
+  },
+  {
+   "family": "belt_buckle",
+   "text": "The back of a buckle can tell you just as much as the front.",
+   "enabled": true
+  },
+  {
+   "family": "belt_buckle",
+   "text": "That setting deserves a closer look. Notice how the stone meets the metal.",
+   "enabled": true
+  },
+  {
+   "family": "belt_buckle",
+   "text": "A little wear is expected. What interests me is where it appears.",
+   "enabled": true
+  },
+  {
+   "family": "canteen",
+   "text": "Most wear follows the places people touch. Does this pattern make sense?",
+   "enabled": true
+  },
+  {
+   "family": "canteen",
+   "text": "That covering may have been replaced at some point.",
+   "enabled": false,
+   "why_off": "No canteen shows evidence of a replaced covering."
+  },
+  {
+   "family": "canteen",
+   "text": "The markings near the neck deserve a closer look.",
+   "enabled": false,
+   "why_off": "No canteen carries markings near its neck (the stamps are on the back panel)."
+  },
+  {
+   "family": "canteen",
+   "text": "I wonder whether the strap and the body are from the same period.",
+   "enabled": false,
+   "why_off": "Nothing on any canteen shows the strap and body differing in period."
+  },
+  {
+   "family": "canteen",
+   "text": "There's something interesting about the finish beneath the covering.",
+   "enabled": false,
+   "why_off": "No clue shows a finish beneath the covering."
+  },
+  {
+   "family": "flask",
+   "text": "Notice the way the decoration meets the leather. Is it pressed into the surface or printed on top?",
+   "enabled": true
+  },
+  {
+   "family": "flask",
+   "text": "The seam deserves a closer look. Workmanship often shows in the smallest details.",
+   "enabled": true
+  },
+  {
+   "family": "flask",
+   "text": "The cap and the body don't appear to have aged quite the same way.",
+   "enabled": true
+  },
+  {
+   "family": "flask",
+   "text": "There's more to learn from those markings than from the shine of the metal.",
+   "enabled": true
+  },
+  {
+   "family": "flask",
+   "text": "I'd like a closer look at the edges of that decoration.",
+   "enabled": true
+  },
+  {
+   "family": "sheriff_badge",
+   "text": "There's a date beneath the lettering. I wonder whether the dates agree.",
+   "enabled": true
+  },
+  {
+   "family": "sheriff_badge",
+   "text": "The lettering is interesting. Look closely at the depth and spacing.",
+   "enabled": true
+  },
+  {
+   "family": "sheriff_badge",
+   "text": "The fastening on the back deserves some attention.",
+   "enabled": true
+  },
+  {
+   "family": "sheriff_badge",
+   "text": "Notice how the finish has worn around the points.",
+   "enabled": false,
+   "why_off": "No badge has a clue about finish worn around its points (the souvenir badge's flaking is under its lettering clue)."
+  },
+  {
+   "family": "sheriff_badge",
+   "text": "A convincing badge is one thing. Establishing where it came from is another.",
+   "enabled": true
+  },
+  {
+   "family": "revolver",
+   "text": "That wood grain looks unusually regular. Look closer at the surface.",
+   "enabled": true
+  },
+  {
+   "family": "revolver",
+   "text": "The decorative markings deserve a more careful examination.",
+   "enabled": true
+  },
+  {
+   "family": "revolver",
+   "text": "Notice the difference in wear between the wood and the metal.",
+   "enabled": true
+  },
+  {
+   "family": "revolver",
+   "text": "The finish is interesting, particularly around the engraved areas.",
+   "enabled": true
+  },
+  {
+   "family": "revolver",
+   "text": "I'd like to establish whether the decorative work belongs to the same period as the rest of the piece.",
+   "enabled": false,
+   "why_off": "No revolver shows decoration from a different period than the piece."
+  }
+ ],
  "items": {
   "buckle_silver_eagle": {
-   "maker": "",
-   "stones": "",
-   "dent": "",
+   "maker": "The back of a buckle can tell you just as much as the front.",
+   "stones": "That setting deserves a closer look. Notice how the stone meets the metal.",
+   "dent": "A little wear is expected. What interests me is where it appears.",
    "stud_fault": "",
-   "stone_fault": ""
+   "stone_fault": "That setting deserves a closer look. Notice how the stone meets the metal."
   },
   "buckle_brass_longhorn": {
-   "maker": "",
-   "relief": "",
-   "dent": "",
+   "maker": "The back of a buckle can tell you just as much as the front.",
+   "relief": "The decoration is quite elaborate. I'd like to see how it was applied.",
+   "dent": "A little wear is expected. What interests me is where it appears.",
    "stud_fault": ""
   },
   "buckle_rodeo_champion": {
-   "maker": "",
-   "lettering": "",
-   "dent": "",
+   "maker": "The back of a buckle can tell you just as much as the front.",
+   "lettering": "The decoration is quite elaborate. I'd like to see how it was applied.",
+   "dent": "A little wear is expected. What interests me is where it appears.",
    "stud_fault": ""
   },
   "buckle_copper_horseshoe": {
-   "maker": "",
-   "verdigris": "",
-   "dent": "",
+   "maker": "The back of a buckle can tell you just as much as the front.",
+   "verdigris": "The raised edges have worn differently from the recessed areas. That's worth a closer look.",
+   "dent": "A little wear is expected. What interests me is where it appears.",
    "stud_fault": ""
   },
   "buckle_tourist_replica": {
-   "maker": "",
-   "tell": "",
+   "maker": "The back of a buckle can tell you just as much as the front.",
+   "tell": "The raised edges have worn differently from the recessed areas. That's worth a closer look.",
    "stud_fault": ""
   },
   "revolver_frontier_standard": {
    "maker": "",
    "serial": "",
-   "dent": ""
+   "dent": "Notice the difference in wear between the wood and the metal."
   },
   "revolver_silver_presentation": {
    "maker": "",
-   "engraving": "",
-   "dent": ""
+   "engraving": "The decorative markings deserve a more careful examination.",
+   "dent": "Notice the difference in wear between the wood and the metal."
   },
   "revolver_ranchers_companion": {
    "maker": "",
-   "brand": "",
-   "dent": ""
+   "brand": "The decorative markings deserve a more careful examination.",
+   "dent": "Notice the difference in wear between the wood and the metal."
   },
   "revolver_collectors_edition": {
    "maker": "",
-   "serial": "",
-   "dent": ""
+   "serial": "The finish is interesting, particularly around the engraved areas.",
+   "dent": "Notice the difference in wear between the wood and the metal."
   },
   "revolver_western_replica": {
    "maker": "",
-   "tell": "",
+   "tell": "That wood grain looks unusually regular. Look closer at the surface.",
    "serial": ""
   },
   "canteen_military_surplus": {
    "maker": "",
    "stencil": "",
-   "dent": "",
+   "dent": "Most wear follows the places people touch. Does this pattern make sense?",
    "cap_fault": "",
    "strap_fault": ""
   },
   "canteen_ranchers": {
    "maker": "",
    "brand": "",
-   "dent": "",
+   "dent": "Most wear follows the places people touch. Does this pattern make sense?",
    "cap_fault": "",
    "strap_fault": ""
   },
   "canteen_mountain_expedition": {
    "maker": "",
    "patch": "",
-   "dent": "",
+   "dent": "Most wear follows the places people touch. Does this pattern make sense?",
    "cap_fault": "",
    "strap_fault": ""
   },
   "canteen_copper_traveler": {
    "maker": "",
    "initials": "",
-   "dent": "",
+   "dent": "Most wear follows the places people touch. Does this pattern make sense?",
    "cap_fault": "",
    "strap_fault": ""
   },
   "canteen_tourist_reproduction": {
    "maker": "",
-   "tell": "",
+   "tell": "Most wear follows the places people touch. Does this pattern make sense?",
    "cap_fault": "",
    "strap_fault": ""
   },
   "flask_longhorn_leather": {
-   "maker": "",
-   "tooling": "",
+   "maker": "There's more to learn from those markings than from the shine of the metal.",
+   "tooling": "Notice the way the decoration meets the leather. Is it pressed into the surface or printed on top?",
    "dent": "",
-   "cap_fault": "",
-   "stitch_fault": ""
+   "cap_fault": "The cap and the body don't appear to have aged quite the same way.",
+   "stitch_fault": "The seam deserves a closer look. Workmanship often shows in the smallest details."
   },
   "flask_silver_gentleman": {
-   "maker": "",
-   "initials": "",
+   "maker": "There's more to learn from those markings than from the shine of the metal.",
+   "initials": "I'd like a closer look at the edges of that decoration.",
    "dent": "",
-   "cap_fault": ""
+   "cap_fault": "The cap and the body don't appear to have aged quite the same way."
   },
   "flask_mountain_hunter": {
-   "maker": "",
-   "tooling": "",
+   "maker": "There's more to learn from those markings than from the shine of the metal.",
+   "tooling": "Notice the way the decoration meets the leather. Is it pressed into the surface or printed on top?",
    "dent": "",
-   "cap_fault": "",
-   "stitch_fault": ""
+   "cap_fault": "The cap and the body don't appear to have aged quite the same way.",
+   "stitch_fault": "The seam deserves a closer look. Workmanship often shows in the smallest details."
   },
   "flask_copper_traveler": {
-   "maker": "",
-   "border": "",
+   "maker": "There's more to learn from those markings than from the shine of the metal.",
+   "border": "I'd like a closer look at the edges of that decoration.",
    "dent": "",
-   "cap_fault": ""
+   "cap_fault": "The cap and the body don't appear to have aged quite the same way."
   },
   "flask_tourist_replica": {
-   "maker": "",
-   "tell": "",
-   "cap_fault": "",
-   "stitch_fault": ""
+   "maker": "There's more to learn from those markings than from the shine of the metal.",
+   "tell": "Notice the way the decoration meets the leather. Is it pressed into the surface or printed on top?",
+   "cap_fault": "The cap and the body don't appear to have aged quite the same way.",
+   "stitch_fault": "The seam deserves a closer look. Workmanship often shows in the smallest details."
   },
   "badge_county_sheriff": {
-   "maker": "",
-   "lettering": "",
+   "maker": "A convincing badge is one thing. Establishing where it came from is another.",
+   "lettering": "The lettering is interesting. Look closely at the depth and spacing.",
    "dent": "",
-   "pin_fault": "",
+   "pin_fault": "The fastening on the back deserves some attention.",
    "bent_fault": ""
   },
   "badge_deputy_sheriff": {
-   "maker": "",
-   "lettering": "",
+   "maker": "A convincing badge is one thing. Establishing where it came from is another.",
+   "lettering": "The lettering is interesting. Look closely at the depth and spacing.",
    "dent": "",
-   "pin_fault": "",
+   "pin_fault": "The fastening on the back deserves some attention.",
    "bent_fault": ""
   },
   "badge_frontier_marshal": {
-   "maker": "",
-   "territory": "",
+   "maker": "A convincing badge is one thing. Establishing where it came from is another.",
+   "territory": "The lettering is interesting. Look closely at the depth and spacing.",
    "dent": "",
-   "pin_fault": "",
+   "pin_fault": "The fastening on the back deserves some attention.",
    "bent_fault": ""
   },
   "badge_commemorative": {
-   "maker": "",
-   "jubilee": "",
+   "maker": "A convincing badge is one thing. Establishing where it came from is another.",
+   "jubilee": "There's a date beneath the lettering. I wonder whether the dates agree.",
    "dent": "",
-   "pin_fault": "",
+   "pin_fault": "The fastening on the back deserves some attention.",
    "bent_fault": ""
   },
   "badge_souvenir_replica": {
-   "maker": "",
-   "tell": "",
-   "pin_fault": "",
+   "maker": "A convincing badge is one thing. Establishing where it came from is another.",
+   "tell": "There's a date beneath the lettering. I wonder whether the dates agree.",
+   "pin_fault": "The fastening on the back deserves some attention.",
    "bent_fault": ""
   }
  }

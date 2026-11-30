@@ -31,7 +31,7 @@ FINISH.update({
     "olive": hexc("1b1c0e", "36381c", "55572f", "767646", "9c9a64"),
     "khaki": hexc("2c2513", "514524", "756538", "998652", "c0ad76"),
     "tan": hexc("3a2814", "684a26", "94703e", "b9955c", "dcbd84"),
-    "vinyl": hexc("5a2408", "8e3c10", "b8561a", "d4742a", "ee9c4e"),
+    "vinyl": hexc("2c1208", "4c2410", "6e381a", "8c4e26", "ac6e40"),
     "green_paint": hexc("08130c", "142a1a", "23432a", "37603c", "58855a"),
     "red_paint": hexc("2c0804", "50120a", "781e12", "9c3020", "c25038"),
     "aluminium": hexc("2a2a28", "4e4e4a", "74736c", "98968c", "bebcb0"),
@@ -374,7 +374,7 @@ def revolver():
         p.fill(screw, scf, 0.55, 0.6, p.source(screw), 0.6)
         if replica:                                           # "grain" printed in dead straight, evenly spaced lines
             lines = grip & (np.mod(k.z + k.x * 0.35, 0.022) < 0.005)
-            p.v[lines] -= 0.28
+            p.v[lines] -= 0.18
             seam = (np.abs(k.y) < 0.0045)
             p.v[seam] += 0.42                                 # the mould's parting line all round
         if variant == "ranchers_companion":
@@ -434,6 +434,9 @@ def canteen():
     cap = (k.z > 0.33) & (np.abs(k.x) < 0.14)
     leather &= ~cap
     brass &= ~cap
+    foot = (k.z < -0.40) & ((k.x / 0.17) ** 2 + (k.y / 0.16) ** 2 < 1.0) & (k.N[..., 2] < -0.6)
+    leather &= ~foot
+    brass &= ~foot
     metal = ~leather & ~brass
     PX, PZ = 0.03, -0.11                                     # the front and back panels' middle
     dist = np.hypot(k.x - PX, k.z - PZ)
@@ -530,8 +533,8 @@ def canteen():
             p.decal(L, "front", panel)
             p.decal(stamp(["FRONTIER DAYS", "GENUINE LEATHUR"], "back", "vinyl", 0.045, -PX, PZ, 0.075, struck=False, crooked=0.05, fit=0.37), "back", panel)
             spots = (np.hypot(np.mod(k.x, 0.19) - 0.095, np.mod(k.z, 0.17) - 0.085) < 0.026)
-            p.mul[spots & (leather | metal)] *= 0.68         # "age" sponged on in identical round spots
-            p.v[(np.abs(k.y - 0.0) < 0.0045) & metal] += 0.35   # the mould seam
+            p.mul[spots & (leather | metal)] *= 0.76         # "age" sponged on in identical round spots
+            p.v[(np.abs(k.y - 0.0) < 0.004) & metal] += 0.22    # the mould seam
         p.save("canteen", variant)
 
 # ---------------------------------------------------------------- the flask
@@ -622,7 +625,7 @@ def flask():
                 L.paint(shape(lambda d, px, z=z: [d.line([px(x, z), px(x + 0.026, z + 0.007 * math.sin(x * 40))], fill=255, width=8) for x in np.arange(-0.31, 0.30, 0.05)]), "ivory", 0.62)
             p.decal(L, "front", band)
             p.decal(L, "back", stitch_zone, 0.2)
-            p.v[(np.abs(k.y) < 0.0045) & (np.abs(k.x) > 0.25)] += 0.38      # the mould seam down both sides
+            p.v[(np.abs(k.y) < 0.004) & (np.abs(k.x) > 0.25)] += 0.24       # the mould seam down both sides
         elif variant == "longhorn_leather":
             pass                                              # its decoration is the Meshy relief itself
         base = {"longhorn_leather": ["OAKES SADDLERY", "SHERIDAN WYO."], "silver_gentleman": ["HALE & CROW", "STERLING"],
@@ -691,7 +694,8 @@ def sheriff_badge():
             L.emboss(text("MARSHAL", 0, -0.05, 0.082, fit=0.36), "silver", 0.66)
             ink(text("OF MONTANA", 0, -0.14, 0.036, arc=-0.19, fit=0.24))
             for z in (0.285, -0.285):
-                L.engrave(ellipse(0, z, 0.022, 0.022), f, 0.1)
+                mk, s = place("star", 0, z, width=0.045)
+                L.emboss(mk, "silver", 0.6, s)
         elif variant == "commemorative":
             border(L, f, 0.15)
             border(L, f, 0.21)
@@ -725,7 +729,7 @@ def sheriff_badge():
         if cheap:                                             # never gilded behind: bare stamped tin
             behind = (k.N[..., 1] > 0.5) & ~ball
             p.fill(behind, "zinc", 0.56, 0.4)
-            flake = (smooth3(k.P, 0.05, 91) * 0.75 + blocks3(k.P, 0.014, 92) * 0.25 > 0.68) & (edge | ball | (plate & (np.hypot(k.x, k.z) > 0.215)))
+            flake = (smooth3(k.P, 0.05, 91) * 0.75 + blocks3(k.P, 0.014, 92) * 0.25 > 0.72) & (edge | ball | (plate & (np.hypot(k.x, k.z) > 0.215)))
             p.fill(flake & (k.N[..., 1] <= 0.5), "zinc", 0.58, 0.4)
         foot = shape(lambda d, px: [d.rectangle([px(a, 0.036), px(b, -0.036)], fill=255) for a, b in [(-0.21, -0.142), (0.145, 0.21)]]
                      and d.rectangle([px(-0.19, 0.006), px(0.215, -0.022)], fill=255))

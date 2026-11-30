@@ -3,14 +3,16 @@
 Branch `art/frontier-collection` (cut from `5321309`). **Not merged.** The branch only adds files; the changes to shared
 game scripts are in a separate patch.
 
-Restoration expansion commit: `f837b14`. Official writing: `7331613` (take the branch tip).
+Restoration expansion commit: `f837b14`. Official writing: `7331613`. Final polish and developer testing: `@@HASH@@`
+(take the branch tip).
 
 Five antiques (belt buckle, revolver, canteen, hip flask, lawman's badge), five variants each (four genuine, one
 reproduction), with inspection clues, condition, bench restoration, bench props and item data.
 
 ## Integration
 
-The patch was made and tested against **`aabb316`** ("Play-test fixes: bench options on arrival, ...").
+The patch was made and tested against main-line **`4c7dc8d`** ("Level porch, clean walk through the door, ..."), which
+this branch has merged.
 
 ```
 git merge art/frontier-collection
@@ -24,6 +26,7 @@ godot --headless --path . --import
 godot --headless --path . -s tests/frontier_check.gd
 godot --headless --path . -s tests/frontier_bench.gd
 godot --headless --path . -s tests/frontier_dialogue.gd
+godot --headless --path . -s tests/frontier_dev_test.gd
 godot --headless --path . -s tests/clue_reach.gd
 godot --headless --path . -s tests/smoke.gd
 ```
@@ -36,11 +39,17 @@ godot --headless --path . -s tests/smoke.gd
 | `scripts/restore.gd` | a step may name the `kit` it waits for |
 | `scripts/condition.gd` | frontier layers; each finished task adds its share; a mendable fault doesn't hold back cleaning gains; mended faults leave the damage line |
 | `scripts/expert.gd` | a clue may carry its own `insight` and `noticed` lines |
-| `scripts/main.gd` | frontier lines at arrival, haggling, buyer request and offer; frontier bench messages; **both buyers now collect the `frontier` category** |
+| `scripts/main.gd` | frontier lines at arrival, haggling, buyer request and offer; frontier bench and completion messages; **both buyers now collect the `frontier` category**; developer testing hooks (below) |
+| `export_presets.cfg` | leaves `scripts/frontier/dev/*` out of exports |
 | `scripts/dialogue/dialogue_manager.gd` | merges `data/frontier/dialogue/<caller>.json` into each caller's lines; `restored` and `repaired` conditions; six new categories |
 | `tools/item_icons.gd`, `tests/clue_reach.gd`, `tests/smoke.gd` | allow for kinds with four genuine variants |
 
-No change to customer scheduling, saving, the storyline, menus, equipment prices or kit contents.
+No change to customer scheduling, the save format, the storyline, menus, equipment prices or kit contents.
+
+Likely conflicts with the main session: `main.gd` and `export_presets.cfg`. In `main.gd` the testing hooks are a
+`FRONTIER_DEV` constant, a `test_session` flag, a few lines in `_ready`, an early return in `_write_save`, `delete_save`,
+`finish_day` and `_end_day`, and one `visitor.has("test_item")` branch in `_arrived`. All are inert unless a testing
+session is running. Re-apply them by hand if the patch no longer applies.
 
 Decide when wiring:
 
@@ -69,7 +78,7 @@ The project owner supplies the writing. It is in data files, used word for word:
 |---|---|
 | `data/frontier/dialogue/<caller>.json` | 95 lines, in the game's dialogue format |
 | `data/frontier/messages.json` | 18 restoration messages, and which task says which |
-| `data/frontier/expert_insight.json` | a blank for every item and clue (**no Expert Insight lines have been supplied**) |
+| `data/frontier/expert_insight.json` | the 25 supplied Expert Insight lines, and which line each item's clue carries |
 
 | Category | Said by | When |
 |---|---|---|
@@ -93,8 +102,30 @@ The project owner supplies the writing. It is in data files, used word for word:
 
 **Still developer-written, awaiting the owner:** item names, descriptions, clue texts, the "I noticed ..." phrases, task
 names on the repair card, and the appraisal's "restored: ..." and mended-part texts (all in `frontier_items.gd` and
-`frontier_bench.gd`). Earlier developer-written seller lines and Expert Insight lines were removed; with the insight file
-blank, Expert Insight uses the game's own general lines.
+`frontier_bench.gd`). In game the five are called by family name (Belt buckle, Canteen, Hip flask, Old revolver, Lawman's
+badge). `docs/FRONTIER_WRITING_REVIEW.md` lists all 25 variants with their text, where each clue is, what can be seen
+there, facts to verify and places where text and picture disagree (for one: the strap clue says "torn through", and the
+strap hangs by a thread).
+
+## Expert Insight
+
+The 25 supplied lines are in `data/frontier/expert_insight.json`, word for word. **19 are switched on**, across 61 clue
+places; each sits on a clue with something visible to look at, and none says whether a piece is genuine or what it is
+worth. The skill's mechanics are unchanged: the game asks a clue for its line, and a clue without one gets the game's
+general line.
+
+**6 are switched off** because no variant shows what they talk about:
+
+| Family | Line | Missing |
+|---|---|---|
+| Canteen | That covering may have been replaced at some point. | a replaced covering |
+| Canteen | The markings near the neck deserve a closer look. | markings near the neck (stamps are on the back) |
+| Canteen | I wonder whether the strap and the body are from the same period. | a visible difference in period |
+| Canteen | There's something interesting about the finish beneath the covering. | a clue on that finish |
+| Badge | Notice how the finish has worn around the points. | a clue about wear at the points |
+| Revolver | I'd like to establish whether the decorative work belongs to the same period as the rest of the piece. | decoration of another period |
+
+To switch one on, add the visible detail, set `enabled` and name it under `items`.
 
 ## Restoration
 
@@ -122,6 +153,9 @@ game's "requires additional equipment" line.
 | Ease the bent point back | badge | precision | tweezers | | repair |
 
 The revolver is cosmetic work only: no moving parts, repairs or operation.
+
+A lasting dent is a decal on the metal. A finished piece shows the supplied completion message (a found-out reproduction,
+the counterfeit message and what was under the grime).
 
 A repair adds back 80% of what its fault took off: `0.8 * (1 / mult - 1)`. Fault multipliers: stud and seam 0.88, cap 0.90,
 strap, pin and bent point 0.85, stone 0.80. Gains are worked out from finished tasks, so nothing pays twice. Reproductions
@@ -157,8 +191,44 @@ Genuine value as found = `base` x clue multipliers x fault multipliers; the "den
 - `assets/frontier/bench/props.glb`: tin, spool, needle, awl, pliers.
 - `scripts/frontier/`: `frontier_items.gd`, `frontier_skins.gd`, `frontier_bench.gd` (restoration and its animations).
 - `art_src/frontier/` (ignored by Godot): untouched Meshy originals, editable `.blend` files, artwork, geometry data.
+- `assets/textures/antiques/frontier/dent.png`: the dent decal.
 - `docs/frontier/`: comparison renders per antique, `restoration_states.png` (in game, three stages),
   `restoration_bench.png` (tasks under way), `blender_before_after.png`.
+
+## Developer testing
+
+For debug builds only. `main.gd` adds the panel only when `OS.is_debug_build()` and the script exists, and the export
+preset leaves `scripts/frontier/dev/` out.
+
+Start straight in a testing session (the ready-to-play copy):
+
+```powershell
+& "C:\Users\Themo\Documents\godot43\Godot_v4.3-stable_win64.exe" --path "C:\Users\Themo\Documents\SecondHand-frontier-dev" -- --frontier-test
+```
+
+Without `-- --frontier-test` the game starts as usual; **F8** opens the panel and **Enter Testing Mode** starts a session
+(a day in progress is left unsaved). Run it outside the Godot editor: in the editor F8 stops the game.
+
+| Control | Does |
+|---|---|
+| Antique Family, Variant | picks one of the 25 |
+| Condition | Pristine condition, Light wear, Moderate wear, Heavy wear, Maximum supported damage |
+| Damage | tick or untick each fault, dirt mark and the lasting dent the variant can carry; authenticity never changes |
+| Inspection State | clues not yet found, or all found |
+| Place on Appraisal Mat | a seller walks in with the piece; inspect and haggle as in play |
+| Place on Workbench, Place on Display Shelf, Add to Test Inventory | the last also lists it in the ledger; never two of one variant |
+| Unlock Test Equipment | every kit, for this session |
+| Restoration Task, Start Restoration, Start at Selected Task | the last marks earlier tasks done so you do the chosen one by hand |
+| Preview Before, Preview After, Close Preview | a copy at the bench; the real piece is untouched |
+| Reset Current Task, Reset Restoration | a part's removal and fitting reset together |
+| Interrupt Restoration, Resume Restoration | as when a caller is answered |
+| Customer, Spawn Seller, Spawn Buyer, Ring Doorbell, Customer Arrives During Restoration, Clear Test Customer | the game's own callers and doorbell |
+| Dialogue, Test Dialogue, Next Dialogue Line | cycles the supplied lines for the family; if the chosen caller has none of that type, every caller's |
+| Clear Test Scenario | reloads a fresh session |
+| Exit Testing Mode | back to the ordinary game and main menu |
+
+A session starts with $5,000, nobody due and no tutorial. Saving and deleting the save are off and the day cannot end, so
+money, equipment, pieces, reputation, story and endings are untouched. Changes made in Settings are kept, as usual.
 
 ## Corrections to the Meshy models
 
@@ -170,32 +240,57 @@ Genuine value as found = `base` x clue multipliers x fault multipliers; the "den
 | Flask | back relief removed; front relief a separate part shown only on Longhorn Leather; cap separable |
 | Badge | shell with modelled-in "SHERIFF" and stray posts replaced by a clean star plate of the same outline; pin and catch added; Meshy ball tips kept |
 
+## Final polish
+
+All 25 variants were viewed from seven sides (`tests/frontier_audit.gd`) and checked for see-through holes by painting back
+faces magenta over 26 views.
+
+| Area | Correction |
+|---|---|
+| Open meshes | rims of damaged and removable parts closed; buckle slivers filled and a floor added under its rim groove |
+| Back-face pixels over 26 views | from over 12,000 down to: buckle 300, revolver 7, canteen 0 intact and 271 damaged, flask 50 and 64, badge 0 |
+| Canteen | dished underside made flat, so it stands properly; torn strap rebuilt as a frayed strap hanging by a thread |
+| Badge | ball tips closed; pin split into whole bar and mount; bent point creased |
+| Reproductions | colours, stripes, blots, seams and flaking toned down; less gloss |
+| Grime | lighter, so stamps stay readable on the appraisal mat |
+| Dents | a decal on the surface instead of a floating dark spot |
+| Marshal badge | two plain discs are now small stars |
+
+Restoration results that read better: the torn strap against the new one, the straightened badge point (larger bend, side
+view while working) and the dirt layers coming off.
+
 ## Validation
 
-Run headless in Godot 4.3 on `aabb316` with the patch, each with 0 failures:
+Run headless in Godot 4.3 on `4c7dc8d` with the patch, each with 0 failures:
 
 | Test | What it covers |
 |---|---|
-| `frontier_bench` (new) | all 25 ids build with every fault; task order and places; kit-by-kit eligibility on one genuine piece per kind; every task of those five done with the real tools at reachable marks; costs charged once; no value from repeating a task; a reproduction restored without gaining; setting work aside mid-task; shelving with a part off; save and load |
-| `frontier_check` (new) | 25 ids, years, textures, one mark per kind, clue rays on their intended spots, nothing crowded |
-| `clue_reach` | every clue on every kind reachable by the loupe |
-| `frontier_dialogue` (new) | 95 lines and the messages present; each line only from its caller, about its kind, at its moment; rotation; seller introductions in the shop; buyer request, restored and strap remarks; buyers collect the pieces |
+| `frontier_dev_test` (new) | the panel and its labels; all 25 at every condition; shelf, inventory, bench, task start, preview, interrupt and resume; callers; dialogue; no save written or removed, no day end; clean exit; Expert Insight data |
+| `frontier_bench` | all 25 ids build with every fault; task order, eligibility, real tools, costs, value; set aside, shelving, save and load |
+| `frontier_check` | 25 ids, years, textures, marks, clue rays on their spots |
+| `frontier_dialogue` | supplied lines and messages, who says them and when; no Expert Insight line beyond the supplied ones |
+| `clue_reach` | every clue reachable by the loupe |
 | `smoke`, `story`, `harlan`, `repairs`, `bench`, `save`, `progression`, `interrupt` | the existing game |
 
-- Web: a temporary build showing one antique of each kind, dirty and restored, ran in headless Chrome at 60 fps with no GL
-  errors or warnings. It was a probe scene, not the played game.
-- `git apply --check` passed against the main folder, including its uncommitted changes at the time.
-- Tests ran with a separate save folder, so the real save was not used by them.
+- Release web export: no file from `scripts/frontier/dev/` in the pack (about 40.2 MB). In headless Chrome with F8 pressed,
+  the title menu stayed as it was, 60 fps, no GL errors or warnings. The probe did not play a day.
+- `git apply --check` passes against the main folder.
+- Tests ran with the dev copy's separate save folder.
 
+Review pictures (not in the repository): `C:\Users\Themo\Documents\SecondHand-frontier-review\`. `1_variants_*` shows each
+family restored and damaged, front and rear; `2_clues_*` every clue; `3_replacements.png` parts being fitted;
+`audit_*` the all-side views. The older pictures in `docs/frontier/` predate these corrections.
 
 ## Outstanding
 
 - Not played by hand. The pictures and the scripted tests are the only checks of how the work feels.
+- A few back-face pixels remain on the buckle, flask and damaged canteen (counts above).
+- At maximum damage the pieces look dark on the shelf and bench until cleaned.
 - Optional artwork: `elk.png` (Mountain Hunter flask shows mountains and pines), a hand-painted horseshoe
   (`docs/frontier/ART_REQUESTS.md`).
 - No new hand tools: stitching, stone setting and straightening use the tweezers, with props shown beside the work.
 - The strap is swapped by a straight slide, and the chain links on the canteen's cap move with it.
-- The "dent" damage uses the game's generic mark, which reads as a dark spot on bright metal.
+- Dents are painted decals; the metal is not reshaped.
 - The badge's bent point is subtle seen straight from above.
 - Customer interruption was tested by setting work aside as the game does, not by waiting for a caller in a played day.
 
@@ -215,6 +310,9 @@ godot --path . --resolution 640x520 -s tests/frontier_sheet.gd
 python tools/frontier/compose_sheet.py
 godot --path . --resolution 640x520 -s tests/frontier_states.gd      # with the patch applied
 python tools/frontier/compose_states.py
+godot --path . --resolution 1280x720 -s tests/frontier_review.gd -- --out=<folder>/pictures
+python tools/frontier/compose_review.py <folder>
+godot --path . --resolution 480x400 -s tests/frontier_audit.gd -- --out=<folder>/audit      # add --holes for the see-through check
 ```
 
 Python needs Pillow, numpy and scipy, and the Windows Georgia Bold font.

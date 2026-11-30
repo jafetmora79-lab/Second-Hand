@@ -83,6 +83,8 @@ def render():
                 elif mat.name in ("Body", "Pin"):
                     paint(mat, os.path.join(TMP, kind + ".png") if stage == "before" else os.path.join(d, variant + ".png"))
             ob = bpy.data.objects
+            if "StrapTorn" in ob:
+                ob["StrapTorn"].hide_render = stage != "before"
             if stage == "before":
                 def about(o, pivot, m):
                     o.data.transform(Matrix.Translation(pivot) @ m @ Matrix.Translation(-pivot))
@@ -102,7 +104,9 @@ def render():
                 if "PinBar" in ob:
                     lo, hi, c = bounds(ob["PinBar"])
                     about(ob["PinBar"], Vector((lo.x, c.y, c.z)), Matrix.Rotation(0.42, 4, "Z"))
-                if "Strap" in ob:
+                if "StrapTorn" in ob:
+                    ob["Strap"].hide_render = True
+                elif "Strap" in ob:
                     bm = bmesh.new()
                     bm.from_mesh(ob["Strap"].data)
                     gone = []

@@ -9,39 +9,39 @@ const DIR := "res://assets/frontier/%s/%s.png"
 ## kind -> variant -> how its metal takes the light: [roughness, metallic]; "gems": the stones are set on it.
 const VARIANTS := {
 	"belt_buckle": {
-		"silver_eagle": {"metal": [0.42, 0.45], "gems": true},
+		"silver_eagle": {"metal": [0.52, 0.35], "gems": true},
 		"brass_longhorn": {"metal": [0.45, 0.4]},
 		"rodeo_champion": {"metal": [0.42, 0.4]},
 		"copper_horseshoe": {"metal": [0.5, 0.35]},
-		"tourist_replica": {"metal": [0.24, 0.12]},
+		"tourist_replica": {"metal": [0.52, 0.18]},
 	},
 	"revolver": {
 		"frontier_standard": {"metal": [0.45, 0.35]},
-		"silver_presentation": {"metal": [0.38, 0.45]},
+		"silver_presentation": {"metal": [0.5, 0.35]},
 		"ranchers_companion": {"metal": [0.55, 0.3]},
-		"collectors_edition": {"metal": [0.35, 0.35]},
-		"western_replica": {"metal": [0.28, 0.1]},
+		"collectors_edition": {"metal": [0.48, 0.3]},
+		"western_replica": {"metal": [0.5, 0.18]},
 	},
 	"canteen": {
 		"military_surplus": {"metal": [0.7, 0.15]},
 		"ranchers_canteen": {"metal": [0.6, 0.2]},
 		"mountain_expedition": {"metal": [0.65, 0.15]},
-		"copper_traveler": {"metal": [0.45, 0.35]},
-		"tourist_reproduction": {"metal": [0.28, 0.08]},
+		"copper_traveler": {"metal": [0.55, 0.3]},
+		"tourist_reproduction": {"metal": [0.55, 0.1]},
 	},
 	"flask": {
 		"longhorn_leather": {"metal": [0.55, 0.2], "emblem": true},
-		"silver_gentleman": {"metal": [0.38, 0.45]},
+		"silver_gentleman": {"metal": [0.55, 0.32]},
 		"mountain_hunter": {"metal": [0.6, 0.2]},
-		"copper_traveler": {"metal": [0.45, 0.38]},
-		"tourist_replica": {"metal": [0.24, 0.08]},
+		"copper_traveler": {"metal": [0.55, 0.3]},
+		"tourist_replica": {"metal": [0.54, 0.1]},
 	},
 	"sheriff_badge": {
-		"county_sheriff": {"metal": [0.42, 0.45]},
-		"deputy_sheriff": {"metal": [0.45, 0.4]},
+		"county_sheriff": {"metal": [0.52, 0.35]},
+		"deputy_sheriff": {"metal": [0.55, 0.32]},
 		"frontier_marshal": {"metal": [0.5, 0.35]},
-		"commemorative": {"metal": [0.34, 0.45]},
-		"souvenir_replica": {"metal": [0.26, 0.1]},
+		"commemorative": {"metal": [0.5, 0.35]},
+		"souvenir_replica": {"metal": [0.52, 0.16]},
 	},
 }
 
@@ -54,6 +54,11 @@ static func apply(model: Node3D, kind: String, variant: String) -> void:
 	for mi in model.find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
 		if m.mesh == null or m.has_meta("clue"):
+			continue
+		if String(m.name) == "StrapTorn":                   ## kept aside: the bench stands it in when the strap is torn
+			model.set_meta("torn_strap", m.mesh)
+			m.get_parent().remove_child(m)
+			m.queue_free()
 			continue
 		## another variant's stones or emblem come off altogether: hidden, they would still catch clue rays and the loupe
 		var stone := String(m.name).begins_with("Gem") or String(m.name).begins_with("Bezel")

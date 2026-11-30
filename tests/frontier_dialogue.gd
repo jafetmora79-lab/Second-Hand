@@ -139,6 +139,10 @@ func run() -> void:
 		check((msg == "") == String(s["id"]).ends_with("_off"), "%s: its bench message (%s)" % [s["id"], msg])
 	for key: String in ["complete", "counterfeit", "equipment", "cash", "waiting", "resuming"]:
 		check(FrontierText.message(key) != "", "message %s" % key)
-	check(FrontierText.insight("buckle_silver_eagle", "maker") == "", "no Expert Insight line is invented")
+	var supplied: Array = ((load("res://data/frontier/expert_insight.json") as JSON).data["lines"] as Array).map(func(l: Dictionary) -> String: return l["text"])
+	for id: String in FrontierItems.ITEMS:
+		for c: Dictionary in FrontierItems.make_exact(id, ["*"], ["*"], true)["clues"]:
+			var line := FrontierText.insight(id, c["id"])
+			check(line == "" or supplied.has(line), "%s/%s: no Expert Insight line is invented" % [id, c["id"]])
 	print("RESULT: frontier_dialogue, %d failures" % fails)
 	quit(1 if fails > 0 else 0)

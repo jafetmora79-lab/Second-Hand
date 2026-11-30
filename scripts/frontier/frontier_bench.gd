@@ -60,7 +60,7 @@ const PART := {"stud": "Stud", "cap": "Cap", "strap": "Strap", "pin": "PinBar", 
 ## Which transparent layers a mark lays on the model: mark -> {surface material name ("" any) -> layer file}.
 const BUCKLE_LAYERS := {"engraving": {"Face": "engraving"}, "polish": {"Face": "polish_face", "Body": "polish_body"}}
 const BEND_FROM := 0.27                    ## the badge's top point bends from here out (model units)
-const BEND := 0.5                          ## ...by this much (radians)
+const BEND := 0.58                         ## ...by this much (radians)
 const BENCH_SIZE := 1.25                   ## main.gd BENCH_SCALE: parts laid in the tray are drawn as large as on the piece
 
 static var _layer_mats := {}
@@ -174,6 +174,8 @@ func _build_frontier() -> void:
 		var hit := _surface(String(p[0]), p[1], without)
 		targets[s["id"]] = [_model, _model.transform.affine_inverse() * hit, float(p[2])]
 		views[s["id"]] = (VIEW[p[0]] as Vector3).normalized()
+		if s["id"] == "straighten":                          ## seen from the side of the point, so its lift shows
+			views[s["id"]] = Vector3(0.55, 0.6, -0.15).normalized()
 	for f: String in faults:
 		if PART.has(f):
 			_build_part(f)
@@ -226,7 +228,7 @@ func _build_part(f: String) -> void:
 	if f != "stone":                                          ## (a lost stone leaves nothing behind but its seat)
 		var old := MeshInstance3D.new()
 		old.name = "Worn" + String(PART[f])
-		old.mesh = _torn(good.mesh) if f == "strap" else good.mesh
+		old.mesh = _model.get_meta("torn_strap", good.mesh) if f == "strap" else good.mesh
 		good.get_parent().add_child(old)
 		for si in old.mesh.get_surface_count():
 			var mat := good.get_active_material(si) as StandardMaterial3D
@@ -235,6 +237,8 @@ func _build_part(f: String) -> void:
 				worn.albedo_color = Color(0.55, 0.46, 0.4) if f != "pin" else Color(0.62, 0.5, 0.4)
 				worn.roughness = 0.92
 				worn.metallic = worn.metallic * 0.4
+				if f == "strap":                                  ## frayed leather: seen from both its sides
+					worn.cull_mode = BaseMaterial3D.CULL_DISABLED
 				old.set_surface_override_material(si, worn)
 		old.transform = good.transform * _broken(f, good.mesh)
 		_old[f] = old
@@ -261,24 +265,6 @@ func _broken(f: String, mesh: Mesh) -> Transform3D:
 		_:
 			return Transform3D.IDENTITY
 	return Transform3D(turn, pivot - turn * pivot)
-
-## The strap with a piece torn out of its outer loop.
-func _torn(mesh: Mesh) -> ArrayMesh:
-	var out := ArrayMesh.new()
-	for si in mesh.get_surface_count():
-		var a := mesh.surface_get_arrays(si)
-		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-		var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
-		var keep := PackedInt32Array()
-		for i in range(0, idx.size(), 3):
-			var m := (v[idx[i]] + v[idx[i + 1]] + v[idx[i + 2]]) / 3.0
-			var ragged := sin(m.z * 180.0) * 0.012
-			if not (m.x < -0.33 and m.y > -0.2 + ragged and m.y < -0.075 + ragged):
-				keep.append_array([idx[i], idx[i + 1], idx[i + 2]])
-		a[Mesh.ARRAY_INDEX] = keep
-		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-		out.surface_set_material(si, mesh.surface_get_material(si))
-	return out
 
 ## Takes away the loupe's shape that Models.build made for `mi` (the bench keeps its own, which follows the part).
 func _drop_shape(mi: MeshInstance3D) -> void:
@@ -529,7 +515,7 @@ func _bend(angle: float) -> void:
 			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 			var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
 			for i in v.size():
-				if v[i].z < -BEND_FROM and absf(v[i].x) < 0.17:
+				if v[i].z < -BEND_FROM - 0.001 and absf(v[i].x) < 0.2:    ## (the crease line itself stays)
 					v[i] = pivot + turn * (v[i] - pivot)
 					n[i] = turn * n[i]
 			a[Mesh.ARRAY_VERTEX] = v

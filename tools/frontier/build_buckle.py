@@ -191,6 +191,52 @@ for _ in range(3):                                 # slivers left where the cut 
                                 lp[uv].uv = o[uv].uv
                         break
     close_holes()
+# whatever sliver is left open gets a fan to its middle
+while True:
+    open_edges = [e for e in bm.edges if e.is_boundary]
+    if not open_edges:
+        break
+    pts = {v for e in open_edges for v in e.verts}
+    done = 0
+    for e in open_edges:
+        if not e.is_valid or len(e.link_loops) != 1:
+            continue
+        lp = e.link_loops[0]
+        a, b = lp.vert, lp.link_loop_next.vert
+        near = [v for v in pts if v not in (a, b) and (v.co - (a.co + b.co) / 2).length < 0.08]
+        if not near:
+            continue
+        c = min(near, key=lambda v: (v.co - (a.co + b.co) / 2).length)
+        if bm.faces.get((b, a, c)):
+            continue
+        ua, ub = lp[uv].uv.copy(), lp.link_loop_next[uv].uv.copy()
+        f = bm.faces.new((b, a, c))
+        f.material_index = lp.face.material_index
+        f.loops[0][uv].uv, f.loops[1][uv].uv, f.loops[2][uv].uv = ub, ua, (ua + ub) / 2
+        done += 1
+        break
+    if not done:
+        break
+
+# slivers folded back on themselves where the cut met the rim come out (the floor below fills their place)
+bm.normal_update()
+folded = [f for f in bm.faces if abs(f.calc_center_median().y) > 0.03 and 0.78 < radius(f.calc_center_median()) < 0.92
+          and f.normal.y * (1 if f.calc_center_median().y > 0 else -1) < -0.3 and f.calc_area() < 0.0008]
+bmesh.ops.delete(bm, geom=folded, context="FACES_ONLY")
+print("FOLDED", len(folded))
+
+# a floor under the groove, so a folded sliver where the cut met the rim shows metal, never daylight
+for side, mat in ((-1, 1), (1, 2)):
+    depth = side * 0.034
+    rings = [[bm.verts.new((CX + A * r * math.cos(2 * math.pi * k / 40), depth, B * r * math.sin(2 * math.pi * k / 40))) for k in range(40)] for r in (0.80, 0.895)]
+    for k in range(40):
+        f = bm.faces.new((rings[0][k], rings[0][(k + 1) % 40], rings[1][(k + 1) % 40], rings[1][k]))
+        f.normal_update()
+        if f.normal.y * side < 0:
+            f.normal_flip()
+        f.material_index = mat
+        for lp in f.loops:
+            lp[uv].uv = (0.012, 0.5)
 
 # a hook stud on the back, opposite the loop: what the belt's other end catches on
 hull = bm                                  # the stud goes into its own mesh, so the bench can take it off

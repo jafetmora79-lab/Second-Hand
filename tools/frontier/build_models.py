@@ -56,6 +56,86 @@ def close_holes(bm):
                 lp[uv].uv = other[uv].uv
     bmesh.ops.recalc_face_normals(bm, faces=list(made))
 
+def seal(bm):
+    """Closes whatever is still open: every ragged rim gets a fan to its middle, wound to face the same way as its neighbours."""
+    uv = bm.loops.layers.uv.active
+    left = {e for e in bm.edges if e.is_boundary}
+    made = 0
+    while left:
+        stack = [left.pop()]
+        group = [stack[0]]
+        while stack:
+            e = stack.pop()
+            for v in e.verts:
+                for f in list(v.link_edges):
+                    if f in left:
+                        left.remove(f)
+                        stack.append(f)
+                        group.append(f)
+        pts = {v for e in group for v in e.verts}
+        if len(pts) < 3:
+            continue
+        middle = bm.verts.new(sum((v.co for v in pts), Vector()) / len(pts))
+        plain = group[0].link_loops[0][uv].uv.copy()                ## one tone for the whole cap: no smeared paint
+        for e in group:
+            if not e.is_valid or len(e.link_loops) != 1:
+                continue
+            lp = e.link_loops[0]
+            a, b = lp.vert, lp.link_loop_next.vert
+            if bm.faces.get((b, a, middle)):
+                continue
+            src = lp.face
+            f = bm.faces.new((b, a, middle))
+            f.material_index = src.material_index
+            f.smooth = False
+            for corner in f.loops:
+                corner[uv].uv = plain
+            made += 1
+    return made
+
+def flat_foot(bm):
+    """The canteen's underside was deeply dished, and read as a hole: its hollow is brought down to a shallow, flat foot."""
+    moved = 0
+    for v in {v for f in islands(bm)[0] for v in f.verts}:
+        x, y, z = v.co
+        if z < -0.36 and (x / 0.17) ** 2 + (y / 0.16) ** 2 < 1.0 and z > -0.452:
+            v.co.z = -0.452
+            moved += 1
+    bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=1e-4)
+    print("FOOT", moved)
+
+def torn_strap(strap):
+    """The strap as it arrives: worn through low in its loop, hanging by a thread, the ends frayed. The mesh stays closed."""
+    torn = strap.copy()
+    torn.data = strap.data.copy()
+    torn.name = "StrapTorn"
+    bpy.context.scene.collection.objects.link(torn)
+    bm = bmesh.new()
+    bm.from_mesh(torn.data)
+    for z in (-0.20, -0.17, -0.105, -0.075):
+        near = [f for f in bm.faces if f.calc_center_median().x < -0.31]
+        geom = near + list({e for f in near for e in f.edges}) + list({v for f in near for v in f.verts})
+        bmesh.ops.bisect_plane(bm, geom=geom, plane_co=(0, 0, z), plane_no=(0, 0, 1), dist=1e-5)
+    band = [v for v in bm.verts if v.co.x < -0.31 and -0.185 < v.co.z < -0.09]
+    made = [v.co.copy() for v in band]
+    for v, was in zip(band, made):
+        near = [u for u in made if (u.x - was.x) ** 2 + (u.y - was.y) ** 2 < 0.05 ** 2]      ## this limb of the loop only
+        mid = sum(near, Vector()) / len(near)
+        k = 0.12 if -0.175 < was.z < -0.10 else 0.55
+        v.co.x = mid.x + (was.x - mid.x) * k
+        v.co.y = mid.y + (was.y - mid.y) * k
+    for v in bm.verts:
+        if v.co.x < -0.31 and (abs(v.co.z + 0.20) < 0.004 or abs(v.co.z + 0.075) < 0.004):
+            v.co.z += 0.016 * math.sin(v.co.y * 260 + v.co.x * 190)          ## frayed
+    for v in bm.verts:
+        if v.co.x < -0.31 and v.co.z < -0.12:
+            k = max(0.0, min((-0.12 - v.co.z) / 0.16, 1.0))
+            v.co.x -= 0.03 * math.sin(k * math.pi)                           ## sagging away from the body
+    bm.to_mesh(torn.data)
+    bm.free()
+    print("PART StrapTorn", len(torn.data.polygons))
+    return torn
+
 # ---------------------------------------------------------------- the badge
 
 FRONT, BACK = 0.0485, 0.0350          ## the plates' depths (front toward -Y), as measured on the Meshy shell
@@ -92,6 +172,10 @@ def fix_badge(ob, bm):
     for f in faces:
         f.material_index = 0
         f.smooth = False
+    seal(bm)
+    # a clean line across the top point, where it creases when bent
+    geom = list(bm.faces) + list(bm.edges) + list(bm.verts)
+    bmesh.ops.bisect_plane(bm, geom=geom, plane_co=(0, 0, 0.27), plane_no=(0, 0, 1), dist=1e-5)
     return {1: BACK}
 
 def add_pin(ob, back_y):
@@ -147,7 +231,7 @@ def split(ob, name, pick):
         bmesh.ops.delete(bm, geom=[f for f in bm.faces if pick(f) != keep], context="FACES")
         bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
         if len(bm.faces):
-            close_holes(bm)
+            seal(bm)
         bm.to_mesh(target.data)
         bm.free()
     print("PART", name, len(part.data.polygons))
@@ -185,14 +269,20 @@ def make_parts(kind, ob):
     elif kind == "flask":
         out.append(split(ob, "Cap", lambda f: f.calc_center_median().z > 0.397 and -0.10 < f.calc_center_median().x < 0.20))
     elif kind == "sheriff_badge":
+        ## whole solids, never single faces: the rod and its point are the bar, the blocks stay as the mount
         pin = ob.data.materials.find("Pin")
-        def piece(f, bar):
-            if f.material_index != pin:
-                return False
-            xs = [v.co.x for v in f.verts]
-            long = max(xs) - min(xs) > 0.04 or (min(xs) >= 0.168 and max(xs) > 0.205)
-            return long == bar
-        out.append(split_open(ob, "PinBar", lambda f: piece(f, True)))
+        bm = bmesh.new()
+        bm.from_mesh(ob.data)
+        bars, mounts = set(), set()
+        for comp in islands(bm):
+            if comp[0].material_index != pin:
+                continue
+            lo, hi = box(comp)
+            long = hi[0] - lo[0] > 0.04
+            (bars if long else mounts).update(tuple(round(c, 5) for c in f.calc_center_median()) for f in comp)
+        bm.free()
+        at = lambda f: tuple(round(c, 5) for c in f.calc_center_median())
+        out.append(split_open(ob, "PinBar", lambda f: f.material_index == pin and at(f) in bars))
         out.append(split_open(ob, "PinMount", lambda f: f.material_index == pin))
     return out
 
@@ -207,6 +297,7 @@ def split_open(ob, name, pick):
         bm.from_mesh(target.data)
         bmesh.ops.delete(bm, geom=[f for f in bm.faces if pick(f) != keep], context="FACES")
         bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+        seal(bm)
         bm.to_mesh(target.data)
         bm.free()
     print("PART", name, len(part.data.polygons))
@@ -310,6 +401,10 @@ def build(kind):
         plates = fix_badge(ob, bm)
     else:
         close_holes(bm)
+    if kind == "canteen":
+        flat_foot(bm)
+    if kind != "sheriff_badge":
+        seal(bm)
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
     left = sum(1 for e in bm.edges if e.is_boundary)
     bm.to_mesh(ob.data)
@@ -334,6 +429,8 @@ def build(kind):
     parts = make_parts(kind, ob)
     objs += parts
     dump(kind, objs)
+    if kind == "canteen":
+        objs.append(torn_strap(next(p for p in parts if p.name.startswith("Strap"))))
     if kind in ("revolver", "sheriff_badge"):                ## lie flat, the front face up (Godot +Y)
         for o in objs:
             o.data.transform(Matrix.Rotation(math.radians(-90), 4, "X"))
