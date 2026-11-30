@@ -147,33 +147,35 @@ static func build(root: Node3D) -> Node3D:
 	]
 	for p: Array in peaks:
 		_place(out, p[0], p[1], p[2], p[3], p[4])
-	# snow falling past the window
-	var flakes := CPUParticles3D.new()
-	flakes.amount = 420
-	flakes.lifetime = 6.0
-	flakes.preprocess = 6.0
-	flakes.position = Vector3(3.5, 6.0, -10.5)
-	flakes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	flakes.emission_box_extents = Vector3(7.0, 0.5, 5.0)          ## z -15.5..-5.5: never drifts in through the wall
-	flakes.direction = Vector3(0.25, -1, 0)
-	flakes.spread = 12.0
-	flakes.gravity = Vector3(0, -0.4, 0)
-	flakes.initial_velocity_min = 0.7
-	flakes.initial_velocity_max = 1.2
-	flakes.local_coords = false
-	var flake := QuadMesh.new()
-	flake.size = Vector2(0.035, 0.035)
-	var fm := StandardMaterial3D.new()
-	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	fm.albedo_color = Color(1, 1, 1, 0.9)
-	fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	fm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	flake.material = fm
-	flakes.mesh = flake
-	flakes.layers = LAYER
-	out.add_child(flakes)
+	out.add_child(snowfall())
 	_forest(out)
 	return out
+
+# ---- the snow in the air -----------------------------------------------------------------------------------------------------------
+
+const FLAKES := 9000
+
+## Falling snow wherever you look out of doors: before the shop, past its windows, round the whole view from the lane. One draw
+## call, moved wholly by its shader (shaders/snowfall.gdshader), which also keeps it out of the shop and from under the porch.
+static func snowfall() -> MultiMeshInstance3D:
+	var flake := QuadMesh.new()
+	flake.size = Vector2.ONE
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/snowfall.gdshader") as Shader
+	flake.material = mat
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.mesh = flake
+	many.instance_count = FLAKES
+	for i in FLAKES:
+		many.set_instance_transform(i, Transform3D.IDENTITY)
+	var snow := MultiMeshInstance3D.new()
+	snow.name = "Snowfall"
+	snow.multimesh = many
+	snow.custom_aabb = AABB(Vector3(-500, -10, -500), Vector3(1000, 60, 1000))   ## (the shader moves them: never culled away)
+	snow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	snow.layers = LAYER
+	return snow
 
 # ---- the forest round about -------------------------------------------------------------------------------------------------------
 

@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/layer_engraving.png-a4e50df8040e329f4c625a09c
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.9
+compress/lossy_quality=0.85
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0

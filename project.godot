@@ -27,6 +27,8 @@ general/default_playback_type.web=1
 
 [rendering]
 
+; the web build compiles its graphics programs as it starts: without a depth pre-pass there are fewer of them
+driver/depth_prepass/enable=false
 ; Over this many 3D instances Godot culls on worker threads, which the web build (no threads) lacks: the whole view went blank.
 limits/spatial_indexer/threaded_cull_minimum_instances=1000000
 

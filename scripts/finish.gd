@@ -222,3 +222,16 @@ static func bevel(root: Node3D, lo: Vector3, hi: Vector3, c: float, m: Material)
 	mi.position = (lo + hi) * 0.5
 	root.add_child(mi)
 	return mi
+
+## Draws every solid surface under `root` from both sides. The web build compiles a separate graphics program for each way a
+## surface is drawn, while the player waits; the Meshy models already come two-sided and the shop's own pieces didn't, which made
+## two of nearly everything. A closed solid looks the same either way.
+static func both_sides(root: Node) -> void:
+	for n in root.find_children("*", "MeshInstance3D", true, false):
+		var m := n as MeshInstance3D
+		if m.mesh == null:
+			continue
+		for i in m.mesh.get_surface_count():
+			var mat := m.get_active_material(i) as BaseMaterial3D
+			if mat != null and mat.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and mat.cull_mode == BaseMaterial3D.CULL_BACK:
+				mat.cull_mode = BaseMaterial3D.CULL_DISABLED

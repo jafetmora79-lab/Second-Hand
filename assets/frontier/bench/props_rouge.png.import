@@ -20,7 +20,7 @@ dest_files=["res://.godot/imported/props_rouge.png-ea7545062eaeedf03647a2641d9a1
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.9
+compress/lossy_quality=0.85
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0

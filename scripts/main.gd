@@ -138,6 +138,7 @@ func _ready() -> void:
 	events = TownEvents.new(game_seed)
 	visits = Visits.new(game_seed)
 	shop = Shop.build(self)
+	Finish.both_sides.call_deferred(self)               ## fewer graphics programs to compile as the page loads
 	shelf_slots = shop["shelves"]
 	_build_feed()
 	_animal_loop()
