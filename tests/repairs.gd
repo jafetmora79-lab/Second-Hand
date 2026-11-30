@@ -199,8 +199,7 @@ func test_car_broken() -> void:
 	check(is_equal_approx(Mechanism.worth(it, true), Mechanism.FIX["toy_car"]), "toy car: ...nor does the appraisal's forecast count a fault you haven't found")
 	var v0 := int(it["value"])
 	await start(tp)
-	var rows: Array = g._repair_rows(Mechanism.steps_of(it).map(func(s: Dictionary) -> Array: return [s["text"], "todo"]))
-	check(rows.size() == g.REPAIR_ROWS and String(rows[-1][0]).begins_with("and "), "toy car: its long list of steps is cut to fit the card (%d rows)" % rows.size())
+	check(g.ui._guide_note.text.begins_with("Repair: 0 of "), "toy car: the strip counts the steps without listing them (%s)" % g.ui._guide_note.text)
 	await do_step(tp)                                        ## clean
 	await do_step(tp)                                        ## wind it and listen
 	var lv := tn.get_node("Living") as Living

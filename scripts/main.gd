@@ -74,6 +74,11 @@ var want_q := Quaternion.IDENTITY          ## where the held object is turning t
 var rest_q := Quaternion.IDENTITY          ## how it lay on the mat, for "Reset"
 const MAT_TOP := Shop.COUNTER_TOP + 0.011  ## the velvet's surface
 var _lift_tw: Tween                        ## the piece being raised or set down
+var lens: Loupe                            ## the jeweller's loupe (Z or the right button while inspecting)
+var lens_up := false
+var eye: EyeOverlay                        ## Expert's Eye (V while inspecting)
+var eye_on := false
+var _inspect_light: OmniLight3D            ## a soft fill by your eye while a piece is held up, so undersides can be read
 var rest_h := 0.15                         ## the centre of the object on the mat above Shop.MAT: its underside then touches the velvet
 const HELD_H := 0.3                        ## ...and while you hold it up to look: clear of the mat however you turn it
 var day_log := {"bought": 0, "sold": 0, "spent": 0, "earned": 0, "profit": 0, "robbed": 0}
@@ -99,7 +104,7 @@ const TIPS := [
 	"",
 	"Someone's at the door. Check them on the porch camera, then buzz them in.",
 	"Old Amos has put a music box on the mat. Take a closer look before you pay anything.",
-	"Drag to turn it, or use Turn over: makers stamp the underside. Zoom in and rest the loupe on what catches your eye.",
+	"Drag to turn it, or use Turn over: makers stamp the underside. Take up the loupe (Z) and rest it on what catches your eye.",
 	"Found one. The music box in the glass case is a real Lindqvist: compare the stamp. Keep looking for more details.",
 	"Each detail narrows your estimate. When you're ready, make an offer.",
 	"Offer under their price. Watch their patience: push too hard and they walk out.",
@@ -386,7 +391,7 @@ func _missed_caller() -> void:
 func _status() -> Dictionary:
 	var playing := state in ["idle", "walking", "at_door", "talk", "inspect", "haggle", "sell", "robbery", "refused"] and not ui.cinema
 	var free := state == "idle" or state == "at_door"
-	return {"show": playing, "hours": visits.hours, "can_change": free, "bench_prompt": looking_at_bench(), "bench_ready": not tools_owned.is_empty(),
+	return {"show": playing, "hours": visits.hours, "can_change": free and not restoring, "bench_prompt": looking_at_bench(), "bench_ready": not tools_owned.is_empty(),
 		"door": ceili(visits.wait_left / maxf(visits.scale, 0.001)) if state == "at_door" and not door_engaged else -1,
 		"resume": String(suspended["item"]["name"]) if _can_resume() else ""}
 
@@ -603,15 +608,36 @@ func _bench_offer() -> void:
 	var free := bench_free() and not restoring
 	if looking and free and not _bench_shown and ui.actions_owner in ["", "bench"]:
 		_bench_shown = true
-		var dirty: Array = []
+		var work: Array = []                          ## only what the equipment here can do something about
+		var waiting := false
 		for st: Dictionary in stock:
-			if float(st["item"].get("grime", 0.0)) > 0.0 or (st["item"].has("repair") and not Mechanism.fixed(st["item"])):
-				dirty.append(st)
-		ui.show_bench_choices(dirty if not tools_owned.is_empty() else [], bench_message(dirty), not craft.orders.is_empty())
+			var seen_as := _conditioned(st["item"])
+			if Restore.actionable(seen_as, tools_owned, craft):
+				work.append(st)
+			elif Restore.unfinished(seen_as):
+				waiting = true
+		ui.show_bench_choices(work, bench_message(work, waiting), not craft.orders.is_empty())
 	elif _bench_shown and (not looking or not free):
 		_bench_shown = false
 		if ui.actions_owner == "bench":
 			ui.hide_actions()
+
+## A copy of a shelf piece with its condition worked out (as the bench would), without touching the piece itself.
+func _conditioned(it: Dictionary) -> Dictionary:
+	if it.has("as_found"):
+		return it
+	var c := it.duplicate(true)
+	Condition.ensure(c)
+	return c
+
+## The piece's repair steps answer to the bench only while the next one can be done with what has been delivered.
+func _lock_works() -> void:
+	var mech := Mechanism.of(restore_st.get("node"))
+	if mech == null:
+		return
+	var it: Dictionary = restore_st["item"]
+	var nxt := Mechanism.next_step(it)
+	mech.locked = not nxt.is_empty() and String(nxt["kind"]) != "clean" and Restore.step(it, tools_owned, craft).is_empty()
 
 ## Brings a piece from its shelf to the bench.
 func start_restore(st: Dictionary) -> void:
@@ -653,7 +679,7 @@ func start_restore(st: Dictionary) -> void:
 	ui.show_appraisal(Condition.appraisal(st["item"]))
 	var mech := Mechanism.of(n)
 	if mech != null:
-		mech.locked = not craft.allows(st["item"])
+		_lock_works()
 		mech.on_bench = true
 		mech.wallet = _pay_materials
 		if not mech.step_done.is_connected(_repair_step):
@@ -674,7 +700,7 @@ func select_tool(kind: String) -> void:
 	if restoring:
 		bench_tools.pick(kind)
 		ui.show_tools(BenchTools.KINDS, kind, tools_owned)
-		ui.toast("%s: %s" % [BenchTools.INFO[kind]["name"], BenchTools.INFO[kind]["tip"]])
+		_show_repair()
 
 ## Puts the piece back on its shelf (progress kept).
 func stop_restore(keep_open: bool = false) -> void:
@@ -843,18 +869,9 @@ func _facing(side: Vector3) -> Quaternion:
 
 const LAYER_TOOL := {"corrosion": "rust_brush", "tarnish": "cloth", "dirt": "soft_brush"}
 
-## The layer to clean next, [layer, tool]: rust first, then tarnish, then dirt, passing over any whose tool the bench hasn't got (unless
-## that's all there is left). [] when it's clean.
+## The layer to clean next with a tool that's here, [layer, tool]: rust first, then tarnish, then dirt. [] if there's none.
 func _cleaning_job(it: Dictionary) -> Array:
-	var missing: Array = []
-	for layer: String in ["corrosion", "tarnish", "dirt"]:
-		if not layer in Condition.layers(it) or Condition.amount(it, layer) <= CLEAN_ENOUGH:
-			continue
-		if LAYER_TOOL[layer] in tools_owned:
-			return [layer, LAYER_TOOL[layer]]
-		if missing.is_empty():
-			missing = [layer, LAYER_TOOL[layer]]
-	return missing
+	return Restore.cleaning(it, tools_owned)
 
 static func _tool_name(kind: String) -> String:
 	return "%s (key %d)" % [String(BenchTools.INFO[kind]["name"]).to_lower(), BenchTools.KINDS.find(kind) + 1]
@@ -863,7 +880,7 @@ static func _tool_name(kind: String) -> String:
 func bench_guide() -> String:
 	if not restoring:
 		return ""
-	if tool_kind in tools_owned and not tool_kind in craft.seen:      ## the first time with a new tool: how it's used
+	if tool_kind in tools_owned and not tool_kind in craft.seen and _bench_next() != Restore.NONE:      ## a new tool: how it is used
 		return "New, the %s. %s\n%s" % [String(BenchTools.INFO[tool_kind]["name"]).to_lower(), Craft.FIRST_USE[tool_kind], _bench_next()]
 	return _bench_next()
 
@@ -872,8 +889,7 @@ func _bench_next() -> String:
 	var mech := Mechanism.of(restore_st["node"])
 	var s := Mechanism.next_step(it) if mech != null else {}
 	var kind := String(s.get("kind", ""))
-	var held_back := kind != "" and kind != "clean" and not craft.allows(it)     ## precision work, not learned yet
-	if held_back:
+	if kind != "" and Restore.step(it, tools_owned, craft).is_empty():     ## beyond the equipment: not offered
 		s = {}
 		kind = ""
 	if kind == "button":
@@ -882,8 +898,6 @@ func _bench_next() -> String:
 		return "Turn it with its face toward you, then leave it: the needle should settle on north."
 	if kind == "tool" or kind == "brush":
 		var tool := String(s["tool"])
-		if not tool in tools_owned:
-			return "%s: this needs the %s, from the %s. Set it by; it keeps." % [s["text"], String(BenchTools.INFO[tool]["name"]).to_lower(), Craft.kit_for(tool)["name"]]
 		if int(s.get("cost", 0)) > money:
 			return "%s: it needs $%d of %s, more than is in the till." % [s["text"], int(s["cost"]), s["uses"]]
 		if tool_kind != tool:
@@ -897,14 +911,10 @@ func _bench_next() -> String:
 			_tool_name("soft_brush") if tool_kind != "soft_brush" else "soft brush", ceili(part * 100.0)]
 	var job := _cleaning_job(it)
 	if job.is_empty():
-		if held_back:
-			return "As clean as it gets. Its works need the %s. Put it back; it keeps." % Craft.kit("precision")["name"]
-		return "All done. Put it back when you're ready."
+		return Restore.NONE if Restore.unfinished(it) else "All done. Put it back when you're ready."
 	var layer: String = job[0]
 	var tool2: String = job[1]
 	var what: String = {"dirt": "dirt", "tarnish": "tarnish", "corrosion": "verdigris" if Condition.info(String(it["kind"])).get("verdigris", false) else "rust"}[layer]
-	if not tool2 in tools_owned:
-		return "The %s left needs the %s, from the %s." % [what, String(BenchTools.INFO[tool2]["name"]).to_lower(), Craft.kit_for(tool2)["name"]]
 	var head := String(s.get("text", "Clean it"))
 	var left := "%d%% %s left." % [ceili(Condition.amount(it, layer) * 100.0), what]
 	if tool_kind != tool2:
@@ -932,49 +942,21 @@ func _show_repair() -> void:
 	if not restoring:
 		return
 	var it: Dictionary = restore_st["item"]
+	_lock_works()
 	var steps := Mechanism.steps_of(it)
-	if steps.is_empty():
-		ui.hide_repair()
-		return
+	var done := steps.filter(func(s: Dictionary) -> bool: return Mechanism.done(it, s["id"])).size()
 	var nxt := Mechanism.next_step(it)
-	var lines: Array = []
-	for s: Dictionary in steps:
-		var t := String(s["text"])
-		if s.has("tool") and not String(s["tool"]) in tools_owned and not Mechanism.done(it, s["id"]):
-			t += " (no %s yet)" % String(BenchTools.INFO[s["tool"]]["short"]).to_lower()
-		elif int(s.get("cost", 0)) > 0 and not Mechanism.done(it, s["id"]):
-			t += " ($%d, %s)" % [int(s["cost"]), String(s["uses"])]
-		var shut := not craft.allows(it) and String(s.get("kind", "")) != "clean" and not Mechanism.done(it, s["id"])
-		if shut and s == nxt:
-			t = "Precision work: needs the precision kit"
-		lines.append([t, "done" if Mechanism.done(it, s["id"]) else ("now" if s == nxt and not shut else "todo")])
+	var note := "" if steps.is_empty() else "Repair: %d of %d steps done" % [done, steps.size()]
+	if int(nxt.get("cost", 0)) > 0 and not Restore.step(it, tools_owned, craft).is_empty():
+		note += "   Next uses $%d of %s" % [int(nxt["cost"]), String(nxt["uses"])]
 	var mech := Mechanism.of(restore_st["node"])
 	var b: Array = mech.button() if mech != null else []
-	ui.show_repair(_repair_rows(lines), String(b[0]) if not b.is_empty() else "", func() -> void:
+	var stuck := Restore.unfinished(it) and not Restore.actionable(it, tools_owned, craft)
+	ui.show_repair(note, String(b[0]) if not b.is_empty() else "", func() -> void:
 		var m2 := Mechanism.of(restore_st.get("node"))
 		if m2 != null:
 			m2.press()
-			_show_repair())
-
-const REPAIR_ROWS := 6                     ## more and the card would climb over the tool buttons
-
-## A long list of steps, cut to fit the card: what's done counted in one line, the step to do now and those after it, then how many more.
-static func _repair_rows(lines: Array) -> Array:
-	if lines.size() <= REPAIR_ROWS:
-		return lines
-	var done := 0
-	while done < lines.size() and lines[done][1] == "done":
-		done += 1
-	var out: Array = []
-	if done > 0:
-		out.append(["%d step%s done" % [done, "" if done == 1 else "s"], "done"])
-	var rest := lines.slice(done)
-	var room := REPAIR_ROWS - out.size()
-	if rest.size() > room:
-		var more := rest.size() - room + 1
-		rest = rest.slice(0, room - 1)
-		rest.append(["and %d more" % more, "todo"])
-	return out + rest
+			_show_repair(), stuck)
 
 ## Pays for a repair step's materials (clock oil, a click spring). False if the till can't cover it.
 func _pay_materials(cost: int, what: String) -> bool:
@@ -987,13 +969,15 @@ func _pay_materials(cost: int, what: String) -> bool:
 	return true
 
 ## The bench's note while you stand at it, with nothing in your hands.
-func bench_message(dirty: Array) -> String:
+func bench_message(work: Array, waiting := false) -> String:
 	if tools_owned.is_empty():
 		if craft.orders.is_empty():
 			return "Your restoration bench needs equipment. Order supplies from the catalogue to get started."
 		var o: Dictionary = craft.orders[0]
 		return "Your %s is on its way. Expected delivery: Day %d." % [Craft.kit(o["id"])["short"], o["arrives"]]
-	return "Nothing on your shelves needs work." if dirty.is_empty() else ""
+	if not work.is_empty():
+		return ""
+	return Restore.NONE if waiting else "Nothing on your shelves needs work."
 
 ## The mail-order catalogue, from the bench.
 func open_catalogue(orders_only: bool = false) -> void:
@@ -2148,6 +2132,7 @@ func _process(delta: float) -> void:
 		pivot.quaternion = pivot.quaternion.slerp(want_q, clampf(delta * 12.0, 0.0, 1.0))
 	if state == "inspect":
 		_loupe(delta)
+	_inspect_frame(delta)
 	if figure != null and is_instance_valid(figure) and figure.has_meta("bob") and state in ["talk", "inspect", "haggle", "sell"]:
 		figure.position.y = absf(sin(Time.get_ticks_msec() * 0.002)) * 0.01          ## a little breathing bob
 
@@ -2157,6 +2142,104 @@ func _say(who: String, text: String) -> void:
 	talk_focus = true                                     ## turn to them while they speak (the player can look away again)
 	if figure != null and is_instance_valid(figure) and state != "walking":
 		People.play(figure, "talk")
+
+## The loupe, Expert's Eye and the inspection fill light, kept to the inspection: all of it goes the moment you put the piece down,
+## make an offer or anything else takes you away.
+func _inspect_frame(delta: float) -> void:
+	var held := state == "inspect" and item_node != null and is_instance_valid(item_node)
+	if not held:
+		lens_up = false
+		if eye_on:
+			set_eye(false)
+	if _inspect_light == null:
+		_inspect_light = OmniLight3D.new()
+		_inspect_light.light_color = Color(1.0, 0.94, 0.86)
+		_inspect_light.omni_range = 1.6
+		_inspect_light.light_energy = 0.0
+		_inspect_light.position = Vector3(-0.18, 0.02, 0.0)
+		cam.add_child(_inspect_light)
+	_inspect_light.light_energy = move_toward(_inspect_light.light_energy, 0.25 if held else 0.0, delta * 2.0)
+	_inspect_light.visible = _inspect_light.light_energy > 0.001
+	if lens == null:
+		lens = Loupe.new()
+		eye = EyeOverlay.new()
+		ui.add_overlay(eye)
+		ui.add_overlay(lens)
+	if lens_up:
+		lens.progress = ui.loupe_progress
+		lens.hold(cam, get_viewport().get_mouse_position())
+	else:
+		lens.put_away()
+	ui.lens_up = lens_up
+	if eye_on:
+		_eye_frame()
+
+func toggle_lens() -> void:
+	if state != "inspect":
+		return
+	lens_up = not lens_up
+	if lens_up:
+		Sound.play("tool_pick", -14.0, 1.3)
+	ui.lens_up = lens_up
+
+## Expert's Eye on or off: the room's sound drops back while you concentrate.
+func set_eye(on: bool) -> void:
+	if on and state != "inspect":
+		return
+	eye_on = on
+	if eye != null:
+		eye.visible = on
+		eye.thought = ""
+		eye.marks = []
+	Sound.hush(on)
+
+## The marks on the side of the piece facing you (a few at most, never one already found), and the thought for the one under the mouse.
+func _eye_frame() -> void:
+	var n := item_node
+	var mp := get_viewport().get_mouse_position()
+	var marks: Array = []
+	var hidden: Array = []
+	var space := get_world_3d().direct_space_state
+	for p: Dictionary in Expert.points(item):
+		var at: Vector3 = n.global_transform * (p["pos"] as Vector3)
+		var out: Vector3 = (n.global_transform.basis * (p["normal"] as Vector3)).normalized()
+		var to_eye := (cam.global_position - at).normalized()
+		var seen := out.dot(to_eye) > 0.3 and not cam.is_position_behind(at)
+		if seen:
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(cam.global_position, at - to_eye * 0.02))
+			seen = hit.is_empty() or (hit["position"] as Vector3).distance_to(at) < LOUPE_REACH
+		if seen:
+			if marks.size() < Expert.LIMIT:
+				marks.append([cam.unproject_position(at), p["line"]])
+		else:
+			hidden.append(p)
+	eye.marks = marks
+	eye.centre = cam.unproject_position(n.global_position)
+	eye.radius = 175.0 / maxf(zoom, 0.3) * 0.75
+	var thought := ""
+	var best := EyeOverlay.NEAR
+	for m: Array in marks:
+		var d := (m[0] as Vector2).distance_to(mp)
+		if d < best:
+			best = d
+			thought = m[1]
+	if marks.is_empty():
+		thought = _eye_elsewhere(hidden)
+	eye.thought = thought
+
+## With nothing to see from here: where else to look, or what else to try.
+func _eye_elsewhere(hidden: Array) -> String:
+	var unheard: bool = item["clues"].any(func(c: Dictionary) -> bool: return c.get("heard", false) and not c["id"] in item["found"])
+	if hidden.is_empty():
+		return "Wind it and listen." if unheard and _living() != null and _living().has_key() else "I've looked at what there is to see."
+	var n: Vector3 = hidden[0]["normal"]
+	if n.y < -0.5:
+		return "I haven't studied the underside."
+	if n.y > 0.5:
+		return "Something up top wants another look."
+	if n.z < -0.5:
+		return "What about the back?"
+	return "Turn it. There's more to see."
 
 ## Where the loupe (the mouse) points on the object; resting on a hidden detail long enough reveals it.
 func _loupe(delta: float) -> void:
@@ -2179,10 +2262,10 @@ func _loupe(delta: float) -> void:
 			continue
 		if local.distance_to(c["pos"]) < LOUPE_REACH:
 			best = c["id"]
-	if best == "" or zoom > ZOOM_READ:
+	if best == "" or (zoom > ZOOM_READ and not lens_up):          ## close enough by eye, or through the loupe
 		dwell = 0.0
 		ui.loupe_progress = 0.0
-		ui.loupe_hint = "Closer..." if best != "" else ""
+		ui.loupe_hint = "Closer, or Z" if best != "" else ""
 		return
 	ui.loupe_hint = ""
 	if best != dwell_clue:
@@ -2298,6 +2381,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			select_tool(BenchTools.KINDS[(event as InputEventKey).keycode - KEY_1])
 			return
 		if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo \
+				and (event as InputEventKey).keycode == KEY_I:
+			ui.toggle_appraisal()
+			return
+		if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo \
+				and (event as InputEventKey).keycode == KEY_H:
+			bench_show()
+			return
+		if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo \
 				and (event as InputEventKey).keycode in [KEY_F, KEY_R]:
 			bench_turn("flip" if (event as InputEventKey).keycode == KEY_F else "reset")
 			return
@@ -2335,6 +2426,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				turn_item("flip")
 			KEY_R:
 				turn_item("reset")
+			KEY_Z:
+				toggle_lens()
+			KEY_V:
+				set_eye(not eye_on)
 			KEY_E:
 				var lv := _living()
 				if lv != null:
@@ -2348,10 +2443,18 @@ func _unhandled_input(event: InputEvent) -> void:
 				_press_at = mb.position
 			elif mb.position.distance_to(_press_at) < 6.0:
 				_click_part(mb.position)                     ## a click, not a drag: open or shut the lid under the mouse
+		elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
+			toggle_lens()
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
-			zoom = clampf(zoom - 0.06, 0.28, 1.0)
+			if lens_up and not mb.shift_pressed:
+				lens.adjust(0.5)                               ## with the loupe up the wheel sets its power (Shift: the distance)
+			else:
+				zoom = clampf(zoom - 0.06, 0.28, 1.0)
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
-			zoom = clampf(zoom + 0.06, 0.28, 1.0)
+			if lens_up and not mb.shift_pressed:
+				lens.adjust(-0.5)
+			else:
+				zoom = clampf(zoom + 0.06, 0.28, 1.0)
 	elif event is InputEventMouseMotion and dragging:
 		var mm := event as InputEventMouseMotion
 		## left-right spins it like a turntable (around the true vertical, so it never rolls sideways); up-down tips it toward you
@@ -2525,6 +2628,19 @@ func make_offer(offer: int) -> void:
 		_say(info["name"], "\"%s\"" % _line(id, "final" if ask <= floor_p else "counter"))
 	ui.show_haggle(item, ask, patience)
 
+## A found detail that doesn't fit the piece (a copy's tell or a wrong mark), and found damage: what you can honestly argue from.
+func _telling(it: Dictionary) -> Dictionary:
+	for c: Dictionary in it.get("clues", []):
+		if c.get("fake", false) and c["id"] in it["found"]:
+			return c
+	return {}
+
+func _damage_found(it: Dictionary) -> Dictionary:
+	for c: Dictionary in it.get("clues", []):
+		if c.get("damage", false) and c["id"] in it["found"]:
+			return c
+	return {}
+
 ## The ways to argue a price, each once an encounter. A seller: point out damage you've found (only then), ask the piece's history,
 ## or explain you need a margin. A buyer: point out the maker's mark (if you found it), tell the piece's story, or mention another buyer.
 ## Each caller takes them their own way (data/dialogue/<id>.json "tactics"); a seller never goes below their floor.
@@ -2536,6 +2652,8 @@ func tactics() -> Array:
 	if visitor["type"] == "seller" and state == "haggle":
 		if not "damage" in used and "damage" in _found_types(item):
 			out.append(["damage", "Point out the damage"])
+		if not "evidence" in used and not _telling(item).is_empty():
+			out.append(["evidence", "Say what doesn't match"])
 		if not "history" in used:
 			out.append(["history", "Ask about its history"])
 		if not "margin" in used:
@@ -2562,7 +2680,13 @@ func use_tactic(kind: String) -> void:
 	visitor["tactics"] = used
 	var id: String = visitor["id"]
 	var info: Dictionary = visitor["info"]
-	var how := DialogueManager.tactic(id, kind)
+	var spoken := "damage" if kind == "evidence" else kind      ## (the caller answers either as they answer damage pointed out)
+	var how := DialogueManager.tactic(id, spoken)
+	var yours := ""
+	if kind in ["damage", "evidence"] and visitor["type"] == "seller":
+		var c := _telling(item) if kind == "evidence" else _damage_found(item)
+		if not c.is_empty():
+			yours = "You: \"I noticed %s. That affects what I can offer.\"\n" % Expert.noticed(c)
 	_trust(id, int(how.get("trust", 0)))
 	patience += int(how.get("patience", 0))
 	if visitor["type"] == "seller":
@@ -2571,7 +2695,7 @@ func use_tactic(kind: String) -> void:
 			visitor["tx"] = "walked"
 			_leave(_line(id, "leave"))
 			return
-		_say(info["name"], "\"%s\"\nAsking $%d." % [_line(id, "tactic_" + kind), ask])
+		_say(info["name"], "%s\"%s\"\nAsking $%d." % [yours, _line(id, "tactic_" + spoken), ask])
 		ui.show_haggle(item, ask, patience)
 	else:
 		if patience <= 0:
@@ -2599,6 +2723,7 @@ func _buy(price: int) -> void:
 	var info: Dictionary = visitor["info"]
 	money -= price
 	Sound.play("till", -3.0)
+	Shop.ring_up(shop["node"], price)
 	if visitor.get("tx", "") != "lowball":
 		visitor["tx"] = "bought"
 	_rec(visitor["id"])["bought_from_them"] = int(_rec(visitor["id"])["bought_from_them"]) + 1
@@ -2760,6 +2885,7 @@ func sell_accept() -> void:
 	var sold_line := _line(id, "sold")                   ## said before the request is struck off: "that completes the request"
 	money += ask
 	Sound.play("till", -3.0)
+	Shop.ring_up(shop["node"], ask)
 	day_log["sold"] += 1
 	day_log["earned"] += ask
 	day_log["profit"] += ask - int(deal["paid"])

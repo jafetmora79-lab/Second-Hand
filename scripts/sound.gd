@@ -44,6 +44,18 @@ static func music(what: String, fade: float = 1.5) -> void:
 	if _ok():
 		_box._crossfade(what, fade)
 
+## Concentrating: the room and the music fall back a little (and come up again).
+const HUSH_DB := -9.0
+static var _hushed := false
+static func hush(on: bool) -> void:
+	if on == _hushed:
+		return
+	_hushed = on
+	for name: String in ["Music", "Ambient"]:
+		var bus := AudioServer.get_bus_index(name)
+		if bus >= 0:
+			AudioServer.set_bus_volume_db(bus, AudioServer.get_bus_volume_db(bus) + (HUSH_DB if on else -HUSH_DB))
+
 ## The piece playing now ("" for none, or once a piece that doesn't loop has ended).
 static func current() -> String:
 	if not _ok():

@@ -1001,27 +1001,51 @@ static func _u_cabinetry(shop: Node3D) -> void:
 	b.call(Vector3(CAB_OUT + 0.0, 0.07, ARM_CUT - 0.04), Vector3(CAB_OUT + 0.11, 0.985, ARM_CUT - 0.01), wood)
 	_till(shop, Vector3(1.02, COUNTER_TOP, -0.2))
 
-## A brass-trimmed cash register of the old kind, its keys toward you (-x).
+## The cash register (tools/build_register.py), its keys and drawer toward you (-x), with the amount written in its window.
 static func _till(shop: Node3D, at: Vector3) -> void:
 	var holder := Node3D.new()
 	holder.name = "CashRegister"
-	holder.position = at
+	holder.position = at + Vector3(0, 0.007, 0)
 	holder.rotation.y = 0.3
 	shop.add_child(holder)
-	var body := _mat(Color(0.24, 0.12, 0.07), 0.45, 0.4)
-	var brass: Material = Finish.brass()
-	var key := _mat(Color(0.9, 0.86, 0.74), 0.5)
-	_box(holder, Vector3(0, 0.025, 0), Vector3(0.2, 0.05, 0.24), body)                      ## the drawer
-	_box(holder, Vector3(-0.102, 0.025, 0), Vector3(0.008, 0.012, 0.06), brass)
-	_box(holder, Vector3(0.03, 0.09, 0), Vector3(0.13, 0.08, 0.21), body)
-	for row in 3:
-		for col in 5:
-			_box(holder, Vector3(-0.075 + row * 0.027, 0.062 + row * 0.022, -0.072 + col * 0.036), Vector3(0.018, 0.012, 0.022), key)
-	_box(holder, Vector3(0.05, 0.16, 0), Vector3(0.06, 0.06, 0.17), body)                    ## the price window
-	_box(holder, Vector3(0.018, 0.162, 0), Vector3(0.004, 0.032, 0.13), key)
-	_box(holder, Vector3(0.05, 0.195, 0), Vector3(0.075, 0.012, 0.19), brass)
-	_rod(holder, Vector3(0.04, 0.09, 0.105), Vector3(0.04, 0.09, 0.14), 0.007, brass)       ## the crank
-	_rod(holder, Vector3(0.04, 0.09, 0.14), Vector3(0.01, 0.12, 0.14), 0.007, brass)
+	var model := (load("res://assets/shop/cash_register.glb") as PackedScene).instantiate() as Node3D
+	model.name = "Till"
+	holder.add_child(model)
+	var amount := Label3D.new()
+	amount.name = "Amount"
+	amount.text = "$0"
+	amount.font = UiStyle.ui_font()
+	amount.font_size = 40
+	amount.pixel_size = 0.0006
+	amount.modulate = Color(1.0, 0.84, 0.5)
+	amount.outline_size = 0
+	amount.position = Vector3(0.0108, 0.218, 0.0)
+	amount.rotation.y = -PI * 0.5
+	holder.add_child(amount)
+
+## A sale rung up: the crank goes round, the window shows the sum, the drawer slides out and shuts again.
+static func ring_up(shop: Node3D, sum: int) -> void:
+	var holder := shop.find_child("CashRegister", true, false) as Node3D
+	if holder == null:
+		return
+	(holder.get_node("Amount") as Label3D).text = "$%d" % absi(sum)
+	var drawer := holder.find_child("Drawer", true, false) as Node3D
+	var crank := holder.find_child("Crank", true, false) as Node3D
+	if drawer == null or crank == null:
+		return
+	if holder.has_meta("ringing"):
+		(holder.get_meta("ringing") as Tween).kill()
+	if not holder.has_meta("shut"):
+		holder.set_meta("shut", drawer.position)
+	var shut: Vector3 = holder.get_meta("shut")
+	drawer.position = shut
+	crank.rotation = Vector3.ZERO
+	var tw := holder.create_tween()
+	holder.set_meta("ringing", tw)
+	tw.tween_property(crank, "rotation:z", TAU, 0.35).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(drawer, "position", shut + Vector3(-0.085, 0, 0), 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(1.1)
+	tw.tween_property(drawer, "position", shut, 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 ## A Timberline house-kit piece (assets/kit), stretched to `size` (x along it, y up, z through it), bottom at pos.y, centred on pos.
 ## A kit piece on a given render layer (the outside one for buildings in the town), toned like the shop's.

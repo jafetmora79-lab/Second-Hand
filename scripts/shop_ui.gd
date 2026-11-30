@@ -18,6 +18,7 @@ var loupe_at := Vector2.ZERO
 var loupe_on := false
 var loupe_progress := 0.0
 var loupe_hint := ""
+var lens_up := false                       ## the jeweller's loupe is in use: the little ring gives way to it
 var _speech: PanelContainer
 var _speech_name: Label
 var _speech_text: RichTextLabel
@@ -52,7 +53,7 @@ var _offer_max := 50
 var _pips: Array = []                      ## patience as five drawn pips
 var _hint: PanelContainer                  ## the controls strip while inspecting
 var _hint_label: Label
-const HINT := "Drag: turn    Scroll: zoom    F: flip    R: reset"
+const HINT := "Drag: turn   Wheel: zoom   Z: loupe   V: eye   F: flip   R: reset"
 var _summary: Control = null
 var _tip: PanelContainer                   ## the guided first customer's tips, top left
 var _tip_text: Label
@@ -225,6 +226,17 @@ func _build_inspect() -> void:
 	v.add_child(_estimate)
 	_asking = _ink("", 18, UiStyle.INK_SOFT)
 	v.add_child(_asking)
+	var aids := HBoxContainer.new()
+	aids.add_theme_constant_override("separation", 6)
+	v.add_child(aids)
+	for pair: Array in [["Loupe (Z)", func() -> void: game.toggle_lens()], ["Eye (V)", func() -> void: game.set_eye(not game.eye_on)]]:
+		var a := Button.new()
+		a.text = pair[0]
+		a.focus_mode = Control.FOCUS_NONE
+		a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		UiStyle.style_button(a, "paper", 13)
+		a.pressed.connect(pair[1])
+		aids.add_child(a)
 	var offer := Button.new()
 	offer.text = "Make an offer"
 	UiStyle.style_button(offer, "go", 18)
@@ -328,8 +340,8 @@ func _build_hint() -> void:
 	_hint.anchor_right = 0.5
 	_hint.anchor_top = 1.0
 	_hint.anchor_bottom = 1.0
-	_hint.offset_left = -520                                 ## left of the middle: the notes card takes the right side
-	_hint.offset_right = -60
+	_hint.offset_left = -610                                 ## left of the middle: the notes card takes the right side
+	_hint.offset_right = 30
 	_hint.offset_top = -214
 	_hint.offset_bottom = -184
 	_hint.visible = false
@@ -980,32 +992,34 @@ func _status_button(into: Node, kind: String) -> Button:
 	into.add_child(b)
 	return b
 
-## The bench's tools, a column of buttons down the left while a piece is on the bench: the one in hand lit, the number key beside each.
-var _tools: VBoxContainer
+## The bench's tools, a slim bar along the bottom while a piece is on the bench: only those delivered, the one in hand lit, each with
+## its number key.
+var _tools: HBoxContainer
 func show_tools(kinds: Array, held: String, owned: Array = []) -> void:
 	if _tools == null:
-		_tools = VBoxContainer.new()
-		_tools.anchor_top = 0.5
-		_tools.anchor_bottom = 0.5
-		_tools.offset_left = 18
-		_tools.offset_right = 196
-		_tools.offset_top = -150
-		_tools.offset_bottom = 150
-		_tools.alignment = BoxContainer.ALIGNMENT_CENTER
-		_tools.add_theme_constant_override("separation", 5)
+		_tools = HBoxContainer.new()
+		_tools.anchor_left = 0.5
+		_tools.anchor_right = 0.5
+		_tools.anchor_top = 1.0
+		_tools.anchor_bottom = 1.0
+		_tools.offset_top = -48
+		_tools.offset_bottom = -12
+		_tools.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		_tools.add_theme_constant_override("separation", 6)
 		add_child(_tools)
 	for c in _tools.get_children():
+		_tools.remove_child(c)
 		c.queue_free()
 	for i in kinds.size():
 		var kind: String = kinds[i]
-		if not owned.is_empty() and not kind in owned:
+		if not kind in owned:
 			continue                                     ## only what has arrived (its key stays its place in the set of six)
 		var b := Button.new()
-		b.text = "%d  %s" % [i + 1, BenchTools.INFO[kind]["short"]]
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.text = "%d %s" % [i + 1, BenchTools.INFO[kind]["short"]]
+		b.focus_mode = Control.FOCUS_NONE
 		b.custom_minimum_size = Vector2(0, 36)
 		b.tooltip_text = String(BenchTools.INFO[kind]["name"])
-		UiStyle.style_button(b, "go" if kind == held else "paper", 15)
+		UiStyle.style_button(b, "go" if kind == held else "paper", 13)
 		b.pressed.connect(func() -> void: game.select_tool(kind))
 		_tools.add_child(b)
 	_tools.visible = true
@@ -1026,7 +1040,7 @@ func show_appraisal(lines: Array) -> void:
 		_appraisal.anchor_right = 1.0
 		_appraisal.offset_left = -372
 		_appraisal.offset_right = -18
-		_appraisal.offset_top = 226                    ## under the tip slip, so a tip never covers it
+		_appraisal.offset_top = 112                    ## under its own tab
 		_appraisal.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var box := VBoxContainer.new()
 		box.add_theme_constant_override("separation", 6)
@@ -1055,96 +1069,94 @@ func show_appraisal(lines: Array) -> void:
 				l.custom_minimum_size = Vector2(228, 0)
 				l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			_appraisal_rows.add_child(l)
-	_appraisal.visible = true
+	if _appraisal_tab == null:
+		_appraisal_tab = _status_button(self, "paper")
+		_appraisal_tab.anchor_left = 1.0
+		_appraisal_tab.anchor_right = 1.0
+		_appraisal_tab.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		_appraisal_tab.offset_left = -18
+		_appraisal_tab.offset_right = -18
+		_appraisal_tab.offset_top = 70
+		_appraisal_tab.pressed.connect(toggle_appraisal)
+	_appraisal_tab.visible = true
+	_appraisal_tab.text = "Appraisal %s (I)" % ("-" if appraisal_open else "+")
+	_appraisal.visible = appraisal_open
 	_appraisal.reset_size()
 
-## The repair card, bottom left while a mechanical piece is on the bench: its steps (done, next, to come) and, when the next step is
-## something you do by hand (work the lid, wind it), its button.
-var _repair: PanelContainer
-var _repair_box: VBoxContainer
-func show_repair(lines: Array, button_text: String, cb: Callable) -> void:
-	if _repair == null:
-		_repair = PanelContainer.new()
-		_repair.add_theme_stylebox_override("panel", UiStyle.parchment_box(12.0))
-		_repair.anchor_top = 1.0
-		_repair.anchor_bottom = 1.0
-		_repair.offset_left = 18
-		_repair.offset_right = 400
-		_repair.offset_bottom = -18
-		_repair.grow_vertical = Control.GROW_DIRECTION_BEGIN
-		_repair_box = VBoxContainer.new()
-		_repair_box.add_theme_constant_override("separation", 3)
-		_repair.add_child(_repair_box)
-		add_child(_repair)
-	for c in _repair_box.get_children():
-		_repair_box.remove_child(c)
-		c.queue_free()
-	var title := Label.new()
-	title.text = "Repair"
-	title.add_theme_font_size_override("font_size", UiStyle.px(15))
-	title.add_theme_color_override("font_color", UiStyle.INK)
-	_repair_box.add_child(title)
-	for row: Array in lines:
-		var l := Label.new()
-		var st := String(row[1])
-		l.text = ("[x] " if st == "done" else ("> " if st == "now" else "    ")) + String(row[0])
-		l.add_theme_font_size_override("font_size", UiStyle.px(12))
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART       ## (a long step wraps: the guide card sits beside this one)
-		l.custom_minimum_size = Vector2(354, 0)
-		l.add_theme_color_override("font_color", Color(UiStyle.INK, 0.45) if st == "done" else (UiStyle.RED if st == "now" else Color(UiStyle.INK, 0.8)))
-		_repair_box.add_child(l)
-	if button_text != "":
-		var b := Button.new()
-		b.text = button_text
-		b.custom_minimum_size = Vector2(0, 34)
-		UiStyle.style_button(b, "go", 15)
-		b.pressed.connect(cb)
-		_repair_box.add_child(b)
-	_repair.visible = true
-	_repair.offset_top = _repair.offset_bottom                ## (it grows upward to fit, from the bottom edge)
+var appraisal_open := false                ## the bench's detailed appraisal, folded away until asked for
+var _appraisal_tab: Button
+func toggle_appraisal() -> void:
+	if _appraisal == null or _appraisal_tab == null or not _appraisal_tab.visible:
+		return
+	appraisal_open = not appraisal_open
+	_appraisal.visible = appraisal_open
+	_appraisal_tab.text = "Appraisal %s (I)" % ("-" if appraisal_open else "+")
+	_appraisal.reset_size()
 
-func hide_repair() -> void:
-	if _repair != null:
-		_repair.visible = false
-
-## The bench's guide, a card along the bottom while a piece is on the bench: what to do now (it stays up, and keeps pace), how to turn
-## the piece, and buttons that turn it, with "Show me" bringing the place to work round to the eye.
+## While a piece is on the bench: one slim strip above the tools. What to do now, how far the repair has got, and the buttons that
+## belong to this moment (the step's own button, "Show me", the catalogue when nothing more can be done).
 var _guide: PanelContainer
 var _guide_task: Label
+var _guide_note: Label
+var _guide_button: Button
+var _guide_show: Button
+var _guide_shop: Button
+var _guide_cb: Callable
+func _build_guide() -> void:
+	_guide = PanelContainer.new()
+	_guide.add_theme_stylebox_override("panel", UiStyle.wood_box(10.0, "dark_long"))
+	_guide.anchor_left = 0.5
+	_guide.anchor_right = 0.5
+	_guide.anchor_top = 1.0
+	_guide.anchor_bottom = 1.0
+	_guide.offset_left = -410
+	_guide.offset_right = 322
+	_guide.offset_bottom = -56
+	_guide.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_guide.visible = false
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	_guide.add_child(row)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 2)
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(box)
+	_guide_task = _guide_label(box, 13, UiStyle.CREAM)
+	_guide_note = _guide_label(box, 11, Color(UiStyle.CREAM, 0.65))
+	_guide_button = _status_button(row, "go")
+	_guide_button.pressed.connect(func() -> void:
+		if _guide_cb.is_valid():
+			_guide_cb.call())
+	_guide_show = _status_button(row, "paper")
+	_guide_show.text = "Show me (H)"
+	_guide_show.pressed.connect(func() -> void: game.bench_show())
+	_guide_shop = _status_button(row, "paper")
+	_guide_shop.text = "Catalogue"
+	_guide_shop.pressed.connect(func() -> void: game.open_catalogue())
+	for b: Button in [_guide_button, _guide_show, _guide_shop]:
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		b.visible = false
+	add_child(_guide)
+
+func show_repair(note: String, button_text: String, cb: Callable, stuck := false) -> void:
+	if _guide == null:
+		_build_guide()
+	_guide_cb = cb
+	_guide_button.text = button_text
+	_guide_button.visible = button_text != ""
+	_guide_shop.visible = stuck
+	_guide_show.visible = not stuck
+	_guide_note.text = (note + "    " if note != "" else "") + "Drag beside it to turn   F flip   R reset"
+	_guide.offset_top = _guide.offset_bottom
+
+func hide_repair() -> void:
+	if _guide_button != null:
+		_guide_button.visible = false
+
+## What to do now (kept up to date every frame while a piece is on the bench).
 func show_guide(task: String) -> void:
 	if _guide == null:
-		_guide = PanelContainer.new()
-		_guide.add_theme_stylebox_override("panel", UiStyle.parchment_box(12.0))
-		_guide.anchor_top = 1.0
-		_guide.anchor_bottom = 1.0
-		_guide.offset_left = 414
-		_guide.offset_right = 764
-		_guide.offset_bottom = -18
-		_guide.grow_vertical = Control.GROW_DIRECTION_BEGIN
-		var box := VBoxContainer.new()
-		box.add_theme_constant_override("separation", 5)
-		_guide.add_child(box)
-		_guide_task = _guide_label(box, 13, UiStyle.RED)
-		_guide_label(box, 11, Color(UiStyle.INK, 0.8)).text = "Turn it: drag beside it, right-drag, or WASD. F flips, R resets."
-		for row: Array in [[["Left", "left"], ["Right", "right"], ["Up", "up"], ["Down", "down"]], [["Flip", "flip"], ["Reset", "reset"], ["Show me", ""]]]:
-			var line := HBoxContainer.new()
-			line.add_theme_constant_override("separation", 5)
-			box.add_child(line)
-			for pair: Array in row:
-				var b := Button.new()
-				b.text = pair[0]
-				b.name = String(pair[0]).replace(" ", "")
-				b.focus_mode = Control.FOCUS_NONE
-				b.custom_minimum_size = Vector2(0, 30)
-				b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				var how: String = pair[1]
-				UiStyle.style_button(b, "go" if how == "" else "paper", 13)
-				if how == "":
-					b.pressed.connect(func() -> void: game.bench_show())
-				else:
-					b.pressed.connect(func() -> void: game.bench_turn(how))
-				line.add_child(b)
-		add_child(_guide)
+		_build_guide()
 	if _guide_task.text != task or not _guide.visible:
 		_guide_task.text = task
 		_guide.visible = true
@@ -1153,7 +1165,7 @@ func show_guide(task: String) -> void:
 func _guide_label(box: VBoxContainer, px: int, col: Color) -> Label:
 	var l := Label.new()
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size = Vector2(320, 0)
+	l.custom_minimum_size = Vector2(540, 0)
 	l.add_theme_font_size_override("font_size", UiStyle.px(px))
 	l.add_theme_color_override("font_color", col)
 	box.add_child(l)
@@ -1166,6 +1178,8 @@ func hide_guide() -> void:
 func hide_appraisal() -> void:
 	if _appraisal != null:
 		_appraisal.visible = false
+	if _appraisal_tab != null:
+		_appraisal_tab.visible = false
 
 ## What you could say to whoever is at the counter: up to three things, numbered, each once a visit. Saying nothing is always fine.
 func show_choices() -> void:
@@ -1239,11 +1253,11 @@ func show_inspect(item: Dictionary) -> void:
 	var lid := lv != null and lv.has_hinges()
 	var key := lv != null and lv.has_key()
 	if lid and key:
-		_hint_label.text = HINT + "    Click lid or E: open/shut    Click the key: wind it"
+		_hint_label.text = HINT + "   E: lid   Key: wind"
 	elif key:
-		_hint_label.text = HINT + "    Click the key or E: wind it"
+		_hint_label.text = HINT + "   E: wind"
 	elif lid:
-		_hint_label.text = HINT + "    Click lid or E: open/shut"
+		_hint_label.text = HINT + "   E: open/shut"
 	else:
 		_hint_label.text = HINT
 	refresh_inspect(item)
@@ -1274,6 +1288,7 @@ func refresh_inspect(item: Dictionary) -> void:
 		col.add_theme_constant_override("separation", 2)
 		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		col.add_child(_ink(_finding_title(cl), 18))
+		col.add_child(_ink(Expert.category(cl), 11, Color(UiStyle.INK_SOFT, 0.8)))
 		var detail := _ink(String(cl["text"]), 13, UiStyle.INK_SOFT)
 		detail.custom_minimum_size = Vector2(320, 0)
 		col.add_child(detail)
@@ -1313,7 +1328,7 @@ func show_haggle(item: Dictionary, ask: int, patience: int) -> void:
 
 func found_clue(c: Dictionary) -> void:
 	Sound.play("found_bad" if c.get("damage", false) or c.get("fake", false) else "found", -3.0)
-	toast(("Found: " + String(c["text"])))
+	toast("Noted: %s" % Expert.category(c).to_lower())          ## (the words are in your notes: nothing in the way of looking)
 
 func toast(text: String) -> void:
 	_toast_text = text
@@ -1412,6 +1427,8 @@ func _fold_notes(delta: float) -> void:
 	var want := 0.0
 	if _inspect.visible and game.state == "inspect":
 		want = clampf(inverse_lerp(0.7, 0.55, float(game.zoom)), 0.0, 1.0)
+		if game.lens_up or game.eye_on:
+			want = 1.0                                          ## looking hard: the notes stand aside
 		if want > 0.0 and _inspect.get_global_rect().has_point(get_viewport().get_mouse_position()):
 			want = 0.0                                          ## the mouse is on it: you want to read it
 	_fold = lerpf(_fold, want, clampf(delta * 8.0, 0.0, 1.0))
@@ -1440,7 +1457,7 @@ func _process(delta: float) -> void:
 	_fold_notes(delta)
 	var lb := get_node_or_null("LedgerButton") as Control
 	if lb != null:
-		lb.visible = not cinema                              ## no ledger over the title card or the day's shots
+		lb.visible = not cinema and not game.restoring       ## no ledger over the title card, the day's shots or the work
 	_update_portrait()
 	_toast_t = maxf(0.0, _toast_t - delta)
 	for fx: Array in _cash_fx:
@@ -1538,6 +1555,11 @@ func show_menu(day: int, on_continue: Callable, on_new: Callable) -> void:
 	v.add_child(fresh)
 
 ## The opening or closing shot: everything on screen is put away (or the plaques come back).
+## A full-screen overlay (the loupe, Expert's Eye): over the 3D view, under every card and button.
+func add_overlay(c: Control) -> void:
+	add_child(c)
+	move_child(c, 1 if c is Loupe else 0)
+
 func set_cinema(on: bool) -> void:
 	cinema = on
 	if on:
@@ -1557,6 +1579,17 @@ func _draw() -> void:
 	var dw := font.get_string_size(day, HORIZONTAL_ALIGNMENT_LEFT, -1, UiStyle.px(18)).x
 	var rw := font.get_string_size(rent, HORIZONTAL_ALIGNMENT_LEFT, -1, UiStyle.px(13)).x
 	var lw := dw + rw + 18 + 44
+	if game.restoring:                                   ## at work: just the day and the till, small
+		var small := Rect2(Vector2(18, 14), Vector2(dw + 28, 34))
+		_plaque(small)
+		draw_string(font, Vector2(small.position.x + 14, _mid_y(font, small, 18)), day, HORIZONTAL_ALIGNMENT_LEFT, -1, UiStyle.px(18), UiStyle.AMBER)
+		var till := "$%d" % int(round(_shown_money))
+		var tw0 := font.get_string_size(till, HORIZONTAL_ALIGNMENT_LEFT, -1, UiStyle.px(18)).x
+		var tr0 := Rect2(Vector2(size.x - 18 - tw0 - 28, 14), Vector2(tw0 + 28, 34))
+		_plaque(tr0)
+		draw_string(font, Vector2(tr0.position.x + 14, _mid_y(font, tr0, 18)), till, HORIZONTAL_ALIGNMENT_LEFT, -1, UiStyle.px(18), UiStyle.MONEY)
+		_draw_overlays(size, font)
+		return
 	var iw := _icon_plaque("icon_calendar", Vector2(24, 16))
 	var left := Rect2(Vector2(24 + iw + 6, 16), Vector2(lw, PLAQUE_H))
 	_plaque(left)
@@ -1583,8 +1616,14 @@ func _draw() -> void:
 		var a := clampf(fx[1], 0.0, 1.0)
 		var d: int = fx[0]
 		draw_string(font, right.position + Vector2(18, 76 + (1.6 - fx[1]) * 20), ("%+d" % d).replace("+", "+$").replace("-", "-$"), HORIZONTAL_ALIGNMENT_LEFT, -1, UiStyle.px(18), Color(UiStyle.MONEY if d > 0 else UiStyle.DANGER, a))
+	_draw_overlays(size, font)
+
+## What lies over the view besides the plaques: the loupe's ring, the cleaning slip, the caller's tag, a notice slip.
+func _draw_overlays(size: Vector2, font: Font) -> void:
 	# the loupe
-	if game.state == "inspect":
+	if game.state == "inspect" and lens_up:
+		pass                                              ## (the loupe draws itself, and how far it has read)
+	elif game.state == "inspect":
 		var r := 34.0
 		draw_arc(loupe_at, r, 0, TAU, 48, Color(UiStyle.CREAM, 0.85 if loupe_on else 0.35), 2.5, true)
 		draw_arc(loupe_at, r + 4, 0, TAU, 48, Color(0, 0, 0, 0.35), 2.0, true)
@@ -1631,6 +1670,7 @@ func _draw() -> void:
 		var pad_y := 20.0
 		var tw := clampf(t_right - t_left - pad_x * 2.0, 200.0, 640.0)
 		var fs := UiStyle.px(18)
+		tw = minf(tw, maxf(font.get_string_size(_toast_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 8.0, 120.0))     ## a short notice, a small slip
 		var ts := font.get_multiline_string_size(_toast_text, HORIZONTAL_ALIGNMENT_CENTER, tw, fs)
 		var rr := Rect2(Vector2((t_left + t_right) * 0.5 - tw * 0.5 - pad_x, t_top), Vector2(tw + pad_x * 2.0, ts.y + pad_y * 2.0))
 		var sb := UiStyle.parchment_box(0.0, "parch_strip")
