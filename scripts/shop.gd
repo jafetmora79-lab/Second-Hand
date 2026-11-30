@@ -9,11 +9,14 @@ const COUNTER_TOP := 1.0                   ## the glass counter's top, 2.4 m wid
 const WING_X := 1.0                        ## the counter's side wings (a U round you): their middles, either side of you
 const WING_Z := 0.22
 const WING_LEN := 0.88
-const MAT := Vector3(0.0, 1.025, -0.57)    ## the velvet mat, on the U counter's front section (z -0.72..-0.42)
+## the counter's mat, red: in the middle of the counter, filling the customer's opening between the two middle posts (x +-0.26),
+## from the rail (z -0.66) to your edge (-0.42)
+const MAT := Vector3(0.0, 1.025, -0.545)
+const MAT_SIZE := Vector2(0.47, 0.23)
 ## The banker's lamp stands just right of the mat, its green shade turned to face it: its light falls across the mat, not the counter.
-const LAMP_AT := Vector3(0.42, COUNTER_TOP, -0.50)
+const LAMP_AT := Vector3(0.52, COUNTER_TOP, -0.50)           ## clear of the mat
 const LAMP_YAW := -1.25                    ## the lamp faces +Z at 0; this turns it to look along -X, a little toward you
-const LAMP_SHADE := Vector3(0.35, COUNTER_TOP + 0.23, -0.50)     ## under the shade: where its light comes from
+const LAMP_SHADE := Vector3(0.45, COUNTER_TOP + 0.23, -0.50)     ## under the shade: where its light comes from
 const LAMP_ON := 7.2                       ## the lamp's light on the mat (pulled off: none at all)
 const BULB_ON := 1.3                       ## the glow under its shade
 const CUSTOMER_SPOT := Vector3(0.0, 0.0, -1.45)
@@ -134,7 +137,7 @@ static func build(root: Node3D) -> Dictionary:
 	# the counter's two wings coming back toward you, a U round where you stand (Timberline's plain counter, the same height as the
 	# glass case): the security monitor on the left wing, the restoration bench on the right
 	## (the U counter's own arms are the wings now: see _glass_counter)
-	_box(shop, Vector3(0, COUNTER_TOP + 0.006, MAT.z), Vector3(0.46, 0.01, 0.24), _mat(Color(0.32, 0.08, 0.1), 0.95))       ## the velvet mat
+	_counter_mat(shop)
 	# the warm light on the mat, from your right so nothing stands between you and the customer; a wall lantern by the window
 	_prop(shop, "shop/HK_lantern", Vector3(0.05, 1.75, -3.72), 0.36, -PI * 0.5)       ## plate on the back wall beside the window
 	for side: float in [-1.0, 1.0]:                                                     ## one on each side wall, by the counter
@@ -494,6 +497,19 @@ static func _workstation(shop: Node3D) -> void:
 	_parts_tray(holder, WORK_TRAY)
 	_work_lamp(holder)
 	_tool_board(holder, z0, z1)
+
+## The mat on the counter, made as the bench's is but red: a thin pad, woven, bound and stitched. Its face is what a piece rests on.
+static func _counter_mat(shop: Node3D) -> void:
+	var top := COUNTER_TOP + 0.011
+	_box(shop, Vector3(MAT.x, top - 0.0064, MAT.z), Vector3(MAT_SIZE.x, 0.012, MAT_SIZE.y), _mat(Color(0.14, 0.025, 0.03), 0.97))
+	var cloth := MeshInstance3D.new()
+	cloth.name = "CounterMat"
+	var q := PlaneMesh.new()
+	q.size = MAT_SIZE
+	cloth.mesh = q
+	cloth.material_override = Finish.mat_cloth(114, 56, Color(0.34, 0.06, 0.07))
+	cloth.position = Vector3(MAT.x, top, MAT.z)
+	shop.add_child(cloth)
 
 ## A shallow wooden tray in three compartments: screws, washers, and a few little brass pieces.
 static func _parts_tray(holder: Node3D, t: Vector3) -> void:

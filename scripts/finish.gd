@@ -110,12 +110,13 @@ static func wear() -> StandardMaterial3D:
 		_made["wear"] = m
 	return _made["wear"]
 
-## The restoration mat: woven dark green, a stitched binding, rubbed corners, a few old marks away from the middle.
-static func mat_cloth() -> StandardMaterial3D:
-	if not _made.has("mat"):
-		var w := 112
-		var h := 104
-		var img := _noise_image(w, h, Color(0.075, 0.19, 0.125), 0.09, 0.0, 21)
+## The shop's mats (the bench's green one, the counter's red one): woven, a stitched binding, rubbed corners, a few old marks
+## away from the middle. `w` x `h` pixels, at the bench mat's grain (about 243 to the metre), so the binding is the same width on both.
+static func mat_cloth(w: int = 112, h: int = 104, base: Color = Color(0.075, 0.19, 0.125)) -> StandardMaterial3D:
+	var key := "mat %dx%d %s" % [w, h, base.to_html()]
+	if not _made.has(key):
+		var img := _noise_image(w, h, base, 0.09, 0.0, 21)
+		var green := base.g > base.r                     ## (the corners rub pale and the old marks sit darker, in the cloth's own hue)
 		for y in h:
 			for x in w:
 				var c := img.get_pixel(x, y)
@@ -128,11 +129,12 @@ static func mat_cloth() -> StandardMaterial3D:
 					c = Color(0.62, 0.55, 0.36)
 				img.set_pixel(x, y, c)
 		for p: Vector2 in [Vector2(3, 3), Vector2(w - 4, 4), Vector2(4, h - 4), Vector2(w - 3, h - 3)]:
-			_blot(img, p, 11.0, Color(0.3, 0.32, 0.22), 0.65)
+			_blot(img, p, 11.0, Color(0.3, 0.32, 0.22) if green else base.lerp(Color(0.62, 0.4, 0.3), 0.6), 0.65)
+		var to := Vector2(w / 112.0, h / 104.0)
 		for p: Array in [[Vector2(20, 82), 9.0, Color(0.05, 0.08, 0.05)], [Vector2(92, 18), 7.0, Color(0.16, 0.15, 0.07)], [Vector2(88, 86), 5.0, Color(0.04, 0.06, 0.05)]]:
-			_blot(img, p[0], p[1], p[2], 0.6)
-		_made["mat"] = _mat_from(img, 0.97, 0.0, 0.0)
-	return _made["mat"]
+			_blot(img, (p[0] as Vector2) * to, p[1] * minf(1.0, minf(to.x, to.y) + 0.25), p[2] if green else base.darkened(0.55), 0.6)
+		_made[key] = _mat_from(img, 0.97, 0.0, 0.0)
+	return _made[key]
 
 static func glass() -> ShaderMaterial:
 	if not _made.has("glass"):

@@ -7,6 +7,7 @@ the security screens). The game builds proper cabinetry behind it (Shop._u_cabin
 Model space (Blender, Z up): x across (+-0.5 -> +-1.3 m in the shop), y toward the customer (+0.49 -> the front at z -0.72 m),
 z up (-0.212 -> the floor, 0.035 -> the countertop's underside at 0.9 m).
 Run:  blender -b -P tools/strip_counter.py
+then: python tools/level_counter_post.py   (one front post came out short)
 """
 import bpy, bmesh, os
 
