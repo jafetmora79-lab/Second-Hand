@@ -209,6 +209,7 @@ func _rule() -> ColorRect:
 
 func _build_inspect() -> void:
 	_inspect = _card(NOTES_W)
+	_inspect.custom_minimum_size = Vector2(NOTES_W, 0)      ## its full width even with nothing noted yet
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 5)
 	_inspect.add_child(v)

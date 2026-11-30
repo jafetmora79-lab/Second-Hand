@@ -76,6 +76,8 @@ func run() -> void:
 	check(not g.ui._speech.visible and g.ui.actions_owner == "seller", "his words are dismissed by turning the pages (%d), the choices remain" % n)
 	g.start_inspect()
 	await wait(0.8)
+	var notes: Rect2 = g.ui._inspect.get_global_rect()
+	check(notes.size.x >= g.ui.NOTES_W - 1.0 and absf(notes.end.x - (g.ui.get_viewport_rect().size.x - 24.0)) < 2.0, "the empty notes keep their width, at the right edge (%s)" % notes)
 	check(g.tutorial == 3 and not g.ui._bench_prompt.visible and not g.ui._hint.visible, "inspecting: tip 3, no bench button, no controls strip")
 	g.want_q = Quaternion(Vector3.UP, 1.2) * g.rest_q
 	await wait(0.3)
