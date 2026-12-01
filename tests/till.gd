@@ -110,6 +110,7 @@ func run() -> void:
 	Input.parse_input_event(down)
 	Input.flush_buffered_events()
 	g._zoom_dir = (spot - g.cam.global_position).normalized()          ## (the pointer put over the register, in the game only)
+	g._zoom_state = g.state
 	await wait(1.5)
 	var near: Rect2 = g.screen_rect_of(holder)
 	var screen := root.get_visible_rect()
@@ -129,6 +130,22 @@ func run() -> void:
 	Input.flush_buffered_events()
 	await wait(1.5)
 	check(absf(g.cam.fov - plain_fov) < 1.0 and g._zoom_dir == Vector3.ZERO, "let go, the view steps back (%.1f)" % g.cam.fov)
+	down.pressed = true
+	Input.parse_input_event(down)
+	Input.flush_buffered_events()
+	g._zoom_dir = (spot - g.cam.global_position).normalized()
+	g._zoom_state = g.state
+	await wait(0.3)
+	g.state = "at_door"                                        ## a ring while looking closely
+	await wait(0.3)
+	check(g._zoom_dir == Vector3.ZERO, "something happening lets the zoom go, Z still down")
+	g.state = "idle"
+	await wait(0.3)
+	check(g._zoom_dir == Vector3.ZERO, "until Z is pressed again")
+	down.pressed = false
+	Input.parse_input_event(down)
+	Input.flush_buffered_events()
+	await wait(0.3)
 	g.to_bench()
 	await wait(2.5)
 	var bench_fov: float = g.cam.fov
