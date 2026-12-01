@@ -106,7 +106,11 @@ var shelf_slots: Array = []
 var rep := {}                              ## what the shop remembers about each caller: {"visits", "fakes", "robbed"}
 var feed: SubViewport                      ## the porch camera
 var day_total := 1                         ## callers today, for the time of day: morning at the first, night after the last
-var day_time := 0.0                        ## 0 morning .. 1 night, shown through the window
+var day_time := 0.0                        ## 0 morning .. 1 night, shown through the window (worked out from game_hour: nothing tweens it)
+var game_hour := 8.0                       ## THE time of day, 8.0 (opening) to 20.0 (dark): the clock's hands and the sky both read it
+var _night := false                        ## the day's trading is over (or the shop is shut for the day): the evening runs on to dark
+var _resume_hour := -1.0                   ## a saved afternoon's hour, for the day that starts from it
+var _lit_time := -1.0
 var tutorial := 0                          ## the guided first customer on day 1: the step shown (0 not started, -1 done or skipped)
 
 ## The tutorial itself is scripts/tutorial.gd and scripts/tutorial_steps.gd; `tutorial` above only says whether this week has had it.
@@ -307,6 +311,10 @@ func _intro_over() -> void:
 # ---- the day -----------------------------------------------------------------------------------------------------------------------
 
 func _start_day() -> void:
+	_night = false
+	game_hour = _resume_hour if _resume_hour >= 8.0 and _resume_hour < 20.0 else 8.0      ## a morning opens at eight
+	_resume_hour = -1.0
+	_push_light(true)
 	_morning = _save_data().duplicate(true)
 	Sound.music("shop", 4.0)                              ## the day's tune comes in as the shop opens (out of the title, on the first morning)
 	Sound.room(true)
@@ -357,7 +365,7 @@ func _start_day() -> void:
 	ui.show_day_title("Day %d" % day, _day_line())
 	state = "idle"
 	day_total = maxi(1, queue.size())
-	_set_time(0.0, 0.1)
+	_push_light(true)                                    ## (the sky as game_hour has it: eight, or a saved afternoon)
 	at_bench = false
 	walk_t = 0.0
 	visits.open_day(bool(queue[0].get("tutorial", false)))
@@ -422,7 +430,6 @@ func _next_visitor() -> void:
 	visits.next_in = -1.0
 	visit_n += 1
 	door_engaged = false
-	_set_time(0.85 * float(day_total - queue.size()) / float(day_total), 4.0)      ## the day wears on with each caller; dusk by the last
 	visitor = queue.pop_front()
 	if visitor["type"] == "buyer" and not visitor.get("many", false) and not _wants_any(visitor["id"]):
 		var other := "decorator" if visitor["id"] == "collector_b" else "collector_b"
@@ -596,12 +603,15 @@ func _trading_done() -> void:
 	visits.hours = "closed"
 	visits.next_in = -1.0
 	state = "idle"
-	_set_time(1.0, 3.0)
+	_night = true                                         ## the evening runs on to dark (_clock_frame)
 	_show_sign()
 	ui.toast("That was the day's last caller. Work at the bench as long as you like, then finish the day.")
 
 ## A caller has been seen to and is on their way: the wait for the next one starts now.
 func _encounter_over() -> void:
+	talk_focus = false                                    ## nobody to look at: free look again
+	monitor_view = false
+	_zoom_dir = Vector3.ZERO
 	ui.hide_speech()                                      ## nothing said stays on screen after they have gone
 	ui.hide_choices()
 	state = "idle"
@@ -705,7 +715,7 @@ func set_hours(to: String) -> void:
 		"closed":
 			queue.clear()
 			visits.next_in = -1.0
-			_set_time(1.0, 4.0)
+			_night = true
 			ui.toast("Closed for the day. The bench is yours; finish the day when you're ready.")
 	_show_sign()
 
@@ -731,6 +741,7 @@ func answer_door() -> void:
 		return
 	if restoring:
 		suspend_restore()
+	ui.close_supplies()                                  ## (a catalogue left open is put away when they are answered, not when they ring)
 	door_engaged = true
 	to_counter()                                         ## (at once: nothing of the bench's can come back while they are seen to)
 	_bench_shown = false
@@ -753,7 +764,7 @@ func _caller_gives_up(why: String) -> void:
 	var engaged := door_engaged
 	_porch_off()
 	if engaged:
-		_aim_at(Vector3.ZERO)
+		leave_monitor()
 		ui.hide_actions()
 	ui.hide_speech()
 	ui.toast(why)
@@ -830,6 +841,7 @@ func to_bench() -> void:
 	if station() != Station.COUNTER or not _bench_open():          ## one trip at a time
 		return
 	ui.hide_speech()
+	monitor_view = false
 	at_bench = true
 	talk_focus = false
 	bench_yaw = 0.0
@@ -1942,12 +1954,40 @@ func _standing(delta: int, why: String) -> void:
 	visitor["standing"] = done
 	standing = clampi(standing + delta, 0, 100)
 
-## Moves the light outside toward a time of day (0 morning, 1/3 midday, 2/3 sunset, 1 night) over `secs`.
-func _set_time(t: float, secs: float) -> void:
-	var tw := create_tween()
-	tw.tween_method(func(v: float) -> void:
-		day_time = v
-		Outside.set_time(v), day_time, t, secs).set_trans(Tween.TRANS_SINE)
+## Sets the time of day at once (0 morning, 1/3 midday, 2/3 sunset, 1 night): the title's evening, the opening shot, a new morning.
+## (`secs` is no longer a tween: the day's own time flows in _clock_frame, from game_hour.)
+func _set_time(t: float, _secs: float = 0.0) -> void:
+	game_hour = 8.0 + 12.0 * clampf(t, 0.0, 1.0)
+	_push_light(true)
+
+func _push_light(force: bool = false) -> void:
+	day_time = clampf((game_hour - 8.0) / 12.0, 0.0, 1.0)
+	if force or absf(day_time - _lit_time) > 0.0012:
+		_lit_time = day_time
+		Outside.set_time(day_time)
+
+const HOUR_RATE := 1.4 / 60.0              ## game hours a real second: the day's 12 hours in about 8.5 minutes, held to the callers' pace below
+const NIGHT_RATE := 8.0                    ## the evening after the last caller (or closing early) runs this many times faster, to dark
+
+## Each frame: the one clock. It flows by itself, but never past where the day has got to by its callers (dusk comes with the last, as
+## it always did) and catches up smoothly if it is behind them; it holds while the tutorial runs, and in the title, the shots and the
+## menus (the tree is paused in a menu, and a long frame, a hidden tab, is not a jump). The hands and the sky are both set from it.
+func _clock_frame(delta: float) -> void:
+	var dt := minf(delta, 0.1)
+	var running: bool = state in ["idle", "walking", "at_door", "talk", "inspect", "haggle", "sell", "robbery", "refused", "story"] 		and not ui.cinema and menus.open == "" and not (tutor != null and tutor.active() and tutor.tag == "tour")
+	if running:
+		if _night:
+			game_hour = minf(game_hour + HOUR_RATE * NIGHT_RATE * dt, 20.0)
+		else:
+			var slot := 12.0 * 0.85 / float(maxi(day_total, 1))                  ## one caller's share of the day, in hours
+			var served := float(day_total - queue.size())
+			var floor_h := 8.0 + slot * maxf(served - 1.0, 0.0)
+			var cap_h := 8.0 + slot * served
+			if game_hour < cap_h:
+				var rate := HOUR_RATE * (6.0 if game_hour < floor_h - 0.02 else 1.0)
+				game_hour = minf(game_hour + rate * dt, cap_h)
+	_push_light()
+	Shop.set_clock(shop.get("clock_hands", []), game_hour)
 
 ## Now and then an animal wanders past the window (a rabbit, a wolf, a bear far off, a raven overhead).
 func _animal_loop() -> void:
@@ -1960,8 +2000,6 @@ func _animal_loop() -> void:
 ## What the shop points out when it first matters, one at a time, after the guided first customer.
 const HINTS := {
 	"sell": "A buyer. Show a piece to hear an offer: what you paid is on each button. They only look at what they collect.",
-	"catalogue": "You own a piece. Walk to the workbench (E) and open the Equipment Catalogue to order tools by post.",
-	"restore": "Your tools can work on a piece. Walk to the bench (E) and take it down: clean, genuine pieces fetch more.",
 	"ledger": "The ledger (L) keeps your callers, your pieces and your accounts.",
 	"rent": "Rent falls due every seventh day, at closing. Keep enough in the till.",
 	"post": "Something came in the post. Letters and newspapers stay in the ledger, under Post.",
@@ -2100,7 +2138,6 @@ func _at_door() -> void:
 	feed.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	screen_mat.set_shader_parameter("on", 1.0)
 	create_tween().tween_method(func(v: float) -> void: screen_mat.set_shader_parameter("noise", v), 1.0, 0.0, 0.6)   ## the set warming up
-	ui.close_supplies()
 	if restoring or at_bench:
 		if restoring:
 			_scrubbing = false                            ## the stroke stops where it is; what it did is kept
@@ -2108,10 +2145,7 @@ func _at_door() -> void:
 			_keep_dirt(restore_st)
 		ui.toast(FrontierText.message("waiting") if restoring and FrontierItems.has_kind(String(restore_st["item"].get("kind", ""))) else "Someone's at the door. Finish what you're doing, then check the monitor (C).")
 		return
-	_bench_shown = false
-	if tutor.holds_door():
-		return                                            ## the first morning: checking the monitor is yours to do
-	answer_door()
+	_bench_shown = false                                  ## (the notification at the top is all: the monitor is looked at when the player chooses)
 
 ## What the shop remembers about a caller, for the camera.
 func _memory(id: String) -> String:
@@ -2162,7 +2196,7 @@ func buzz_in() -> void:
 	ui.hide_actions()
 	ui.hide_speech()                                     ## the porch camera's picture and words go as they come in
 	_porch_off()
-	_aim_at(Vector3.ZERO)
+	leave_monitor()                                      ## (back to where they were looking: the view turns to the caller when they arrive)
 	_remember(visitor["id"], "visits")
 	state = "walking"
 	_door(true)
@@ -2190,7 +2224,7 @@ func turn_away() -> void:
 		suspend_restore()
 	ui.hide_actions()
 	_porch_off()
-	_aim_at(Vector3.ZERO)
+	leave_monitor()
 	var vid: String = visitor["id"]
 	if visitor.get("tutorial", false):
 		skip_tutorial()                                  ## sending the first caller away is an answer too: on to the hints
@@ -2382,6 +2416,10 @@ func _build_monitor() -> void:
 
 func _arrived() -> void:
 	var info: Dictionary = visitor["info"]
+	monitor_view = false                                 ## at the counter: the view turns to their face (short and smooth), the cursor comes free
+	_zoom_dir = Vector3.ZERO
+	_zoom_fov = false
+	talk_focus = true
 	figure.rotation = Vector3.ZERO                       ## face the counter
 	if not People.play(figure, "idle") and not People.play(figure, "talk"):      ## no idle clip: a talking gesture that ends on a standing pose
 		People.stop(figure)
@@ -2668,8 +2706,9 @@ func _open_day() -> void:
 	if Sound.current() == "":
 		Sound.music("title", 1.0)                         ## the first morning (or after the closing piece has ended): the title under the shot
 	Sound.room(false)
-	day_time = 0.0
-	Outside.set_time(0.0)
+	_night = false
+	game_hour = 8.0
+	_push_light(true)
 	Shop.set_sign(shop.get("sign"), 0.0)
 	Shop.set_room_lights(shop["node"], 0.15)
 	_shot_begin()
@@ -2729,7 +2768,7 @@ func _save_data() -> Dictionary:
 	var data := {"version": SAVE_VERSION, "day": day, "money": money, "standing": standing, "week_profit": week_profit, "rep": rep,
 		"town": town, "purchases": purchases, "accounts": accounts, "tutorial": tutorial, "seed": game_seed, "rng_state": rng.state,
 		"stock": shelf, "rent_paid_total": rent_paid_total, "ending": ending, "tools": tools_owned, "craft": craft.to_save(),
-		"suspended": stock.find(suspended) if not suspended.is_empty() else -1, "bench_lamp": bench_lamp, "story": story.state.duplicate(true), "hints": hints.duplicate(true), "lessons": lessons.duplicate(), "marks": marks.duplicate()}
+		"suspended": stock.find(suspended) if not suspended.is_empty() else -1, "bench_lamp": bench_lamp, "story": story.state.duplicate(true), "hints": hints.duplicate(true), "lessons": lessons.duplicate(), "marks": marks.duplicate(), "hour": game_hour, "night": _night}
 	return data
 
 func _write_save(data: Dictionary) -> bool:
@@ -2803,6 +2842,7 @@ func load_game() -> bool:
 	Shop.set_work_lamp(shop["node"], bench_lamp)
 	marks = (d.get("marks", {}) as Dictionary).duplicate()
 	marks.erase("_lids")
+	_resume_hour = float(d.get("hour", -1.0)) if not bool(d.get("night", false)) else -1.0      ## (a saved afternoon is the sky it was)
 	game_seed = int(d["seed"])
 	rng.seed = game_seed
 	rng.state = int(d["rng_state"])
@@ -2948,9 +2988,11 @@ func _shop_view(instant: bool = false) -> void:
 ## The view from behind the counter, each frame: the counter view turned by the player's look-around, or, while a customer is talking,
 ## turned to their face with a little zoom.
 var at_monitor := false                    ## the view is leaning in on the porch camera's monitor
-
+var monitor_view := false                  ## ...because the player asked: nothing turns the view to the monitor by itself any more
+var _before_monitor := Vector2.ZERO        ## where the player was looking when it was opened, to go back to
+var _zoom_fov := false                     ## Z is held about the shop: the view is narrowed (and, with a free cursor, turned to the spot)
 const ZOOM_FOV := 0.42                     ## holding Z, the view takes in this much of what it did
-const ZOOM_PULL := 0.82                    ## ...turned this far toward the spot, so a thing near the edge comes well into view
+const ZOOM_PULL := 0.95                    ## ...turned this far toward the spot (a free cursor), so a thing near the edge comes to the middle
 var _zoom_dir := Vector3.ZERO              ## what Z was pressed over (zero: not zoomed)
 var _zoom_state := ""                      ## what you were facing when Z went down ("": it is up)
 
@@ -2960,13 +3002,22 @@ func _zoom_frame() -> void:
 	if not Input.is_key_pressed(KEY_Z):
 		_zoom_dir = Vector3.ZERO
 		_zoom_state = ""
+		_zoom_fov = false
 	elif not (state in VIEW_STATES and not at_bench and not restoring and walk_t <= 0.0 and not ui.reading()):
 		_zoom_dir = Vector3.ZERO
+		_zoom_fov = false
 	elif _zoom_state == "":
 		_zoom_state = "talk" if talk_focus else "shop"
-		_zoom_dir = cam.project_ray_normal(get_viewport().get_visible_rect().size * 0.5 if Touch.on else get_viewport().get_mouse_position())      ## (a finger: the middle of the view)
+		_zoom_fov = true
+		if free_look or Touch.on:
+			_zoom_dir = Vector3.ZERO                           ## the ring (or a finger's view) is at the middle: the lens narrows on it
+		else:
+			_zoom_dir = cam.project_ray_normal(get_viewport().get_mouse_position())      ## the cursor, in the viewport's own coordinates
 	elif talk_focus and _zoom_state != "talk":
 		_zoom_dir = Vector3.ZERO                               ## someone is speaking to you: look at them (press Z again to look away)
+		_zoom_fov = false
+	else:
+		_zoom_fov = true                                       ## (held: the lens stays narrowed)
 
 func _view(delta: float) -> void:
 	at_monitor = false
@@ -2976,15 +3027,13 @@ func _view(delta: float) -> void:
 	var rate := LOOK_EASE
 	var eye := SHOP_EYE
 	var to_mon := (monitor_screen - SHOP_EYE).normalized()
-	if not restoring and not at_bench and walk_t <= 0.0 and not talk_focus and monitor_screen != Vector3.ZERO and (-want.z).angle_to(to_mon) < MONITOR_SNAP:
-		# looking at the monitor: lean in and zoom until its screen fills the middle of the view
+	if monitor_view and not restoring and not at_bench and walk_t <= 0.0 and not talk_focus and monitor_screen != Vector3.ZERO:
+		# the monitor, because it was asked for: lean in and zoom until its screen fills the middle of the view
 		eye = SHOP_EYE + to_mon * maxf(0.0, SHOP_EYE.distance_to(monitor_screen) - 0.9)    ## near enough to read, the whole set in view
 		want = Basis.looking_at(monitor_screen - Vector3(0, 0.045, 0) - eye)    ## a little low, so the screen sits above the speech box
 		fov = MONITOR_FOV
 		rate = TALK_EASE
 		at_monitor = true
-		if state == "at_door" and not door_engaged:        ## looking at them is answering
-			answer_door()
 	elif at_bench and browsing != "":
 		var view := _browse_view(browsing)
 		eye = view[0]
@@ -3009,10 +3058,11 @@ func _view(delta: float) -> void:
 		fov = SHOP_FOV * TALK_FOV_SCALE * (1.1 if Touch.phone else 1.0)
 		rate = TALK_EASE
 	_zoom_frame()
-	if _zoom_dir != Vector3.ZERO:
-		var ahead := (-want.z).normalized()
-		want = Basis.looking_at(ahead.slerp(_zoom_dir, ZOOM_PULL))
-		fov *= ZOOM_FOV
+	if _zoom_fov:
+		if _zoom_dir != Vector3.ZERO:                      ## a free cursor: turned toward what it was on when Z went down
+			var ahead := (-want.z).normalized()
+			want = Basis.looking_at(ahead.slerp(_zoom_dir, ZOOM_PULL))
+		fov *= ZOOM_FOV                                    ## (captured: the ring is at the middle already, so only the lens narrows)
 		rate = TALK_EASE
 	var walking := walk_t > 0.0 and walk_t < 1.0 or at_bench != (walk_t >= 1.0)
 	var move := 1.0 - exp(-rate * delta)
@@ -3025,9 +3075,26 @@ func _view(delta: float) -> void:
 	cam.transform = Transform3D(cam.transform.basis.slerp(want.orthonormalized(), k).orthonormalized(), cam.position.lerp(eye, move))
 	cam.fov = lerpf(cam.fov, fov, k)
 
+## True once the camera has been still a moment: the tutorial points at things only then (not at where they were a moment ago).
+var _still_t := 0.0
+var _last_q := Quaternion.IDENTITY
+var _last_pos := Vector3.ZERO
+var _last_fov := 0.0
+func view_settled() -> bool:
+	return _still_t >= 0.2
+
+func _track_settle(delta: float) -> void:
+	var q := cam.global_transform.basis.get_rotation_quaternion()
+	var moved := q.angle_to(_last_q) > 0.0012 or cam.global_position.distance_to(_last_pos) > 0.002 or absf(cam.fov - _last_fov) > 0.04
+	_still_t = 0.0 if moved else _still_t + delta
+	_last_q = q
+	_last_pos = cam.global_position
+	_last_fov = cam.fov
+
 func _process(delta: float) -> void:
 	_free_look_frame(delta)
-	Shop.set_clock(shop.get("clock_hands", []), 8.0 + day_time * 12.0)   ## opening at eight, dark by eight
+	_clock_frame(delta)
+	_track_settle(delta)
 	if amber != null:
 		var k: float = amber.get_shader_parameter("inspection")
 		amber.set_shader_parameter("inspection", move_toward(k, 1.0 if state in ["inspect", "haggle"] else 0.0, delta * 2.5))
@@ -3037,6 +3104,10 @@ func _process(delta: float) -> void:
 		if state == "inspect":                                ## framed to its size, lids and all
 			zoom = lerpf(zoom, inspect_distance(), clampf(delta * 2.0, 0.0, 1.0))
 		var want := Transform3D(Basis.looking_at(-dir), target + dir * zoom)
+		if state == "inspect" and tutor != null and tutor.active() and tutor.note_shown():
+			var vh := get_viewport().get_visible_rect().size
+			var reserve := tutor.note_rect().end.x + 24.0                  ## the tutorial's note keeps its place on the left: the piece is framed to the right of it
+			want.origin -= want.basis.x * (reserve * 0.5 * 2.0 * zoom * tan(deg_to_rad(INSPECT_FOV) * 0.5) / vh.y)
 		var seen := _focus_view(delta, want)
 		cam.transform = cam.transform.interpolate_with(seen[0], clampf(delta * (14.0 if focus_k > 0.0 else 8.0), 0.0, 1.0))
 		cam.fov = lerpf(cam.fov, seen[1], clampf(delta * (14.0 if focus_k > 0.0 else 8.0), 0.0, 1.0))
@@ -3048,10 +3119,6 @@ func _process(delta: float) -> void:
 				_turn_bench(Vector2(keys.x, -keys.y) * 260.0 * delta)          ## the keys turn the piece, not the view
 		elif keys != Vector2.ZERO:
 			_look(-keys.x * 1.4 * delta, keys.y * 1.0 * delta)
-		if at_bench and not restoring and not _bench_open():     ## someone needs you: back to the till
-			to_counter()
-			if state == "at_door":
-				_aim_at(monitor_screen)
 		walk_t = move_toward(walk_t, 1.0 if at_bench else 0.0, delta / WALK_TIME)
 		_view(delta)
 		_bench_offer()
@@ -3263,6 +3330,8 @@ func _examine_hint() -> void:
 	var c := _detail_at(mp) if _focus.is_empty() and not dragging else {}
 	_hover_id = String(c.get("id", ""))
 	var word := guidance(c)
+	if word == "" and not dragging and tutor.allows("part") and get_viewport().gui_get_hovered_control() == null:
+		word = part_label(_part_at(mp))                        ## the moving parts name what a right click does
 	ui.loupe_at = mp
 	ui.loupe_on = word != ""
 	ui.loupe_progress = 0.0
@@ -3270,7 +3339,7 @@ func _examine_hint() -> void:
 
 ## A click on the piece: notes the detail there, if the way it takes is being used.
 func examine(at: Vector2) -> bool:
-	if state != "inspect" or not _focus.is_empty():
+	if state != "inspect" or not _focus.is_empty() or not tutor.allows("examine"):
 		return false
 	var c := examinable(at)
 	if c.is_empty():
@@ -3288,7 +3357,11 @@ func examine(at: Vector2) -> bool:
 
 ## Something new has been found (it is already in the piece's notes): a sound, a thought, and for a detail that matters a look at it
 ## closer. The camera doesn't move from where it is: it turns to the place and narrows, then goes back, so it can't go through anything.
+var _testing := false                      ## a mechanism is being tested: what it shows is a quiet note, not a discovery
 func discovered(c: Dictionary) -> void:
+	if _testing:
+		Sound.play("clue_low", -16.0)                        ## (no sharp chime: the test's own sound was the news; the thought is said by _tried_it)
+		return
 	var kind := Expert.category(c)
 	var slight: bool = kind in ["Wear and damage", "Mechanism"] or c.get("damage", false)
 	Sound.play("clue_low" if kind in ["Previous repair", "Construction", "Serial numbers", "Wear and damage"] else "clue", -8.0)
@@ -3358,7 +3431,8 @@ func _set_mouse(mode: Input.MouseMode) -> void:
 
 ## Nobody needs the cursor: nothing to click on the screen but the world.
 func _look_room() -> bool:
-	if _drag_look() or not state in ["idle", "walking"] or restoring or at_bench or walk_t > 0.0 or String(browsing) != "":
+	var calm: bool = state in ["idle", "walking"] or (state == "at_door" and not door_engaged)      ## (a ring alone changes nothing)
+	if _drag_look() or not calm or monitor_view or talk_focus or restoring or at_bench or walk_t > 0.0 or String(browsing) != "":
 		return false
 	if menus.open != "" or ui.cinema or ui.reading() or ui._ledger != null or ui._supplies != null \
 			or (ui._summary != null and is_instance_valid(ui._summary)) or ui._tip.visible:
@@ -3480,7 +3554,8 @@ func _input(event: InputEvent) -> void:
 			var rel := (event as InputEventMouseMotion).relative
 			if _lock_age > 0.15:                             ## (not the jump a browser can report as it hands the mouse back)
 				rel = rel.limit_length(160.0)
-				_look(-rel.x * LOOK_SENS, -rel.y * LOOK_SENS)
+				var lens := clampf(cam.fov / SHOP_FOV, 0.4, 1.0)      ## (a narrowed lens turns more slowly)
+				_look(-rel.x * LOOK_SENS * lens, -rel.y * LOOK_SENS * lens)
 			get_viewport().set_input_as_handled()
 			return
 		if event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
@@ -3533,6 +3608,11 @@ func _notification(what: int) -> void:
 
 ## C: the porch monitor (answering, if someone is waiting). Q: back to the counter. E: the workbench.
 func look_at_porch() -> void:
+	if monitor_view:
+		leave_monitor()                                    ## (C again, or Q, or the Counter button: back to looking round)
+		return
+	if not tutor.allows("monitor"):
+		return
 	if state == "at_door" and not door_engaged:
 		answer_door()
 		return
@@ -3548,12 +3628,24 @@ func look_at_porch() -> void:
 func look_at_counter() -> void:
 	if at_bench:
 		to_counter()
+	elif monitor_view:
+		leave_monitor()
 	else:
 		_aim_at(Vector3.ZERO)
+
+## Out of the monitor's view, back to looking where they were looking before.
+func leave_monitor() -> void:
+	monitor_view = false
+	_zoom_dir = Vector3.ZERO
+	look_yaw = _before_monitor.x
+	look_pitch = _before_monitor.y
 
 ## Points the look-around at a spot (the monitor), or back to the counter view with Vector3.ZERO.
 func _aim_at(p: Vector3) -> void:
 	_zoom_dir = Vector3.ZERO                               ## the view is being turned somewhere: no longer over the zoomed spot
+	if p == monitor_screen and not monitor_view:
+		_before_monitor = Vector2(look_yaw, look_pitch)     ## (where they were looking, to go back to)
+	monitor_view = p == monitor_screen and monitor_screen != Vector3.ZERO
 	if p == Vector3.ZERO:
 		look_yaw = 0.0
 		look_pitch = 0.0
@@ -3726,7 +3818,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				set_eye(not eye_on)
 			KEY_E:
 				var lv := _living()
-				if lv != null:
+				if lv != null and tutor.allows("part"):
 					lv.toggle()                              ## open or shut every lid and cover
 		return
 	if event is InputEventMouseButton:
@@ -3767,6 +3859,8 @@ func lamp_at(at: Vector2) -> bool:
 	return cam.unproject_position(Shop.WORK_LAMP_HEAD).distance_to(at) < 56.0 * get_viewport().get_visible_rect().size.y / 720.0
 
 func toggle_bench_lamp() -> void:
+	if not tutor.allows("lamp"):
+		return
 	bench_lamp = not bench_lamp
 	Shop.set_work_lamp(shop["node"], bench_lamp)
 	Sound.play("click", -8.0, 0.9)
@@ -3811,6 +3905,8 @@ func tool_at(at: Vector2) -> String:
 
 ## Your own choice of a tool (its key or button): choosing the one already in your hand puts it back on the roll.
 func choose_tool(kind: String) -> void:
+	if not tutor.allows("tool"):
+		return
 	if restoring and kind == tool_kind and not tool_down:
 		put_tool_down()
 	else:
@@ -3850,7 +3946,7 @@ func put_tool_down() -> void:
 
 ## Right button on the bench: opens, shuts or winds the part under the mouse, unless the works are held for a repair step.
 func _operate_part(mp: Vector2) -> void:
-	if not restoring or not _bench_ready:
+	if not restoring or not _bench_ready or not tutor.allows("part"):
 		return
 	var n: Node3D = restore_st["node"]
 	var mech := Mechanism.of(n)
@@ -3992,6 +4088,8 @@ const SOUNDS := "res://assets/audio/"
 ## nothing happens. Hearing it is finding it: winding the key finds those clues as surely as the loupe.
 func _windup() -> void:
 	var lv := _living()
+	if lv != null and not lv.operated.is_connected(_operated):
+		lv.operated.connect(_operated.bind(lv))
 	if lv == null or not lv.has_key():
 		return
 	var ids: Array = []
@@ -4032,6 +4130,40 @@ func _windup_bench(n: Node3D, it: Dictionary) -> void:
 	lv.run_sound = load(SOUNDS + run)
 	lv.run_len = maxf(1.0, (lv.run_sound as AudioStream).get_length() - tail) * Mechanism.run_share(it)
 
+## A part of the piece on the mat has been worked by hand. Winding the key is heard (see `_windup`); turning a watch's crown tests
+## it. Opening a lid is looking, not testing.
+func _operated(_part: String, kind: String, lv: Living) -> void:
+	if lv != _living():
+		return
+	if kind == "crown" and Condition.TRYABLE.has(item.get("kind", "")):
+		Sound.play("mech_tick", -9.0)
+		_tried_it()
+
+## What each part is called under the pointer: the approved wording. "" if it is not a part.
+func part_label(pname: String) -> String:
+	var lv := _living()
+	if lv == null or pname == "":
+		return ""
+	for p: Dictionary in lv.parts:
+		if p["name"] != pname:
+			continue
+		var n := String(pname).to_lower()
+		if p["type"] == "spin":
+			match String(p["role"]):
+				"key":
+					return "Wind the key"
+				"crown":
+					return "Turn the crown"
+			return "Turn handle" if "handle" in n or "crank" in n else ""
+		if p["type"] == "hinge":
+			var open: bool = float(p["target"]) > 0.5
+			if "shutter" in n:
+				return "Press shutter"
+			if "cap" in n:
+				return "Tighten cap" if open else "Unscrew cap"
+			return "Close lid" if open else "Open lid"
+	return ""
+
 ## "Try it", while appraising: the key is wound, or the piece is worked by hand. What its working shows goes into the notes.
 func try_mechanism() -> void:
 	if state != "inspect" or item.is_empty() or item_node == null or not Condition.TRYABLE.has(item.get("kind", "")):
@@ -4051,13 +4183,26 @@ func try_mechanism() -> void:
 
 ## It has been tried: its working is known from now on, and any detail only working it shows is found.
 func _tried_it() -> void:
+	if item.get("tried", false):
+		return                                               ## (a mechanism already tested says nothing more)
 	item["tried"] = true
+	var fault := false
+	_testing = true
 	for c: Dictionary in item["clues"]:
 		if Condition.MECH_CLUES.has(c["id"]) and not c["id"] in item["found"] and not (c["id"] == "spring" and Mechanism.done(item, "new_spring")):
 			item["found"].append(c["id"])
+			fault = fault or not Condition.MECH_CLUES[c["id"]][1]
 			ui.found_clue(c)
 			if c.get("fake", false):
 				_caught_fake(item)
+	_testing = false
+	var pick := absi(hash(String(item.get("name", "")))) 
+	var faults := ["That's not quite right.", "The mechanism isn't engaging.", "Something's interrupting the movement.", "That will need some attention."]
+	var goods := ["Still working after all these years.", "That seems to be in good order.", "The mechanism runs smoothly."]
+	if fault or Condition.working(item)[0] == "warn":
+		ui.think(faults[pick % faults.size()], 3.0)
+	else:
+		ui.think(goods[pick % goods.size()], 3.0)
 	ui.refresh_inspect(item)
 
 ## Clues you find by listening (winding the piece on the mat).
@@ -4086,18 +4231,29 @@ func _living() -> Living:
 ## Opens or shuts the lid (or the watch's cover) the mouse is on.
 func _click_part(mp: Vector2) -> void:
 	var lv := _living()
-	if lv == null:
+	if not tutor.allows("part"):
 		return
+	var pname := _part_at(mp)
+	if pname != "" and lv != null:
+		lv.toggle(pname)
+	elif pname == "" and _part_hit and Condition.TRYABLE.has(item.get("kind", "")) and (lv == null or not lv.has_key()) and not item.get("tried", false):
+		try_mechanism()                                       ## a piece with no key or crown to turn is worked by hand
+
+var _part_hit := false                     ## the last `_part_at` ray met the piece itself
+## The name of the moving part of the held piece under screen point `mp` ("" if none).
+func _part_at(mp: Vector2) -> String:
+	_part_hit = false
+	if item_node == null or not is_instance_valid(item_node):
+		return ""
 	var from := cam.project_ray_origin(mp)
 	var q := PhysicsRayQueryParameters3D.create(from, from + cam.project_ray_normal(mp) * 3.0)
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	if hit.is_empty():
-		return
+		return ""
+	_part_hit = true
 	var body := hit["collider"] as CollisionObject3D
 	var owner_id := body.shape_find_owner(int(hit["shape"]))
-	var pname := Living.part_of(body.shape_owner_get_owner(owner_id) as Node)
-	if pname != "":
-		lv.toggle(pname)
+	return Living.part_of(body.shape_owner_get_owner(owner_id) as Node)
 
 # ---- haggling ----------------------------------------------------------------------------------------------------------------------
 
@@ -4109,6 +4265,8 @@ func start_haggle() -> void:
 
 ## The player offers `offer` for the object on the mat. Returns what the seller says.
 func make_offer(offer: int) -> void:
+	if not tutor.allows("negotiate"):
+		return
 	var info: Dictionary = visitor["info"]
 	var id: String = visitor["id"]
 	var floor_p: int = item["floor"]
@@ -4155,9 +4313,26 @@ func _telling(it: Dictionary) -> Dictionary:
 
 func _damage_found(it: Dictionary) -> Dictionary:
 	for c: Dictionary in it.get("clues", []):
-		if c.get("damage", false) and c["id"] in it["found"]:
+		if c.get("damage", false) and c["id"] in it["found"] and not Condition.MECH_CLUES.has(c["id"]):
 			return c
 	return {}
+
+## A mechanical fault found in the piece (and not repaired): what you can honestly argue from. {} if none.
+func _mech_fault(it: Dictionary) -> Dictionary:
+	for c: Dictionary in it.get("clues", []):
+		if Condition.MECH_CLUES.has(c["id"]) and not Condition.MECH_CLUES[c["id"]][1] and c["id"] in it.get("found", []) \
+				and not (c["id"] == "spring" and Mechanism.done(it, "new_spring")):
+			return c
+	return {}
+
+## What you say of it: the approved lines.
+func _mech_line(c: Dictionary) -> String:
+	match String(c["id"]):
+		"spring":
+			return "\"The mechanism isn't working. I'll have to account for the repair.\""
+		"comb", "bellows":
+			return "\"It's working, but not quite as it should.\""
+	return "\"That'll need some work before I can sell it.\""
 
 ## The ways to argue a price, each once an encounter. A seller: point out damage you've found (only then), ask the piece's history,
 ## or explain you need a margin. A buyer: point out the maker's mark (if you found it), tell the piece's story, or mention another buyer.
@@ -4168,8 +4343,10 @@ func tactics() -> Array:
 	var used: Array = visitor.get("tactics", [])
 	var out: Array = []
 	if visitor["type"] == "seller" and state == "haggle":
-		if not "damage" in used and "damage" in _found_types(item):
+		if not "damage" in used and not _damage_found(item).is_empty():
 			out.append(["damage", "Point out the damage"])
+		if not "mechanism" in used and not _mech_fault(item).is_empty():
+			out.append(["mechanism", _mech_line(_mech_fault(item))])
 		if not "evidence" in used and not _telling(item).is_empty():
 			out.append(["evidence", "Say what doesn't match"])
 		if not "history" in used:
@@ -4187,6 +4364,8 @@ func tactics() -> Array:
 	return out
 
 func use_tactic(kind: String) -> void:
+	if not tutor.allows("negotiate"):
+		return
 	var ok := false
 	for t: Array in tactics():
 		if t[0] == kind:
@@ -4199,12 +4378,19 @@ func use_tactic(kind: String) -> void:
 	var id: String = visitor["id"]
 	var info: Dictionary = visitor["info"]
 	var spoken := "damage" if kind == "evidence" else kind      ## (the caller answers either as they answer damage pointed out)
+	if kind == "mechanism" and not DialogueManager.has_lines(id, "tactic_mechanism"):
+		spoken = "damage"                                        ## (a caller with no words of their own for it answers as they do damage)
 	var how := DialogueManager.tactic(id, spoken)
 	var yours := ""
 	if kind in ["damage", "evidence"] and visitor["type"] == "seller":
 		var c := _telling(item) if kind == "evidence" else _damage_found(item)
 		if not c.is_empty():
-			yours = "You: \"I noticed %s. That affects what I can offer.\"\n" % Expert.noticed(c)
+			if kind == "damage" and String(c["id"]).ends_with("cap_fault"):
+				yours = "You: \"The closure is damaged. That affects what I can offer.\"\n"
+			else:
+				yours = "You: \"I noticed %s. That affects what I can offer.\"\n" % Expert.noticed(c)
+	elif kind == "mechanism":
+		yours = "You: %s\n" % _mech_line(_mech_fault(item))
 	_trust(id, int(how.get("trust", 0)))
 	patience += int(how.get("patience", 0))
 	if visitor["type"] == "seller":
@@ -4225,6 +4411,8 @@ func use_tactic(kind: String) -> void:
 		ui.show_buyer_actions(ask)
 
 func accept_ask() -> void:
+	if not tutor.allows("negotiate"):
+		return
 	_buy(ask)
 
 func decline() -> void:

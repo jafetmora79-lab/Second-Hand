@@ -302,6 +302,8 @@ func _frame_look_tools() -> void:
 			col.add_child(KeyCap.make("V" if which == "Insight" else "Z", 0.75))
 			_look_tools.add_child(col)
 	_look_tools.visible = game.state == "inspect" and not Touch.on      ## (a touch screen has them among its own buttons)
+	var shown: bool = game.tutor != null and game.tutor.active() and game.tutor.note_shown()
+	_look_tools.position = Vector2(game.tutor.note_rect().end.x + 16.0, game.tutor.note_rect().position.y) if shown else Vector2(24, 170)    ## (never under the lesson's note)
 	for b: TextureButton in _look_tools.find_children("*", "TextureButton", true, false):
 		var on: bool = game.eye_on if b.name == "Insight" else game.lens_up
 		b.modulate = Color(1.25, 1.18, 0.9) if on else (Color(1.1, 1.08, 1.0) if b.is_hovered() else Color(0.9, 0.88, 0.84))
@@ -624,7 +626,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func toggle_ledger() -> void:
-	if cinema:
+	if cinema or (_ledger == null and not game.tutor.allows("ledger")):
 		return
 	Sound.play("page", -4.0)
 	if _ledger != null:
@@ -915,11 +917,19 @@ func hide_actions() -> void:
 
 func _action(text: String, cb: Callable, kind: String = "wood") -> void:
 	var b := Button.new()
+	b.name = "Act_" + _plain(text)                           ## (a name that stays, however the words are decorated)
 	b.text = text
 	b.custom_minimum_size = Vector2(0, 44)
 	UiStyle.style_button(b, kind, 18)
 	b.pressed.connect(cb)
 	_actions.add_child(b)
+
+static func _plain(t: String) -> String:
+	var out := ""
+	for ch in t:
+		if ch >= "a" and ch <= "z" or ch >= "A" and ch <= "Z" or ch >= "0" and ch <= "9":
+			out += ch
+	return out
 
 ## A caller about the Harlan affair: your answers.
 func show_story_actions(choices: Array) -> void:
@@ -1262,11 +1272,15 @@ func _build_supplies() -> void:
 	_supplies = dim
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var left := 0.0                                          ## the tutorial's note keeps its place at the left: the page sits in the rest
+	if game.tutor.active() and game.tutor.tag == "tour":
+		left = game.tutor.note_rect().end.x + 16.0
+	center.offset_left = left
 	dim.add_child(center)
 	var page := PanelContainer.new()
 	page.name = "Page"
 	page.add_theme_stylebox_override("panel", UiStyle.parchment_box(24.0, "parch_tall"))
-	var wide := minf(820.0, get_viewport_rect().size.x - 40.0)
+	var wide := minf(820.0, get_viewport_rect().size.x - left - 40.0)
 	page.custom_minimum_size = Vector2(wide, 0)
 	center.add_child(page)
 	var v := VBoxContainer.new()
@@ -1277,6 +1291,8 @@ func _build_supplies() -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
 	var close := _page_button("Close", "paper", func() -> void:
+		if not game.tutor.allows("catalogue_close"):
+			return
 		close_supplies()
 		game._bench_shown = false)
 	close.name = "CloseCatalogue"
@@ -1343,6 +1359,7 @@ func _build_supplies() -> void:
 		side.add_child(price)
 		if state == "available":
 			var order := _page_button("Place order", "go", func() -> void: show_order(id))
+			order.name = "Order_" + String(id)
 			order.name = "Order_" + id
 			side.add_child(order)
 		row.add_child(side)
@@ -1404,7 +1421,7 @@ func _drop_slip() -> void:
 
 ## The mail order for `id`, to confirm or cancel. Nothing is paid or ordered until it is confirmed.
 func show_order(id: String) -> void:
-	if _supplies == null or supplies_modal() or game.craft.status(id, game.money) != "available":
+	if _supplies == null or supplies_modal() or game.craft.status(id, game.money) != "available" or not game.tutor.allows("order"):
 		return
 	_confirming = id
 	Sound.play("page", -6.0)
@@ -2007,16 +2024,10 @@ func refresh_inspect(item: Dictionary) -> void:
 		c.queue_free()
 	if Condition.TRYABLE.has(item.get("kind", "")):          ## whether it works is part of what it is worth
 		var how := Condition.working(item)
-		var row := _note_row(how[0] if how[0] != "" else null, "Works", [how[1]])
-		if not item.get("tried", false):
-			var b := Button.new()
-			b.name = "TryIt"
-			b.text = "Try it"
-			b.focus_mode = Control.FOCUS_NONE
-			UiStyle.style_button(b, "paper", 13)
-			b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-			b.pressed.connect(func() -> void: game.try_mechanism())
-			row.add_child(b)
+		var lines: Array = [how[1]]
+		if String(how[2] if how.size() > 2 else "") != "":
+			lines.append(how[2])
+		var row := _note_row(how[0] if how[0] != "" else null, "Mechanical condition", lines)
 		_clues.add_child(row)
 	if item["found"].is_empty():
 		_clues.add_child(_note_row(null, "", ["Nothing noted yet. Turn it over and look closely."]))
@@ -2631,11 +2642,22 @@ func _station_button() -> void:
 
 ## A button the tutorial holds back stays in view, plainly not to be pressed.
 func _dim_refused() -> void:
+	const GATED := {"Turn them away": "refuse", "Not interested": "decline", "Let them in": "admit", "Take a closer look": "inspect",
+		"Make an offer": "offer", "Back to the counter": "counter", "Equipment Catalogue": "catalogue", "Select an antique": "select"}
 	for c in _actions.get_children():
 		var b := c as Button
-		if b != null and b.text in ["Turn them away", "Not interested"]:
-			b.disabled = not game.tutor.allows("refuse")
+		if b != null and GATED.has(b.text):
+			b.disabled = not game.tutor.allows(String(GATED[b.text]))
 			b.modulate.a = 0.45 if b.disabled else 1.0
+	if _hours_row != null:                                   ## the shop's hours and the ledger, while a lesson is on
+		for h in _hours_row.get_children():
+			if h is Button:
+				(h as Button).disabled = not game.tutor.allows("hours")
+				(h as Button).modulate.a = 0.45 if (h as Button).disabled else 1.0
+	var lb := get_node_or_null("LedgerButton") as Button
+	if lb != null:
+		lb.disabled = not game.tutor.allows("ledger")
+		lb.modulate.a = 0.45 if lb.disabled else 1.0
 
 ## What is on screen that a tutorial note shouldn't cover: the panels, the buttons, and the piece in hand.
 func occupied() -> Array:
@@ -2683,7 +2705,9 @@ func _arbitrate() -> void:
 func _slip_top() -> float:
 	if _tip.visible:
 		return _tip.position.y + _tip.size.y + 8.0
-	return 168.0 if game.tutor.active() else 74.0
+	if game.tutor.active() and game.tutor._note != null and game.tutor._note.visible:
+		return game.tutor.note_rect().end.y + 8.0              ## (under the tutorial's note, which stays where it is)
+	return 74.0
 
 ## One of the bench's slips: its word and a rounded bar with the figure on it.
 func _progress_slip(font: Font, top: float, word: String, share: float, col: Color) -> void:
@@ -2878,7 +2902,7 @@ func _draw_overlays(size: Vector2, font: Font) -> void:
 		if _tip.visible:
 			t_left = _tip.position.x + _tip.size.x + 14.0
 		if Touch.phone:                                          ## a narrow screen: clear of the buttons down the left too
-			for c: Control in [_hours_row, game.tutor._skip if game.tutor != null else null]:
+			for c: Control in [_hours_row, game.tutor._note if game.tutor != null and game.tutor.active() else null]:
 				if c != null and c.is_visible_in_tree():
 					t_left = maxf(t_left, c.get_global_rect().end.x + 14.0)
 		var t_right := size.x - 24.0

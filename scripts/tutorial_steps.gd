@@ -31,7 +31,7 @@ static func usable(c: Control) -> bool:
 	var r := c.get_global_rect()
 	return r.size.x > 1.0 and c.get_viewport_rect().encloses(r.grow(-2.0))
 
-## A button on screen by its words (or "" ) among the children of `box`.
+## A button on screen by its name (the stable id) or, failing that, its words, among the children of `box`.
 static func _button(box: Node, begins: String) -> Rect2:
 	if box == null or not is_instance_valid(box):
 		return Rect2()
@@ -41,6 +41,10 @@ static func _button(box: Node, begins: String) -> Rect2:
 			return b.get_global_rect()
 	return Touch.button_rect(begins)                          ## a touch screen: the glass and Insight are among its own buttons
 
+## The stable name of an action button (see ShopUi._action): "Let them in" -> "Act_Letthemin".
+static func act(label: String) -> String:
+	return "Act_" + ShopUi._plain(label)
+
 static func _row(g: Node3D, name_: String) -> Rect2:
 	var page: Control = g.ui._supplies
 	if page == null or not is_instance_valid(page):
@@ -49,18 +53,22 @@ static func _row(g: Node3D, name_: String) -> Rect2:
 	return (found[0] as Control).get_global_rect() if not found.is_empty() else Rect2()
 
 ## What the player has done during the tour, written into `m` as it happens, whatever step is showing (so nothing done early is
-## asked for again). Looked at every frame while the tour runs; the marks are only ever added.
+## asked for again). Looked at every frame while the tour runs; the marks are only ever added. Each is a real action having happened
+## (a detail recorded, the piece operated, a page opened), never a screen being up or the camera happening to be somewhere.
 static func observe(g: Node3D, m: Dictionary) -> void:
 	var amos: bool = bool(g.visitor.get("tutorial", false))
 	var counter: bool = g.station() == g.Station.COUNTER and g.state in g.VIEW_STATES
-	if counter and absf(g.look_yaw) + absf(g.look_pitch) > 0.12:
+	if counter and absf(g.look_yaw) + absf(g.look_pitch) > 0.12 and not g.monitor_view:
 		m["looked"] = true
 	if g.at_monitor:
 		m["monitor"] = true
+		m["looked"] = true
 	if g.station() == g.Station.BENCH:
 		m["bench"] = true
 	if g.ui._supplies != null:
 		m["catalogue"] = true
+		if g.ui.supplies_modal():
+			m["slip"] = true                                         ## the order slip has been up: how ordering works has been shown
 	if not g.craft.order_of("cleaning").is_empty() or "cleaning" in g.craft.delivered:
 		m["ordered"] = true
 	if amos:
@@ -85,6 +93,8 @@ static func observe(g: Node3D, m: Dictionary) -> void:
 				m["_lids"] = lids                                    ## how it lay when it was put down
 			elif lids != m["_lids"]:
 				m["lid"] = true
+			if g.item.get("tried", false):
+				m["tested"] = true
 			if g.state == "inspect":
 				m["inspected"] = true
 				if g.want_q.angle_to(g.rest_q) > 0.7:
@@ -101,101 +111,170 @@ static func observe(g: Node3D, m: Dictionary) -> void:
 	if m.get("admitted", false) and (g.state == "idle" or not amos):
 		m["done_amos"] = true                                        ## gone, however it ended (sold, bought or walked out)
 
-## Is there such a detail on the piece in hand that can be seen at all?
+## The details of the piece in hand, of this way, that are there to be found and not yet (the ones a copy's tell would be are never
+## pointed at: a lesson doesn't say which piece is a copy).
+static func _unfound(g: Node3D, way: String) -> Array:
+	var kind := String(g.item.get("kind", ""))
+	var found: Array = g.item.get("found", [])
+	return (g.item.get("clues", []) as Array).filter(func(c: Dictionary) -> bool:
+		return not c.get("ear_only", false) and not c.has("story") and not c.get("fake", false) and InspectRules.way(kind, c) == way and not c["id"] in found)
+
+## Is there such a detail on the piece in hand that can be seen at all, found or not?
 static func _has(g: Node3D, way: String) -> bool:
 	return g.item.get("clues", []).any(func(c: Dictionary) -> bool:
-		return not c.get("ear_only", false) and not c.has("story") and InspectRules.way(String(g.item.get("kind", "")), c) == way)
+		return not c.get("ear_only", false) and not c.has("story") and not c.get("fake", false) and InspectRules.way(String(g.item.get("kind", "")), c) == way)
 
-## The first morning (the owner's wording, polish brief Phase 1). "done" reads the marks, so a step already satisfied is passed over;
-## no step waits on anything that can no longer happen. "linger": an explanation that moves on by itself after that many seconds on
-## screen. Nothing is ticked off and there is nothing to confirm.
+## Where the first detail of `way` still to find is, in the world (INF if none): the pointer's place.
+static func _clue_spot(g: Node3D, way: String) -> Vector3:
+	var left := _unfound(g, way)
+	if left.is_empty() or g.item_node == null or not is_instance_valid(g.item_node):
+		return Vector3.INF
+	return ClueMount.at(g.item_node, left[0])
+
+## The piece's moving parts, or "none": what the lid and winding lessons may ask for.
+static func _parts(g: Node3D) -> Dictionary:
+	var lv: Living = g._living()
+	return {"lid": lv != null and lv.has_hinges(), "key": lv != null and lv.has_key()}
+
+## Where the winding key (or the crown) of the piece in hand is, in the world (INF if it has none).
+static func _key_spot(g: Node3D) -> Vector3:
+	var lv: Living = g._living()
+	if lv == null:
+		return Vector3.INF
+	for p: Dictionary in lv.parts:
+		if p["type"] == "spin" and String(p.get("role", "")) in ["key", "crown"] and p["node"] != null:
+			return (p["node"] as Node3D).global_position
+	return Vector3.INF
+
+## The first morning (the owner's sequence). "done" reads the marks, so a step already satisfied is passed over; no step waits on
+## anything that can no longer happen. "allow" is what may be done while it shows (everything else is refused: see Tutorial.allows).
+## Only an informational step ("linger", or "continue" with a button) moves on without an action of the player's.
 static func tour(g: Node3D) -> Array:
 	var m: Dictionary = g.marks
 	var monitor := func() -> Vector3: return g.monitor_screen
 	var bench := func() -> Vector3: return Shop.WORK_SPOT
 	var had := func(key: String) -> Callable: return func() -> bool: return m.get(key, false)
 	var gone := func() -> bool: return m.get("done_amos", false)
-	var catalogue := func() -> Rect2: return _button(g.ui._actions, "Equipment Catalogue")
+	var in_hand := func() -> bool: return g.state == "inspect"
+	var inspecting := func(words: String) -> Callable:       ## the note says how to get the piece in hand again, if it has been put down
+		return func() -> String: return words if g.state == "inspect" else "Take a closer look at the music box."
+	var pick_up := func() -> Rect2: return _button(g.ui._actions, act("Take a closer look"))
+	var piece := ["turn", "putdown", "inspect"]
 	var steps: Array = [
-		{"id": "look", "hold": true, "world": monitor,
-			"text": func() -> String: return "Hold the left mouse button and drag to look around." if g._drag_look() else "Move your mouse to look around.",
+		{"id": "look", "hold": true, "allow": [], "world": monitor,
+			"text": func() -> String: return "Hold the left mouse button and drag to look around." if g._drag_look() else "Move your mouse to look around the shop.",
 			"icons": func() -> Array: return ["mouse_drag"] if g._drag_look() else [],
-			"when": func() -> bool: return g.state == "idle", "done": func() -> bool: return m.get("looked", false) or m.get("monitor", false)},
-		{"id": "monitor", "hold": true, "text": "That's the porch monitor. You'll use it to see who's at the door.",
+			"when": func() -> bool: return g.state == "idle", "done": had.call("looked")},
+		{"id": "monitor", "hold": true, "allow": ["monitor"], "text": "That's the porch monitor. Check it before letting anyone inside.",
 			"icons": [], "world": monitor, "done": had.call("monitor")},
-		{"id": "to_bench", "hold": true, "icons": ["key:E"], "world": bench,
-			"text": func() -> String: return "Order restoration equipment from the catalogue." if g._drag_look() else "Order restoration equipment from the catalogue: click the workbench.",
-			"done": func() -> bool: return m.get("bench", false) or m.get("catalogue", false)},
-		{"id": "catalogue", "hold": true, "dim": false, "text": "Order restoration equipment from the catalogue.",
-			"icons": func() -> Array: return ["mouse_left"] if g.station() == g.Station.BENCH else ["key:E"], "target": catalogue,
+		{"id": "to_bench", "hold": true, "allow": ["bench"], "icons": ["key:E"], "world": bench,
+			"text": "This is where you'll clean and restore the pieces you buy.",
+			"done": had.call("bench")},
+		{"id": "catalogue", "hold": true, "dim": false, "allow": ["catalogue"], "text": "You can order restoration equipment from this catalogue.",
+			"icons": ["mouse_left"], "target": func() -> Rect2: return _button(g.ui._actions, act("Equipment Catalogue")),
 			"done": had.call("catalogue")},
-		{"id": "order", "hold": true, "narrow": true, "dim": false, "linger": 7.0,
-			"text": "Equipment arrives by mail. You can start trading while you wait.",
-			"when": func() -> bool: return not g.ui.supplies_modal(),
-			"done": func() -> bool: return m.get("catalogue", false) and not g.ui.supplies_modal() and (g.ui._supplies == null or m.get("ordered", false))},
-		{"id": "close", "hold": true, "narrow": true, "dim": false, "icons": ["mouse_left"], "text": "Close the catalogue when you're ready.",
-			"when": func() -> bool: return not g.ui.supplies_modal(),
+		{"id": "order", "hold": true, "dim": false, "allow": ["order"], "continue": true, "button": "Not now", "icons": ["mouse_left"],
+			"text": "Start with a cleaning kit. Equipment arrives by mail the following day.",
+			"when": func() -> bool: return g.ui._supplies != null,
+			"target": func() -> Rect2:
+				if g.ui.supplies_modal():
+					return _button(g.ui._supplies, "Confirm")
+				return _button(g.ui._supplies, "Order_cleaning"),
+			"done": had.call("ordered")},
+		{"id": "close", "hold": true, "dim": false, "allow": ["catalogue_close"], "icons": ["mouse_left"], "text": "Close the catalogue when you're ready.",
+			"when": func() -> bool: return g.ui._supplies != null and not g.ui.supplies_modal(),
 			"target": func() -> Rect2: return _button(g.ui._supplies, "CloseCatalogue"),
 			"done": func() -> bool: return m.get("catalogue", false) and g.ui._supplies == null},
-		{"id": "back", "hold": true, "dim": false,
-			"text": func() -> String: return "Close the catalogue when you're ready." if g.ui._supplies != null else "Head back to the counter.",
-			"icons": func() -> Array: return ["mouse_left"] if g.ui._supplies != null else ["key:Q"],
-			"when": func() -> bool: return not g.ui.supplies_modal(),
-			"target": func() -> Rect2: return _button(g.ui._supplies, "CloseCatalogue") if g.ui._supplies != null else _button(g.ui._actions, "Back to the counter"),
-			"world": func() -> Vector3: return Shop.MAT,
+		{"id": "back", "hold": true, "dim": false, "allow": ["counter"], "icons": ["key:Q"],
+			"text": "Head back to the counter. Let's open for business.",
+			"when": func() -> bool: return g.ui._supplies == null,
+			"target": func() -> Rect2: return _button(g.ui._actions, act("Back to the counter")),
 			"done": func() -> bool: return g.station() == g.Station.COUNTER and g.ui._supplies == null},
-		{"id": "door", "icons": [], "world": monitor, "enter": func() -> void: g.call_first_customer(), "text": "When a customer approaches, you can speak with them and examine their antiques.",
+		{"id": "door", "allow": ["monitor"], "icons": [], "world": monitor, "enter": func() -> void: g.call_first_customer(),
+			"text": "Someone's at the door. Check the monitor.",
 			"when": func() -> bool: return g.state == "at_door",   ## (not while they are still on the path)
 			"done": func() -> bool: return g.door_engaged or m.get("admitted", false) or gone.call()},
-		{"id": "admit", "dim": false, "icons": func() -> Array: return ["mouse_left"] if g.ui.actions_owner == "door" else ["key:C"],
-			"text": "Let your first customer in. Turning someone away ends their visit. You can do that with future customers.",
-			"target": func() -> Rect2: return _button(g.ui._actions, "Let them in"),
+		{"id": "admit", "dim": false, "allow": ["admit"], "icons": ["mouse_left"],
+			"text": "Let him in. Turning someone away ends their visit.",
+			"target": func() -> Rect2: return _button(g.ui._actions, act("Let them in")),
 			"done": func() -> bool: return m.get("admitted", false) or gone.call()},
-		{"id": "arrive", "text": "", "done": func() -> bool: return g.state in ["talk", "inspect", "haggle"] or gone.call()},
-		{"id": "inspect", "icons": ["mouse_left"], "dim": false, "text": "Pick up the music box to examine it.",
-			"target": func() -> Rect2: return _button(g.ui._actions, "Take a closer look"),
-			"done": func() -> bool: return m.get("inspected", false) or m.get("offered", false) or gone.call()},
+		{"id": "arrive", "allow": [], "text": "", "done": func() -> bool: return g.state in ["talk", "inspect", "haggle"] or gone.call()},
+		{"id": "inspect", "dim": false, "allow": ["inspect"], "icons": ["mouse_left"], "text": "Take a closer look at the music box.",
+			"target": pick_up,
+			"done": func() -> bool: return m.get("inspected", false) or gone.call()},
 	]
-	## with the piece in hand: passed over if already done (or if it can't be); put it down and the note says how to go on
+	## with the piece in hand: each lesson is passed over if the piece can't teach it or it is already done; put the piece down and
+	## the note says how to pick it up again. None moves on by a timer: only by the thing being done.
+	var no_part := func() -> bool: return g.item_node == null or not (_parts(g)["lid"] or _parts(g)["key"])
+	var no_key := func() -> bool: return g.item_node == null or not _parts(g)["key"]
 	var held: Array = [
-		["turn", "turned", "Hold and drag to turn the piece.", ["mouse_drag"], func() -> bool: return false, 0.0, ""],
-		["part", "lid", "Right-click a moving part to operate it.", ["mouse_right", "key:E"],
-			func() -> bool: return g._living() != null and not (g._living().parts as Array).any(func(p: Dictionary) -> bool: return p["type"] == "hinge"), 0.0, ""],
-		["works", "wound", "Try winding the mechanism.", ["mouse_right"],
-			func() -> bool: return g._living() != null and not g._living().has_key(), 20.0, ""],
-		["plain", "found_normal", "Look over the piece. Some details are easy to spot.", ["mouse_left"],
-			func() -> bool: return not _has(g, "normal"), 20.0, ""],
-		["lens", "found_magnifier", "When you see Look closer, use your magnifying glass.", ["key:Z", "mouse_left"],
-			func() -> bool: return not _has(g, "magnifier"), 40.0, "Glass"],
-		["eye", "eye", "Experience helps you notice things others might overlook. Press V to concentrate.", ["key:V"], func() -> bool: return false, 0.0, "Insight"],
-		["detail", "found_combined", "Take a closer look at the highlighted detail.", ["mouse_drag", "key:Z", "mouse_left"],
-			func() -> bool: return not _has(g, "combined"), 40.0, ""],
-		["notes", "", "Your observations are recorded in the appraisal notes.", [], func() -> bool: return false, 6.0, ""],
-	]
-	for h: Array in held:
-		var key: String = h[1]
-		var words: String = h[2]
-		var icons: Array = h[3]
-		var cannot: Callable = h[4]
-		var button: String = h[6]
-		var s := {"id": h[0], "dim": false,
-			"text": func() -> String: return words if g.state == "inspect" else "Pick up the music box to examine it.",
-			"icons": func() -> Array: return icons if g.state == "inspect" else ["mouse_left"],
+		{"id": "turn", "allow": piece, "text": inspecting.call("Hold the mouse button and drag to turn the piece."), "icons": func() -> Array: return ["mouse_drag"] if in_hand.call() else ["mouse_left"],
+			"target": func() -> Rect2: return Rect2() if in_hand.call() else pick_up.call(),
+			"done": func() -> bool: return m.get("turned", false) or gone.call()},
+		{"id": "part", "allow": ["part"] + piece, "text": inspecting.call("Right-click a moving part to operate it. Try the lid or winding key."),
+			"icons": func() -> Array: return ["mouse_right"] if in_hand.call() else ["mouse_left"],
+			"target": func() -> Rect2: return Rect2() if in_hand.call() else pick_up.call(),
+			"done": func() -> bool: return m.get("lid", false) or m.get("wound", false) or no_part.call() or gone.call()},
+		{"id": "works", "allow": ["part"] + piece, "text": inspecting.call("Try winding the mechanism."),
+			"icons": func() -> Array: return ["mouse_right"] if in_hand.call() else ["mouse_left"],
+			"target": func() -> Rect2: return Rect2() if in_hand.call() else pick_up.call(),
+			"world": func() -> Vector3: return _key_spot(g) if in_hand.call() else Vector3.INF,
+			"done": func() -> bool: return m.get("tested", false) or no_key.call() or gone.call()},
+		{"id": "plain", "allow": ["part", "examine"] + piece, "text": inspecting.call("Left-click a detail to examine it."),
+			"icons": func() -> Array: return ["mouse_left"],
+			"target": func() -> Rect2: return Rect2() if in_hand.call() else pick_up.call(),
+			"world": func() -> Vector3: return _clue_spot(g, "normal") if in_hand.call() else Vector3.INF,
+			"done": func() -> bool: return m.get("found_normal", false) or (g.item_node != null and _unfound(g, "normal").is_empty()) or gone.call()},
+		{"id": "lens", "allow": ["lens", "part", "examine"] + piece, "text": inspecting.call("Press Z to use your magnifying glass. Press Z again to put it away."),
+			"icons": func() -> Array: return ["key:Z", "mouse_left"] if in_hand.call() else ["mouse_left"],
 			"target": func() -> Rect2:
-				if g.state != "inspect":
-					return _button(g.ui._actions, "Take a closer look")
-				return _button(g.ui._look_tools, button) if button != "" else Rect2(),
-			"done": func() -> bool: return (key != "" and m.get(key, false)) or m.get("offered", false) or gone.call() \
-				or (g.item_node != null and cannot.call())}
-		if float(h[5]) > 0.0:
-			s["linger"] = h[5]
-		steps.append(s)
-	steps.append_array([
-		{"id": "negotiate", "narrow": true, "dim": false,
-			"text": "The estimated value is your professional assessment. It isn't a guaranteed selling price. The customer's asking price is what they hope to receive. Make an offer that leaves room for a profit.",
+				if not in_hand.call():
+					return pick_up.call()
+				return _button(g.ui._look_tools, "Glass") if not g.lens_up else Rect2(),
+			"world": func() -> Vector3: return _clue_spot(g, "magnifier") if in_hand.call() and g.lens_up else Vector3.INF,
+			"done": func() -> bool: return m.get("found_magnifier", false) or (g.item_node != null and _unfound(g, "magnifier").is_empty()) or gone.call()},
+		{"id": "lens_off", "allow": ["lens", "part", "examine"] + piece, "text": "Press Z again to put the magnifying glass away.",
+			"icons": ["key:Z"], "target": func() -> Rect2: return _button(g.ui._look_tools, "Glass") if in_hand.call() else Rect2(),
+			"done": func() -> bool: return not g.lens_up or g.state != "inspect" or gone.call()},
+		{"id": "eye", "allow": ["eye", "lens", "part", "examine"] + piece, "text": inspecting.call("Press V to concentrate. Your experience may help you notice something unusual."),
+			"icons": func() -> Array: return ["key:V", "mouse_left"] if in_hand.call() else ["mouse_left"],
+			"target": func() -> Rect2:
+				if not in_hand.call():
+					return pick_up.call()
+				return _button(g.ui._look_tools, "Insight") if not g.eye_on else Rect2(),
+			"world": func() -> Vector3: return _clue_spot(g, "insight") if in_hand.call() and g.eye_on else Vector3.INF,
+			"done": func() -> bool: return m.get("found_insight", false) or (g.item_node != null and _unfound(g, "insight").is_empty()) or gone.call()},
+		{"id": "eye_off", "allow": ["eye", "lens", "part", "examine"] + piece, "text": "Press V again to return to your normal view.",
+			"icons": ["key:V"], "target": func() -> Rect2: return _button(g.ui._look_tools, "Insight") if in_hand.call() else Rect2(),
+			"done": func() -> bool: return not g.eye_on or g.state != "inspect" or gone.call()},
+		{"id": "combined", "allow": ["lens", "eye", "part", "examine"] + piece,
+			"text": func() -> String:
+				if not in_hand.call():
+					return "Take a closer look at the music box."
+				return "Left-click the highlighted detail to examine it." if g.lens_up and g.eye_on else "Some details require both a trained eye and a closer look. Use Expert Insight and your magnifying glass together.",
+			"icons": ["key:V", "key:Z"],
+			"world": func() -> Vector3: return _clue_spot(g, "combined") if in_hand.call() and g.lens_up and g.eye_on else Vector3.INF,
+			"target": func() -> Rect2: return Rect2() if in_hand.call() else pick_up.call(),
+			"done": func() -> bool: return m.get("found_combined", false) or g.item_node == null or _unfound(g, "combined").is_empty() or gone.call()},
+		{"id": "tools_off", "allow": ["lens", "eye", "part", "examine"] + piece, "text": "Put both away: Z for the glass, V for Expert Insight.",
+			"icons": ["key:Z", "key:V"],
+			"done": func() -> bool: return (not g.lens_up and not g.eye_on) or g.state != "inspect" or gone.call()},
+		{"id": "notes", "allow": piece, "continue": true, "dim": false, "button": "Got it",
+			"text": "Your observations are recorded here. Use them to judge what the piece might be worth. Faults you find can be raised when you negotiate.",
+			"when": func() -> bool: return g.state == "inspect",
+			"target": func() -> Rect2: return g.ui._inspect.get_global_rect() if g.ui._inspect != null and g.ui._inspect.visible and usable(g.ui._inspect) else Rect2(),
+			"done": func() -> bool: return g.state != "inspect" or gone.call()},
+		{"id": "offer", "dim": false, "allow": ["offer", "lens", "eye"] + piece, "icons": ["mouse_left"],
+			"text": "Make an offer that leaves you room for a profit.",
+			"when": func() -> bool: return g.state == "inspect" or g.state == "haggle",
+			"target": func() -> Rect2: return _button(g.ui._inspect, "Offer"),
+			"done": func() -> bool: return g.state == "haggle" or gone.call()},
+		{"id": "negotiate", "dim": false, "allow": ["negotiate", "decline", "inspect", "offer"] + piece,
+			"text": "Your estimate isn't a guaranteed price. The asking price is what they hope to receive.",
 			"when": func() -> bool: return g.state == "haggle" or gone.call(), "done": gone},
-		{"id": "ready", "hold": true, "linger": 4.5, "when": func() -> bool: return g.state == "idle", "text": "You're ready to run the shop."},
-	])
+		{"id": "ready", "hold": true, "allow": ["*"], "linger": 4.5, "when": func() -> bool: return g.state == "idle", "text": "You're ready to run the shop."},
+	]
+	steps.append_array(held)
 	return steps
 
 const LESSONS := {
@@ -206,6 +285,9 @@ const LESSONS := {
 	"rust_brush": "Work carefully over the affected metal.",
 	"oiler": "Touch the glowing mark: one drop is enough. Oil costs money each time it's used up.",
 }
+
+## What may still be done during a bench lesson: seeing to a caller (the lesson waits, its progress kept), and the moves the lesson itself needs.
+const BENCH_OK := ["counter", "monitor", "admit", "refuse", "ask", "confront", "inspect", "putdown", "offer", "negotiate", "decline", "lens", "eye", "examine", "catalogue", "order", "catalogue_close", "hours", "ledger"]
 
 ## The first time at the bench with something to do and the means to do it (the owner's words). Each step waits for the real thing;
 ## what has been done already is passed over; put the piece down and it says to choose one again; nothing left to do ends it.
@@ -218,15 +300,25 @@ static func bench_tour(g: Node3D) -> Array:
 			m["fetched"] = true
 			if g.bench_lamp != m.get("lamp0", g.bench_lamp):
 				m["lamp"] = true
-			if not g.tool_down and g.tool_kind == "soft_brush":
-				m["brush"] = true
-			var dirt: float = Condition.amount(g.restore_st["item"], "dirt")
-			if not m.has("dirt0"):
-				m["dirt0"] = dirt
+			if not m.has("tool"):                            ## the first tool of yours that has work to do here: the cloth if nothing is dirty
+				m["tool"] = ""
+				for t: String in BenchTools.KINDS:
+					if t in g.tools_owned and LESSONS.has(t) and g.work_left(t) > 0.05:
+						m["tool"] = t
+						break
+			var tool: String = m["tool"]
+			if tool != "":
+				if not g.tool_down and g.tool_kind == tool:
+					m["brush"] = true
+				var w: float = g.work_left(tool)
+				if not m.has("w0"):
+					m["w0"] = w
+					m["s0"] = g.tool_steps_done(tool)
+				elif w <= float(m["w0"]) - minf(0.15, float(m["w0"]) * 0.6) or g.tool_steps_done(tool) > int(m["s0"]):
+					m["brushed"] = true
+			if not m.has("lamp0"):
 				m["lamp0"] = g.bench_lamp
 				m["turned0"] = g.turned_bench
-			elif dirt <= float(m["dirt0"]) - minf(0.15, float(m["dirt0"]) * 0.6):
-				m["brushed"] = true
 			if g.turned_bench > float(m["turned0"]) + 60.0:
 				m["turned"] = true
 			var lv := g.restore_st["node"].get_node_or_null("Living") as Living
@@ -259,34 +351,43 @@ static func bench_tour(g: Node3D) -> Array:
 			if p["type"] == "hinge":
 				return String(p["name"]).to_lower()
 		return ""
+	var here := func() -> bool: return g.at_bench          ## (a caller to see to: the lesson waits where it was, and its progress is kept)
+	var names := {"soft_brush": "soft brush", "cloth": "cloth", "screwdriver": "screwdriver", "tweezers": "tweezers", "rust_brush": "rust brush", "oiler": "oil can"}
 	var steps: Array = [
-		{"id": "select", "dim": false, "text": "Let's find something that could use a little care.", "icons": ["mouse_left"], "target": select,
+		{"id": "select", "dim": false, "allow": BENCH_OK + ["select", "bench"], "when": here, "text": "Let's find something that could use a little care.", "icons": ["mouse_left"], "target": select,
 			"done": func() -> bool: note.call(); return m.get("chose", false) or over.call()},
-		{"id": "choose", "dim": false, "text": "Choose a piece from your shelves to work on.", "icons": ["mouse_left"],
+		{"id": "choose", "dim": false, "allow": BENCH_OK + ["select", "fetch", "bench"], "when": here, "text": "Choose a piece from your shelves to work on.", "icons": ["mouse_left"],
 			"target": func() -> Rect2: return eligible.call() if g.browsing != "" else select.call(),
 			"done": func() -> bool: note.call(); return m.get("fetched", false) or over.call()},
 	]
 	var held: Array = [
-		["lamp", "A little more light might help.", ["mouse_left"], lamp, func() -> bool: return g.restoring and g.bench_lamp, 9.0],   ## (already lit: passed over)
-		["brush", "Pick up the soft brush.", ["mouse_left"], func() -> Rect2: return g.tool_rect("soft_brush"),
-			func() -> bool: return not "soft_brush" in g.tools_owned or (g.restoring and Condition.amount(g.restore_st["item"], "dirt") <= 0.03), 0.0],
-		["brushed", "Hold the left mouse button and gently brush away the dirt.", ["mouse_left"], func() -> Rect2: return Rect2(),
-			func() -> bool: return g.restoring and Condition.amount(g.restore_st["item"], "dirt") <= 0.03, 0.0],
+		["lamp", "A little more light might help.", ["mouse_left"], lamp, func() -> bool: return g.restoring and g.bench_lamp, 0.0, ["lamp"]],   ## (already lit: passed over)
+		["brush", "", ["mouse_left"], func() -> Rect2: return g.tool_rect(String(m.get("tool", ""))),
+			func() -> bool: return m.get("tool", "x") == "" or (g.restoring and g.work_left(String(m["tool"])) <= 0.03), 0.0, ["tool"]],
+		["brushed", "", ["mouse_left"], func() -> Rect2: return Rect2(),
+			func() -> bool: return m.get("tool", "x") == "" or (g.restoring and g.work_left(String(m["tool"])) <= 0.03), 0.0, ["tool"]],
 		["turned", "Dirt hides on every side. Hold the right mouse button on the piece and drag to turn it, then keep cleaning.", ["mouse_right", "mouse_drag"], func() -> Rect2: return Rect2(),
-			func() -> bool: return false, 0.0],
-		["part", "", ["mouse_right"], func() -> Rect2: return Rect2(), func() -> bool: return g.restoring and g._bench_ready and hinge.call() == "", 0.0],
-		["finished", "Looking after your stock can make it worth considerably more.", [], func() -> Rect2: return Rect2(), func() -> bool: return false, 25.0],
+			func() -> bool: return g.restoring and g.work_left(String(m.get("tool", ""))) <= 0.03, 0.0, ["tool", "turn"]],
+		["part", "", ["mouse_right"], func() -> Rect2: return Rect2(), func() -> bool: return g.restoring and g._bench_ready and hinge.call() == "", 0.0, ["part", "tool"]],
+		["finished", "Looking after your stock can make it worth considerably more.", [], func() -> Rect2: return Rect2(), func() -> bool: return false, 25.0, ["*"]],
 	]
 	for h: Array in held:
 		var key: String = h[0]
 		var words: String = h[1]
 		var where: Callable = h[3]
 		var cannot: Callable = h[4]
-		var s := {"id": key, "dim": false, "icons": h[2],
+		var tool_name := func() -> String: return String(names.get(m.get("tool", ""), "tool"))
+		var s := {"id": key, "dim": false, "icons": h[2], "when": here, "allow": (h[6] if h[6] == ["*"] else BENCH_OK + h[6] + ["select", "fetch", "bench"]),
 			"text": func() -> String:
 				if not g.restoring:
 					return "Choose a piece from your shelves to work on."
-				return ("Right-click the %s to open or close it." % hinge.call()) if key == "part" else words,
+				if key == "part":
+					return "Right-click the %s to open or close it." % hinge.call()
+				if key == "brush":
+					return "Pick up the %s." % tool_name.call()
+				if key == "brushed":
+					return "Hold the left mouse button and gently brush away the dirt." if m.get("tool", "") == "soft_brush" else String(LESSONS.get(m.get("tool", ""), ""))
+				return words,
 			"target": func() -> Rect2:
 				if g.restoring:
 					return where.call()
@@ -300,8 +401,9 @@ static func bench_tour(g: Node3D) -> Array:
 ## The first detail that wants both tools: two sentences beside it until it is read (or a quarter of a minute), once in a week.
 static func combined_lesson(g: Node3D, id: String) -> Array:
 	return [
-		{"id": "combined", "dim": false, "linger": 15.0, "icons": ["key:Z", "mouse_left"],
-			"text": "Some details need more than a trained eye. Use your magnifying glass to examine the highlighted area.",
+		{"id": "combined", "dim": false, "linger": 15.0, "icons": ["key:V", "key:Z", "mouse_left"],
+			"allow": ["lens", "eye", "examine", "part", "turn", "putdown", "inspect"],
+			"text": "Some details require both a trained eye and a closer look. Use Expert Insight and your magnifying glass together.",
 			"when": func() -> bool: return g.state == "inspect",
 			"done": func() -> bool: return id in g.item.get("found", [])},
 	]
@@ -315,7 +417,7 @@ static func tool_lesson(g: Node3D, tool: String) -> Array:
 	var button := func() -> Rect2: return g.tool_rect(tool)
 	var in_hand := func() -> bool: return g.restoring and not g.tool_down and g.tool_kind == tool
 	return [
-		{"id": "tool_use", "dim": false, "text": String(LESSONS[tool]),
+		{"id": "tool_use", "dim": false, "allow": BENCH_OK + ["tool", "part", "turn", "lamp", "select", "fetch", "bench"], "when": func() -> bool: return g.at_bench, "text": String(LESSONS[tool]),
 			"icons": func() -> Array: return ["mouse_left"] if in_hand.call() else ["mouse_left"],
 			"target": func() -> Rect2: return Rect2() if in_hand.call() else button.call(),
 			"enter": func() -> void: g.bench_show(),

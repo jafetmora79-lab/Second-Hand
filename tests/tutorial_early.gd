@@ -125,11 +125,12 @@ func to_amos() -> void:
 	await key(KEY_Q)
 	await key(KEY_E)
 	await wait(1.8)
-	for i in 3:
-		g.open_catalogue()
-		await frames(10)
-		g.ui.close_supplies()
-		await frames(5)
+	await gets_to("catalogue")
+	g.open_catalogue()
+	await gets_to("order")
+	g.tutor._next.pressed.emit()                                      ## (nothing bought: "Not now")
+	await gets_to("close")
+	g.ui.close_supplies()
 	await gets_to("back")
 	await key(KEY_Q)
 	check(await until(func() -> bool: return g.state == "at_door", 30.0), "Amos rings")
@@ -141,8 +142,12 @@ func to_amos() -> void:
 	g.buzz_in()
 	check(await until(func() -> bool: return g.state == "talk", 40.0), "he comes in")
 	await read_on()
+	await gets_to("inspect")
 func offer_and_finish() -> void:
+	if g.tutor.step_id() == "notes":
+		g.tutor._next.pressed.emit()                          ## (the notes are read: "Got it")
 	if g.state != "haggle":
+		await gets_to("offer")
 		g.start_haggle()
 	await wait(0.6)
 	g.accept_ask()
@@ -232,7 +237,7 @@ func run() -> void:
 	for i in 3:
 		g.stop_inspect()
 		await wait(0.8)
-		check(g.tutor.step_id() == "turn" and "Pick up the music box" in g.tutor._text.text.replace("\n", " ") and g.tutor._note.visible, "put down, it says how to carry on")
+		check(g.tutor.step_id() == "turn" and "closer look at the music box" in g.tutor._text.text.replace("\n", " ") and g.tutor._note.visible, "put down, it says how to carry on")
 		g.start_inspect()
 		await wait(0.5)
 	paused = true
@@ -245,17 +250,32 @@ func run() -> void:
 		g._living().wind()
 	await gets_to("eye")                                    ## (the small mark was noted before: the glass isn't asked for again)
 	g.set_eye(true)
-	if await until(func() -> bool: return g.tutor.step_id() == "detail", 4.0):
-		for c: Dictionary in g.item["clues"]:
-			if not c["id"] in g.item["found"]:
-				g.item["found"].append(c["id"])
+	await wait(0.6)
+	check(g.tutor.step_id() == "eye", "Expert Insight alone, with nothing found by it, is not the lesson")
+	for c: Dictionary in g.item["clues"]:
+		if not c["id"] in g.item["found"]:
+			g.item["found"].append(c["id"])
+	g.set_eye(false)
+	if g.lens_up:
+		g.toggle_lens()
 	await gets_to("notes")
 	await offer_and_finish()
 	# ---- an offer straight away, before any of it
 	await new_game()
 	await to_amos()
 	g.start_haggle()
-	await gets_to("negotiate")
+	await wait(0.4)
+	check(g.state == "talk", "an offer before any of it is refused")
+	g.start_inspect()
+	await wait(0.6)
+	g.want_q = Quaternion(Vector3.UP, 1.2) * g.rest_q
+	g._living().toggle()
+	g._living().wind()
+	await wait(0.6)
+	for c: Dictionary in g.item["clues"]:
+		if not c["id"] in g.item["found"]:
+			g.item["found"].append(c["id"])
+	await gets_to("notes")
 	await offer_and_finish()
 	DirAccess.remove_absolute("user://week.save")
 	print("RESULT: tutorial_early, %d failures" % fails)

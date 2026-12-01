@@ -14,7 +14,7 @@ func wait(t: float) -> void:
 	while Time.get_ticks_msec() < end:
 		await process_frame
 func button() -> Button:
-	return g.ui._clues.find_child("TryIt", true, false) as Button
+	return g.ui._inspect.find_child("TryIt", true, false) as Button
 func snap(n: String) -> void:
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
@@ -39,18 +39,18 @@ func run() -> void:
 		g.start_inspect()
 		await wait(0.5)
 		if kind == "jug":
-			check(button() == null, "a jug has nothing to try")
+			check(button() == null and Condition.working(g.item)[1] == "Not tested.", "a jug has nothing to try")
 		else:
-			check(button() != null and Condition.working(g.item)[1] == "Not tried yet.", "%s: not tried yet" % kind)
+			check(button() == null and not g.ui._clues.find_children("*", "Button", true, false).any(func(b: Button) -> bool: return b.text == "Try it") and Condition.working(g.item)[1] == "Not tested.", "%s: no Try it button; not tested" % kind)
 			if kind == "music_box":
 				await snap("1_untried")
-			button().pressed.emit()
+			g.try_mechanism()
 			var t0 := Time.get_ticks_msec()
 			while not g.item.get("tried", false) and Time.get_ticks_msec() - t0 < 12000:
 				await process_frame
 			await wait(0.4)
 			var missed: Array = g.item["clues"].filter(func(c: Dictionary) -> bool: return Condition.MECH_CLUES.has(c["id"]) and not c["id"] in g.item["found"])
-			check(g.item.get("tried", false) and button() == null and missed.is_empty(), "%s: tried -> %s" % [kind, Condition.working(g.item)[1]])
+			check(g.item.get("tried", false) and missed.is_empty() and String(Condition.working(g.item)[1]).begins_with("Mechanism:"), "%s: tried -> %s" % [kind, Condition.working(g.item)[1]])
 			var line: Array = Condition.appraisal(g.item).filter(func(r: Array) -> bool: return r[0] == "Works")
 			check(line.is_empty() or line[0][1] != "untested", "%s: the bench's notes say so too" % kind)
 			if kind in ["music_box", "compass"]:

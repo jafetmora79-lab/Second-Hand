@@ -19,6 +19,11 @@
    "cut": 0.06,
    "trust": 1,
    "patience": 0
+  },
+  "mechanism": {
+   "cut": 0.06,
+   "trust": 0,
+   "patience": 0
   }
  },
  "lines": [
@@ -1306,6 +1311,11 @@
    },
    "repeat": true,
    "cooldown": 2
+  },
+  {
+   "id": "tactic_mechanism.1",
+   "cat": "tactic_mechanism",
+   "text": "All right. What's your offer?"
   }
  ]
 }

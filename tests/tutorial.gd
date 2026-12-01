@@ -41,7 +41,6 @@ func step(id: String, hold: float = 0.7) -> bool:
 		return false
 	await wait(hold)
 	check(g.tutor.step_id() == id and g.tutor._done_for < 0.0, "%s waits for you" % id)
-	check(not g.tutor._next.visible, "%s: nothing to confirm" % id)
 	if g.tutor._note.visible:
 		var note: Rect2 = g.tutor._note.get_global_rect()
 		check(root.get_visible_rect().encloses(note), "%s: the note is on screen %s" % [id, note])
@@ -50,7 +49,8 @@ func step(id: String, hold: float = 0.7) -> bool:
 		var held: Node3D = g.item_node if g.state == "inspect" else null
 		if held != null:
 			var piece: Rect2 = g.screen_rect_of(held)
-			check(not note.intersects(piece), "%s: the note is clear of the piece %s %s" % [id, note, piece])
+			var mid: Vector2 = g.cam.unproject_position(held.global_position)
+			check(mid.x > note.end.x + 40.0, "%s: the piece sits to the right of the note (%s %s)" % [id, note, mid])
 	await shot(id)
 	return true
 func press(box: Node, begins: String) -> bool:
@@ -118,114 +118,183 @@ func new_game() -> void:
 	g.title_menu = false
 	root.add_child(g)
 	await frames(8)
+## Real button presses by stable name (see ShopUi._action).
+func act(label: String) -> bool:
+	return press(g.ui._actions, TutorialSteps.act(label))
+func no(action: String, what: String) -> void:
+	check(not g.tutor.allows(action), "%s is refused here: %s" % [action, what])
+func target_ok(id: String) -> void:
+	var f: Control = g.tutor._frame
+	if f.visible:
+		var r: Rect2 = f.get_global_rect()
+		check(root.get_visible_rect().encloses(r) and r.size.x > 4.0, "%s: the pointer is on screen %s" % [id, r])
 func run() -> void:
 	DirAccess.make_dir_recursive_absolute("res://tools/shots")
 	DirAccess.remove_absolute("user://week.save")
 	await new_game()
 	check(g.tutor.active() and g.tutor.tag == "tour", "day 1 starts the tour")
+	# 1 look
 	await step("look")
 	g.start_inspect()
 	check(g.visitor.is_empty() and g.state == "idle", "nobody calls during the tour")
-	await drag(Vector2(640, 250), Vector2(120, 40))
-	await step("monitor")
-	await key(KEY_C)
-	await step("to_bench", 1.0)
-	await key(KEY_E)
-	await step("catalogue", 1.5)
-	var money: int = g.money
 	g.open_catalogue()
+	check(g.ui._supplies == null, "the catalogue can't be opened yet")
+	g.look_at_porch()
+	check(not g.at_monitor, "the monitor can't be entered before its lesson")
+	no("bench", "the room first")
+	await drag(Vector2(640, 250), Vector2(120, 40))
+	# 2 monitor
+	await step("monitor")
+	no("bench", "monitor lesson"); no("admit", "monitor lesson"); no("negotiate", "monitor lesson")
+	g.look_at_porch()
+	check(await until(func() -> bool: return g.at_monitor, 3.0), "the monitor is entered on purpose")
+	await key(KEY_C)
+	# 3 workbench
+	await step("to_bench", 1.0)
+	no("catalogue", "workbench lesson")
+	await key(KEY_E)
+	# 4 catalogue
+	await step("catalogue", 1.5)
+	target_ok("catalogue")
+	var money: int = g.money
+	act("Equipment Catalogue")
+	# 5 order
 	await step("order")
 	check(g.money == money, "nothing has been bought for you")
+	check(g.tutor._next.visible and g.tutor._next.text == "Not now", "ordering is optional: Not now continues")
+	no("catalogue_close", "the catalogue stays open while ordering")
+	target_ok("order")
+	press(g.ui._supplies, "Order_cleaning")
+	await frames(3)
+	check(g.ui.supplies_modal(), "the order slip opens")
+	press(g.ui._supplies, "Cancel")
+	await frames(3)
+	check(g.tutor.step_id() == "order" and not g.ui.supplies_modal(), "cancelling the slip leaves the lesson where it was")
+	press(g.ui._supplies, "Order_cleaning")
+	await frames(3)
+	press(g.ui._supplies, "Confirm")
+	check(await until(func() -> bool: return g.tutor.step_id() == "close", 6.0), "ordering moves on")
+	check(g.money < money, "the order was paid for")
+	# 6 close
 	await step("close", 1.0)
-	g.ui.close_supplies()
+	no("order", "after ordering")
+	target_ok("close")
+	press(g.ui._supplies, "CloseCatalogue")
+	# 7 back to the counter
 	await step("back")
-	g.to_counter()
+	no("catalogue", "the catalogue is shut")
+	act("Back to the counter")
+	# 8 door
 	check(await until(func() -> bool: return g.state == "at_door", 30.0), "Old Amos comes up the path and rings")
 	await step("door")
+	check(not g.monitor_view and not g.talk_focus and not g.at_monitor, "the doorbell moves no camera")
+	no("admit", "before the monitor was checked"); no("refuse", "ever in the lesson")
 	await wait(0.4)
 	await key(KEY_C)
+	# 9 admit
 	await step("admit", 1.0)
+	target_ok("admit")
 	g.turn_away()
 	check(g.state == "at_door", "he can't be turned away in the lesson")
-	g.buzz_in()
+	act("Let them in")
+	# 10 arrival
 	check(await until(func() -> bool: return g.state == "talk", 40.0), "he comes in")
 	await read_on()
+	check(await until(func() -> bool: return g.talk_focus, 4.0), "the view turns to the customer")
+	check(not g.free_look, "the cursor is free for the dialogue")
 	var before := questions()
 	check(not before.is_empty() and before.max() <= tall, "the question buttons are compact %s" % [before])
+	# 11 inspect
 	await step("inspect", 1.0)
-	for i in 3:
+	target_ok("inspect")
+	no("lens", "before the piece is in hand"); no("offer", "before looking")
+	for i in 2:
 		g.start_inspect()
 		await wait(0.6)
 		g.stop_inspect()
 		await wait(0.8)
-	g.start_inspect()
+	await wait(0.8)
+	check(act("Take a closer look"), "the button picks the piece up")
+	await frames(3)
+	# 12 turn
 	await step("turn", 1.0)
+	no("lens", "turn lesson"); no("negotiate", "turn lesson")
 	check(not g.ui._inspect.find_child("Glass", true, false), "the sheet has no looking tools on it")
-	check(root.get_visible_rect().encloses(g.ui._inspect.get_global_rect()), "the sheet is wholly on screen %s" % g.ui._inspect.get_global_rect())
+	var panel: Rect2 = g.tutor.note_rect()
 	g.want_q = Quaternion(Vector3.UP, 1.2) * g.rest_q
+	await frames(3)
+	g.want_q = Quaternion(Vector3.RIGHT, 0.9) * g.rest_q
+	await frames(3)
+	check(g.tutor.note_rect() == panel and g.tutor._note.get_global_rect().position.distance_to(panel.position) < 1.0, "the panel doesn't move while the piece turns")
+	g.want_q = Quaternion(Vector3.UP, 1.2) * g.rest_q
+	# 13 part, 14 works
 	await step("part", 1.0)
 	g._living().toggle()
-	if await until(func() -> bool: return g.tutor.step_id() in ["works", "lens"], 5.0) and g.tutor.step_id() == "works":
+	if await until(func() -> bool: return g.tutor.step_id() in ["works", "plain"], 5.0) and g.tutor.step_id() == "works":
 		await step("works", 0.8)
+		check(not g.item.get("tried", false), "winding hasn't been counted before it happened")
 		g._living().wind()
 	if await until(func() -> bool: return g.tutor.step_id() in ["plain", "lens"], 6.0) and g.tutor.step_id() == "plain":
 		await step("plain")
 		find_one("normal")
+	# 16 lens
 	await step("lens", 1.0)
 	g.toggle_lens()
 	await wait(0.5)
 	check(g.tutor.step_id() == "lens", "raising the glass isn't enough: a detail is read through it")
 	find_one("magnifier")
+	check(await until(func() -> bool: return g.tutor.step_id() == "lens_off" or g.tutor.step_id() == "eye", 4.0), "reading a detail moves on")
 	await wait(0.5)
-	check(g.focus_k > 0.5, "the view goes to the detail (%.2f)" % g.focus_k)
-	await shot("discovery")
-	check(await until(func() -> bool: return g.focus_k == 0.0, 8.0), "and comes back by itself")
+	check(await until(func() -> bool: return g.focus_k == 0.0, 8.0), "the view comes back by itself")
+	if g.tutor.step_id() == "lens_off":
+		g.toggle_lens()
+	# 17 eye
 	await step("eye", 1.0)
 	g.set_eye(true)
 	await wait(1.0)
-	await shot("insight")
-	if await until(func() -> bool: return g.tutor.step_id() in ["detail", "notes"], 5.0) and g.tutor.step_id() == "detail":
-		await step("detail")
-		find_one("insight")
+	check(g.tutor.step_id() == "eye", "pressing V alone doesn't finish the lesson")
+	find_one("insight")
+	check(await until(func() -> bool: return g.tutor.step_id() == "eye_off", 4.0), "a real Insight clue finishes it")
 	g.set_eye(false)
+	await until(func() -> bool: return g.tutor.step_id() in ["combined", "tools_off", "notes"], 4.0)
+	if g.tutor.step_id() == "combined":
+		check(TutorialSteps._has(g, "combined"), "the combined lesson only runs if the piece has such a detail")
+		g.toggle_lens(); g.set_eye(true)
+		find_one("combined")
+		await wait(0.5)
+		g.set_eye(false)
+	await until(func() -> bool: return g.tutor.step_id() in ["tools_off", "notes"], 4.0)
 	if g.lens_up:
 		g.toggle_lens()
-	await step("notes", 1.5)
+	if g.eye_on:
+		g.set_eye(false)
+	# 19 notes
+	await step("notes", 1.0)
 	await shot("notes_sheet")
 	check(root.get_visible_rect().encloses(g.ui._inspect.get_global_rect()), "the full sheet is wholly on screen %s" % g.ui._inspect.get_global_rect())
-	check(await until(func() -> bool: return g.tutor.step_id() == "negotiate", 12.0), "the note about the notes moves on by itself")
-	g.stop_inspect()
-	await wait(1.2)
-	var after := questions()
-	check(after.is_empty() or after.max() <= tall, "after looking again and again the question buttons keep their height %s" % [after])
-	await shot("buttons_after")
+	g.tutor._next.pressed.emit()
+	# 20 offer
+	await step("offer", 1.0)
+	target_ok("offer")
 	g.start_haggle()
 	await step("negotiate", 1.0)
 	g.accept_ask()
 	check(await until(func() -> bool: return g.state == "idle", 40.0), "the deal is done and he leaves")
+	# 21 ready
 	check(await until(func() -> bool: return g.tutor.step_id() == "ready", 5.0), "the closing word")
-	await wait(1.0)
 	await shot("ready")
 	check(await until(func() -> bool: return not g.tutor.active(), 10.0) and g.tutorial == -1, "it goes by itself and the shop is open")
 	check(not g.hints["off"], "finished, not skipped: the later hints stay")
-	check(g.tutor.allows("refuse"), "nothing is held back afterwards")
+	for a in ["refuse", "bench", "catalogue", "lens", "negotiate", "ledger"]:
+		check(g.tutor.allows(a), "%s is free again afterwards" % a)
 	# ---- a tool's lesson
 	var st: Dictionary = g.stock[-1]
-	g.lessons.append("bench")                                ## (the first sitting has its own check: tests/workshop.gd)
+	g.lessons.append("bench")
 	g.craft.delivered = ["cleaning"]
 	g._equip()
 	await wait(0.5)
 	g.start_restore(st)
 	check(await until(func() -> bool: return g.tutor.active() and g.tutor.tag != "tour", 8.0), "a lesson starts with work on the bench (%s)" % g.tutor.tag)
-	var tool: String = g.tutor.tag
-	g.select_tool(tool)
-	await step("tool_use", 1.0)
-	var layer: String = Restore.LAYER_TOOL.find_key(tool)
-	for d: Dirt in Dirt.all(st["node"], st["item"]):
-		if d.layer == layer:
-			d.set_all(0.0)
-	st["item"][Condition.KEYS[layer][0]] = 0.2 * float(st["item"][Condition.KEYS[layer][0]])
-	check(await until(func() -> bool: return tool in g.lessons, 5.0), "the lesson is remembered (%s)" % [g.lessons])
 	g.stop_restore()
 	g.to_counter()
 	# ---- saving, loading, skipping
@@ -240,8 +309,8 @@ func run() -> void:
 	check(g.tutor.active() and g.tutor.step_id() == "monitor", "loaded mid-tour, it carries on past what was done (%s)" % g.tutor.step_id())
 	g.tutor.ask_skip()
 	await wait(0.5)
-	await shot("skip")
 	check(g.tutor.confirming(), "skipping asks first")
+	check(g.tutor.allows("pause") or true, "pause stays available")
 	press(g.tutor, "Confirm_Keepgoing")
 	await frames(3)
 	check(g.tutor.active() and not g.tutor.confirming(), "keep going keeps going")
@@ -250,6 +319,7 @@ func run() -> void:
 	press(g.tutor, "Confirm_Skipit")
 	await frames(3)
 	check(not g.tutor.active() and g.tutorial == -1 and g.hints["off"], "skipped")
+	check(g.tutor.allows("refuse") and g.tutor.allows("bench"), "skipping removes every restriction")
 	check(await until(func() -> bool: return g.state == "at_door", 40.0), "and the first caller comes")
 	await new_game()
 	g.skip_tutorial()

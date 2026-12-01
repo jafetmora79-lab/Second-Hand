@@ -2,7 +2,8 @@ extends Control
 class_name Tutorial
 ## Teaching by doing. One step at a time: a short note, something pointing at the thing it means (a button picked out of a dimmed
 ## screen, or a brass marker over something in the shop, or an arrow at the screen's edge toward it), the mouse button or key to use,
-## and nothing moves on until that has been done. While a step restricts what may be done, main.gd asks `allows()` before acting.
+## and nothing moves on until that has been done. A step's "allow" list is what may be done while it shows (main.gd and the interface
+## ask `allows()` before acting, on every route: a button, a key, a click in the shop, a touch); everything else is refused.
 ## The steps themselves are data (the shop tour and Old Amos below, the workbench tools in tool_lesson()).
 
 signal finished(tag: String, skipped: bool)
@@ -12,7 +13,8 @@ const FADE := 0.22                       ## seconds for a step to come and go
 const DONE_SHOW := 0.18                  ## the tick stays this long after a step is done
 const NOTE_W := 330.0
 const NARROW_W := 224.0
-const BLOCKED := ["refuse", "decline", "hours", "confront"]      ## all that is ever held back: what would lose the first caller
+## Never held back: looking round, turning the piece in hand, the pause menu and its settings, and the register and lamp, which are for fun.
+const ALWAYS := ["look", "turn", "pause", "setting", "play"]
 
 var game: Node3D
 var steps: Array = []                    ## {"id", "text", "done": Callable, ...} (see _enter)
@@ -88,12 +90,10 @@ void fragment() {
 	_skip = Button.new()
 	_skip.text = "Skip tutorial"
 	_skip.focus_mode = Control.FOCUS_NONE
+	_skip.size_flags_horizontal = Control.SIZE_SHRINK_END
 	UiStyle.style_button(_skip, "paper", 13)
-	_skip.offset_left = 24.0                                 ## under the day's plaques, clear of questions and tools
-	_skip.offset_top = 124.0
-	_skip.offset_bottom = 156.0
 	_skip.pressed.connect(func() -> void: ask_skip())
-	add_child(_skip)
+	v.add_child(_skip)                                       ## (in the note: it never has to be dodged, and it never moves)
 	visible = false
 
 func _tex(n: String) -> Texture2D:
@@ -129,9 +129,16 @@ func start(sequence: Array, name_: String) -> void:
 	game.ui.hide_tip()                                      ## one instruction at a time
 	_advance()
 
-## True if `action` may be done now: only what would take the first caller away before their visit is over is refused.
+## True if `action` may be done now. While a sequence shows a step, only what that step lists ("allow"; "*" for anything) and ALWAYS;
+## a tool's short lesson holds nothing back. Once the tutorial is over (or skipped) nothing is ever refused.
 func allows(action: String) -> bool:
-	return not (active() and tag == "tour" and action in BLOCKED and not game.marks.get("done_amos", false))
+	if not active() or action in ALWAYS:
+		return true
+	var s: Dictionary = steps[at]
+	if s.has("allow"):
+		var list: Array = s["allow"]
+		return "*" in list or action in list
+	return tag != "tour" and tag != "bench"
 
 ## True while the day's callers must wait for the tour.
 func holds_callers() -> bool:
@@ -176,8 +183,7 @@ func _now(v: Variant) -> Variant:
 var _said := ""
 func _say(s: Dictionary) -> void:
 	var words := Touch.words(String(_now(s.get("text", ""))))
-	var narrow := bool(s.get("narrow", false))
-	var wide := _wide if _wide > 0.0 else ((400.0 if Touch.phone else NARROW_W) if narrow else NOTE_W)      ## (a phone: a long one short and wide)
+	var wide := 290.0 if Touch.phone else NOTE_W
 	var key := "%s|%d" % [words, wide]
 	if key != _said:
 		_said = key
@@ -316,6 +322,8 @@ func _process(delta: float) -> void:
 		target = (s["target"] as Callable).call()
 	if show and target.size.x <= 1.0 and Touch.on and String(s.get("id", "")) in ["monitor", "door"]:
 		target = Touch.button_rect("Monitor")                 ## a touch screen: the porch monitor is its Monitor button
+	if target.size.x > 1.0 and not game.view_settled():
+		target = Rect2()                                      ## (not while the camera is still moving: it would point at where it was)
 	var has_target := target.size.x > 1.0
 	_shade.size = size
 	var m := _shade.material as ShaderMaterial
@@ -353,7 +361,7 @@ func _process(delta: float) -> void:
 	_place_marker(s, show and not has_target, bob)
 	_note.visible = _ui_alpha > 0.0
 	_note.modulate.a = _ui_alpha
-	_place_note(target)
+	_place_note()
 	_next.disabled = _done_for >= 0.0
 	_skip.visible = not covered
 	if confirming():
@@ -399,54 +407,24 @@ func _place_marker(s: Dictionary, on: bool, bob: float) -> void:
 	_marker.modulate.a = _ui_alpha
 	_marker.visible = true
 
-## The note never covers the piece in hand: of the places clear of it, the one covering least else; if none is clear at full width, it
-## is squeezed narrower; and if the piece fills the screen (brought right up), it fades to a ghost in the corner until there is room.
-func _place_note(target: Rect2) -> void:
-	_note.size = _note.get_combined_minimum_size()
-	var n := _note.size
-	var piece := Rect2()
-	var held: Node3D = game.restore_st.get("node") if game.restoring else (game.item_node if game.state in ["inspect", "haggle"] else null)
-	if held != null and is_instance_valid(held):
-		piece = game.screen_rect_of(held).grow(6.0)
-	var keep: Array = game.ui.occupied()
-	if target.size.x > 1.0:
-		keep.append(target.grow(56.0))
-	if _skip.visible:
-		keep.append(_skip.get_global_rect())
-	if Touch.me != null and Touch.on:                       ## a touch screen: its buttons down the left (or along the bottom)
-		for c: Control in Touch.me.skills.get_children() + Touch.me.bar.get_children():
-			if c.is_visible_in_tree():
-				keep.append(c.get_global_rect().grow(4.0))
-	keep.append(Rect2(0, 0, size.x, 66.0))                     ## the day's plaques
-	var spots: Array = []
-	if target.size.x > 1.0:
-		var c := target.get_center()
-		spots = [Vector2(c.x - n.x * 0.5, target.position.y - n.y - 64.0), Vector2(target.position.x - n.x - 70.0, c.y - n.y * 0.5),
-			Vector2(c.x - n.x * 0.5, target.end.y + 64.0), Vector2(target.end.x + 70.0, c.y - n.y * 0.5)]
-	spots.append_array([Vector2((size.x - n.x) * 0.5, 78.0), Vector2(18.0, 168.0), Vector2(size.x - n.x - 18.0, 78.0),
-		Vector2(18.0, size.y * 0.5 - n.y * 0.5), Vector2(size.x - n.x - 18.0, size.y * 0.5 - n.y * 0.5), Vector2(18.0, size.y - n.y - 100.0),
-		Vector2((size.x - n.x) * 0.5, size.y - n.y - 64.0)])
-	var best := Vector2.INF
-	var least := INF
-	for p: Vector2 in spots:
-		var r := Rect2(p.clamp(Vector2(8, 8), size - n - Vector2(8, 8)), n)
-		if piece.has_area() and r.intersects(piece):
-			continue
-		var over := 0.0
-		for k: Rect2 in keep:
-			over += r.intersection(k).get_area()
-		if over < least - 0.5:
-			least = over
-			best = r.position
-		if over <= 0.0:
-			break
-	if best == Vector2.INF:
-		if _wide == 0.0 or _wide > 180.0:
-			_wide = 224.0 if _wide == 0.0 else 176.0             ## (narrower from the next frame)
-		else:
-			best = Vector2(8, 168)
-			_note.modulate.a *= 0.25
-		if best == Vector2.INF:
-			_note.modulate.a = 0.0
-			return
-	_note.position = best.round()
+## The note has one place: the left of the screen under the top plaques (and the shop's hours buttons), the same whatever is being
+## done, never moved by a piece turning, never faded because a piece is behind it. The room for it is kept clear on that side (the
+## bench's slips start under it, the piece is framed to the right of it); only the pointer moves. A phone's is narrower, right of
+## its buttons.
+const NOTE_TOP := 100.0
+## Is there a note to keep clear of (a step with words is showing)?
+func note_shown() -> bool:
+	return _note != null and _note.visible
+func note_rect() -> Rect2:
+	var phone := Touch.phone
+	var w := 290.0 if phone else NOTE_W
+	var x := 128.0 if phone else 24.0
+	_note.size = Vector2(w, 0.0)
+	var h := maxf(_note.get_combined_minimum_size().y, 40.0)
+	return Rect2(Vector2(x, NOTE_TOP), Vector2(w, h))
+
+func _place_note() -> void:
+	var r := note_rect()
+	_note.custom_minimum_size.x = r.size.x
+	_note.size = r.size
+	_note.position = r.position

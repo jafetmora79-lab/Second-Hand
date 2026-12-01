@@ -69,6 +69,13 @@ static func lines_of(npc: String, cat: String = "") -> Array:
 	return (d.get("lines", []) as Array).filter(func(e: Dictionary) -> bool: return e["cat"] == cat)
 
 
+## Does `npc` have words of their own for moment `cat`?
+static func has_lines(npc: String, cat: String) -> bool:
+	for e: Dictionary in (db().get(npc, {}) as Dictionary).get("lines", []):
+		if e.get("cat", "") == cat:
+			return true
+	return false
+
 static func tactic(npc: String, kind: String) -> Dictionary:
 	return ((db().get(npc, {}) as Dictionary).get("tactics", {}) as Dictionary).get(kind, {})
 

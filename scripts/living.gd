@@ -23,6 +23,7 @@ const WHEEL_SPEED := 22.0                  ## a toy car's wheels, radians a seco
 ## Wind-up pieces (the music box, the toy car): click the key (or press E on a piece with nothing to open) and it winds; then, if the
 ## spring and the works are sound, the piece runs: the drum turns and the tune plays, or the wheels spin and the car buzzes, slowing as
 ## the spring runs down while the key turns back. If the spring is broken the key turns, but nothing happens.
+signal operated(part: String, kind: String)   ## a part has been worked by the player: "key", "crown" or "lid"
 signal wound(runs: bool)                   ## the key is wound: `runs` if the piece then plays or runs
 var wind_sound: AudioStream                ## set by the game: winding (a ratchet against the spring, or loose on a broken one)
 var run_sound: AudioStream                 ## ...and the tune, or the clockwork's whirr
@@ -129,10 +130,17 @@ func toggle(pname: String = "") -> void:
 	for p: Dictionary in parts:
 		if p["type"] == "spin" and p["role"] == "key" and (p["name"] == pname or (pname == "" and not has_hinges())):
 			wind()
+			operated.emit(p["name"], "key")
+			return
+	for p: Dictionary in parts:
+		if p["type"] == "spin" and p["role"] == "crown" and p["name"] == pname:
+			turn_crown()
+			operated.emit(p["name"], "crown")
 			return
 	for p: Dictionary in parts:
 		if p["type"] == "hinge" and (pname == "" or p["name"] == pname):
 			p["target"] = 0.0 if float(p["target"]) > 0.5 else 1.0
+			operated.emit(p["name"], "lid")
 
 ## Winds the key (not while it is already winding or running).
 func wind() -> bool:

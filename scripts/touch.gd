@@ -506,8 +506,8 @@ func _update_bar() -> void:
 		if sp != null and sp.visible and sp.modulate.a > 0.05:
 			floor_y = minf(floor_y, sp.get_global_rect().position.y - (40.0 if String(game.ui._tag_text) != "" else 8.0))      ## (and the tag over it)
 		var ceil_y := 60.0                                    ## ...and under the tutorial's "Skip tutorial", while it shows
-		if game != null and game.tutor != null and game.tutor._skip != null and game.tutor._skip.is_visible_in_tree():
-			ceil_y = game.tutor._skip.get_global_rect().end.y + 6.0
+		if game != null and game.tutor != null and game.tutor.active() and game.tutor._note != null and game.tutor._note.visible:
+			ceil_y = game.tutor.note_rect().end.y + 6.0
 		top = maxf(ceil_y, minf(top, floor_y - sk_h - bar.get_combined_minimum_size().y))
 	if absf(skills.position.y - top) > 0.5:
 		skills.position.y = top

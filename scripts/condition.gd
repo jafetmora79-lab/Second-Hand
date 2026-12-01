@@ -64,18 +64,22 @@ const MECH_CLUES := {
 const TRYABLE := {"music_box": "", "toy_car": "", "pocket_watch": "mech_tick", "compass": "mech_creak", "camera": "mech_shutter",
 	"snow_globe": "mech_tone", "candlestick_phone": "mech_ratchet", "lantern": "mech_ratchet", "carriage_clock": "mech_tick"}
 
-## What is known of whether it works, as found: [badge ("good", "warn" or ""), words].
+## What is known of how the mechanism works, as found: [badge ("good", "warn" or ""), headline, what was observed ("" if nothing
+## is known beyond the headline). Only what the piece's real condition supports; nothing is said of a mechanism not yet tested.
+const NOT_WORKING := ["spring"]
 static func working(item: Dictionary) -> Array:
 	if Mechanism.fixed(item):
-		return ["good", Mechanism.fixed_text(item)]
+		return ["good", "Mechanism: Working.", Mechanism.fixed_text(item)]
 	for c: Dictionary in item["clues"]:
 		if MECH_CLUES.has(c["id"]) and c["id"] in item["found"]:
-			return ["good" if MECH_CLUES[c["id"]][1] else "warn", MECH_CLUES[c["id"]][0]]
+			var ok: bool = MECH_CLUES[c["id"]][1]
+			var head := "Mechanism: Working." if ok else ("Mechanism: Not working." if c["id"] in NOT_WORKING else "Mechanism: Partially working.")
+			return ["good" if ok else "warn", head, MECH_CLUES[c["id"]][0]]
 	if not item.get("tried", false):
-		return ["", "Not tried yet."]
+		return ["", "Not tested.", ""]
 	if Mechanism.steps_of(item).is_empty():
-		return ["good", "Tried: it works."]
-	return ["warn", "Tried: it moves, but wants work on the bench."]
+		return ["good", "Mechanism: Working.", "It seems to be in good order."]
+	return ["warn", "Mechanism: Partially working.", "It moves, but wants work on the bench."]
 
 static func info(kind: String) -> Dictionary:
 	if FrontierItems.CONDITION.has(kind):
@@ -234,7 +238,7 @@ static func appraisal(item: Dictionary) -> Array:
 			if MECH_CLUES.has(c["id"]) and c["id"] in item["found"]:
 				m = MECH_CLUES[c["id"]][0]
 		if item.get("tried", false) and m == "untested":
-			m = String(working(item)[1])
+			m = String(working(item)[1]).trim_prefix("Mechanism: ").trim_suffix(".")
 		if Mechanism.fixed(item):
 			m = Mechanism.fixed_text(item)
 		elif not ((item.get("repair", {}) as Dictionary).get("done", []) as Array).is_empty():

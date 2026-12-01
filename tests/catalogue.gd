@@ -39,7 +39,7 @@ func _arrow_check() -> void:
 	var target: Rect2 = g.tutor._frame.get_global_rect()
 	var found: bool = g.ui.find_children("*", "BaseButton", true, false).any(func(b: Control) -> bool:
 		return TutorialSteps.usable(b) and target.grow(4.0).encloses(b.get_global_rect()))
-	_off = _off + 1 if not found or g.ui.supplies_modal() else 0
+	_off = _off + 1 if not found else 0
 	if _off >= 6:
 		stray += 1
 		if stray < 4:
@@ -157,10 +157,10 @@ func run() -> void:
 	await wait(0.8)
 	press("Order_cleaning")
 	await wait(0.8)
-	check(not g.tutor._note.visible and not g.tutor._arrow.visible and g.tutor.step_id() == "order", "while the slip is up the tutorial waits, silent")
+	check(g.tutor.step_id() == "order" and g.tutor._arrow.visible and g.tutor._frame.get_global_rect().encloses((find("Confirm") as Control).get_global_rect()), "while the slip is up the tutorial points at Confirm")
 	press("Confirm")
 	await wait(1.0)
-	check(g.tutor.step_id() == "order" and g.ui.supplies_modal(), "...and through the receipt")
+	check(g.ui.supplies_modal() and not g.tutor._note.visible and not g.tutor._arrow.visible, "...and through the receipt")
 	check(await until(func() -> bool: return g.tutor.step_id() == "close" and not g.ui.supplies_modal(), 8.0), "then: close the catalogue (%s)" % g.tutor.step_id())
 	await wait(0.8)
 	var close := (find("CloseCatalogue") as Control).get_global_rect()
@@ -172,18 +172,20 @@ func run() -> void:
 	await shot("8_tour_back")
 	g.open_catalogue()
 	await wait(0.8)
-	check("Close the catalogue" in g.tutor._text.text.replace("\n", " "), "reopened: it says to close it, not to walk through it")
-	press("CloseCatalogue")
+	check(g.ui._supplies == null, "the catalogue is not reopened by a lesson that is past it")
 	g.to_counter()
 	check(await until(func() -> bool: return g.state == "at_door", 30.0), "Old Amos comes")
 	# the tutorial, not buying
 	await new_game(false)
 	g.marks["looked"] = true
 	g.marks["monitor"] = true
+	await until(func() -> bool: return g.tutor.step_id() == "to_bench", 8.0)
 	g.to_bench()
 	await until(func() -> bool: return g.tutor.step_id() == "catalogue", 10.0)
 	g.open_catalogue()
-	check(await until(func() -> bool: return g.tutor.step_id() == "close", 15.0), "not buying: after a moment, close when ready")
+	check(await until(func() -> bool: return g.tutor.step_id() == "order" and g.tutor._next.visible, 5.0), "not buying: the lesson offers Not now")
+	g.tutor._next.pressed.emit()
+	check(await until(func() -> bool: return g.tutor.step_id() == "close", 5.0), "not buying: Not now, then close when ready")
 	press("CloseCatalogue")
 	check(await until(func() -> bool: return g.tutor.step_id() == "back", 5.0), "then head back")
 	g.to_counter()

@@ -100,6 +100,18 @@ bars, V shows the dirt, less lag). Details in `docs/POLISH_PASS.md`.
   coffee grinder and barometer, the unused HK kit pieces) left the repo after `fbe7f5f`. On the owner's PC they are in `archive/meshy_originals/`
   (ignored by git and Godot); anywhere else, `git checkout fbe7f5f -- <path>` brings one back. `tools/split_items.py` needs them to re-split.
 - The in-app "Wheel zoom at the bench" report was never reproduced; the bench ignores the wheel.
+- Camera ownership (`_view`, in order): monitor (`monitor_view`, only by a deliberate click, C, Counter or the notice) > catalogue/bench
+  browsing > bench > customer (`talk_focus`, set when they arrive or speak) > Z zoom. The doorbell turns nothing. `_encounter_over`
+  clears the flags; free look comes back by itself (`_look_room`).
+- One clock: `game_hour` (8 to 20) drives the hands, the sky (`_push_light`) and the save ("hour", "night"). Nothing tweens `day_time`.
+  It holds during the tour and menus, never runs back, and the evening runs `NIGHT_RATE` times faster after the last caller.
+- Tutorial: each step's `allow` list is enforced (`Tutorial.allows`, ALWAYS keeps pause/settings/skip). Steps finish only on a real
+  event (`TutorialSteps.observe` marks); only informational steps (`continue`/`linger`) move on without an action. The note is fixed on
+  the left (`Tutorial.note_rect`); the held piece is framed to the right of it and the look tools sit beside it. Buttons have stable
+  names (`Act_<words>`, `Order_<id>`, `CloseCatalogue`) that the pointer targets.
+- Mechanisms: no "Try it" button. Winding the key (`Living.wound`) or turning a watch's crown (`Living.operated`), or right-clicking a
+  piece with nothing to turn, tests it once (`_tried_it`); the notes show "Mechanical condition". A found mechanical fault gives the
+  "mechanism" negotiation tactic. Flask and canteen caps have no part geometry, so they cannot be tested by hand.
 
 ## Answering the owner
 Plain, short, honest about what wasn't checked. Send screenshots to them (they often follow from another device). End a turn that needs
