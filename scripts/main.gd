@@ -981,11 +981,23 @@ func _browse_view(area: String) -> Array:
 			return [Vector3(-Shop.SHELF_X + 1.85, 1.35, -2.1), Vector3(-Shop.SHELF_X, 1.02, -2.1)]
 		"front":
 			return [Shop.SHELF_FRONT + Vector3(0, 1.3, 1.85), Shop.SHELF_FRONT + Vector3(0, 0.98, 0)]
-	var mid := Vector3.ZERO
-	var decor: Array = shop["decor"]
-	for p: Vector3 in decor:
-		mid += p / float(decor.size())
-	return [mid + Vector3(0, 1.0, 0.95), mid + Vector3(0, 0.05, 0)]
+	## the case under the counter: crouched to its shelf, centred on what is in it, back far enough to see all of that
+	var lo := Vector3(INF, INF, INF)
+	var hi := -lo
+	for st: Dictionary in stock:
+		if area_of(st["slot"]) == "case":
+			lo = lo.min(st["slot"])
+			hi = hi.max(st["slot"])
+	if lo.x == INF:
+		lo = Vector3(0, Shop.CAB_FLOOR, -0.55)
+		hi = lo
+	var at := (lo + hi) * 0.5 + Vector3(0, 0.1, 0)
+	var spread := hi.x - lo.x
+	if spread < 0.5:                                          ## one bay: down close, looking straight in
+		return [Vector3(at.x * (0.35 if absf(at.x) > 0.8 else 0.9), at.y + 0.2, minf(at.z + 0.74, 0.7)), at]
+	return [Vector3(at.x * (0.15 if absf(at.x) > 0.8 else 0.8), at.y + 0.22, minf(at.z + clampf(spread * 0.55 + 0.72, 1.0, 1.55), 0.85)), at]
+
+var _case_light: OmniLight3D               ## a hand lamp's worth of light while you crouch at the case
 
 var _browse_mouse := Vector2.ZERO          ## where the pointer is over the displays
 
@@ -2840,7 +2852,7 @@ func _view(delta: float) -> void:
 		var view := _browse_view(browsing)
 		eye = view[0]
 		want = Basis.looking_at(view[1] - eye)
-		fov = 46.0
+		fov = 46.0 if browsing != "case" or (view[0] as Vector3).distance_to(view[1]) > 1.1 else 40.0
 		rate = TALK_EASE
 	elif at_bench:
 		# at the workstation: leaning in over the piece, or standing before the bench, looking about
@@ -2908,6 +2920,18 @@ func _process(delta: float) -> void:
 	if restoring:
 		_bench_frame()
 	_till_frame(delta)
+	if browsing == "case" and _case_light == null:
+		_case_light = OmniLight3D.new()
+		_case_light.light_color = Color(1.0, 0.88, 0.7)
+		_case_light.light_energy = 0.4
+		_case_light.omni_range = 1.5
+		_case_light.set_meta("own", true)
+		add_child(_case_light)
+	if _case_light != null:
+		_case_light.visible = browsing == "case"
+		if browsing == "case":
+			var seen := _browse_view("case")
+			_case_light.position = (seen[0] as Vector3).lerp(seen[1], 0.45) + Vector3(0, 0.08, 0)
 	_visits_frame(delta)
 	_case_frame()
 	_lesson_frame()
@@ -3498,7 +3522,7 @@ func _operate_part(mp: Vector2) -> void:
 	var n: Node3D = restore_st["node"]
 	var mech := Mechanism.of(n)
 	var lv := n.get_node_or_null("Living") as Living
-	if lv == null or (mech != null and mech.locked):
+	if lv == null:
 		return
 	var from := cam.project_ray_origin(mp)
 	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + cam.project_ray_normal(mp) * 3.0))
@@ -3508,6 +3532,8 @@ func _operate_part(mp: Vector2) -> void:
 	var pname := Living.part_of(body.shape_owner_get_owner(body.shape_find_owner(int(hit["shape"]))) as Node)
 	if pname == "":
 		return
+	if mech != null and mech.locked and not lv.parts.any(func(p: Dictionary) -> bool: return p["name"] == pname and p["type"] == "hinge"):
+		return                                               ## (works beyond your tools stay still; a lid is only a lid)
 	var s := Mechanism.next_step(restore_st["item"]) if mech != null else {}
 	if String(s.get("kind", "")) == "button" and not mech.button().is_empty() and not Restore.step(restore_st["item"], tools_owned, craft).is_empty():
 		for p: Dictionary in lv.parts:                       ## working the part the task asks for does the task

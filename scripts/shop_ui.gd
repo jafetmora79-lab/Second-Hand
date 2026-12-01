@@ -2557,9 +2557,21 @@ func _draw_overlays(size: Vector2, font: Font) -> void:
 			br.position.y = _tip.position.y + _tip.size.y + 8.0
 		draw_style_box(UiStyle.parchment_box(0.0, "parch_strip"), br)
 		draw_string(font, Vector2(br.position.x + 16, _mid_y(font, br, 13)), "Clean", HORIZONTAL_ALIGNMENT_LEFT, -1, UiStyle.px(13), UiStyle.INK)
-		var bar := Rect2(br.position + Vector2(76, 17), Vector2(204, 12))
-		draw_rect(bar, Color(UiStyle.INK, 0.25))
-		draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(bench_progress, 0.0, 1.0), bar.size.y)), UiStyle.GREEN)
+		var bar := Rect2(br.position + Vector2(76, 12), Vector2(206, 22))
+		var done := clampf(bench_progress, 0.0, 1.0)
+		var groove := StyleBoxFlat.new()
+		groove.bg_color = Color(0.26, 0.17, 0.09, 0.45)
+		groove.set_corner_radius_all(11)
+		draw_style_box(groove, bar)
+		if done > 0.0:
+			var fill := StyleBoxFlat.new()
+			fill.bg_color = UiStyle.GREEN
+			fill.set_corner_radius_all(11)
+			draw_style_box(fill, Rect2(bar.position, Vector2(maxf(22.0, bar.size.x * done), bar.size.y)))
+		var figure := "%d%%" % floori(done * 100.0)
+		var at := Vector2(bar.position.x, _mid_y(font, bar, 13))
+		draw_string_outline(font, at, figure, HORIZONTAL_ALIGNMENT_CENTER, bar.size.x, UiStyle.px(13), 5, Color(0.14, 0.09, 0.05))
+		draw_string(font, at, figure, HORIZONTAL_ALIGNMENT_CENTER, bar.size.x, UiStyle.px(13), UiStyle.CREAM)
 	# the speaker's tag, above the portrait
 	if _tag_text != "" and _speech.visible and not _hint.visible:      ## (the controls strip has that spot while you inspect)
 		var tfs := UiStyle.px(13)
