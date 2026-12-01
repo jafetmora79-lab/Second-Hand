@@ -53,8 +53,8 @@ def paint():
     from PIL import Image, ImageDraw
     import random
     looks = {  # felt, its flecks, the border, the stitches
-        "bench": ((34, 66, 48), [(28, 56, 40), (42, 78, 56), (36, 70, 52), (30, 60, 44)], (58, 36, 20), (176, 152, 108)),
-        "counter": ((92, 22, 32), [(78, 16, 26), (108, 30, 40), (98, 24, 36), (84, 18, 30)], (62, 12, 22), (190, 150, 72)),
+        "bench": ((22, 42, 31), [(18, 35, 26), (28, 50, 37), (24, 45, 33), (19, 38, 28)], (48, 30, 17), (150, 128, 90)),
+        "counter": ((56, 9, 22), [(46, 6, 17), (66, 13, 27), (60, 10, 25), (50, 7, 19)], (36, 5, 13), (176, 136, 62)),
     }
     for name, (base, flecks, edge, stitch) in looks.items():
         w, d = MATS[name][0], MATS[name][1]
@@ -72,7 +72,7 @@ def paint():
         for _ in range(26 if name == "bench" else 10):              # wear: rubbed patches, a few scratches and a mark or two
             x, y = rng.randrange(14, W - 20), rng.randrange(14, H - 14)
             if name == "bench" and rng.random() < 0.5:
-                dr.line([(x, y), (x + rng.randrange(4, 18), y + rng.randrange(-5, 6))], fill=(58, 92, 70))
+                dr.line([(x, y), (x + rng.randrange(4, 18), y + rng.randrange(-5, 6))], fill=(40, 66, 50))
             else:
                 for _k in range(18):
                     qx, qy = x + int(rng.gauss(0, 5)), y + int(rng.gauss(0, 3))

@@ -1057,8 +1057,8 @@ func show_selection(several: bool) -> void:
 	actions_owner = "select"
 	_action("Back", func() -> void: game.close_selection(), "paper")
 	if several:
-		_action(">", func() -> void: game.turn_selection(1), "paper")
 		_action("<", func() -> void: game.turn_selection(-1), "paper")
+		_action(">", func() -> void: game.turn_selection(1), "paper")
 
 ## Over the displays: the pointed-at piece's name and what can be done for it; now and then a glint on the finished ones.
 var _tag: PanelContainer
@@ -1095,8 +1095,8 @@ func _frame_selection() -> void:
 	_tag_state.text = game.restore_state(st)
 	_tag_state.visible = _tag_state.text != ""
 	_tag.reset_size()
-	var at: Vector2 = game.cam.unproject_position((st["node"] as Node3D).global_position)
-	_tag.position = (at + Vector2(-_tag.size.x * 0.5, 34)).clamp(Vector2(8, 8), get_viewport_rect().size - _tag.size - Vector2(8, 8)).round()
+	var box: Rect2 = game.screen_rect_of(st["node"])           ## under the piece, clear of it
+	_tag.position = Vector2(box.get_center().x - _tag.size.x * 0.5, box.end.y + 26.0).clamp(Vector2(8, 8), get_viewport_rect().size - _tag.size - Vector2(8, 8)).round()
 
 func _draw_glints() -> void:
 	var now := Time.get_ticks_msec() * 0.001
@@ -1132,7 +1132,7 @@ func show_result(pristine: bool, before: Vector2i, after: Vector2i, gain: int) -
 	_result = PanelContainer.new()
 	_result.add_theme_stylebox_override("panel", UiStyle.parchment_box(20.0, "parch_tall"))
 	_result.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_result.position = Vector2(24, 150)
+	_result.position = Vector2(24, 224)                      ## (below the passing notes at the top)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 4)
 	_result.add_child(v)
@@ -2214,6 +2214,8 @@ func occupied() -> Array:
 		out.append(game.screen_rect_of(game.restore_st["node"]))
 	elif game.state == "inspect" and game.item_node != null and is_instance_valid(game.item_node):
 		out.append(game.screen_rect_of(game.item_node))
+	if _result != null and is_instance_valid(_result):
+		out.append(_result.get_global_rect())
 	return out
 
 ## What may share the screen. A page held up (the catalogue, the ledger, the day's accounts) has it to itself; the ledger button

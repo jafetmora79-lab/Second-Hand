@@ -252,7 +252,7 @@ func run() -> void:
 	await until("walking")
 	check(g.visits.next_in < 0.0, "nor while they're leaving")
 	await until("idle", 30.0)
-	check(g.visits.next_in >= 2.0 and g.visits.next_in <= 7.0, "the next wait starts once they're gone, short with no equipment (%.0f s)" % g.visits.next_in)
+	check(g.visits.next_in >= Visits.PACE["gap"]["idle"][0] - 1.0 and g.visits.next_in <= Visits.PACE["gap"]["idle"][1], "the next wait starts once they're gone, short with no equipment (%.0f s)" % g.visits.next_in)
 	for tier: String in Visits.PACE["gap"]:
 		var want: Array = Visits.PACE["gap"][tier]
 		v.tier = tier

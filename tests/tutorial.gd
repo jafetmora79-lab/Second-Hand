@@ -211,6 +211,7 @@ func run() -> void:
 	check(g.tutor.allows("refuse"), "nothing is held back afterwards")
 	# ---- a tool's lesson
 	var st: Dictionary = g.stock[-1]
+	g.lessons.append("bench")                                ## (the first sitting has its own check: tests/workshop.gd)
 	g.craft.delivered = ["cleaning"]
 	g._equip()
 	await wait(0.5)

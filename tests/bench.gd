@@ -89,7 +89,10 @@ func tools_check(h: Node) -> void:
 	h.start_restore(tp)
 	await wait(1.8)                                       ## (the walk over to the workstation, from wherever the view was)
 	var bt: BenchTools = h.bench_tools
-	check(bt.held == h.tool_kind and bt.state == "idle", "a tool comes to hand with the piece (%s, %s)" % [bt.held, bt.state])
+	check(bt.held == "", "no tool in your hand until you take one")
+	h.select_tool("soft_brush")
+	await wait(1.0)
+	check(bt.held == "soft_brush" and bt.state == "idle", "the brush taken up (%s, %s)" % [bt.held, bt.state])
 	var on_roll := true
 	for k: String in BenchTools.KINDS:
 		if k != bt.held and (bt.models[k] as Node3D).global_position.distance_to((bt.rests[k] as Transform3D).origin) > 0.001:
@@ -336,8 +339,9 @@ func run() -> void:
 	check(float(real["item"]["grime"]) == 1.0, "a bought piece arrives grimy")
 	var v0 := int(real["item"]["value"])
 	g.start_restore(real)
-	check(g.restoring and g.restore_st == real, "the piece goes to the bench")
-	await wait(0.8)
+	check(g.restoring and g.restore_st == real and g.tool_down, "the piece goes to the bench, nothing in your hand")
+	g.select_tool("soft_brush")
+	await wait(1.0)
 	var d := dirt(real)
 	check(d.sample_count() > 400, "the grime is averaged over the piece's reachable surface (%d points)" % d.sample_count())
 	# --- one spot, scrubbed: that spot comes clean, nothing else (the piece's +z side toward the eye)
@@ -375,7 +379,7 @@ func run() -> void:
 	check(g.state == "at_door" and g.restoring and not g.door_engaged, "the doorbell leaves you at the bench, to finish what you're doing")
 	g.answer_door()
 	check(g.door_engaged and not g.restoring and g.suspended == real, "checking the door sets the job aside")
-	await wait(0.8)
+	await wait(1.8)                                       ## (the doors, and back in)
 	check((real["node"] as Node3D).global_position.distance_to(real["slot"] + Vector3(0, 0.12, 0)) < 0.05, "put back: it's on its shelf again")
 	check(absf(float(real["item"]["grime"]) - part) < 0.002 and real["item"].get("dirt") is PackedByteArray, "the piece keeps what was cleaned (%.3f)" % float(real["item"]["grime"]))
 	check(d.at(front[0], front[1]) < 0.15 and d.at(back[0], back[1]) < 0.15, "its clean spots still show on the shelf")
@@ -435,6 +439,7 @@ func run() -> void:
 	h.start_restore(re)
 	await wait(0.8)
 	await scrub_all(h, re)
+	await wait(5.0)                                          ## (the finished piece is shown, then goes back by itself)
 	check(not h.restoring and float(re["item"]["grime"]) == 0.0, "scrubbed clean on every side, it goes back to its shelf")
 	check(int(re["item"]["value"]) == roundi(v0 * Condition.full_gain(re["item"])) and int(re["item"]["value"]) > v0, "a cleaned genuine piece is worth more (%d -> %d)" % [v0, re["item"]["value"]])
 	check("Cleaned and polished on the bench." in re["record"]["findings"], "the ledger notes the cleaning")
@@ -446,6 +451,7 @@ func run() -> void:
 	h.start_restore(re)
 	await wait(0.8)
 	await scrub_all(h, re)
+	await wait(5.0)
 	check(not h.restoring and float(re["item"]["grime"]) == 0.0, "dirtied again, it cleans again (%.2f left)" % float(re["item"]["grime"]))
 	check(int(re["item"]["value"]) == paid, "cleaning it a second time doesn't pay twice (%d)" % int(re["item"]["value"]))
 	# --- a copy gives itself away
@@ -455,6 +461,7 @@ func run() -> void:
 	h.start_restore(copy)
 	await wait(0.8)
 	await scrub_all(h, copy)
+	await wait(5.0)
 	var told := false
 	for c: Dictionary in copy["item"]["clues"]:
 		if c.get("fake", false) and c["id"] in copy["item"]["found"]:

@@ -842,6 +842,8 @@ func run() -> void:
 	# ---------------- the jug
 	await test_jug()
 	# ---------------- back on their shelves, they stand on them (the bench's target mark is no part of a piece's size)
+	g._settle_return()                                       ## (the last one may still be on its way in)
+	await process_frame
 	var standing := 0
 	var worst := 0.0
 	for st: Dictionary in g.stock:

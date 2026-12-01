@@ -246,7 +246,7 @@ static func build(root: Node3D) -> Dictionary:
 	shop.add_child(cabinet_light)
 	var k := SHELF_FRONT_H / 2.3
 	for y: float in [0.81, 1.28, 1.73, 0.29]:                ## eye level first, then the top, then the bottom
-		for d: float in [0.0, -0.55, 0.55]:
+		for d: float in [-0.55, 0.55, 0.0]:                  ## the sides first: the doors meet over the middle
 			shelves.append(Vector3(-SHELF_X + 0.02, y, -2.1 + d))      ## left and right in turn
 			shelves.append(SHELF_FRONT + Vector3(d * k, y * k, 0.02))
 	# a wood stove in the corner (Timberline's), glowing, a log pile by it

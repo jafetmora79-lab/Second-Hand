@@ -18,9 +18,9 @@ const CONTROLS := [
 	["Looking a piece over", [["Turn it", "Hold the left button and drag, or WASD / arrows"], ["Work a lid, cover or key", "Right-click it, or E"],
 		["Examine a detail", "Click it (the glass or Insight for some)"], ["Magnifying glass", "Z, or its button"], ["Glass strength", "Wheel while it is up"],
 		["Expert Insight", "V, or its button"], ["Flip / reset", "F / R"]]],
-	["At the workbench", [["Pick a tool", "1 to 6, or click it"], ["Put the tool down", "0, or pick it again"], ["Use it", "Hold the left button on the piece"],
-		["Turn the piece", "Left-drag beside it (anywhere with no tool), or WASD"], ["Work a lid or cover", "Right-click it"],
-		["Flip / reset", "F / R"], ["Show the place", "H"], ["Appraisal", "I"], ["Put it back", "The button, or Q"]]],
+	["At the workbench", [["Choose a piece", "Select an antique, then click it"], ["Pick up a tool", "Click it on the bench"], ["Put the tool down", "Esc"],
+		["Use it", "Hold the left button on the piece"], ["Turn the piece", "Hold the right button on it and drag, or WASD"],
+		["Work a lid or cover", "Right-click it"], ["Work lamp", "Click it"], ["Flip / reset", "F / R"], ["Show the place", "H"], ["Appraisal", "I"], ["Put it back", "The button, or Q"]]],
 ]
 
 func _init() -> void:

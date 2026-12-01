@@ -987,6 +987,8 @@ func _browse_view(area: String) -> Array:
 		mid += p / float(decor.size())
 	return [mid + Vector3(0, 1.0, 0.95), mid + Vector3(0, 0.05, 0)]
 
+var _browse_mouse := Vector2.ZERO          ## where the pointer is over the displays
+
 func open_selection() -> void:
 	if restoring or _fetching or not at_bench or stock.is_empty() or not tutor.allows("select"):
 		return
@@ -997,6 +999,7 @@ func open_selection() -> void:
 			browsing = a
 			break
 	browse_over = {}
+	_browse_mouse = get_viewport().get_mouse_position()
 	_bench_shown = false
 	ui.show_selection(areas.size() > 1)
 
@@ -1057,6 +1060,7 @@ func _doors(slot: Vector3, from: float, to: float, secs: float, tw: Tween) -> vo
 func fetch_piece(st: Dictionary) -> void:
 	if _fetching or restoring or not st in stock or restore_state(st) != "" or not tutor.allows("fetch"):
 		return
+	_settle_return()
 	_fetching = true
 	browse_over = {}
 	ui.hide_actions()
@@ -1099,6 +1103,7 @@ func start_restore(st: Dictionary) -> void:
 	if st == suspended:
 		suspended = {}
 		visits.resumed()                                  ## some peace to work in
+	_settle_return()
 	restoring = true
 	at_bench = true
 	talk_focus = false
@@ -1146,7 +1151,7 @@ func start_restore(st: Dictionary) -> void:
 
 ## Takes up another of the bench's tools (keys 1-6, or the tool buttons).
 func select_tool(kind: String) -> void:
-	if not BenchTools.INFO.has(kind):
+	if not BenchTools.INFO.has(kind) or _finishing:
 		return
 	if not kind in tools_owned:
 		ui.toast("No %s on the bench: it comes in the %s." % [String(BenchTools.INFO[kind]["name"]).to_lower(), Craft.kit_for(kind)["name"]])
@@ -1189,6 +1194,7 @@ func stop_restore(keep_open: bool = false) -> void:
 	_keep_dirt(st)
 	if n != null and is_instance_valid(n):
 		var tw := create_tween()
+		_returning = tw
 		var home := _seat(n, st["slot"])
 		var at_door := Transform3D(home.basis, home.origin + _out_of(st["slot"]))
 		_doors(st["slot"], 0.0, 1.0, 0.25, tw)
@@ -1198,6 +1204,13 @@ func stop_restore(keep_open: bool = false) -> void:
 
 var _session := {}                         ## this sitting at the piece: what it was worth before, and whether anything was done
 var _finishing := false                    ## the finished piece is being shown
+var _returning: Tween                      ## the last piece's way back to its display
+
+## A piece still on its way back arrives at once (before anything else takes hold of it or its doors).
+func _settle_return() -> void:
+	if _returning != null and _returning.is_valid() and _returning.is_running():
+		_returning.custom_step(5.0)
+	_returning = null
 
 ## What the piece is worth to you now, as the appraisal says it (from what you've found; a known copy gains nothing).
 func value_range(it: Dictionary) -> Vector2i:
@@ -1392,13 +1405,13 @@ func _cleaning_job(it: Dictionary) -> Array:
 	return Restore.cleaning(it, tools_owned)
 
 static func _tool_name(kind: String) -> String:
-	return "%s (key %d)" % [String(BenchTools.INFO[kind]["name"]).to_lower(), BenchTools.KINDS.find(kind) + 1]
+	return String(BenchTools.INFO[kind]["name"]).to_lower()
 
 ## What to do now with the piece on the bench, in a sentence or two (the guide card).
 func bench_guide() -> String:
 	if not restoring:
 		return ""
-	if tool_kind in tools_owned and not tool_kind in craft.seen and _bench_next() != Restore.NONE:      ## a new tool: how it is used
+	if not tool_down and tool_kind in tools_owned and not tool_kind in craft.seen and _bench_next() != Restore.NONE:      ## a new tool: how it is used
 		return "New, the %s. %s\n%s" % [String(BenchTools.INFO[tool_kind]["name"]).to_lower(), Craft.FIRST_USE[tool_kind], _bench_next()]
 	return _bench_next()
 
@@ -1410,6 +1423,8 @@ func _bench_next() -> String:
 	if kind != "" and Restore.step(it, tools_owned, craft).is_empty():     ## beyond the equipment: not offered
 		s = {}
 		kind = ""
+	if kind == "button" and s["id"] == "lid":
+		return "%s: right-click it, or press \"%s\" on the repair card." % [s["text"], s["button"]]
 	if kind == "button":
 		return "%s: press \"%s\" on the repair card." % [s["text"], s["button"]]
 	if kind == "test":
@@ -1420,27 +1435,27 @@ func _bench_next() -> String:
 			if FrontierItems.has_kind(String(it["kind"])):
 				return FrontierText.message("cash")
 			return "%s: it needs $%d of %s, more than is in the till." % [s["text"], int(s["cost"]), s["uses"]]
-		if tool_kind != tool:
-			return "%s: take the %s." % [s["text"], _tool_name(tool)]
+		if tool_down or tool_kind != tool:
+			return "%s: pick up the %s." % [s["text"], _tool_name(tool)]
 		var touch := "click each glowing mark" if Mechanism.MULTI.has(s["target"]) else "click the glowing mark"
 		var how := "rub it over the glowing mark" if kind == "brush" else (touch if float(s["hold"]) <= 0.0 else "hold it on the glowing mark")
-		return "%s: %s with the left button. Can't see it? Press Show me." % [s["text"], how]
+		return "%s: %s with the left button." % [s["text"], how]
 	if s.has("meshes"):                                      ## a part to be cleared of its dirt (the compass's dial): the brush's work
 		var part: float = Dirt.of(restore_st["node"], it, "dirt").region_grime(s["meshes"])
 		return "%s: with the %s, hold the left button on it and rub. %d%% dirt left on it." % [s["text"],
-			_tool_name("soft_brush") if tool_kind != "soft_brush" else "soft brush", ceili(part * 100.0)]
+			_tool_name("soft_brush"), ceili(part * 100.0)]
 	var job := _cleaning_job(it)
 	if job.is_empty():
 		if Restore.unfinished(it) and FrontierItems.has_kind(String(it["kind"])):
 			return FrontierText.message("equipment")
-		return Restore.NONE if Restore.unfinished(it) else "All done. Put it back when you're ready."
+		return Restore.NONE if Restore.unfinished(it) else "All done."
 	var layer: String = job[0]
 	var tool2: String = job[1]
 	var what: String = {"dirt": "dirt", "tarnish": "tarnish", "corrosion": "verdigris" if Condition.info(String(it["kind"])).get("verdigris", false) else "rust"}[layer]
 	var head := String(s.get("text", "Clean it"))
 	var left := "%d%% %s left." % [ceili(Condition.amount(it, layer) * 100.0), what]
-	if tool_kind != tool2:
-		return "%s: take the %s. %s" % [head, _tool_name(tool2), left]
+	if tool_down or tool_kind != tool2:
+		return "%s: pick up the %s. %s" % [head, _tool_name(tool2), left]
 	return "%s: with the %s, hold the left button on the piece and rub. %s" % [head, String(BenchTools.INFO[tool2]["name"]).to_lower(), left]
 
 ## True if a press at screen point `sp` is meant for the piece (on it, or very nearly): beside it, a drag turns it instead.
@@ -2862,7 +2877,7 @@ func _process(delta: float) -> void:
 		_view(delta)
 		_bench_offer()
 	if browsing != "" and not _fetching:
-		browse_over = piece_at(get_viewport().get_mouse_position()) if get_viewport().gui_get_hovered_control() == null else {}
+		browse_over = piece_at(_browse_mouse) if get_viewport().gui_get_hovered_control() == null else {}
 	if restoring:
 		_bench_frame()
 	_visits_frame(delta)
@@ -3239,6 +3254,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		look_at_porch()
 		return
 	if browsing != "":
+		if event is InputEventMouse:
+			_browse_mouse = (event as InputEventMouse).position
 		if event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
 			var b := event as InputEventMouseButton
 			if b.button_index == MOUSE_BUTTON_LEFT:
@@ -3458,8 +3475,16 @@ func _operate_part(mp: Vector2) -> void:
 		return
 	var body := hit["collider"] as CollisionObject3D
 	var pname := Living.part_of(body.shape_owner_get_owner(body.shape_find_owner(int(hit["shape"]))) as Node)
-	if pname != "":
-		lv.toggle(pname)
+	if pname == "":
+		return
+	var s := Mechanism.next_step(restore_st["item"]) if mech != null else {}
+	if String(s.get("kind", "")) == "button" and not mech.button().is_empty() and not Restore.step(restore_st["item"], tools_owned, craft).is_empty():
+		for p: Dictionary in lv.parts:                       ## working the part the task asks for does the task
+			if p["name"] == pname and ((s["id"] == "lid" and p["type"] == "hinge") or (s["id"] in ["play", "listen", "run"] and p.get("role", "") == "key")):
+				mech.press()
+				_show_repair()
+				return
+	lv.toggle(pname)
 
 ## The banker's lamp: pull its chain (click the lamp). The chain dips, then springs back with a bounce and a little sway,
 ## and the lamp clicks on or off: its glow, and the light on the mat.

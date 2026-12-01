@@ -159,3 +159,32 @@ Old weeks load. New fields (`marks`, `lessons`) and the voice volume setting hav
 * Frame stability, workbench entry and later arrivals were not timed; no lower-end hardware.
 * The workbench cursor sign has not been looked at on screen.
 * No Windows export was made.
+
+# Workbench pass
+
+## How the bench works now
+* **Choosing:** one "Select an antique" button. The view goes to a cabinet or the counter case; point at a piece for its name, `<` / `>`
+  change display, click to fetch it (the cabinet's doors open and shut round it). Pieces with nothing to do glint now and then and
+  say "Fully restored." or "Nothing more to restore with your current equipment."
+* **Tools:** click one on the bench to take it up; click another to swap; Esc lays it down (before it pauses). Only delivered tools.
+* **Mouse:** left uses the tool; a short right click works a part (and counts for the repair step that asks for it); holding the right
+  button on the piece and dragging turns it. The wheel does nothing at the bench.
+* **Finishing:** when nothing more can be done with what you have, the tool goes down, the piece is shown with its old and new value,
+  and it goes back to its shelf.
+* **Condition:** a piece is dirty from the first time it is seen on the counter; the bench adds nothing.
+* **Lamp:** click the work lamp's shade.
+* **Mats:** rebuilt in Blender (`tools/make_mats.py`).
+* **First sitting:** a guided restoration the first time there is both a piece and the equipment for it.
+* **Pacing (seconds):** first of a day 3–8; nothing to work on 8–18; cleaning 15–25; mechanical 22–35; advanced 30–45;
+  precision 40–60. "Work" means something the delivered tools can do.
+
+## Checks
+`tests/workshop.gd` (headless or windowed, screenshots `tools/shots/ws_*`), `tests/workshop_more_shots.gd` (windowed, `wb_*`).
+
+## Not done or not verified
+* No play-test by a person; sounds not listened to; the web build was not exported for this pass.
+* Wheel zoom: no wheel handling existed in the bench code before this pass either; a check now proves the wheel changes nothing.
+  If something still looks like zooming in the browser, it needs to be seen there.
+* The tools' working animations are the existing ones.
+* Cabinet views are dim behind the glass. Shelves now fill from the sides first so the doors don't hide a piece; a full middle
+  place still sits behind where the doors meet.

@@ -1,5 +1,5 @@
 extends SceneTree
-## The bench's controls and guidance, headless: a left-drag on the piece works it, one beside it turns it; the guide's buttons turn it;
+## The bench's controls and guidance, headless: a left-drag on the piece works it, a right-drag on it turns it; the guide's buttons turn it;
 ## "Show me" brings round the place to work; and the guide says what to do next, keeping pace.
 ## Run: godot --headless -s tests/turning.gd
 var fails := 0
@@ -25,23 +25,24 @@ func buy(kind: String) -> Dictionary:
 	g._buy(50)
 	await frames(3)
 	return g.stock[-1]
-func button(at: Vector2, down: bool) -> void:
+func button(at: Vector2, down: bool, which: MouseButton = MOUSE_BUTTON_LEFT) -> void:
 	var e := InputEventMouseButton.new()
-	e.button_index = MOUSE_BUTTON_LEFT
+	e.button_index = which
 	e.pressed = down
 	e.position = at
 	g._unhandled_input(e)
-func drag(from: Vector2, by: Vector2) -> void:
-	button(from, true)
+func drag(from: Vector2, by: Vector2, which: MouseButton = MOUSE_BUTTON_LEFT) -> void:
+	button(from, true, which)
 	var at := from
 	for i in 8:
 		var e := InputEventMouseMotion.new()
 		at += by / 8.0
 		e.position = at
 		e.relative = by / 8.0
+		e.button_mask = MOUSE_BUTTON_MASK_RIGHT if which == MOUSE_BUTTON_RIGHT else MOUSE_BUTTON_MASK_LEFT
 		g._unhandled_input(e)
 		await process_frame
-	button(at, false)
+	button(at, false, which)
 	await frames(3)
 func run() -> void:
 	g = (load("res://main.tscn") as PackedScene).instantiate()
@@ -69,8 +70,10 @@ func run() -> void:
 	check("rust_brush" in g.tools_owned or g._cleaning_job(it)[1] == "soft_brush", "with no rust brush yet, the guide starts on what the bench can do")
 	var q0: Quaternion = g.bench_q
 	var dirt0 := Condition.amount(it, "dirt")
-	await drag(beside, Vector2(120, 0))
-	check(g.bench_q.angle_to(q0) > 0.5 and is_equal_approx(Condition.amount(it, "dirt"), dirt0), "dragging beside the piece turns it, and cleans nothing")
+	await drag(beside, Vector2(120, 0), MOUSE_BUTTON_RIGHT)
+	check(g.bench_q.angle_to(q0) < 0.001 and is_equal_approx(Condition.amount(it, "dirt"), dirt0), "a drag beside the piece does nothing")
+	await drag(mid, Vector2(120, 0), MOUSE_BUTTON_RIGHT)
+	check(g.bench_q.angle_to(q0) > 0.5 and is_equal_approx(Condition.amount(it, "dirt"), dirt0), "a right drag on the piece turns it, and cleans nothing")
 	check(not g._turning and not g._scrubbing, "letting go ends the drag")
 	g.bench_turn("reset")
 	await wait(0.4)
@@ -100,7 +103,7 @@ func run() -> void:
 	check("Wind it" in g.bench_guide(), "at a button step the guide names the button: %s" % g.bench_guide())
 	(it["repair"]["done"] as Array).append("listen")
 	await frames(3)
-	check("screwdriver" in g.bench_guide() and "take" in g.bench_guide(), "at a tool step the guide asks for the tool: %s" % g.bench_guide())
+	check("screwdriver" in g.bench_guide() and "pick up" in g.bench_guide(), "at a tool step the guide asks for the tool: %s" % g.bench_guide())
 	g.select_tool("screwdriver")
 	await wait(1.0)
 	check("glowing mark" in g.bench_guide(), "with it in hand, the guide says where and how: %s" % g.bench_guide())
