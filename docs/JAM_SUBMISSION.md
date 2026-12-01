@@ -3,7 +3,7 @@
 OpenGame Game Jam #1. Deadline 18 December 2026; aim to submit on the 16th.
 
 ## Title
-Worth a Fortune: The Antique Shop
+Worth a Fortune: Antique Shop Simulator
 
 ## One line
 Everything has a history. Not everything has the history you're told.

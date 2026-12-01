@@ -1,6 +1,6 @@
 # Worth a Fortune
 
-*The Antique Shop.* (Formerly Second Hand; the repository and the play link keep the old name.)
+*Antique Shop Simulator.* (Formerly Second Hand; the repository and the play link keep the old name.)
 
 **Play it in your browser: https://jafetmora79-lab.github.io/Second-Hand/**
 
@@ -39,10 +39,11 @@ web export. The web download is about 44 MB.
 - Desktop: open the project in Godot 4.3 and press Play.
 - Web: `godot --headless --export-release "Web" build/web/index.html`, then `python tools/serve_web.py` and open http://localhost:8060.
 - Publish: export as above, then push the contents of `build/web` (plus an empty `.nojekyll`) to the `gh-pages` branch.
-- Tests: `godot --headless --path . -s tests/<name>.gd` (for example `smoke`, `layout`, `bench`, `repairs`, `save`, `story`, `tutorial`,
+- Tests: `bash tools/run_tests.sh <names>`, or `godot --headless --path . -s tests/<name>.gd` (for example `smoke`, `layout`, `bench`, `repairs`, `save`, `story`, `tutorial`,
   `workshop`, `till`, `offer`, `try_it`, `playnotes`, `endings`).
 
 ## Notes
+- `docs/HANDOFF.md`: start here to work on the project
 - `docs/DESIGN.md`: design and schedule
 - `docs/POLISH_PASS.md`: the latest changes and what is still unverified
 - `docs/JAM_SUBMISSION.md`: draft of the jam page
