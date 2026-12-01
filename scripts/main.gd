@@ -2798,6 +2798,18 @@ func _shop_view(instant: bool = false) -> void:
 ## turned to their face with a little zoom.
 var at_monitor := false                    ## the view is leaning in on the porch camera's monitor
 
+const ZOOM_FOV := 0.42                     ## holding Z, the view takes in this much of what it did
+const ZOOM_PULL := 0.82                    ## ...turned this far toward the spot, so a thing near the edge comes well into view
+var _zoom_dir := Vector3.ZERO              ## what Z was pressed over (zero: not held)
+
+## Holding Z about the shop: a closer look at whatever the mouse was over as it went down. It stays on that spot, so the mouse is
+## free to point and click there; let go to step back. Not while examining a piece (Z is the glass there), nor at the bench.
+func _zoom_frame() -> void:
+	if not (Input.is_key_pressed(KEY_Z) and state in VIEW_STATES and not at_bench and not restoring and walk_t <= 0.0 and not ui.reading()):
+		_zoom_dir = Vector3.ZERO
+	elif _zoom_dir == Vector3.ZERO:
+		_zoom_dir = cam.project_ray_normal(get_viewport().get_mouse_position())
+
 func _view(delta: float) -> void:
 	at_monitor = false
 	var base := Basis.looking_at(SHOP_LOOK - SHOP_EYE)
@@ -2835,6 +2847,12 @@ func _view(delta: float) -> void:
 		var face := figure.global_position + Vector3(0, float(info.get("height", 1.7)) * 0.9 - 0.08, 0)
 		want = Basis.looking_at(face - SHOP_EYE)
 		fov = SHOP_FOV * TALK_FOV_SCALE
+		rate = TALK_EASE
+	_zoom_frame()
+	if _zoom_dir != Vector3.ZERO:
+		var ahead := (-want.z).normalized()
+		want = Basis.looking_at(ahead.slerp(_zoom_dir, ZOOM_PULL))
+		fov *= ZOOM_FOV
 		rate = TALK_EASE
 	var walking := walk_t > 0.0 and walk_t < 1.0 or at_bench != (walk_t >= 1.0)
 	var move := 1.0 - exp(-rate * delta)
@@ -2880,6 +2898,7 @@ func _process(delta: float) -> void:
 		browse_over = piece_at(_browse_mouse) if get_viewport().gui_get_hovered_control() == null else {}
 	if restoring:
 		_bench_frame()
+	_till_frame(delta)
 	_visits_frame(delta)
 	_case_frame()
 	_lesson_frame()
@@ -3151,7 +3170,9 @@ func _input(event: InputEvent) -> void:
 			var k := DRAG_TURN / maxf(get_viewport().get_visible_rect().size.x, 1.0)
 			_look(-mm.relative.x * k, -mm.relative.y * k)
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and not event.pressed:
-		if not _look_dragging and state in VIEW_STATES and not restoring and _clicked_lamp(_look_from):
+		if not _look_dragging and state in VIEW_STATES and not restoring and till_at(_look_from) != "":
+			use_till(till_at(_look_from))
+		elif not _look_dragging and state in VIEW_STATES and not restoring and _clicked_lamp(_look_from):
 			pull_lamp()
 		elif not _look_dragging and state in VIEW_STATES and not restoring and lamp_at(_look_from):
 			toggle_bench_lamp()
@@ -3504,7 +3525,9 @@ func pull_lamp() -> void:
 		dl["on"] = not dl["on"]
 		var on: bool = dl["on"]
 		(dl["bulb"] as OmniLight3D).light_energy = Shop.BULB_ON if on else 0.0
-		(shop["lamp"] as SpotLight3D).light_energy = Shop.LAMP_ON if on else 0.0)
+		(shop["lamp"] as SpotLight3D).light_energy = Shop.LAMP_ON if on else 0.0
+		for m: StandardMaterial3D in dl.get("shade", []):
+			m.emission_enabled = on)
 	tw.tween_property(chain, "position", rest, 0.7).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 	tw.tween_callback(func() -> void: dl["pulling"] = false)
 	var sway := create_tween()                                ## and it swings a little as it springs back
@@ -3523,6 +3546,75 @@ func _clicked_lamp(mp: Vector2) -> bool:
 	if cam.is_position_behind(at):
 		return false
 	return cam.unproject_position(at).distance_to(mp) < 70.0
+
+## What of the cash register is under screen point `mp`: a key's name, "Crank", "Drawer", or "" (nothing of it).
+func till_at(mp: Vector2) -> String:
+	var holder := (shop["node"] as Node3D).find_child("CashRegister", true, false) as Node3D
+	if holder == null or at_bench or cam.is_position_behind(holder.global_position):
+		return ""
+	var best := ""
+	var near := INF
+	for part: Node3D in holder.find_children("Key_*", "Node3D", true, false) + [holder.find_child("Crank", true, false), holder.find_child("Drawer", true, false)]:
+		if part == null:
+			continue
+		var spot := Vector3(0, 0.017, 0)                       ## a key's cap
+		var reach := 0.017
+		if part.name == "Crank":
+			spot = Vector3(-0.012, -0.043, 0.014)
+			reach = 0.03
+		elif part.name == "Drawer":
+			spot = Vector3(-0.124, 0.045, 0)
+			reach = 0.05
+		var at: Vector3 = part.global_transform * spot
+		if cam.is_position_behind(at):
+			continue
+		var p := cam.unproject_position(at)
+		var r := p.distance_to(cam.unproject_position(at + cam.global_transform.basis.x * reach))   ## its size on screen
+		var d := p.distance_to(mp) / maxf(r, 1.0)
+		if d < 1.0 and d < near:
+			near = d
+			best = String(part.name)
+	return best
+
+var till_calc := TillCalc.new()            ## the sums worked on the register, for the fun of it
+var _till_wait := 0.0                      ## seconds before an untouched sum gives way to the money again
+const TILL_REST := 3.0
+
+## A fidget with the register: keys go down and work real sums, NS and the crank ring the drawer open, the drawer slides.
+## Nothing is bought or sold.
+func use_till(part: String) -> void:
+	var holder := (shop["node"] as Node3D).find_child("CashRegister", true, false) as Node3D
+	if part == "Drawer":
+		Shop.toggle_drawer(shop["node"])
+		return
+	var node := holder.find_child(part, true, false) as Node3D
+	if node == null:
+		return
+	var key := part.trim_prefix("Key_")
+	if part.begins_with("Key_"):
+		Shop.press_key(shop["node"], node)
+		if key != "ns":
+			till_calc.press(key)
+			_till_wait = TILL_REST
+			_till_frame(0.0)
+			return
+	if key == "ns" or part == "Crank":
+		Sound.play("till", -6.0)
+		Shop.ring_up(shop["node"])
+
+## A sale: the sum on the register is put away, the window shows the money now in the till, and the drawer rings open.
+func _ring_sale() -> void:
+	till_calc.clear()
+	_till_wait = 0.0
+	Shop.ring_up(shop["node"])
+	_till_frame(0.0)
+
+func _till_frame(delta: float) -> void:
+	if till_calc.active:
+		_till_wait -= delta
+		if _till_wait <= 0.0:
+			till_calc.clear()                              ## left alone: back to the balance
+	Shop.till_window(shop["node"], till_calc.text() if till_calc.active else "$%d" % money)
 
 const SOUNDS := "res://assets/audio/"
 
@@ -3752,7 +3844,7 @@ func _buy(price: int) -> void:
 	var info: Dictionary = visitor["info"]
 	money -= price
 	Sound.play("till", -3.0)
-	Shop.ring_up(shop["node"], price)
+	_ring_sale()
 	if visitor.get("tx", "") != "lowball":
 		visitor["tx"] = "bought"
 	_rec(visitor["id"])["bought_from_them"] = int(_rec(visitor["id"])["bought_from_them"]) + 1
@@ -3918,7 +4010,7 @@ func sell_accept() -> void:
 	var sold_line := _line(id, "sold")                   ## said before the request is struck off: "that completes the request"
 	money += ask
 	Sound.play("till", -3.0)
-	Shop.ring_up(shop["node"], ask)
+	_ring_sale()
 	day_log["sold"] += 1
 	day_log["earned"] += ask
 	day_log["profit"] += ask - int(deal["paid"])
@@ -4305,7 +4397,7 @@ func _hand_over(st: Dictionary, price: int, to: String) -> void:
 	money += price
 	if price > 0:
 		Sound.play("till", -3.0)
-		Shop.ring_up(shop["node"], price)
+		_ring_sale()
 		ui.cash(price)
 		day_log["sold"] += 1
 		day_log["earned"] += price

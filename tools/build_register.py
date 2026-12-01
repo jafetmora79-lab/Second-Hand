@@ -1,8 +1,8 @@
-"""The shop's cash register: a brass-fronted mechanical till of the old kind. A wooden plinth with a cash drawer that slides out,
-a sloped bank of round ivory keys in four rows, a price window under a brass crest, a side crank and decorative panels.
+"""The shop's cash register. Its body is the Meshy model made from the owner's image (art_src/register/register_body_meshy.glb:
+meshy-t2.5, 5,000 polygons asked); everything that moves is built here to fit it: twenty keys in a ten-key adding machine's layout,
+each a part of its own that can be pressed, the drawer that slides out of its slot, and the crank on the side hub.
 
-Its front (keys, drawer) faces -x, toward you behind the counter. Writes assets/shop/cash_register.glb with Body, Drawer and Crank
-(the game opens the drawer, turns the crank and writes the amount in the window: scripts/shop.gd ring_up).
+Its front (keys, drawer) faces -x. Writes assets/shop/cash_register.glb with Body, Drawer, Crank and Key_*.
 Run:  blender -b -P tools/build_register.py
 """
 import bpy, math, os
@@ -18,16 +18,50 @@ SWATCH = {}                                     ## name -> (x, y) of its 56 px s
 def atlas():
     rng = np.random.default_rng(1956)
     a = np.ones((SIZE, SIZE, 4), dtype=np.float32)
-    colours = {"wood": (78, 40, 22), "brass": (188, 146, 70), "brass_dark": (112, 82, 40), "enamel": (62, 26, 22),
+    colours = {"wood": (104, 46, 30), "brass": (178, 122, 52), "brass_dark": (114, 76, 34), "enamel": (88, 22, 28),
                "ivory": (224, 212, 180), "black": (18, 12, 9), "steel": (134, 132, 128), "red": (140, 40, 30),
-               "window": (40, 34, 24), "wood_dark": (46, 24, 14)}
+               "window": (40, 34, 24), "wood_dark": (54, 24, 16), "green": (150, 160, 120)}
     for i, (name, rgb) in enumerate(colours.items()):
         x, y = (i % 4) * 64, (i // 4) * 64
         n = np.kron(rng.random((8, 8)), np.ones((8, 8)))
         for c in range(3):
             a[y:y + 64, x:x + 64, c] = np.clip(rgb[c] / 255.0 * (1.0 + (n - 0.5) * 0.24), 0, 1)
         SWATCH[name] = (x + 4, y + 4)
+    # the key caps: each key's figure or sign on its own colour (32 px squares, in the free rows under the plain colours)
+    for i, (name, mark, cap, ink) in enumerate(CAPS):
+        x, y = ((i % 8) * 32, 192 + (i // 8) * 32) if i < 16 else (192 + ((i - 16) % 2) * 32, 128 + ((i - 16) // 2) * 32)
+        ground, pen = INKS[cap][0], INKS[cap][1] if ink is None else ink
+        for ch in range(3):
+            a[y:y + 32, x:x + 32, ch] = ground[ch] / 255.0
+        rows = glyph(mark)
+        px, py = (4, 4) if len(rows[0]) <= 5 else ((3, 4) if len(rows[0]) <= 7 else (2, 3))      # (two letters stand taller than wide)
+        ox, oy = x + 16 - len(rows[0]) * px // 2, y + 16 - len(rows) * py // 2
+        for gy, line in enumerate(rows):
+            for gx, bit in enumerate(line):
+                if bit == "1":
+                    a[oy + gy * py:oy + (gy + 1) * py, ox + gx * px:ox + (gx + 1) * px, :3] = np.array(pen) / 255.0
+        SWATCH["cap_" + name] = (x, y)
     return a
+
+
+INKS = {"ivory": ((228, 217, 186), (22, 15, 11)), "black": ((28, 20, 17), (232, 218, 178)), "red": ((150, 40, 30), (244, 230, 196))}
+# name (the game's), what is written on it, its colour
+CAPS = [(d, d, "ivory", None) for d in "0123456789"] + [("00", "00", "ivory", None), ("dot", ".", "ivory", None),
+        ("add", "+", "black", None), ("sub", "-", "black", None), ("mul", "x", "black", None), ("div", "/", "black", None),
+        ("eq", "=", "red", None), ("clear", "C", "red", None), ("back", "<", "black", None), ("ns", "NS", "black", None)]
+# the keys as they sit, from the back row to the front, left to right: a ten-key adding machine's figures, 7 8 9 at the top
+LAYOUT = [["7", "8", "9", "div", "clear"], ["4", "5", "6", "mul", "back"], ["1", "2", "3", "sub", "ns"], ["0", "00", "dot", "add", "eq"]]
+SIGNS = {"0": "111 101 101 101 111", "1": "010 110 010 010 111", "2": "111 001 111 100 111", "3": "111 001 111 001 111",
+         "4": "101 101 111 001 001", "5": "111 100 111 001 111", "6": "111 100 111 101 111", "7": "111 001 001 010 010",
+         "8": "111 101 111 101 111", "9": "111 101 111 001 111", ".": "000 000 000 000 010", "+": "000 010 111 010 000",
+         "-": "000 000 111 000 000", "x": "10001 01010 00100 01010 10001", "/": "010 000 111 000 010", "=": "000 111 000 111 000",
+         "C": "111 100 100 100 111", "<": "0011000 0110000 1111111 0110000 0011000", "N": "1001 1101 1011 1001 1001", "S": "0111 1000 0110 0001 1110"}
+
+
+def glyph(mark):
+    """A key's marking as rows of bits, its letters side by side."""
+    parts = [SIGNS[ch].split() for ch in mark]
+    return ["0".join(p[i] for p in parts) for i in range(5)]
 
 
 class Mesh:
@@ -75,6 +109,17 @@ class Mesh:
         self.poly(ra, colour, -axis)
         self.poly(rb, colour, axis)
 
+    def face(self, centre, r, forward, right, swatch, n=12):
+        """A key's top: a disc with its swatch laid flat over it, the figure upright to whoever sits at the keys."""
+        pts = [centre + (right * math.cos(math.tau * i / n) + forward * math.sin(math.tau * i / n)) * r for i in range(n)]
+        if (pts[1] - pts[0]).cross(pts[2] - pts[0]).dot(forward.cross(right) * -1.0) < 0:
+            pts.reverse()
+        x, y = SWATCH[swatch]
+        base = len(self.v)
+        self.v.extend(pts)
+        self.f.append(list(range(base, base + n)))
+        self.uv.append([((x + 16 + 15 * (p - centre).dot(right) / r) / SIZE, 1.0 - (y + 16 - 15 * (p - centre).dot(forward) / r) / SIZE) for p in pts])
+
     def object(self, name, mat, origin=Vector((0, 0, 0))):
         me = bpy.data.meshes.new(name)
         me.from_pydata([v - origin for v in self.v], [], self.f)
@@ -87,81 +132,104 @@ class Mesh:
         o = bpy.data.objects.new(name, me)
         o.location = origin
         bpy.context.scene.collection.objects.link(o)
+        return o
 
 
 def body():
-    m = Mesh()
-    W = 0.12                                                   # half width (across)
-    # the plinth round the drawer: top, bottom, sides and back, open at the front
-    m.box((-0.108, -W - 0.008, 0.062), (0.108, W + 0.008, 0.074), "wood")
-    m.box((-0.108, -W - 0.008, 0.0), (0.108, W + 0.008, 0.01), "wood_dark")
-    for s in (-1, 1):
-        m.box((-0.105, min(s * (W - 0.004), s * (W + 0.006)), 0.01), (0.105, max(s * (W - 0.004), s * (W + 0.006)), 0.062), "wood")
-        for fx in (-0.094, 0.094):
-            m.cyl((fx, s * (W - 0.008), -0.006), (fx, s * (W - 0.008), 0.0), 0.011, "brass_dark", 8)
-    m.box((0.095, -W + 0.004, 0.01), (0.106, W - 0.004, 0.062), "wood")
-    # the case: a sloped key bank rising to the tall back
-    m.prism([(-0.095, 0.074), (0.095, 0.074), (0.095, 0.19), (0.03, 0.19), (0.012, 0.15), (-0.095, 0.092)], -W + 0.012, W - 0.012, "enamel")
-    for s in (-1, 1):                                          # brass side panels with a raised border and a boss
-        y = s * (W - 0.012)
-        o = s * 0.0035
-        m.box((-0.02, min(y, y + o), 0.086), (0.082, max(y, y + o), 0.144), "brass")
-        m.box((-0.012, min(y, y + o * 1.6), 0.094), (0.074, max(y, y + o * 1.6), 0.136), "brass_dark")
-        m.cyl((0.031, y, 0.115), (0.031, y + o * 2.6, 0.115), 0.016, "brass", 12)
-        m.box((-0.096, min(y, y + o), 0.074), (0.097, max(y, y + o), 0.08), "brass")
-    # keys: four rows up the slope, six across, each on a stem with a brass collar and an ivory (or red) cap
-    a, b = Vector((-0.095, 0.0, 0.092)), Vector((0.012, 0.0, 0.15))
+    """The Meshy body (made from the owner's image: art_src/register), brought to the game's size and turned to face -x. Its measures,
+    taken from the model: 0.256 wide, 0.311 tall; the key panel slopes from (-0.095, 0.115) to (-0.012, 0.178); the drawer's slot is
+    0.2 wide, from 0.025 to 0.065 up, 0.059 deep behind a front at x -0.114; the window's face is at x 0.041; the side hubs at 0.127 up."""
+    bpy.ops.import_scene.gltf(filepath=os.path.join(ROOT, "art_src", "register", "register_body_meshy.glb"))
+    o = [o for o in bpy.context.scene.objects if o.type == "MESH"][0]
+    world = o.matrix_world.copy()
+    o.parent = None
+    o.matrix_world.identity()
+    vs = [world @ v.co for v in o.data.vertices]
+    lo = Vector(map(min, zip(*vs)))
+    hi = Vector(map(max, zip(*vs)))
+    k = 0.256 / (hi.x - lo.x)
+    for v, p in zip(o.data.vertices, vs):
+        v.co = ((p.y - (lo.y + hi.y) / 2) * k, -(p.x - (lo.x + hi.x) / 2) * k, (p.z - lo.z) * k)
+    o.name = o.data.name = "Body"
+    mat = o.data.materials[0]
+    mat.name = "RegisterBody"
+    nt = mat.node_tree
+    tex = [n for n in nt.nodes if n.type == "TEX_IMAGE"][0]
+    img = tex.image
+    for n in [n for n in nt.nodes if n.type == "TEX_IMAGE" and n != tex]:
+        nt.nodes.remove(n)
+    img.scale(1024, 1024)                                       # (enough at its size on screen, and a smaller download)
+    img.name = "body"
+    img.pack()
+    bsdf = [n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"][0]
+    for socket, value in (("Roughness", 0.55), ("Metallic", 0.2)):
+        for link in list(bsdf.inputs[socket].links):
+            nt.links.remove(link)
+        bsdf.inputs[socket].default_value = value
+    for e in [e for e in bpy.context.scene.objects if e.type != "MESH"]:
+        bpy.data.objects.remove(e)
+
+
+def bed():
+    """The slope the keys stand on: its low and high ends, the way up it, and straight out of it."""
+    a, b = Vector((-0.095, 0.0, 0.115)), Vector((-0.012, 0.0, 0.1778))
     slope = (b - a).normalized()
-    up = Vector((-slope.z, 0.0, slope.x))
-    for row in range(4):
-        for col in range(6):
-            p = a.lerp(b, 0.14 + row * 0.235) + Vector((0, -0.075 + col * 0.03, 0))
-            top = p + up * 0.02
-            m.cyl(p, top, 0.0026, "steel", 6)
-            m.cyl(top, top + up * 0.003, 0.0105, "brass", 10)
-            m.cyl(top + up * 0.003, top + up * 0.0065, 0.0086, "red" if col == 5 else "ivory", 10)
-    # the price window: a framed dark pane facing you, under a brass cornice and crest
-    m.box((0.02, -W + 0.016, 0.19), (0.09, W - 0.016, 0.245), "enamel")
-    m.box((0.014, -0.082, 0.196), (0.021, 0.082, 0.24), "brass")
-    m.box((0.012, -0.072, 0.201), (0.0145, 0.072, 0.235), "window")
-    m.box((0.01, -W + 0.006, 0.245), (0.098, W - 0.006, 0.254), "brass")
-    m.prism([(0.03, 0.254), (0.075, 0.254), (0.066, 0.268), (0.039, 0.268)], -0.07, 0.07, "brass_dark")
-    for yy, r in ((-0.045, 0.008), (0.0, 0.013), (0.045, 0.008)):
-        m.cyl((0.0525, yy, 0.266), (0.0525, yy, 0.278), r, "brass", 10)
-    # the crank's boss on the right side
-    m.cyl((0.045, -W + 0.012, 0.13), (0.045, -W - 0.004, 0.13), 0.014, "brass", 10)
-    return m
+    return a, b, slope, Vector((-slope.z, 0.0, slope.x))
+
+
+def keys(mat):
+    """Each key its own part, named for what it does, its origin at the foot of its stem and its local z straight out of the bed, so
+    the game can press it."""
+    a, b, slope, up = bed()
+    tilt = math.atan2(up.x, up.z)
+    forward, right = Vector((1, 0, 0)), Vector((0, -1, 0))              # in the key's own frame
+    for r_index, row in enumerate(reversed(LAYOUT)):                    # (the front row first: low on the slope)
+        for col, name in enumerate(row):
+            m = Mesh()
+            r = 0.0118
+            cap = [c for c in CAPS if c[0] == name][0][2]
+            m.cyl((0, 0, -0.002), (0, 0, 0.012), 0.0028, "steel", 6)
+            m.cyl((0, 0, 0.0004), (0, 0, 0.003), 0.005, "brass_dark", 8)
+            m.cyl((0, 0, 0.012), (0, 0, 0.0155), r + 0.0012, "brass", 14)
+            m.cyl((0, 0, 0.0155), (0, 0, 0.0182), r - 0.0006, cap if cap != "red" else "red", 14)
+            m.face(Vector((0, 0, 0.01835)), r - 0.0012, forward, right, "cap_" + name, 14)
+            p = a.lerp(b, 0.14 + r_index * 0.24) + Vector((0, 0.0668 - col * 0.0334, 0))
+            o = m.object("Key_" + name, mat)
+            o.location = p
+            o.rotation_euler = (0.0, tilt, 0.0)
 
 
 def drawer():
+    """The drawer in the body's slot. Its tray runs on back past the slot's back wall, so it never shows a gap pulled out."""
     m = Mesh()
-    W = 0.114
-    m.box((-0.113, -W + 0.002, 0.012), (-0.099, W - 0.002, 0.06), "wood")                  # front
-    m.box((-0.116, -0.085, 0.02), (-0.113, 0.085, 0.052), "brass_dark")
-    m.cyl((-0.123, -0.03, 0.036), (-0.123, 0.03, 0.036), 0.0045, "brass", 8)
-    for y in (-0.03, 0.03):
-        m.cyl((-0.123, y, 0.036), (-0.114, y, 0.036), 0.0035, "brass", 6)
-    m.cyl((-0.1165, 0.07, 0.036), (-0.113, 0.07, 0.036), 0.006, "black", 8)                # the lock
-    m.box((-0.099, -W + 0.006, 0.014), (0.08, W - 0.006, 0.018), "wood_dark")              # tray
+    W = 0.0985
+    m.box((-0.1175, -W, 0.0262), (-0.108, W, 0.0642), "wood")                              # front
+    m.box((-0.1195, -0.088, 0.031), (-0.1175, 0.088, 0.0595), "wood_dark")
+    m.box((-0.1205, -0.083, 0.0345), (-0.1195, 0.083, 0.056), "wood")
+    m.cyl((-0.128, -0.028, 0.045), (-0.128, 0.028, 0.045), 0.0042, "brass", 8)
+    for y in (-0.028, 0.028):
+        m.cyl((-0.128, y, 0.045), (-0.1195, y, 0.045), 0.0034, "brass", 6)
+    m.cyl((-0.1225, 0.062, 0.045), (-0.1195, 0.062, 0.045), 0.0055, "black", 8)            # the lock
+    m.box((-0.108, -W + 0.003, 0.027), (-0.018, W - 0.003, 0.030), "wood_dark")            # tray
     for s in (-1, 1):
-        m.box((-0.099, min(s * (W - 0.01), s * (W - 0.006)), 0.018), (0.08, max(s * (W - 0.01), s * (W - 0.006)), 0.048), "wood")
-    for y in (-0.066, -0.022, 0.022, 0.066):
-        m.box((-0.099, y - 0.0015, 0.018), (0.02, y + 0.0015, 0.042), "wood")
-    m.box((0.02, -W + 0.01, 0.018), (0.024, W - 0.01, 0.042), "wood")
-    for i, y in enumerate((-0.088, -0.044, 0.0, 0.044, 0.088)):                            # coins and folded notes
+        m.box((-0.108, min(s * (W - 0.007), s * (W - 0.003)), 0.030), (-0.018, max(s * (W - 0.007), s * (W - 0.003)), 0.055), "wood")
+    for y in (-0.057, -0.019, 0.019, 0.057):
+        m.box((-0.108, y - 0.0014, 0.030), (-0.05, y + 0.0014, 0.05), "wood")
+    m.box((-0.052, -W + 0.007, 0.030), (-0.048, W - 0.007, 0.05), "wood")
+    for i, y in enumerate((-0.076, -0.038, 0.0, 0.038, 0.076)):                           # coins at the front, folded notes behind
         for k in range(3 - (i % 2)):
-            m.cyl((0.045 + k * 0.006, y + (k % 2) * 0.004, 0.018 + k * 0.003), (0.045 + k * 0.006, y + (k % 2) * 0.004, 0.0205 + k * 0.003),
-                  0.011, "brass" if i % 2 == 0 else "steel", 8)
-        m.box((-0.075, y - 0.016, 0.018), (-0.01, y + 0.016, 0.022 + (i % 3) * 0.002), "ivory")
+            m.cyl((-0.093 + k * 0.008, y + (k % 2) * 0.004, 0.030 + k * 0.003), (-0.093 + k * 0.008, y + (k % 2) * 0.004, 0.0326 + k * 0.003),
+                  0.0105, "brass" if i % 2 == 0 else "steel", 8)
+        m.box((-0.072, y - 0.014, 0.030), (-0.054, y + 0.014, 0.034 + (i % 3) * 0.002), "green")
     return m
 
 
 def crank():
     m = Mesh()
-    c = Vector((0.045, -0.126, 0.13))
-    m.cyl(c + Vector((0, 0.006, 0)), c + Vector((0, -0.006, 0)), 0.008, "steel", 8)
-    m.cyl(c, c + Vector((-0.012, 0, -0.045)), 0.0042, "brass", 6)
-    m.cyl(c + Vector((-0.012, 0.002, -0.045)), c + Vector((-0.012, -0.022, -0.045)), 0.0072, "wood_dark", 8)
+    c = Vector((0.038, -0.125, 0.127))                                                     # on the right side's hub
+    m.cyl(c + Vector((0, 0.006, 0)), c + Vector((0, -0.007, 0)), 0.0075, "steel", 8)
+    m.cyl(c + Vector((0, -0.005, 0)), c + Vector((-0.012, -0.005, -0.043)), 0.0042, "brass", 6)
+    m.cyl(c + Vector((-0.012, -0.003, -0.043)), c + Vector((-0.012, -0.025, -0.043)), 0.0068, "wood_dark", 8)
     return m, c
 
 
@@ -182,8 +250,9 @@ def main():
     tex = nt.nodes.new("ShaderNodeTexImage")
     tex.image = img
     nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
-    body().object("Body", mat)
+    body()
     drawer().object("Drawer", mat)
+    keys(mat)
     m, c = crank()
     m.object("Crank", mat, c)
     bpy.ops.object.select_all(action="SELECT")

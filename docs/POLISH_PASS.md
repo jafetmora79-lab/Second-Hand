@@ -182,9 +182,18 @@ Old weeks load. New fields (`marks`, `lessons`) and the voice volume setting hav
 `tests/workshop.gd` (headless or windowed, screenshots `tools/shots/ws_*`), `tests/workshop_more_shots.gd` (windowed, `wb_*`).
 
 ## Not done or not verified
-* No play-test by a person; sounds not listened to; the web build was not exported for this pass.
+* No play-test by a person; sounds not listened to; the web build was checked for the bench before it was published.
 * Wheel zoom: no wheel handling existed in the bench code before this pass either; a check now proves the wheel changes nothing.
   If something still looks like zooming in the browser, it needs to be seen there.
 * The tools' working animations are the existing ones.
 * Cabinet views are dim behind the glass. Shelves now fill from the sides first so the doors don't hide a piece; a full middle
   place still sits behind where the doors meet.
+
+# Counter playthings
+For fidgeting only; none of it changes the game.
+* **Cash register** (`tools/build_register.py`; body from Meshy, `art_src/register/`, 15 credits): past the lamp on the counter. Its twenty keys are a ten-key adding machine's and work real sums; the window shows the money
+  in the till, or the sum, until it has been left three seconds or something is bought or sold. The drawer slides out and in,
+  NS (no sale) and the crank ring it open; every sale rings it as before.
+* **Closer look:** hold Z about the shop to zoom toward what the mouse is over (not while examining, nor at the bench).
+* **Banker's lamp:** the green glass glows while it is on (`tools/make_lamp_glow.py`), and its switch now works in a real week.
+* The other lights inside the shop are still off after the day's opening shot (left so on purpose).

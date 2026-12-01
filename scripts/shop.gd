@@ -14,11 +14,12 @@ const WING_LEN := 0.88
 const MAT := Vector3(0.0, 1.025, -0.545)
 const MAT_SIZE := Vector2(0.47, 0.23)
 ## The banker's lamp stands just right of the mat, its green shade turned to face it: its light falls across the mat, not the counter.
-const LAMP_AT := Vector3(0.52, COUNTER_TOP, -0.50)           ## clear of the mat
+const LAMP_AT := Vector3(0.43, COUNTER_TOP, -0.50)           ## clear of the mat
 const LAMP_YAW := -1.25                    ## the lamp faces +Z at 0; this turns it to look along -X, a little toward you
-const LAMP_SHADE := Vector3(0.45, COUNTER_TOP + 0.23, -0.50)     ## under the shade: where its light comes from
-const LAMP_ON := 7.2                       ## the lamp's light on the mat (pulled off: none at all)
+const LAMP_SHADE := Vector3(0.36, COUNTER_TOP + 0.23, -0.50)     ## under the shade: where its light comes from
+const LAMP_ON := 3.4                       ## the lamp's light on the mat (pulled off: none at all)
 const BULB_ON := 1.3                       ## the glow under its shade
+const SHADE_GLOW := 0.8                    ## the light coming through the green glass
 const CUSTOMER_SPOT := Vector3(0.0, 0.0, -1.45)
 const DOOR := Vector3(-2.2, 0.0, -3.9)
 const DOOR_W := 0.92                       ## the opening in the kit's doorway wall, at 3 m wide and 2.95 m tall
@@ -152,6 +153,7 @@ static func build(root: Node3D) -> Dictionary:
 	lamp.light_energy = LAMP_ON
 	lamp.light_color = Color(1.0, 0.94, 0.83)
 	lamp.shadow_enabled = false                       ## (no shadow: in the browser it alone added some twelve seconds to the first frame)
+	lamp.set_meta("own", true)
 	shop.add_child(lamp)
 	var room_light := OmniLight3D.new()
 	room_light.position = Vector3(0, 2.5, -1.8)
@@ -615,6 +617,7 @@ static func _work_lamp(holder: Node3D) -> void:
 	face.name = "LampGlow"
 	var light := SpotLight3D.new()                                      ## its warm pool on the mat
 	light.name = "BenchLight"
+	light.set_meta("own", true)
 	light.position = mouth + aim * 0.02
 	light.basis = Basis.looking_at(WORK_SPOT + Vector3(0, 0.03, 0) - light.position)
 	light.spot_angle = 42.0
@@ -846,7 +849,22 @@ static func _furnish(shop: Node3D) -> Dictionary:
 	bulb.light_energy = BULB_ON
 	bulb.omni_range = 1.1
 	bulb.position = LAMP_SHADE + Vector3(0, -0.03, 0)
+	bulb.set_meta("own", true)
 	shop.add_child(bulb)
+	var shade: Array = []                                        ## the green glass: lit from inside, the light comes through it
+	if lamp != null:
+		for mi: MeshInstance3D in lamp.find_children("*", "MeshInstance3D", true, false):
+			var m := mi.get_active_material(0) as StandardMaterial3D
+			if m == null or (chain != null and (mi == chain or chain.is_ancestor_of(mi))):
+				continue
+			m = m.duplicate()
+			m.emission_enabled = true
+			m.emission = Color.WHITE
+			m.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+			m.emission_texture = load("res://assets/shop/bankers_lamp_glow.png") as Texture2D
+			m.emission_energy_multiplier = SHADE_GLOW
+			mi.material_override = m
+			shade.append(m)
 	# the wall clock on the back wall, between the door and the stove; hands drawn on its blank dial
 	var hands: Array = []
 	var clock := _prop(shop, "shop/wall_clock", Vector3(-1.25, 1.42, -3.8), 0.78, 0.0)
@@ -866,7 +884,7 @@ static func _furnish(shop: Node3D) -> Dictionary:
 			hand.position = Vector3(0, spec[0] * 0.4, 0)          ## turns about its tail end, near the dial's middle
 			pivot.add_child(hand)
 			hands.append(pivot)
-	return {"desk_lamp": {"node": lamp, "chain": chain, "bulb": bulb, "on": true}, "clock_hands": hands}
+	return {"desk_lamp": {"node": lamp, "chain": chain, "bulb": bulb, "shade": shade, "on": true}, "clock_hands": hands}
 
 ## The clock's hands at `hours` (0..24).
 static func set_clock(hands: Array, hours: float) -> void:
@@ -891,7 +909,7 @@ static func set_sign(sign: Node3D, k: float) -> void:
 static func set_room_lights(shop_node: Node3D, k: float) -> void:
 	for l in shop_node.find_children("*", "Light3D", true, false):
 		var light := l as Light3D
-		if light.light_cull_mask & 1 == 0 or light.has_meta("outdoor") or light.name == "BenchLight":
+		if light.light_cull_mask & 1 == 0 or light.has_meta("outdoor") or light.has_meta("own"):
 			continue                                         ## the porch lamp outside stays on
 		if not light.has_meta("full"):
 			light.set_meta("full", light.light_energy)
@@ -901,8 +919,8 @@ static func set_room_lights(shop_node: Node3D, k: float) -> void:
 static func light_front(shop_node: Node3D, on: bool) -> void:
 	for l in shop_node.find_children("*", "Light3D", true, false):
 		var light := l as Light3D
-		if light.name == "BenchLight":
-			continue                                         ## the work lamp is yours alone: only its own switch changes it
+		if light.has_meta("own"):
+			continue                                         ## the two lamps you can switch: only their own switches change them
 		if light.has_meta("outdoor") or (light.light_cull_mask & 2 != 0 and light.light_cull_mask != 0xFFFFF):
 			light.set_meta("outdoor", true)
 			light.light_cull_mask = (light.light_cull_mask | 1) if on else (light.light_cull_mask & ~1)
@@ -1068,7 +1086,7 @@ static func _u_cabinetry(shop: Node3D) -> void:
 	var px := CAB_OUT + 0.08                                          ## a brass post finishes the glass's rail where the right arm stops
 	b.call(Vector3(px - 0.015, 0.985, ARM_CUT - 0.035), Vector3(px + 0.015, 1.19, ARM_CUT - 0.005), brass)
 	b.call(Vector3(CAB_OUT + 0.0, 0.07, ARM_CUT - 0.04), Vector3(CAB_OUT + 0.11, 0.985, ARM_CUT - 0.01), wood)
-	_till(shop, Vector3(1.02, COUNTER_TOP, -0.2))
+	_till(shop, TILL_AT)
 
 ## A wooden board with a darker raised panel along the counter's screen, from `a` to `b` (x, z), standing on the countertop.
 static func _screen_back(shop: Node3D, a: Vector2, b: Vector2, wood: Material, panel: Material) -> void:
@@ -1087,54 +1105,107 @@ static func _screen_back(shop: Node3D, a: Vector2, b: Vector2, wood: Material, p
 		mi.rotation.y = atan2(-d.y, d.x)
 		shop.add_child(mi)
 
+const TILL_AT := Vector3(0.84, COUNTER_TOP, -0.52)       ## on the counter past the lamp: in view as you deal
+const TILL_YAW := 0.73                                    ## its keys turned to you
+
 ## The cash register (tools/build_register.py), its keys and drawer toward you (-x), with the amount written in its window.
 static func _till(shop: Node3D, at: Vector3) -> void:
 	var holder := Node3D.new()
 	holder.name = "CashRegister"
 	holder.position = at + Vector3(0, 0.007, 0)
-	holder.rotation.y = 0.3
+	holder.rotation.y = TILL_YAW
+	holder.scale = Vector3.ONE * 0.84
 	shop.add_child(holder)
 	var model := (load("res://assets/shop/cash_register.glb") as PackedScene).instantiate() as Node3D
 	model.name = "Till"
 	holder.add_child(model)
 	var amount := Label3D.new()
 	amount.name = "Amount"
-	amount.text = "$0"
+	amount.text = ""
 	amount.font = UiStyle.ui_font()
 	amount.font_size = 40
 	amount.pixel_size = 0.0006
 	amount.modulate = Color(1.0, 0.84, 0.5)
 	amount.outline_size = 0
-	amount.position = Vector3(0.0108, 0.218, 0.0)
+	amount.position = Vector3(0.0398, 0.2245, 0.0)
 	amount.rotation.y = -PI * 0.5
 	var window := model.find_child("PriceDisplay", true, false) as Node3D     ## a model may say where its window is
 	if window != null:
 		amount.position = holder.position * 0.0 + Models._rel(holder, window).origin + Vector3(-0.002, 0, 0)
 	holder.add_child(amount)
 
-## A sale rung up: the crank goes round, the window shows the sum, the drawer slides out and shuts again.
-static func ring_up(shop: Node3D, sum: int) -> void:
+const DRAWER_OUT := 0.062
+
+## What the register's window reads.
+static func till_window(shop: Node3D, text: String) -> void:
+	var label := shop.find_child("Amount", true, false) as Label3D
+	if label != null and label.text != text:
+		label.text = text
+		label.font_size = 60 if text.length() <= 6 else (46 if text.length() <= 9 else 36)
+
+## The drawer rung open: the crank goes round, the drawer slides out and shuts again with a chink.
+static func ring_up(shop: Node3D) -> void:
 	var holder := shop.find_child("CashRegister", true, false) as Node3D
 	if holder == null:
 		return
-	(holder.get_node("Amount") as Label3D).text = "$%d" % absi(sum)
 	var drawer := holder.find_child("Drawer", true, false) as Node3D
 	var crank := holder.find_child("Crank", true, false) as Node3D
 	if drawer == null or crank == null:
 		return
-	if holder.has_meta("ringing"):
-		(holder.get_meta("ringing") as Tween).kill()
-	if not holder.has_meta("shut"):
-		holder.set_meta("shut", drawer.position)
-	var shut: Vector3 = holder.get_meta("shut")
+	var shut := _drawer_ready(holder, drawer)
 	drawer.position = shut
 	crank.rotation = Vector3.ZERO
 	var tw := holder.create_tween()
 	holder.set_meta("ringing", tw)
 	tw.tween_property(crank, "rotation:z", TAU, 0.35).set_trans(Tween.TRANS_SINE)
-	tw.tween_property(drawer, "position", shut + Vector3(-0.085, 0, 0), 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(drawer, "position", shut + Vector3(-DRAWER_OUT, 0, 0), 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_interval(1.1)
 	tw.tween_property(drawer, "position", shut, 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func() -> void:
+		holder.set_meta("open", false)
+		Sound.play("clink", -13.0, 0.75))
+
+## Stops whatever the drawer is doing and says where it sits shut.
+static func _drawer_ready(holder: Node3D, drawer: Node3D) -> Vector3:
+	if holder.has_meta("ringing"):
+		(holder.get_meta("ringing") as Tween).kill()
+	if not holder.has_meta("shut"):
+		holder.set_meta("shut", drawer.position)
+	holder.set_meta("open", false)
+	return holder.get_meta("shut")
+
+## The drawer pulled out by hand, or pushed home: it stays as you leave it.
+static func toggle_drawer(shop: Node3D) -> void:
+	var holder := shop.find_child("CashRegister", true, false) as Node3D
+	var drawer := holder.find_child("Drawer", true, false) as Node3D if holder != null else null
+	if drawer == null:
+		return
+	var out := not (holder.get_meta("open", false) as bool)
+	if holder.has_meta("shut"):
+		out = drawer.position.distance_to(holder.get_meta("shut")) < DRAWER_OUT * 0.5
+	var shut := _drawer_ready(holder, drawer)
+	holder.set_meta("open", out)
+	var tw := holder.create_tween()
+	holder.set_meta("ringing", tw)
+	tw.tween_property(drawer, "position", shut + Vector3(-DRAWER_OUT if out else 0.0, 0, 0), 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT if out else Tween.EASE_IN)
+	if out:
+		Sound.play("tool_pick", -8.0, 0.65)
+	else:
+		tw.tween_callback(func() -> void: Sound.play("clink", -11.0, 0.75))
+
+## One key goes down under the finger and springs back.
+static func press_key(shop: Node3D, key: Node3D) -> void:
+	if not key.has_meta("rest"):
+		key.set_meta("rest", key.position)
+	if key.has_meta("pressing"):
+		(key.get_meta("pressing") as Tween).kill()
+	var rest: Vector3 = key.get_meta("rest")
+	key.position = rest
+	var tw := key.create_tween()
+	key.set_meta("pressing", tw)
+	tw.tween_property(key, "position", rest - key.basis.y.normalized() * 0.007, 0.05)
+	tw.tween_property(key, "position", rest, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	Sound.play("click", -9.0, randf_range(1.15, 1.45))
 
 ## A Timberline house-kit piece (assets/kit), stretched to `size` (x along it, y up, z through it), bottom at pos.y, centred on pos.
 ## A kit piece on a given render layer (the outside one for buildings in the town), toned like the shop's.

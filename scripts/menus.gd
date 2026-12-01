@@ -12,7 +12,7 @@ var _note := ""
 var _ask := {}                             ## the question on the confirm page: {"text", "yes", "do"}
 
 const CONTROLS := [
-	["Around the shop", [["Look about", "Drag with the left button, or WASD / arrows"], ["Porch monitor", "C (looking answers the door)"], ["Back to the counter", "Q"],
+	["Around the shop", [["Look about", "Drag with the left button, or WASD / arrows"], ["Look closer", "Hold Z, over what you want to see"], ["Porch monitor", "C (looking answers the door)"], ["Back to the counter", "Q"],
 		["Walk to the workbench", "E, or the button"], ["Banker's lamp", "Click it"],
 		["Turn a page of speech", "Space, Enter or click the box"], ["Say something", "1, 2, 3"], ["Ledger", "L"], ["Music on and off", "M"], ["Pause", "Esc"]]],
 	["Looking a piece over", [["Turn it", "Hold the left button and drag, or WASD / arrows"], ["Work a lid, cover or key", "Right-click it, or E"],
