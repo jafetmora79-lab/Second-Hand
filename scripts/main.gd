@@ -3104,10 +3104,6 @@ func _process(delta: float) -> void:
 		if state == "inspect":                                ## framed to its size, lids and all
 			zoom = lerpf(zoom, inspect_distance(), clampf(delta * 2.0, 0.0, 1.0))
 		var want := Transform3D(Basis.looking_at(-dir), target + dir * zoom)
-		if state == "inspect" and tutor != null and tutor.active() and tutor.note_shown():
-			var vh := get_viewport().get_visible_rect().size
-			var reserve := tutor.note_rect().end.x + 24.0                  ## the tutorial's note keeps its place on the left: the piece is framed to the right of it
-			want.origin -= want.basis.x * (reserve * 0.5 * 2.0 * zoom * tan(deg_to_rad(INSPECT_FOV) * 0.5) / vh.y)
 		var seen := _focus_view(delta, want)
 		cam.transform = cam.transform.interpolate_with(seen[0], clampf(delta * (14.0 if focus_k > 0.0 else 8.0), 0.0, 1.0))
 		cam.fov = lerpf(cam.fov, seen[1], clampf(delta * (14.0 if focus_k > 0.0 else 8.0), 0.0, 1.0))
@@ -3670,7 +3666,7 @@ func _look(dyaw: float, dpitch: float) -> void:
 		var bf := -base.z
 		look_yaw = atan2(-f.x, -f.z) - atan2(-bf.x, -bf.z)
 		look_pitch = asin(clampf(f.y, -1.0, 1.0)) - asin(clampf(bf.y, -1.0, 1.0))
-	look_yaw = clampf(wrapf(look_yaw + dyaw, -PI, PI), -1.6, 1.35)     ## further to the right: the workstation
+	look_yaw = wrapf(look_yaw + dyaw, -PI, PI)     ## all the way round: no corner of the room is out of reach
 	look_pitch = clampf(look_pitch + dpitch, -0.55, 0.6)
 
 func _unhandled_input(event: InputEvent) -> void:

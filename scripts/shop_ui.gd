@@ -1995,7 +1995,7 @@ func show_inspect(item: Dictionary) -> void:
 		c.queue_free()
 	_haggle.visible = false
 	_inspect.visible = true
-	_hint.visible = true
+	_hint.visible = false                                  ## (the lesson says it; the pause menu has the controls)
 	var lv: Living = game._living()                       ## what clicking and E do on this piece, from the parts it has
 	var lid := lv != null and lv.has_hinges()
 	var key := lv != null and lv.has_key()
@@ -2005,7 +2005,7 @@ func show_inspect(item: Dictionary) -> void:
 	if key:
 		parts.append("Right-click the key: wind" if lid else "Right-click the key or E: wind")
 	_hint_label.text = Touch.words("    ".join(parts))
-	_hint.visible = true
+	_hint.visible = false                                  ## (the lesson says it; the pause menu has the controls)
 	refresh_inspect(item)
 
 ## A finding's one heading: what kind of thing was noticed.

@@ -50,7 +50,7 @@ func step(id: String, hold: float = 0.7) -> bool:
 		if held != null:
 			var piece: Rect2 = g.screen_rect_of(held)
 			var mid: Vector2 = g.cam.unproject_position(held.global_position)
-			check(mid.x > note.end.x + 40.0, "%s: the piece sits to the right of the note (%s %s)" % [id, note, mid])
+			check(absf(mid.x - root.get_visible_rect().size.x * 0.5) < root.get_visible_rect().size.x * 0.1, "%s: the piece is centred in the view (%s)" % [id, mid])
 	await shot(id)
 	return true
 func press(box: Node, begins: String) -> bool:

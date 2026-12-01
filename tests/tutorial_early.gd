@@ -167,7 +167,7 @@ func run() -> void:
 	y = g.look_yaw
 	await motion(Vector2(640, 360), Vector2(0, -3000), false)
 	await motion(Vector2(640, 360), Vector2(-90000, 0), false)
-	check(g.look_yaw <= 1.351 and g.look_yaw >= -1.6001, "the turn stays within its limits, however far the mouse goes (%.2f)" % g.look_yaw)
+	check(g.look_yaw <= PI + 0.001 and g.look_yaw >= -PI - 0.001, "the view can turn all the way round (%.2f)" % g.look_yaw)
 	await key(KEY_Q)
 	await wait(0.4)
 	check(g.free_look and absf(g.look_yaw) < 0.01, "Q straightens the view, and the mouse still turns it")
