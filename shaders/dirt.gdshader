@@ -61,7 +61,7 @@ void fragment() {
 		float left = smoothstep(0.03, 0.2, d) * (blotch > 0.0 ? mix(1.0, spots, blotch * 0.6) : 1.0);
 		float pulse = 0.72 + 0.28 * sin(TIME * 4.0);
 		ALBEDO = mix(ALBEDO, vec3(1.0, 0.72, 0.1), left);
-		EMISSION = vec3(0.7, 0.42, 0.03) * left * pulse;
-		ALPHA = max(ALPHA, 0.6 * left * pulse);
+		EMISSION = vec3(0.34, 0.2, 0.0) * left * pulse;
+		ALPHA = max(ALPHA, 0.42 * left * pulse);
 	}
 }

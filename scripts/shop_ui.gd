@@ -2425,6 +2425,8 @@ func occupied() -> Array:
 		out.append(game.screen_rect_of(game.item_node))
 	if _result != null and is_instance_valid(_result):
 		out.append(_result.get_global_rect())
+	if bench_progress >= 0.0:
+		out.append(Rect2(24, _slip_top(), 300, 46 if repair_progress < 0.0 else 96))
 	return out
 
 ## What may share the screen. A page held up (the catalogue, the ledger, the day's accounts) has it to itself; the ledger button
@@ -2449,6 +2451,12 @@ func _arbitrate() -> void:
 	var lb := get_node_or_null("LedgerButton") as Control
 	if lb != null:
 		lb.visible = not cinema and not game.restoring and not page and not game.state in ["inspect", "haggle"]
+
+## Where the bench's slips begin: at the left, off the piece, under the tip card or the tutorial's skip button.
+func _slip_top() -> float:
+	if _tip.visible:
+		return _tip.position.y + _tip.size.y + 8.0
+	return 168.0 if game.tutor.active() else 74.0
 
 ## One of the bench's slips: its word and a rounded bar with the figure on it.
 func _progress_slip(font: Font, top: float, word: String, share: float, col: Color) -> void:
@@ -2610,9 +2618,7 @@ func _draw_overlays(size: Vector2, font: Font) -> void:
 		_reticle(font)
 	# cleaning progress, a slip at the top
 	if bench_progress >= 0.0:
-		var top := 74.0                                        ## at the left, off the piece
-		if _tip.visible:
-			top = _tip.position.y + _tip.size.y + 8.0
+		var top := _slip_top()
 		_progress_slip(font, top, "Clean", bench_progress, UiStyle.GREEN)
 		if repair_progress >= 0.0:
 			_progress_slip(font, top + 50.0, "Repair", repair_progress, Color(0.62, 0.42, 0.12))
