@@ -176,7 +176,8 @@ func _now(v: Variant) -> Variant:
 var _said := ""
 func _say(s: Dictionary) -> void:
 	var words := Touch.words(String(_now(s.get("text", ""))))
-	var wide := _wide if _wide > 0.0 else (NARROW_W if bool(s.get("narrow", false)) else NOTE_W)
+	var narrow := bool(s.get("narrow", false))
+	var wide := _wide if _wide > 0.0 else ((400.0 if Touch.phone else NARROW_W) if narrow else NOTE_W)      ## (a phone: a long one short and wide)
 	var key := "%s|%d" % [words, wide]
 	if key != _said:
 		_said = key
@@ -313,6 +314,8 @@ func _process(delta: float) -> void:
 	var target := Rect2()
 	if show and s.has("target"):
 		target = (s["target"] as Callable).call()
+	if show and target.size.x <= 1.0 and Touch.on and String(s.get("id", "")) in ["monitor", "door"]:
+		target = Touch.button_rect("Monitor")                 ## a touch screen: the porch monitor is its Monitor button
 	var has_target := target.size.x > 1.0
 	_shade.size = size
 	var m := _shade.material as ShaderMaterial
@@ -410,6 +413,10 @@ func _place_note(target: Rect2) -> void:
 		keep.append(target.grow(56.0))
 	if _skip.visible:
 		keep.append(_skip.get_global_rect())
+	if Touch.me != null and Touch.on:                       ## a touch screen: its buttons down the left (or along the bottom)
+		for c: Control in Touch.me.skills.get_children() + Touch.me.bar.get_children():
+			if c.is_visible_in_tree():
+				keep.append(c.get_global_rect().grow(4.0))
 	keep.append(Rect2(0, 0, size.x, 66.0))                     ## the day's plaques
 	var spots: Array = []
 	if target.size.x > 1.0:

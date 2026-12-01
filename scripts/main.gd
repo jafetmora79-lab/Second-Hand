@@ -2954,8 +2954,10 @@ func _view(delta: float) -> void:
 	elif talk_focus and figure != null and is_instance_valid(figure) and figure.global_position.z > -3.9:
 		var info: Dictionary = visitor.get("info", {})
 		var face := figure.global_position + Vector3(0, float(info.get("height", 1.7)) * 0.9 - 0.08, 0)
+		if Touch.phone:                                       ## a phone's short screen: a little lower and wider, so the face sits high
+			face.y -= 0.3                                     ## and the piece and the mat show above the conversation along the bottom
 		want = Basis.looking_at(face - SHOP_EYE)
-		fov = SHOP_FOV * TALK_FOV_SCALE
+		fov = SHOP_FOV * TALK_FOV_SCALE * (1.1 if Touch.phone else 1.0)
 		rate = TALK_EASE
 	_zoom_frame()
 	if _zoom_dir != Vector3.ZERO:

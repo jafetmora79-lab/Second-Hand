@@ -263,7 +263,7 @@ func _fit_notes() -> void:
 	if _inspect == null or not _inspect.visible:
 		return
 	var others := _inspect.get_combined_minimum_size().y - (_notes_scroll.custom_minimum_size.y if _notes_scroll.visible else 0.0)
-	var room := maxf(70.0, get_viewport_rect().size.y - _inspect.offset_top - others - 16.0)
+	var room := maxf(40.0 if Touch.phone else 70.0, get_viewport_rect().size.y - _inspect.offset_top - others - 16.0)
 	var want := minf(_clues.get_combined_minimum_size().y, room)
 	if absf(_notes_scroll.custom_minimum_size.y - want) > 0.5:
 		_notes_scroll.custom_minimum_size.y = want
@@ -419,9 +419,10 @@ func _frame_thought(delta: float) -> void:
 		_thought.position.y = minf(_thought.position.y, _guide.get_global_rect().position.y - 136.0)      ## over the bench's task card, not across it
 
 func _build_haggle() -> void:
-	_haggle = _card(380)
+	var phone := Touch.small_px() > 13                       ## a phone's short screen: wider and shorter (two buttons to a row)
+	_haggle = _card(470 if phone else 380)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 8)
+	v.add_theme_constant_override("separation", 4 if phone else 8)
 	_haggle.add_child(v)
 	v.add_child(_ink("NEGOTIATION", 13, UiStyle.INK_SOFT))
 	_neg_item = _ink("", 26)
@@ -465,12 +466,20 @@ func _build_haggle() -> void:
 	present.text = "Present offer"
 	UiStyle.style_button(present, "go", 18)
 	present.pressed.connect(func() -> void: game.make_offer(_offer))
-	v.add_child(present)
 	var take := Button.new()
 	take.text = "Pay their price"
 	UiStyle.style_button(take, "paper", 18)
 	take.pressed.connect(func() -> void: game.accept_ask())
-	v.add_child(take)
+	if phone:
+		var pair := HBoxContainer.new()
+		pair.add_theme_constant_override("separation", 8)
+		for b: Button in [present, take]:
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			pair.add_child(b)
+		v.add_child(pair)
+	else:
+		v.add_child(present)
+		v.add_child(take)
 	var two := HBoxContainer.new()
 	two.add_theme_constant_override("separation", 8)
 	var again := Button.new()                                ## back to the loupe without losing the haggle: same ask, same patience
@@ -513,11 +522,13 @@ func _build_hint() -> void:
 	_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_hint.offset_top = -44
 	_hint.offset_bottom = -10
-	if Touch.small_px() > 13:                                ## a phone: from the left edge (the screen is too narrow to centre it)
-		_hint.anchor_left = 0.0
+	if Touch.small_px() > 13:                                ## a phone: from the left edge (the screen is too narrow to centre it),
+		_hint.anchor_left = 0.0                                  ## just above its row of buttons along the bottom
 		_hint.anchor_right = 0.0
 		_hint.offset_left = 10
 		_hint.offset_right = 350
+		_hint.offset_top = -92
+		_hint.offset_bottom = -58
 		_hint.grow_horizontal = Control.GROW_DIRECTION_END
 	_hint.visible = false
 	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -828,7 +839,7 @@ func _fit(text: String) -> Array:
 
 ## The size of the words in the speech box: the interface's usual, or on a phone the smallest text's size (18 on the larger canvas).
 static func speech_px() -> int:
-	return 18 if Touch.small_px() > 13 else UiStyle.px(18)
+	return clampi(Touch.units_for(14.4), 16, 26) if Touch.small_px() > 13 else UiStyle.px(18)
 
 func _fits(t: String) -> bool:
 	var font := UiStyle.ui_font()
@@ -874,16 +885,16 @@ func _say_now(who: String, text: String) -> void:
 	_speech_tween = create_tween().set_parallel(true)
 	if not _speech.visible:
 		_speech.visible = true
-		_speech.offset_top = SPEECH_TOP + 260.0
-		_speech.offset_bottom = SPEECH_BOTTOM + 260.0
+		_speech.offset_top = _speech_top() + 260.0
+		_speech.offset_bottom = _speech_bottom() + 260.0
 		_speech.modulate.a = 1.0
-		_speech_tween.tween_property(_speech, "offset_top", SPEECH_TOP, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		_speech_tween.tween_property(_speech, "offset_bottom", SPEECH_BOTTOM, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_speech_tween.tween_property(_speech, "offset_top", _speech_top(), 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_speech_tween.tween_property(_speech, "offset_bottom", _speech_bottom(), 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	else:
-		_speech.offset_top = SPEECH_TOP + 14.0
-		_speech.offset_bottom = SPEECH_BOTTOM + 14.0
-		_speech_tween.tween_property(_speech, "offset_top", SPEECH_TOP, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		_speech_tween.tween_property(_speech, "offset_bottom", SPEECH_BOTTOM, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_speech.offset_top = _speech_top() + 14.0
+		_speech.offset_bottom = _speech_bottom() + 14.0
+		_speech_tween.tween_property(_speech, "offset_top", _speech_top(), 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_speech_tween.tween_property(_speech, "offset_bottom", _speech_bottom(), 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 ## True while a line is still being typed out.
 func speaking() -> bool:
@@ -1769,12 +1780,18 @@ func hide_appraisal() -> void:
 func show_choices() -> void:
 	hide_choices()
 	var n := 0
+	var phone := Touch.phone
+	_q_slots = []
 	for e: Dictionary in game.talk_choices():
 		n += 1
 		var slot := String(e["slot"])
+		_q_slots.append(slot)
 		var b := Button.new()
 		b.name = "Ask_" + slot
-		b.text = wrap_text("%d   %s" % [n, String(e["player_say"])], CHOICES_W - 44.0, UiStyle.px(18))
+		if phone:                                            ## a phone: in the buttons' place, at their width, in smaller words
+			b.text = wrap_text(String(e["player_say"]), _phone_w() - 44.0, _phone_px())
+		else:
+			b.text = wrap_text("%d   %s" % [n, String(e["player_say"])], CHOICES_W - 44.0, UiStyle.px(18))
 		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		## (no autowrap on the button: Godot measures an autowrapped button's height at whatever width it has while hidden, one letter
 		## to a line, and keeps it; the lines are broken here instead, so its height is simply that of its text)
@@ -1782,8 +1799,22 @@ func show_choices() -> void:
 		b.size_flags_vertical = Control.SIZE_SHRINK_END
 		b.focus_mode = Control.FOCUS_NONE                    ## Space turns the speech page, never presses a choice
 		UiStyle.style_button(b, "paper", 18)
+		if phone:
+			b.add_theme_font_size_override("font_size", _phone_px())
 		b.pressed.connect(func() -> void: game.talk(slot))
 		_choices.add_child(b)
+	if phone and n > 0:                                      ## and a way back to the deal's buttons
+		var back := Button.new()
+		back.name = "Back"
+		back.text = "Back"
+		back.focus_mode = Control.FOCUS_NONE
+		back.custom_minimum_size = Vector2(0, 40)
+		UiStyle.style_button(back, "dark", 18)
+		back.add_theme_font_size_override("font_size", _phone_px())
+		back.pressed.connect(func() -> void: _q_shut.append_array(_q_slots))
+		_choices.add_child(back)
+		if game.tutor.active():                                  ## the tutorial is pointing at the deal's buttons: the questions wait
+			_q_shut.append_array(_q_slots)
 	_choices.visible = n > 0
 	_choices_wanted = n > 0
 	_fit_choices()
@@ -1855,6 +1886,8 @@ var _choices_wanted := false                ## there are things to say: shown on
 
 ## The column takes just the height of its buttons, from its foot up (a container grows to fit but never shrinks back by itself).
 func _fit_choices() -> void:
+	if Touch.phone:
+		return                                               ## (a phone's are placed every frame: _phone_layout)
 	_choices.offset_bottom = -14.0
 	_choices.offset_top = -14.0 - _choices.get_combined_minimum_size().y
 
@@ -2349,11 +2382,27 @@ func _fold_notes(delta: float) -> void:
 	## held up to look at, the piece has the screen: what was said waits until you put it down
 	_speech.modulate.a = _speech_alpha * (1.0 - 0.65 * _fold) * _door_shown * (0.0 if game.state == "inspect" else 1.0)
 	_speech.mouse_filter = Control.MOUSE_FILTER_IGNORE if game.state == "inspect" else Control.MOUSE_FILTER_STOP
-	_choices.visible = _choices_wanted and not speaking() and _pages.is_empty() and game.state != "inspect"
+	_choices.visible = _choices_wanted and not speaking() and _pages.is_empty() and game.state != "inspect" and not _q_waiting()
+	_actions.visible = not (Touch.phone and _choices.visible)      ## a phone: the questions stand in the buttons' place for a while
 	_hint.modulate.a = 1.0 - 0.5 * _fold
 
 func _process(delta: float) -> void:
 	_babble()
+	if Touch.phone:
+		_phone_layout()
+	else:
+		_desk_speech(delta)
+	_fold_notes(delta)
+	_stack_right()
+	_frame_insight(delta)
+	_frame_look_tools()
+	_frame_bench_cursor()
+	_frame_selection()
+	_frame_guidance(delta)
+	_frame_rest(delta)
+
+## The speech box on a computer's screen.
+func _desk_speech(delta: float) -> void:
 	# the speech box moves left, out from under the notes or negotiation card while one is open, and back when it closes
 	# and never runs under the column of buttons on the right: it slides left of them, and narrows if the screen is too small
 	var vw := get_viewport_rect().size.x
@@ -2371,13 +2420,130 @@ func _process(delta: float) -> void:
 	var side := -vw * 0.5 + 24.0 if (_inspect.visible or _haggle.visible) else maxf(from - vw * 0.5, minf(-w * 0.5, limit - vw * 0.5 - w))
 	_speech.offset_left = lerpf(_speech.offset_left, side, clampf(delta * 10.0, 0.0, 1.0))
 	_speech.offset_right = _speech.offset_left + w
-	_fold_notes(delta)
-	_stack_right()
-	_frame_insight(delta)
-	_frame_look_tools()
-	_frame_bench_cursor()
-	_frame_selection()
-	_frame_guidance(delta)
+
+# ---- a phone held sideways: the conversation along the bottom -------------------------------------------------------------------
+## The speech box in the bottom-left corner (about 42% of the width, as tall as its words), the deal's buttons in the bottom-right
+## (about 29%, all one size), and while there are questions to ask, the questions in the buttons' place (with Back). Laid out every
+## frame from the canvas's size, so any phone shape (16:9 to 20:9) and a turn of the phone are followed.
+
+## The conversation's words on a phone: about 14 CSS pixels tall whatever the phone's shape (18 units on a 19.5:9 phone, more on a
+## 16:9 one, whose canvas is drawn smaller), so they are never shrunk past reading.
+func _phone_px() -> int:
+	return clampi(Touch.units_for(14.4), 16, 26)
+const PHONE_BTN_H := 46.0
+var _q_slots: Array = []                    ## the questions on offer now
+var _q_shut: Array = []                     ## questions put away with Back: the buttons come back until there's a new one
+var _ask_b: Button
+
+func _phone_w() -> float:
+	return clampf(roundf(get_viewport_rect().size.x * 0.29), 250.0, 340.0)
+
+func _phone_side() -> float:
+	return roundf(get_viewport_rect().size.x * 0.02)
+
+func _phone_bottom() -> float:
+	return roundf(get_viewport_rect().size.y * 0.03)
+
+func _speech_bottom() -> float:
+	return -_phone_bottom() if Touch.phone else SPEECH_BOTTOM
+
+func _speech_top() -> float:
+	return _speech_bottom() - 92.0 if Touch.phone else SPEECH_TOP     ## (the least it is: it grows upward to fit its words)
+
+## The questions are waiting behind the buttons (put away with Back, or every one of them already put away).
+## The appraisal notes and the negotiation card on a phone: started just under the top plaques, and if still taller than the screen,
+## drawn a little smaller from their top-right corner so their last buttons show. On a computer, as they were.
+func _fit_cards() -> void:
+	for card: Control in [_inspect, _haggle]:
+		if card == null:
+			continue
+		var top := 54.0 if Touch.phone else 74.0
+		if card.offset_top != top:
+			card.offset_top = top
+		var f := 1.0
+		if Touch.phone and card.visible:
+			var room := get_viewport_rect().size.y - top - 8.0
+			f = clampf(room / maxf(card.size.y, 1.0), 0.7, 1.0)
+		if absf(card.scale.x - f) > 0.001:
+			card.pivot_offset = Vector2(card.size.x, 0.0)
+			card.scale = Vector2(f, f)
+
+func _q_waiting() -> bool:
+	if not Touch.phone or _q_slots.is_empty():
+		return false
+	for q: String in _q_slots:
+		if not q in _q_shut:
+			return false
+	return true
+
+func _phone_layout() -> void:
+	var vp := get_viewport_rect().size
+	if game.state in ["idle", "walking"] and not _q_shut.is_empty():
+		_q_shut.clear()                                      ## (the next caller's questions are new)
+	var w := _phone_w()
+	var side := _phone_side()
+	var bottom := _phone_bottom()
+	# the deal's buttons: one width, one height, from the bottom-right corner up
+	for c in _actions.get_children():
+		var b := c as Button
+		if b == null:
+			continue
+		if b.custom_minimum_size != Vector2(w, PHONE_BTN_H):
+			b.custom_minimum_size = Vector2(w, PHONE_BTN_H)
+			b.clip_text = true
+			var fs := clampi(Touch.units_for(17.0), 18, 30)       ## about 17 CSS pixels; a long label (a buyer's "Show the ...") smaller
+			if UiStyle.ui_font().get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w - 40.0:
+				fs = _phone_px()
+			b.add_theme_font_size_override("font_size", fs)
+	_actions.size_flags_vertical = Control.SIZE_SHRINK_END
+	var ah := _actions.get_combined_minimum_size().y
+	_actions.offset_right = -side
+	_actions.offset_left = -side - w
+	_actions.offset_bottom = -bottom
+	_actions.offset_top = -bottom - ah
+	_actions.size = Vector2(w, ah)                            ## (never left taller than its buttons: no stretched buttons)
+	# the questions, in the same place
+	for c in _choices.get_children():
+		var b := c as Button
+		if b != null and b.custom_minimum_size.x != w:
+			b.custom_minimum_size = Vector2(w, 40)
+	var ch := _choices.get_combined_minimum_size().y
+	_choices.anchor_left = 1.0
+	_choices.anchor_right = 1.0
+	_choices.offset_right = -side
+	_choices.offset_left = -side - w
+	_choices.offset_bottom = -bottom
+	_choices.offset_top = -bottom - ch
+	_choices.size = Vector2(w, ch)
+	# "Ask a question": while there are questions put away, above the buttons
+	if _ask_b == null:
+		_ask_b = Button.new()
+		_ask_b.text = "Ask a question"
+		_ask_b.focus_mode = Control.FOCUS_NONE
+		UiStyle.style_button(_ask_b, "paper", 18)
+		_ask_b.pressed.connect(func() -> void: _q_shut.clear())
+		add_child(_ask_b)
+	_ask_b.visible = _choices_wanted and _q_waiting() and _actions.visible and _actions.get_child_count() > 0 \
+		and not speaking() and game.state != "inspect" and not (_inspect.visible or _haggle.visible)
+	var afs := clampi(Touch.units_for(17.0), 18, 30)           ## (in the deal buttons' size)
+	if _ask_b.get_theme_font_size("font_size") != afs:
+		_ask_b.add_theme_font_size_override("font_size", afs)
+	_ask_b.custom_minimum_size = Vector2(w, PHONE_BTN_H)
+	_ask_b.size = Vector2(w, PHONE_BTN_H)
+	_ask_b.position = Vector2(vp.x - side - w, vp.y - bottom - ah - 8.0 - PHONE_BTN_H)
+	# the speech box: bottom left, as wide as there is room for (about 42%), as tall as its words
+	var fs := speech_px()                                     ## (followed as the phone turns or the canvas changes)
+	if _speech_text.get_theme_font_size("normal_font_size") != fs:
+		_speech_text.add_theme_font_size_override("normal_font_size", fs)
+		_speech_name.add_theme_font_size_override("font_size", fs)
+	var right_edge := vp.x - side - w - 14.0
+	var sw := minf(roundf(vp.x * 0.42), right_edge - side)      ## (clear of the piece, which stands a little left of the middle)
+	_speech.offset_left = -vp.x * 0.5 + side
+	_speech.offset_right = _speech.offset_left + sw
+
+## (what _process does after placing the conversation; split out so both kinds of screen share it)
+func _frame_rest(delta: float) -> void:
+	_fit_cards()
 	_frame_thought(delta)
 	_dim_refused()
 	_station_button()

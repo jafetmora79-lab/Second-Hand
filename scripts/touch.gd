@@ -59,10 +59,23 @@ static func small_px() -> int:
 		_small = 18 if small else 13
 	return _small
 
+## CSS pixels (on a phone, about its own points) per canvas unit: how large a word of a given size really is on the glass.
+static func css_per_unit() -> float:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null:
+		return 1.0
+	var sc := maxf(DisplayServer.screen_get_scale(), 1.0) if OS.has_feature("web") else 1.0
+	var css_h := float(DisplayServer.window_get_size().y) / sc
+	return css_h / maxf(tree.root.get_visible_rect().size.y, 1.0)
+
+## The size, in canvas units, that comes out about `css` pixels tall on the screen (never under the font's own 13).
+static func units_for(css: float) -> int:
+	return maxi(13, roundi(css / maxf(css_per_unit(), 0.05)))
+
 static func fit(win: Window) -> void:
 	var sc := maxf(DisplayServer.screen_get_scale(), 1.0) if OS.has_feature("web") else 1.0
 	var css := Vector2(win.size) / sc
-	phone = forced == "phone" or (css.y < 640.0 and css.x > 0.0)
+	phone = forced == "phone" or (css.y < 640.0 and css.x > 0.0 and DisplayServer.get_name() != "headless")      ## (tests without a window: a desktop)
 	var f := 1.0
 	if phone:
 		var target := clampf(maxf(css.y * 1.25, 1040.0 * css.y / maxf(css.x, 1.0)), 480.0, 720.0)    ## the canvas's height: 390 CSS px
@@ -421,9 +434,13 @@ func wanted() -> Array:
 	if s == "menu" or game.menus.open != "" or game.ui.cinema or (game.ui._summary != null and is_instance_valid(game.ui._summary)) 			or game.ui._supplies != null or game.ui._ledger != null:      ## (nor over the catalogue or the ledger)      ## (nor over a day's page)
 		return []
 	var out := ["pause"]
+	if s == "haggle":
+		return []                                             ## (the offer has the screen and its own buttons; Menu comes back after)
 	if game.restoring:
 		out.append_array(["flip", "reset", "where", "down"])
-	elif s in ["inspect", "haggle"]:
+	elif s == "haggle":
+		pass                                                  ## (the offer has the screen: "Look again" turns the piece)
+	elif s == "inspect":
 		out.append_array(["flip", "reset"])
 		var lv: Node = game._living()
 		if lv != null:
@@ -433,7 +450,8 @@ func wanted() -> Array:
 var _shown: Array = []
 func _update_bar() -> void:
 	var area := (bar.get_parent() as Control).size
-	var row: bool = game != null and game.restoring           ## at the bench: a row along the bottom (the slips hold the left side)
+	var row: bool = game != null and (game.restoring or game.state == "inspect")      ## at the bench and looking a piece over: a row
+	## along the bottom (the bench's slips hold the left side; a piece in hand has Glass and Insight there, and the tutorial's note)
 	if bar.vertical == row:
 		bar.vertical = not row
 		bar.reset_size()
@@ -459,7 +477,14 @@ func _update_bar() -> void:
 	if row and game.ui.bench_progress >= 0.0:              ## at the bench: under its Clean and Repair slips
 		top = game.ui._slip_top() + (56.0 if game.ui.repair_progress < 0.0 else 106.0) + 6.0
 	elif not row:                                            ## a long column starts higher: clear of the hint strip along the bottom
-		top = minf(top, area.y - 44.0 - sk_h - bar.get_combined_minimum_size().y)
+		var floor_y := area.y - 44.0                           ## ...and of the speech box in the bottom-left corner, while it shows
+		var sp: Control = game.ui._speech if game != null else null
+		if sp != null and sp.visible and sp.modulate.a > 0.05:
+			floor_y = minf(floor_y, sp.get_global_rect().position.y - (40.0 if String(game.ui._tag_text) != "" else 8.0))      ## (and the tag over it)
+		var ceil_y := 60.0                                    ## ...and under the tutorial's "Skip tutorial", while it shows
+		if game != null and game.tutor != null and game.tutor._skip != null and game.tutor._skip.is_visible_in_tree():
+			ceil_y = game.tutor._skip.get_global_rect().end.y + 6.0
+		top = maxf(ceil_y, minf(top, floor_y - sk_h - bar.get_combined_minimum_size().y))
 	if absf(skills.position.y - top) > 0.5:
 		skills.position.y = top
 	var bar_top := area.y - bar.get_combined_minimum_size().y - 8.0 if row else top + sk_h
