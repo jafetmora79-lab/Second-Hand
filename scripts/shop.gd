@@ -891,7 +891,7 @@ static func set_sign(sign: Node3D, k: float) -> void:
 static func set_room_lights(shop_node: Node3D, k: float) -> void:
 	for l in shop_node.find_children("*", "Light3D", true, false):
 		var light := l as Light3D
-		if light.light_cull_mask & 1 == 0 or light.has_meta("outdoor"):
+		if light.light_cull_mask & 1 == 0 or light.has_meta("outdoor") or light.name == "BenchLight":
 			continue                                         ## the porch lamp outside stays on
 		if not light.has_meta("full"):
 			light.set_meta("full", light.light_energy)
@@ -901,6 +901,8 @@ static func set_room_lights(shop_node: Node3D, k: float) -> void:
 static func light_front(shop_node: Node3D, on: bool) -> void:
 	for l in shop_node.find_children("*", "Light3D", true, false):
 		var light := l as Light3D
+		if light.name == "BenchLight":
+			continue                                         ## the work lamp is yours alone: only its own switch changes it
 		if light.has_meta("outdoor") or (light.light_cull_mask & 2 != 0 and light.light_cull_mask != 0xFFFFF):
 			light.set_meta("outdoor", true)
 			light.light_cull_mask = (light.light_cull_mask | 1) if on else (light.light_cull_mask & ~1)

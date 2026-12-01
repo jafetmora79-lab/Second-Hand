@@ -261,6 +261,12 @@ func run() -> void:
 	g.close_selection()
 	# ---- saving, the lamp remembered
 	check(bool(g._save_data()["bench_lamp"]), "the lamp's switch is saved")
+	Shop.light_front(g.shop["node"], true)                    ## (the day's opening shot, as a real week goes through)
+	Shop.set_room_lights(g.shop["node"], 0.15)
+	Shop.light_front(g.shop["node"], false)
+	g.toggle_bench_lamp()
+	g.toggle_bench_lamp()
+	check(g.bench_lamp and light.light_energy == Shop.BENCH_LIGHT and light.light_cull_mask & 1 != 0, "after the day's opening shot the lamp still lights the bench")
 	# ---- pacing
 	g.craft.delivered = []
 	g.tools_owned = []
