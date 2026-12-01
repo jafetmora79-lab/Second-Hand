@@ -8,18 +8,20 @@ INK = (38, 22, 10, 255); RIM = (150, 106, 46, 255); RIM_L = (214, 170, 88, 255);
 IVORY = (240, 228, 196, 255); IVORY_L = (253, 246, 224, 255); IVORY_D = (206, 188, 148, 255); SIDE = (120, 84, 44, 255)
 
 def key(down):
+    """Rounded at every corner, the rim and the ivory face alike: light along the top and left, shadow along the bottom and right."""
     im = Image.new("RGBA", (22, 24), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     top = 2 if down else 0
-    d.polygon([(2, top), (19, top), (21, top + 2), (21, 21), (19, 23), (2, 23), (0, 21), (0, top + 2)], fill=INK)
-    d.rectangle([1, top + 2, 20, 21], fill=SIDE)                                   # the key's depth below
     base = 21 if down else 19
-    d.polygon([(2, top + 1), (19, top + 1), (20, top + 2), (20, base - 1), (19, base), (2, base), (1, base - 1), (1, top + 2)], fill=RIM)
-    d.line([(2, top + 1), (19, top + 1)], fill=RIM_L); d.line([(1, top + 2), (1, base - 1)], fill=RIM_L)
-    d.line([(2, base), (19, base)], fill=RIM_D); d.line([(20, top + 2), (20, base - 1)], fill=RIM_D)
-    d.rectangle([3, top + 3, 18, base - 2], fill=IVORY)
-    d.line([(3, top + 3), (18, top + 3)], fill=IVORY_L); d.line([(3, top + 3), (3, base - 2)], fill=IVORY_L)
-    d.line([(3, base - 2), (18, base - 2)], fill=IVORY_D); d.line([(18, top + 4), (18, base - 2)], fill=IVORY_D)
+    rr = d.rounded_rectangle
+    rr([0, top, 21, 23], radius=4, fill=INK)                                        # the outline, round the key and its depth
+    rr([1, top + 1, 20, 22], radius=3, fill=SIDE)                                   # the key's depth below
+    rr([1, top + 1, 20, base], radius=3, fill=RIM)                                  # the brass rim
+    d.line([(4, top + 1), (17, top + 1)], fill=RIM_L); d.line([(1, top + 4), (1, base - 3)], fill=RIM_L)     # its lit edges...
+    d.line([(4, base), (17, base)], fill=RIM_D); d.line([(20, top + 4), (20, base - 3)], fill=RIM_D)       # ...and shadowed ones,
+    rr([3, top + 3, 18, base - 2], radius=2, fill=IVORY)                            # stopping short of the round corners
+    d.line([(5, top + 3), (16, top + 3)], fill=IVORY_L); d.line([(3, top + 5), (3, base - 4)], fill=IVORY_L)
+    d.line([(5, base - 2), (16, base - 2)], fill=IVORY_D); d.line([(18, top + 5), (18, base - 4)], fill=IVORY_D)
     return im.resize((44, 48), Image.NEAREST)
 
 key(False).save(OUT + "key_up.png")

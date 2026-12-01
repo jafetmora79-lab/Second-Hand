@@ -50,7 +50,7 @@ static func baseline_in(top: float, height: float, size: int) -> float:
 ## A text size snapped to a whole multiple of the pixel font's 13 px em, so it stays crisp: small print 13, text 26, titles 39 and 52.
 static func px(size: int) -> int:
 	if size <= 15:
-		return 13
+		return Touch.small_px()
 	if size <= 32:
 		return 26
 	return 39 if size <= 45 else 52

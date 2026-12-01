@@ -175,7 +175,7 @@ func _now(v: Variant) -> Variant:
 
 var _said := ""
 func _say(s: Dictionary) -> void:
-	var words := String(_now(s.get("text", "")))
+	var words := Touch.words(String(_now(s.get("text", ""))))
 	var wide := _wide if _wide > 0.0 else (NARROW_W if bool(s.get("narrow", false)) else NOTE_W)
 	var key := "%s|%d" % [words, wide]
 	if key != _said:
@@ -183,6 +183,8 @@ func _say(s: Dictionary) -> void:
 		_text.text = ShopUi.wrap_text(words, wide - 44.0, UiStyle.px(13))
 		_note.reset_size()
 	var icons: Array = _now(s.get("icons", []))
+	if Touch.on:                                             ## a finger: no mouse buttons or keys to show
+		icons = icons.filter(func(i: String) -> bool: return not (i.begins_with("mouse") or i.begins_with("key:")))
 	if icons != _drawn:
 		_drawn = icons.duplicate()
 		_draw_icons(icons)

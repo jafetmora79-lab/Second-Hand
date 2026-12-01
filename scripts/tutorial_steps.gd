@@ -39,7 +39,7 @@ static func _button(box: Node, begins: String) -> Rect2:
 		var b := c as BaseButton
 		if (String(b.name) == begins or (b is Button and (b as Button).text.begins_with(begins))) and usable(b):
 			return b.get_global_rect()
-	return Rect2()
+	return Touch.button_rect(begins)                          ## a touch screen: the glass and Insight are among its own buttons
 
 static func _row(g: Node3D, name_: String) -> Rect2:
 	var page: Control = g.ui._supplies

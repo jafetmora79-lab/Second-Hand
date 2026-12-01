@@ -79,17 +79,18 @@ save("mouse", mouse())
 save("mouse_left", mouse(left=True))
 save("mouse_right", mouse(right=True))
 
-ARROW = [                      # points right
+ARROW = [                      # points right; the same above and below its middle row, so its edges run straight into the head
+    "......l.....",
     "......ll....",
     "......lll...",
-    "......llll..",
-    "lllllllllll.",
+    "llllllllll..",
+    "bbbbbbbbbbb.",
     "bbbbbbbbbbbb",
     "bbbbbbbbbbb.",
-    "ddddddddd...",
-    "......dddd..",
+    "dddddddddd..",
     "......ddd...",
     "......dd....",
+    "......d.....",
 ]
 a = outlined(art(ARROW))
 save("arrow_right", a)

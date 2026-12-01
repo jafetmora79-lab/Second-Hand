@@ -27,6 +27,13 @@ func _init() -> void:
 	layer = 10
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
+func _ready() -> void:
+	get_viewport().size_changed.connect(_refit)              ## a phone turned, or its interface enlarged (scripts/touch.gd)
+
+func _refit() -> void:
+	if open != "" and _root != null:
+		_build.call_deferred()
+
 func show_main() -> void:
 	open = "main"
 	page = ""
@@ -106,6 +113,24 @@ func _build() -> void:
 				_main()
 			else:
 				_pause()
+	_fit_card.call_deferred(card)
+
+## A card taller than the screen (a phone on its side) is drawn smaller, about its middle, so all of it shows.
+func _fit_card(card: Control) -> void:
+	await get_tree().process_frame                           ## (laid out first: its real size)
+	if not is_instance_valid(card):
+		return
+	var need := card.size.max(card.get_combined_minimum_size())
+	var room := get_viewport().get_visible_rect().size - Vector2(16, 16)
+	var f := minf(1.0, minf(room.y / maxf(need.y, 1.0), room.x / maxf(need.x, 1.0)))
+	if f >= 1.0:
+		return
+	var holder := card.get_parent() as Control               ## (a container puts its child's scale back to 1: scale the holder)
+	var area := Vector2(_root.size.x * (holder.anchor_right - holder.anchor_left), _root.size.y)      ## (it grew to the card: not its own size)
+	holder.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	holder.position = Vector2(_root.size.x * holder.anchor_left, 0.0)
+	holder.size = area / f
+	holder.scale = Vector2(f, f)
 
 func _title(text: String, size: int) -> void:
 	var l := UiStyle.read_label(text, size)

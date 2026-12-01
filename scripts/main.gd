@@ -174,6 +174,10 @@ func _ready() -> void:
 	menus = Menus.new()
 	menus.game = self
 	add_child(menus)
+	var touch := Touch.new()                             ## phones: fingers, a larger interface, the touch bar (scripts/touch.gd)
+	touch.name = "Touch"
+	touch.game = self
+	add_child(touch)
 	if dev != null:
 		add_child(dev.new())
 	if cinematics:
@@ -1168,7 +1172,7 @@ func start_restore(st: Dictionary) -> void:
 			mech.step_done.connect(_repair_step)
 		_windup_bench(n, st["item"])
 	_show_repair()
-	ui.show_guide(bench_guide())                             ## what to do next, and how to turn the piece: up while it's here
+	ui.show_guide(Touch.words(bench_guide()))                             ## what to do next, and how to turn the piece: up while it's here
 	if FrontierItems.has_kind(String(st["item"].get("kind", ""))) and not ((st["item"].get("repair", {}) as Dictionary).get("done", []) as Array).is_empty() \
 			and not Mechanism.fixed(st["item"]):
 		ui.toast(FrontierText.message("resuming"))
@@ -1670,7 +1674,7 @@ func _bench_frame() -> void:
 	_check_finished(get_process_delta_time())
 	if _finishing:
 		return
-	ui.show_guide(bench_guide())
+	ui.show_guide(Touch.words(bench_guide()))
 	var it: Dictionary = restore_st["item"]
 	if bench_tools.touching and not bench_tools.held in craft.seen:
 		_tried = bench_tools.held
@@ -2911,7 +2915,7 @@ func _zoom_frame() -> void:
 		_zoom_dir = Vector3.ZERO
 	elif _zoom_state == "":
 		_zoom_state = "talk" if talk_focus else "shop"
-		_zoom_dir = cam.project_ray_normal(get_viewport().get_mouse_position())
+		_zoom_dir = cam.project_ray_normal(get_viewport().get_visible_rect().size * 0.5 if Touch.on else get_viewport().get_mouse_position())      ## (a finger: the middle of the view)
 	elif talk_focus and _zoom_state != "talk":
 		_zoom_dir = Vector3.ZERO                               ## someone is speaking to you: look at them (press Z again to look away)
 

@@ -298,7 +298,7 @@ func _frame_look_tools() -> void:
 			col.add_child(b)
 			col.add_child(KeyCap.make("V" if which == "Insight" else "Z", 0.75))
 			_look_tools.add_child(col)
-	_look_tools.visible = game.state == "inspect"
+	_look_tools.visible = game.state == "inspect" and not Touch.on      ## (a touch screen has them among its own buttons)
 	for b: TextureButton in _look_tools.find_children("*", "TextureButton", true, false):
 		var on: bool = game.eye_on if b.name == "Insight" else game.lens_up
 		b.modulate = Color(1.25, 1.18, 0.9) if on else (Color(1.1, 1.08, 1.0) if b.is_hovered() else Color(0.9, 0.88, 0.84))
@@ -510,6 +510,12 @@ func _build_hint() -> void:
 	_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_hint.offset_top = -44
 	_hint.offset_bottom = -10
+	if Touch.small_px() > 13:                                ## a phone: from the left edge (the screen is too narrow to centre it)
+		_hint.anchor_left = 0.0
+		_hint.anchor_right = 0.0
+		_hint.offset_left = 10
+		_hint.offset_right = 350
+		_hint.grow_horizontal = Control.GROW_DIRECTION_END
 	_hint.visible = false
 	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_hint)
@@ -526,6 +532,11 @@ func _build_tip() -> void:
 	_tip.offset_left = -560
 	_tip.offset_right = -240
 	_tip.offset_top = 112                                    ## under the shop's hours buttons
+	if Touch.small_px() > 13:                                ## a phone: from the left edge, clear of the touch buttons down it
+		_tip.anchor_left = 0.0
+		_tip.anchor_right = 0.0
+		_tip.offset_left = 132
+		_tip.offset_right = 452
 	_tip.visible = false
 	add_child(_tip)
 	var h := HBoxContainer.new()
@@ -1455,7 +1466,8 @@ func _page_button(text: String, kind: String, cb: Callable) -> Button:
 func show_restore_actions() -> void:
 	hide_actions()
 	actions_owner = "restore"
-	_action("Find the dirt (V)", func() -> void: game.set_seek(not game.seeking), "paper")
+	if not Touch.on:                                         ## (a touch screen has it among its own buttons)
+		_action("Find the dirt (V)", func() -> void: game.set_seek(not game.seeking), "paper")
 	_action("Put it back", func() -> void: game.stop_restore(), "stop")
 
 var bench_progress := -1.0                 ## 0..1 while a piece is being cleaned, -1 otherwise
@@ -1519,7 +1531,7 @@ func update_status(st: Dictionary) -> void:
 	var door := int(st["door"])
 	var resume := String(st["resume"])
 	_notice.visible = on and (door >= 0 or resume != "")
-	_notice.text = "Someone at the door: check (C)  %ds" % door if door >= 0 else "Resume the %s" % resume.to_lower()
+	_notice.text = ("Someone at the door  %ds" if Touch.on else "Someone at the door: check (C)  %ds") % door if door >= 0 else "Resume the %s" % resume.to_lower()
 	var wide := ceilf(_notice.get_combined_minimum_size().x)      ## as wide as what it says now (it kept an earlier, shorter width)
 	_notice.offset_right = -24.0
 	_notice.offset_left = -24.0 - wide
@@ -1800,8 +1812,10 @@ func _frame_insight(delta: float) -> void:
 	var room := w + 20.0
 	if game.item_node != null and is_instance_valid(game.item_node):
 		room = game.screen_rect_of(game.item_node).position.x - 12.0
+	var gap := 116.0 if Touch.on else 0.0                    ## a touch screen: right of its buttons down the left
+	room -= gap
 	var show := clampf((room - 40.0) / (w - 20.0), 0.0, 1.0)      ## how much of it fits beside the piece
-	var x := lerpf(-w + 40.0, 20.0, show) - (1.0 - _insight_k) * w
+	var x := gap + lerpf(-w + 40.0, 20.0, show) - (1.0 - _insight_k) * w
 	_insight.offset_left = x
 	_insight.offset_right = x + w
 	var h := _insight.get_combined_minimum_size().y
@@ -1907,7 +1921,7 @@ func show_inspect(item: Dictionary) -> void:
 		parts.append("Right-click or E: open and shut")
 	if key:
 		parts.append("Right-click the key: wind" if lid else "Right-click the key or E: wind")
-	_hint_label.text = "    ".join(parts)
+	_hint_label.text = Touch.words("    ".join(parts))
 	_hint.visible = true
 	refresh_inspect(item)
 
@@ -2011,7 +2025,7 @@ func found_clue(c: Dictionary) -> void:
 func toast(text: String) -> void:
 	if game.tutor != null and game.tutor.holds_door():
 		return                                               ## the first morning: one instruction at a time
-	_toast_text = text
+	_toast_text = Touch.words(text)
 	_toast_t = 3.5
 
 func cash(delta: int) -> void:
@@ -2609,6 +2623,15 @@ func _draw() -> void:
 	draw_string(font, Vector2(shelf_r.position.x, _mid_y(font, shelf_r, 13)), shelves, HORIZONTAL_ALIGNMENT_CENTER, shelf_r.size.x, UiStyle.px(13), UiStyle.CREAM)
 	var shw := UiStyle.ui_tex("icon_shelf").get_width() * PLAQUE_H / UiStyle.ui_tex("icon_shelf").get_height()
 	_icon_plaque("icon_shelf", Vector2(shelf_r.position.x - 6 - shw, 16))
+	var lb := get_node_or_null("LedgerButton") as Control       ## the ledger between the two: centred, unless that crowds a plaque
+	if lb != null and lb.visible:
+		var gap_l := left.end.x + 12.0
+		var gap_r := shelf_r.position.x - 6.0 - shw - 12.0
+		var lx := size.x * 0.5 - lb.size.x * 0.5
+		if lx < gap_l or lx + lb.size.x > gap_r:
+			lx = (gap_l + gap_r) * 0.5 - lb.size.x * 0.5
+		if absf(lb.position.x - lx) > 0.5:
+			lb.position.x = lx
 	var right := cash_r
 	for fx: Array in _cash_fx:
 		var a := clampf(fx[1], 0.0, 1.0)
@@ -2649,6 +2672,10 @@ func _draw_overlays(size: Vector2, font: Font) -> void:
 		var t_left := 24.0
 		if _tip.visible:
 			t_left = _tip.position.x + _tip.size.x + 14.0
+		if Touch.phone:                                          ## a narrow screen: clear of the buttons down the left too
+			for c: Control in [_hours_row, game.tutor._skip if game.tutor != null else null]:
+				if c != null and c.is_visible_in_tree():
+					t_left = maxf(t_left, c.get_global_rect().end.x + 14.0)
 		var t_right := size.x - 24.0
 		if _inspect.visible:
 			t_right = _inspect.position.x - 14.0
