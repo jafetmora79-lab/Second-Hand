@@ -117,7 +117,7 @@ func gets_to(id: String, secs: float = 30.0) -> bool:
 ## Orientation, quickly (the catalogue opened and shut again and again, nothing bought), then Old Amos in.
 func to_amos() -> void:
 	await wait(0.5)
-	await drag(Vector2(640, 250), Vector2(0, 90))
+	await motion(Vector2(640, 250), Vector2(0, 90), false)           ## (the mouse moved: the view turns, here down)
 	await gets_to("monitor")
 	await wait(0.4)
 	await key(KEY_C)
@@ -152,29 +152,53 @@ func offer_and_finish() -> void:
 	check(await until(func() -> bool: return not g.tutor.active(), 10.0) and g.tutorial == -1 and g.tutor.allows("refuse"), "the shop is open")
 func run() -> void:
 	DirAccess.remove_absolute("user://week.save")
-	# ---- the view: a click is not a drag, buttons don't drag, letting go stops, losing focus lets go
+	# ---- the view, first person: the mouse turns it; held still while waiting for customers; no turn while the cursor is wanted
 	await new_game()
 	await wait(1.0)
+	check(g.free_look, "behind the counter with nobody there, the mouse is on the view")
 	var y: float = g.look_yaw
-	await drag(Vector2(640, 300), Vector2(3, 0))
-	check(is_equal_approx(g.look_yaw, y), "a short click leaves the view alone")
-	await drag(Vector2(640, 300), Vector2(200, 0))
-	check(g.look_yaw > y + 0.2, "a drag turns it, the other way: drag right, the view turns left (%.2f)" % g.look_yaw)
+	await motion(Vector2(640, 360), Vector2(-200, 0), false)
+	check(g.look_yaw > y + 0.2, "the view turns the way the mouse moves (%.2f)" % g.look_yaw)
 	y = g.look_yaw
-	await motion(Vector2(5, 5), Vector2(-300, 0), false)
-	await wait(0.5)
-	check(is_equal_approx(g.look_yaw, y), "the mouse at the edge, nothing held, turns nothing")
-	await drag(g.tutor._skip.get_global_rect().get_center(), Vector2(150, 0))
-	g.tutor._confirm_away()
-	check(is_equal_approx(g.look_yaw, y), "pressing a button never drags the view")
-	await mouse(root.get_final_transform() * Vector2(640, 300), true)
-	g.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
-	await motion(Vector2(900, 300), Vector2(260, 0), true)
-	check(is_equal_approx(g.look_yaw, y), "losing focus ends the drag")
-	await mouse(Vector2(900, 300), false)
-	await drag(Vector2(640, 300), Vector2(2000, 0))
-	check(g.look_yaw >= -1.6001, "the turn stays within its limits, however far the drag (%.2f)" % g.look_yaw)
+	await motion(Vector2(640, 360), Vector2(0, -3000), false)
+	await motion(Vector2(640, 360), Vector2(-90000, 0), false)
+	check(g.look_yaw <= 1.351 and g.look_yaw >= -1.6001, "the turn stays within its limits, however far the mouse goes (%.2f)" % g.look_yaw)
+	g.enter_counter_mode()
+	await wait(0.3)
+	check(g.counter_mode and not g.free_look and absf(g.look_yaw) < 0.001, "the counter mat: waiting for customers, the counter view, the cursor free")
+	y = g.look_yaw
+	await motion(Vector2(640, 360), Vector2(-300, 0), false)
+	check(is_equal_approx(g.look_yaw, y), "...and the view is held still")
 	await key(KEY_Q)
+	await wait(0.3)
+	check(not g.counter_mode and g.free_look, "Q: look around again")
+	await key(KEY_TAB)
+	await wait(0.3)
+	check(not g.free_look, "Tab: the cursor, for the buttons")
+	y = g.look_yaw
+	await motion(Vector2(640, 360), Vector2(-300, 0), false)
+	check(is_equal_approx(g.look_yaw, y), "...and the mouse turns nothing meanwhile")
+	await key(KEY_TAB)
+	await wait(0.3)
+	check(g.free_look, "Tab again: back to looking")
+	# what the dot is on
+	g.look_pitch = -0.43
+	g.look_yaw = 0.0
+	await wait(1.2)
+	var hot: Array = g.hot_at_aim()
+	check(not hot.is_empty() and hot[0] == "mat", "the dot on the counter mat finds it (%s)" % [hot])
+	g._aim_click()
+	check(g.counter_mode, "a click on the mat: waiting for customers")
+	g.leave_counter_mode()
+	g._aim_at(Vector3(4.2, 1.0, 0.27))
+	await wait(1.2)
+	hot = g.hot_at_aim()
+	check(not hot.is_empty() and hot[0] == "bench", "the dot on the workbench finds it (%s)" % [hot])
+	g._aim_at(g.monitor_screen)
+	await wait(1.2)
+	hot = g.hot_at_aim()
+	check(not hot.is_empty() and hot[0] == "monitor", "the dot on the monitor finds it (%s)" % [hot])
+	await new_game()                                        ## (a fresh tutorial: the marks above were made by hand)
 	root.size = Vector2i(960, 540)                          ## a smaller window from here on
 	await wait(0.5)
 	# ---- everything done early, with the piece in hand, before being asked

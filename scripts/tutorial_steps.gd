@@ -117,11 +117,14 @@ static func tour(g: Node3D) -> Array:
 	var gone := func() -> bool: return m.get("done_amos", false)
 	var catalogue := func() -> Rect2: return _button(g.ui._actions, "Equipment Catalogue")
 	var steps: Array = [
-		{"id": "look", "hold": true, "text": "Hold the left mouse button and drag to look around.", "icons": ["mouse_drag"], "world": monitor,
+		{"id": "look", "hold": true, "world": monitor,
+			"text": func() -> String: return "Hold the left mouse button and drag to look around." if g._drag_look() else "Move the mouse to look around. Click the porch monitor, the counter mat or the workbench to go there.",
+			"icons": func() -> Array: return ["mouse_drag"] if g._drag_look() else [],
 			"when": func() -> bool: return g.state == "idle", "done": func() -> bool: return m.get("looked", false) or m.get("monitor", false)},
 		{"id": "monitor", "hold": true, "text": "Check the porch monitor before opening the door. You can decide who enters your shop.",
-			"icons": ["key:C"], "world": monitor, "done": had.call("monitor")},
-		{"id": "to_bench", "hold": true, "text": "Order restoration equipment from the catalogue.", "icons": ["key:E"], "world": bench,
+			"icons": func() -> Array: return ["key:C"] if g._drag_look() else [], "world": monitor, "done": had.call("monitor")},
+		{"id": "to_bench", "hold": true, "icons": ["key:E"], "world": bench,
+			"text": func() -> String: return "Order restoration equipment from the catalogue." if g._drag_look() else "Order restoration equipment from the catalogue: click the workbench.",
 			"done": func() -> bool: return m.get("bench", false) or m.get("catalogue", false)},
 		{"id": "catalogue", "hold": true, "dim": false, "text": "Order restoration equipment from the catalogue.",
 			"icons": func() -> Array: return ["mouse_left"] if g.station() == g.Station.BENCH else ["key:E"], "target": catalogue,

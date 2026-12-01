@@ -178,6 +178,10 @@ func _ready() -> void:
 	touch.name = "Touch"
 	touch.game = self
 	add_child(touch)
+	aim = Aim.new()                                      ## the centre dot of the first-person look (scripts/aim.gd)
+	aim.name = "Aim"
+	aim.visible = false
+	ui.add_child(aim)
 	if dev != null:
 		add_child(dev.new())
 	if cinematics:
@@ -307,6 +311,7 @@ func _start_day() -> void:
 	Sound.music("shop", 4.0)                              ## the day's tune comes in as the shop opens (out of the title, on the first morning)
 	Sound.room(true)
 	day_log = {"bought": 0, "sold": 0, "spent": 0, "earned": 0, "profit": 0, "robbed": 0, "rent": 0, "equipment": 0}
+	counter_mode = false
 	queue.clear()
 	_story_tick()
 	var today: Array = events.active(day, town)
@@ -676,7 +681,7 @@ func _work_waiting() -> bool:
 func _status() -> Dictionary:
 	var playing := state in ["idle", "walking", "at_door", "talk", "inspect", "haggle", "sell", "robbery", "refused", "story"] and not ui.cinema
 	var free := state == "idle" or state == "at_door"
-	return {"show": playing, "hours": visits.hours, "can_change": free and not restoring, "bench_prompt": station() == Station.COUNTER and state in VIEW_STATES and _bench_open(), "bench_ready": not tools_owned.is_empty(),
+	return {"show": playing, "hours": visits.hours, "can_change": free and not restoring, "bench_prompt": station() == Station.COUNTER and state in VIEW_STATES and _bench_open() and not free_look, "bench_ready": not tools_owned.is_empty(),
 		"door": ceili(visits.wait_left / maxf(visits.scale, 0.001)) if state == "at_door" and not door_engaged else -1,
 		"resume": String(suspended["item"]["name"]) if _can_resume() else ""}
 
@@ -826,6 +831,7 @@ func to_bench() -> void:
 	if station() != Station.COUNTER or not _bench_open():          ## one trip at a time
 		return
 	ui.hide_speech()
+	counter_mode = false
 	at_bench = true
 	talk_focus = false
 	bench_yaw = 0.0
@@ -3022,6 +3028,7 @@ func _view(delta: float) -> void:
 	cam.fov = lerpf(cam.fov, fov, k)
 
 func _process(delta: float) -> void:
+	_free_look_frame(delta)
 	Shop.set_clock(shop.get("clock_hands", []), 8.0 + day_time * 12.0)   ## opening at eight, dark by eight
 	if amber != null:
 		var k: float = amber.get_shader_parameter("inspection")
@@ -3041,7 +3048,7 @@ func _process(delta: float) -> void:
 		if restoring:
 			if keys != Vector2.ZERO:
 				_turn_bench(Vector2(keys.x, -keys.y) * 260.0 * delta)          ## the keys turn the piece, not the view
-		elif keys != Vector2.ZERO:
+		elif keys != Vector2.ZERO and not counter_mode:
 			_look(-keys.x * 1.4 * delta, keys.y * 1.0 * delta)
 		if at_bench and not restoring and not _bench_open():     ## someone needs you: back to the till
 			to_counter()
@@ -3323,9 +3330,176 @@ func _focus_view(delta: float, want: Transform3D) -> Array:
 	var turned := want.basis.slerp(to.orthonormalized(), focus_k * (0.85 if full else 0.35)).orthonormalized()
 	return [Transform3D(turned, want.origin), lerpf(INSPECT_FOV, 40.0 if full else 52.0, focus_k)]
 
+# ---- first-person look (a mouse) --------------------------------------------------------------------------------------------------
+## Behind the counter, with nobody being seen to, the mouse is captured: a dot at the middle of the screen, the view follows the
+## mouse, and a click uses what the dot is on (the workbench, the porch monitor, the ledger, the counter mat, the register's keys, the
+## lamp). Clicking the counter mat is "waiting for customers": the counter view held still and the cursor free (for the buttons)
+## until Q, or the Look around button. Whenever something needs the cursor (a caller at the door, a conversation, the bench, a menu, a
+## tutorial button) it is free by itself; Tab brings it for the top buttons while looking round. On a phone, or where the browser
+## won't hand the page the mouse, the view is dragged instead, as it always was.
+const LOOK_SENS := 0.0022                  ## radians the view turns for a pixel of mouse
+var free_look := false                     ## the mouse is captured and turns the view (and the dot shows)
+var counter_mode := false                  ## waiting for customers: the counter view held still, the cursor free
+var _cursor_key := false                   ## Tab: the cursor, while looking round
+var aim: Aim
+var _lock_failed := false                  ## the browser would not hand the mouse over: the view is dragged instead
+var _web_locked := false
+var _had_lock := false
+var _poll := 0.0
+var _capture_click := -1.0                 ## seconds since a click asked the browser for the mouse
+
+## Dragging the view by hand: a phone, or a browser that refused the mouse.
+func _drag_look() -> bool:
+	return Touch.on or _lock_failed
+
+## (Test runs in a window set NO_CAPTURE=1 so the real mouse is left alone.)
+func _set_mouse(mode: Input.MouseMode) -> void:
+	if OS.get_environment("NO_CAPTURE") == "":
+		Input.mouse_mode = mode
+
+## Nobody needs the cursor: nothing to click on the screen but the world.
+func _look_room() -> bool:
+	if _drag_look() or not state in ["idle", "walking"] or restoring or at_bench or walk_t > 0.0 or String(browsing) != "":
+		return false
+	if menus.open != "" or ui.cinema or ui.reading() or ui._ledger != null or ui._supplies != null \
+			or (ui._summary != null and is_instance_valid(ui._summary)) or ui._tip.visible:
+		return false
+	if tutor.active() and tutor._next != null and tutor._next.is_visible_in_tree():
+		return false                                         ## a tutorial note with a button to press
+	return true
+
+func _wants_free_look() -> bool:
+	return _look_room() and not counter_mode and not _cursor_key and (DisplayServer.get_name() == "headless" or get_window().has_focus())
+
+## What the dot could use: [id, centre, radius, label]. (The register's keys and the lamp have their own tests.)
+func hotspots() -> Array:
+	return [["monitor", monitor_screen, 0.5, "Porch monitor (C)"],
+		["mat", Shop.MAT + Vector3(0, 0.06, 0), 0.34, "Wait for customers (Q)"],
+		["ledger", Vector3(-0.6, Shop.COUNTER_TOP + 0.05, -0.57), 0.3, "Ledger (L)"],
+		["bench", Vector3(4.2, 1.0, 0.27), 0.85, "Workbench (E)"]]
+
+## The hotspot the dot is on, as its row (or []): the one nearest the aim among those within their own angular size.
+func hot_at_aim() -> Array:
+	var from := cam.global_position
+	var dir := -cam.global_transform.basis.z
+	var best := []
+	var best_a := INF
+	for h: Array in hotspots():
+		var c: Vector3 = h[1]
+		if c == Vector3.ZERO or cam.is_position_behind(c):
+			continue
+		var to := c - from
+		var a := dir.angle_to(to)
+		var reach := maxf(atan(float(h[2]) / maxf(to.length(), 0.1)), 0.045)
+		if a < reach and a < best_a:
+			best_a = a
+			best = h
+	return best
+
+func _aim_click() -> void:
+	var mid := get_viewport().get_visible_rect().size * 0.5
+	if till_at(mid) != "":
+		use_till(till_at(mid))
+		return
+	if _clicked_lamp(mid):
+		pull_lamp()
+		return
+	var h := hot_at_aim()
+	if h.is_empty():
+		return
+	match String(h[0]):
+		"monitor":
+			look_at_porch()
+		"mat":
+			enter_counter_mode()
+		"ledger":
+			ui.toggle_ledger()
+		"bench":
+			to_bench()
+
+func enter_counter_mode() -> void:
+	counter_mode = true
+	talk_focus = false
+	_aim_at(Vector3.ZERO)                                  ## the counter view, held still
+	_zoom_dir = Vector3.ZERO
+
+func leave_counter_mode() -> void:
+	counter_mode = false
+
+## Each frame: take or give back the mouse, and show the dot.
+func _free_look_frame(delta: float) -> void:
+	if not _look_room():
+		_cursor_key = false
+	var want := _wants_free_look()
+	var web := OS.has_feature("web")
+	if web:
+		_poll -= delta
+		if _poll <= 0.0:
+			_poll = 0.12
+			var r: Variant = JavaScriptBridge.eval("(document.pointerLockElement ? 1 : 0) + (document.hasFocus() ? 2 : 0)", true)
+			var bits := int(r) if r != null else 0
+			_web_locked = bits & 1 != 0
+			if want and _had_lock and not _web_locked and bits & 2 != 0 and menus.open == "":
+				_had_lock = false                            ## the page let go of the mouse (Esc): the pause menu
+				menus.show_pause()
+	else:
+		_web_locked = true
+	var locked := _web_locked
+	if want:
+		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and (not web or _capture_click >= 0.0 or not _lock_failed):
+			_set_mouse(Input.MOUSE_MODE_CAPTURED)
+		if _capture_click >= 0.0:
+			_capture_click += delta
+			if locked:
+				_capture_click = -1.0
+			elif _capture_click > 1.6:
+				_capture_click = -1.0
+				_lock_failed = true                          ## it won't: drag the view, as before
+				_set_mouse(Input.MOUSE_MODE_VISIBLE)
+				ui.toast("Your browser would not hand over the mouse, so drag to look around.")
+		free_look = locked
+	else:
+		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			_set_mouse(Input.MOUSE_MODE_VISIBLE)
+		free_look = false
+	_had_lock = want and locked
+	if aim == null:
+		return
+	var over := ""
+	if free_look:
+		var h := hot_at_aim()
+		if not h.is_empty() and (String(h[0]) != "bench" or _bench_open()):
+			over = String(h[3])
+		elif till_at(get_viewport().get_visible_rect().size * 0.5) != "":
+			over = "Cash register"
+	var wait_hint := "Click to look around" if want and not locked and web else ""
+	aim.show_state(free_look, over, wait_hint, "Tab: cursor" if free_look else "")
+
 ## Dragging the view: once the left button has gone down on the scenery (_unhandled_input: never on a button or panel), the motion and
 ## the release are followed here, wherever the mouse goes. A press that never moves far is a click.
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo \
+			and (event as InputEventKey).keycode == KEY_TAB and _look_room():
+		_cursor_key = not _cursor_key                      ## the cursor, for the buttons along the top, and back
+		get_viewport().set_input_as_handled()
+		return
+	if free_look:
+		if event is InputEventMouseMotion:
+			var rel := (event as InputEventMouseMotion).relative
+			_look(-rel.x * LOOK_SENS, -rel.y * LOOK_SENS)
+			get_viewport().set_input_as_handled()
+			return
+		if event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+			_aim_click()
+			get_viewport().set_input_as_handled()
+			return
+	elif OS.has_feature("web") and _wants_free_look() and event is InputEventMouseButton and (event as InputEventMouseButton).pressed \
+			and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		_set_mouse(Input.MOUSE_MODE_VISIBLE)             ## (a click is what a browser needs to hand the page the mouse; asked afresh
+		_set_mouse(Input.MOUSE_MODE_CAPTURED)            ## in case the engine thinks it already has it)
+		_capture_click = 0.0
+		get_viewport().set_input_as_handled()
+		return
 	if _look_from == Vector2.INF:
 		return
 	if event is InputEventMouseMotion:
@@ -3335,9 +3509,12 @@ func _input(event: InputEvent) -> void:
 			return
 		if not _look_dragging and mm.position.distance_to(_look_from) >= DRAG_START:
 			_look_dragging = true
-		if _look_dragging:
+		if _look_dragging and _drag_look():
 			var k := DRAG_TURN / maxf(get_viewport().get_visible_rect().size.x, 1.0) * (1.9 if Touch.on else 1.0)     ## (a finger: a small screen, a bigger swing)
-			_look(mm.relative.x * k, -mm.relative.y * k)       ## drag left and the view turns right (the owner's choice), and the other way
+			if Touch.on:
+				_look(mm.relative.x * k, -mm.relative.y * k)   ## a finger: drag left and the view turns right (the owner's choice)
+			else:
+				_look(-mm.relative.x * k, -mm.relative.y * k)  ## a mouse dragged: as a mouse look would turn it
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and not event.pressed:
 		if not _look_dragging and state in VIEW_STATES and not restoring and till_at(_look_from) != "":
 			use_till(till_at(_look_from))
@@ -3438,7 +3615,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo \
 			and (event as InputEventKey).keycode == KEY_Q and state in VIEW_STATES:
-		look_at_counter()
+		if not _drag_look() and not at_bench and station() == Station.COUNTER and not restoring:
+			if counter_mode:
+				leave_counter_mode()                       ## look around again
+			else:
+				enter_counter_mode()                       ## wait for customers
+		else:
+			look_at_counter()
 		return
 	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo \
 			and (event as InputEventKey).keycode == KEY_C and state in VIEW_STATES:
