@@ -59,7 +59,8 @@ func _ready() -> void:
 	_card.add_theme_constant_override("separation", 18)
 	_card.visible = false
 	middle.add_child(_card)
-	for line: Array in [["WORTH A FORTUNE", 52], ["Winter, 1956", 26], ["DAY 1 — OPEN FOR BUSINESS", 26]]:
+	_card.add_child(UiStyle.logo(1.5))
+	for line: Array in [["Winter, 1956", 26], ["DAY 1 — OPEN FOR BUSINESS", 26]]:
 		var l := UiStyle.text_label(String(line[0]), int(line[1]), Color(0.98, 0.9, 0.7))
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.add_theme_color_override("font_outline_color", Color(0.05, 0.03, 0.02))

@@ -58,6 +58,19 @@ static func px(size: int) -> int:
 static func title_font() -> Font:
 	return pixel_font()
 
+## The game's sign (the owner's art), at `times` its own size.
+static func logo(times: float = 1.0) -> TextureRect:
+	var r := TextureRect.new()
+	r.name = "Logo"
+	r.texture = load("res://assets/ui/title/logo.png") as Texture2D
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	r.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	r.custom_minimum_size = r.texture.get_size() * times
+	r.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return r
+
 static func ui_font() -> Font:
 	return pixel_font()
 

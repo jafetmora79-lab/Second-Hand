@@ -130,7 +130,7 @@ func _confirm(text: String, yes: String, then: Callable) -> void:
 	_go("confirm")
 
 func _main() -> void:
-	_title("WORTH A FORTUNE", 34)
+	_box.add_child(UiStyle.logo(0.95))
 	_title("Pinecrest, winter 1956", 15)
 	var saved: int = game.saved_day()
 	if saved > 0:
