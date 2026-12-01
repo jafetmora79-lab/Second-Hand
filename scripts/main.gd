@@ -3072,7 +3072,10 @@ func _view(delta: float) -> void:
 		move = 1.0 - exp(-16.0 * delta)
 		fov = SHOP_FOV
 	var k := 1.0 - exp(-rate * delta)
-	cam.transform = Transform3D(cam.transform.basis.slerp(want.orthonormalized(), k).orthonormalized(), cam.position.lerp(eye, move))
+	var turn := k
+	if rate == LOOK_EASE and (free_look or _look_dragging) and cam.global_transform.basis.get_rotation_quaternion().angle_to(want.get_rotation_quaternion()) < 0.35:
+		turn = 1.0                                         ## the mouse turns the view exactly as it moves: no lag behind it (only the bigger moves, to or from the monitor or a person, glide)
+	cam.transform = Transform3D(cam.transform.basis.slerp(want.orthonormalized(), turn).orthonormalized(), cam.position.lerp(eye, move))
 	cam.fov = lerpf(cam.fov, fov, k)
 
 ## True once the camera has been still a moment: the tutorial points at things only then (not at where they were a moment ago).
@@ -3525,6 +3528,13 @@ func _free_look_frame(delta: float) -> void:
 		_asked = false
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			_set_mouse(Input.MOUSE_MODE_VISIBLE)
+		if free_look and aim != null:                        ## the cursor comes back: say where it is (a desktop window puts it at the ring)
+			var at := get_viewport().get_visible_rect().size * 0.5
+			if web:
+				at = get_viewport().get_mouse_position()
+			else:
+				Input.warp_mouse(at)
+			aim.locate(at)
 		free_look = false
 	_had_lock = want and locked
 	if aim == null:

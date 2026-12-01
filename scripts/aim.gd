@@ -9,11 +9,27 @@ var active := false                          ## the mouse is turning the view: s
 var label := ""                              ## what the ring is on now ("" nothing)
 var hint := ""                               ## shown instead, until the page has the mouse ("Click to look around")
 var foot := ""                               ## a faint line low on the screen
+var _loc := Vector2.INF                      ## where the cursor has just come back: a ring closes on it so it is never lost
+var _loc_t := 0.0
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
+func locate(at: Vector2) -> void:
+	_loc = at
+	_loc_t = 1.3
+	visible = true
+	queue_redraw()
+
+func _process(delta: float) -> void:
+	if _loc_t > 0.0:
+		_loc_t -= delta
+		if _loc_t <= 0.0:
+			_loc = Vector2.INF
+			visible = active or hint != "" or _loc_t > 0.0
+		queue_redraw()
 
 func show_state(on: bool, over: String, wait_hint: String, low: String) -> void:
 	if on == active and over == label and wait_hint == hint and low == foot:
@@ -22,10 +38,17 @@ func show_state(on: bool, over: String, wait_hint: String, low: String) -> void:
 	label = over
 	hint = wait_hint
 	foot = low
-	visible = active or hint != ""
+	visible = active or hint != "" or _loc_t > 0.0
 	queue_redraw()
 
 func _draw() -> void:
+	if _loc_t > 0.0 and _loc != Vector2.INF:
+		var t := 1.0 - _loc_t / 1.3                          ## rings closing on the cursor, then fading
+		for i in 2:
+			var tt := fposmod(t * 1.6 + float(i) * 0.5, 1.0)
+			draw_arc(_loc, lerpf(46.0, 10.0, tt), 0.0, TAU, 28, Color(1.0, 0.8, 0.4, (1.0 - tt) * minf(_loc_t * 2.0, 1.0)), 2.5, true)
+	if not active and hint == "":
+		return                                               ## (only the locator was showing)
 	var c := (size * 0.5).round()
 	var u := clampf(size.y / 1080.0, 0.7, 2.0)
 	var font := UiStyle.ui_font()
