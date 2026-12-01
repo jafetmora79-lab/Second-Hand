@@ -110,7 +110,7 @@ func run() -> void:
 	Input.parse_input_event(down)
 	Input.flush_buffered_events()
 	g._zoom_dir = (spot - g.cam.global_position).normalized()          ## (the pointer put over the register, in the game only)
-	g._zoom_state = g.state
+	g._zoom_state = "shop"
 	await wait(1.5)
 	var near: Rect2 = g.screen_rect_of(holder)
 	var screen := root.get_visible_rect()
@@ -134,12 +134,12 @@ func run() -> void:
 	Input.parse_input_event(down)
 	Input.flush_buffered_events()
 	g._zoom_dir = (spot - g.cam.global_position).normalized()
-	g._zoom_state = g.state
+	g._zoom_state = "shop"
 	await wait(0.3)
-	g.state = "at_door"                                        ## a ring while looking closely
+	g._aim_at(g.monitor_screen)                                ## the view turned to the door (a ring)
 	await wait(0.3)
-	check(g._zoom_dir == Vector3.ZERO, "something happening lets the zoom go, Z still down")
-	g.state = "idle"
+	check(g._zoom_dir == Vector3.ZERO, "the view turned elsewhere lets the zoom go, Z still down")
+	g._aim_at(Vector3.ZERO)
 	await wait(0.3)
 	check(g._zoom_dir == Vector3.ZERO, "until Z is pressed again")
 	down.pressed = false

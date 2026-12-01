@@ -2801,7 +2801,7 @@ var at_monitor := false                    ## the view is leaning in on the porc
 const ZOOM_FOV := 0.42                     ## holding Z, the view takes in this much of what it did
 const ZOOM_PULL := 0.82                    ## ...turned this far toward the spot, so a thing near the edge comes well into view
 var _zoom_dir := Vector3.ZERO              ## what Z was pressed over (zero: not zoomed)
-var _zoom_state := ""                      ## how things stood when Z went down ("": it is up)
+var _zoom_state := ""                      ## what you were facing when Z went down ("": it is up)
 
 ## Holding Z about the shop: a closer look at whatever the mouse was over as it went down. It stays on that spot, so the mouse is
 ## free to point and click there; let go to step back. Not while examining a piece (Z is the glass there), nor at the bench.
@@ -2812,10 +2812,10 @@ func _zoom_frame() -> void:
 	elif not (state in VIEW_STATES and not at_bench and not restoring and walk_t <= 0.0 and not ui.reading()):
 		_zoom_dir = Vector3.ZERO
 	elif _zoom_state == "":
-		_zoom_state = state
+		_zoom_state = "talk" if talk_focus else "shop"
 		_zoom_dir = cam.project_ray_normal(get_viewport().get_mouse_position())
-	elif _zoom_state != state:
-		_zoom_dir = Vector3.ZERO                               ## something happened (a ring, a caller in): look at that; press Z again
+	elif talk_focus and _zoom_state != "talk":
+		_zoom_dir = Vector3.ZERO                               ## someone is speaking to you: look at them (press Z again to look away)
 
 func _view(delta: float) -> void:
 	at_monitor = false
