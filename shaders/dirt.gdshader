@@ -16,6 +16,7 @@ uniform vec4 tint : source_color = vec4(0.22, 0.16, 0.1, 0.62);
 uniform float noise_scale = 5.0;
 uniform float blotch = 0.0;      // 0: an even film (grime); 1: in patches (rust, verdigris)
 uniform float seed_off = 0.0;    // each layer's blotches fall in their own places
+uniform float reveal = 0.0;      // 1: the close look, where dirt is left it glows
 
 varying vec3 ip;
 varying vec3 inrm;
@@ -56,4 +57,11 @@ void fragment() {
 	float patch = texture(noise_tex, r.yz).r * an.x + texture(noise_tex, r.xz).r * an.y + texture(noise_tex, r.xy).r * an.z;
 	float spots = smoothstep(0.42, 0.62, patch);
 	ALPHA = tint.a * clamp(d, 0.0, 1.0) * mix(1.0, spots, blotch);
+	if (reveal > 0.0) {
+		float left = smoothstep(0.03, 0.2, d) * (blotch > 0.0 ? mix(1.0, spots, blotch * 0.6) : 1.0);
+		float pulse = 0.72 + 0.28 * sin(TIME * 4.0);
+		ALBEDO = mix(ALBEDO, vec3(1.0, 0.72, 0.1), left);
+		EMISSION = vec3(0.7, 0.42, 0.03) * left * pulse;
+		ALPHA = max(ALPHA, 0.6 * left * pulse);
+	}
 }

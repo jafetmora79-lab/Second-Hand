@@ -412,6 +412,8 @@ func _frame_thought(delta: float) -> void:
 		wide = minf(wide, right - 24.0)
 	_thought.size = Vector2(wide, 130)
 	_thought.position = Vector2(right - wide, vp.y - 130 - 60)
+	if _guide != null and _guide.is_visible_in_tree():
+		_thought.position.y = minf(_thought.position.y, _guide.get_global_rect().position.y - 136.0)      ## over the bench's task card, not across it
 
 func _build_haggle() -> void:
 	_haggle = _card(380)
@@ -1453,9 +1455,11 @@ func _page_button(text: String, kind: String, cb: Callable) -> Button:
 func show_restore_actions() -> void:
 	hide_actions()
 	actions_owner = "restore"
+	_action("Find the dirt (V)", func() -> void: game.set_seek(not game.seeking), "paper")
 	_action("Put it back", func() -> void: game.stop_restore(), "stop")
 
 var bench_progress := -1.0                 ## 0..1 while a piece is being cleaned, -1 otherwise
+var repair_progress := -1.0                ## 0..1 while there is a repair the tools can carry on, -1 otherwise
 
 ## The shop's hours and what's waiting for you, along the top: shut for a while or reopen, close for the day, finish the day; and
 ## under the till, the caller on the step (with the seconds they'll still wait) or the job you set aside.
@@ -2446,6 +2450,27 @@ func _arbitrate() -> void:
 	if lb != null:
 		lb.visible = not cinema and not game.restoring and not page and not game.state in ["inspect", "haggle"]
 
+## One of the bench's slips: its word and a rounded bar with the figure on it.
+func _progress_slip(font: Font, top: float, word: String, share: float, col: Color) -> void:
+	var br := Rect2(Vector2(24, top), Vector2(300, 46))
+	draw_style_box(UiStyle.parchment_box(0.0, "parch_strip"), br)
+	draw_string(font, Vector2(br.position.x + 16, _mid_y(font, br, 13)), word, HORIZONTAL_ALIGNMENT_LEFT, -1, UiStyle.px(13), UiStyle.INK)
+	var bar := Rect2(br.position + Vector2(76, 12), Vector2(206, 22))
+	var done := clampf(share, 0.0, 1.0)
+	var groove := StyleBoxFlat.new()
+	groove.bg_color = Color(0.26, 0.17, 0.09, 0.45)
+	groove.set_corner_radius_all(11)
+	draw_style_box(groove, bar)
+	if done > 0.0:
+		var fill := StyleBoxFlat.new()
+		fill.bg_color = col
+		fill.set_corner_radius_all(11)
+		draw_style_box(fill, Rect2(bar.position, Vector2(maxf(22.0, bar.size.x * done), bar.size.y)))
+	var figure := "%d%%" % floori(done * 100.0 + 0.001)
+	var at := Vector2(bar.position.x, _mid_y(font, bar, 13))
+	draw_string_outline(font, at, figure, HORIZONTAL_ALIGNMENT_CENTER, bar.size.x, UiStyle.px(13), 3, Color(0.14, 0.09, 0.05))
+	draw_string(font, at, figure, HORIZONTAL_ALIGNMENT_CENTER, bar.size.x, UiStyle.px(13), UiStyle.CREAM)
+
 ## The pointer while you look a piece over: a small square sight, brighter on the piece, filling square by square as a detail is read.
 func _reticle(font: Font) -> void:
 	var at := loupe_at.round()
@@ -2585,26 +2610,16 @@ func _draw_overlays(size: Vector2, font: Font) -> void:
 		_reticle(font)
 	# cleaning progress, a slip at the top
 	if bench_progress >= 0.0:
-		var br := Rect2(Vector2(24, 74), Vector2(300, 46))        ## at the left, off the piece
+		var top := 74.0                                        ## at the left, off the piece
 		if _tip.visible:
-			br.position.y = _tip.position.y + _tip.size.y + 8.0
-		draw_style_box(UiStyle.parchment_box(0.0, "parch_strip"), br)
-		draw_string(font, Vector2(br.position.x + 16, _mid_y(font, br, 13)), "Clean", HORIZONTAL_ALIGNMENT_LEFT, -1, UiStyle.px(13), UiStyle.INK)
-		var bar := Rect2(br.position + Vector2(76, 12), Vector2(206, 22))
-		var done := clampf(bench_progress, 0.0, 1.0)
-		var groove := StyleBoxFlat.new()
-		groove.bg_color = Color(0.26, 0.17, 0.09, 0.45)
-		groove.set_corner_radius_all(11)
-		draw_style_box(groove, bar)
-		if done > 0.0:
-			var fill := StyleBoxFlat.new()
-			fill.bg_color = UiStyle.GREEN
-			fill.set_corner_radius_all(11)
-			draw_style_box(fill, Rect2(bar.position, Vector2(maxf(22.0, bar.size.x * done), bar.size.y)))
-		var figure := "%d%%" % floori(done * 100.0)
-		var at := Vector2(bar.position.x, _mid_y(font, bar, 13))
-		draw_string_outline(font, at, figure, HORIZONTAL_ALIGNMENT_CENTER, bar.size.x, UiStyle.px(13), 3, Color(0.14, 0.09, 0.05))
-		draw_string(font, at, figure, HORIZONTAL_ALIGNMENT_CENTER, bar.size.x, UiStyle.px(13), UiStyle.CREAM)
+			top = _tip.position.y + _tip.size.y + 8.0
+		_progress_slip(font, top, "Clean", bench_progress, UiStyle.GREEN)
+		if repair_progress >= 0.0:
+			_progress_slip(font, top + 50.0, "Repair", repair_progress, Color(0.62, 0.42, 0.12))
+	for at: Vector2 in game.seek_marks():                    ## the place to mend, ringed while you look closely
+		var beat := 1.0 + 0.18 * sin(Time.get_ticks_msec() * 0.006)
+		draw_arc(at, 26.0 * beat, 0.0, TAU, 32, Color(0.12, 0.06, 0.0, 0.8), 7.0)
+		draw_arc(at, 26.0 * beat, 0.0, TAU, 32, Color(1.0, 0.8, 0.2), 4.0)
 	# the speaker's tag, above the portrait
 	if _tag_text != "" and _speech.visible and not _hint.visible:      ## (the controls strip has that spot while you inspect)
 		var tfs := UiStyle.px(13)
@@ -2626,7 +2641,7 @@ func _draw_overlays(size: Vector2, font: Font) -> void:
 			t_right = _inspect.position.x - 14.0
 		elif _haggle.visible:
 			t_right = _haggle.position.x - 14.0
-		var t_top := 74.0 if bench_progress < 0.0 else 130.0     ## under the cleaning slip while there is one
+		var t_top := 74.0 if bench_progress < 0.0 else (130.0 if repair_progress < 0.0 else 180.0)     ## under the bench slips while they are there
 		for c: Control in [_appraisal, _appraisal_tab, _notice]:      ## ...and clear of whatever holds the top right corner
 			if c != null and c.is_visible_in_tree() and c.modulate.a > 0.0:
 				t_right = minf(t_right, c.position.x - 14.0)

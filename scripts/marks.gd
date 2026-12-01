@@ -10,6 +10,7 @@ const LIFT := 0.0007           ## how far above the surface the mark sits (metre
 const DIR := "res://assets/textures/antiques/%s.png"
 
 static var _mats := {}         ## one material per texture
+static var _laid := {}         ## marks already fitted to a surface: laying one casts hundreds of rays, too slow while a caller walks in
 
 ## Lays the texture `tex` (a path under assets/textures/antiques, no extension) on the surface at `pos`, facing out along `n`,
 ## `width` metres across. fit "lens": an engraved lens ring, laid on the lens's flat ring face as a ring of its own (see _lens_ring).
@@ -26,6 +27,9 @@ static func patch(root: Node3D, tris: PackedVector3Array, pos: Vector3, n: Vecto
 		return _lens_ring(root, tris, pos, n, fr, path, t, width)
 	var w := width
 	var h := width * aspect
+	var key := "%s|%d|%s|%s|%.5f" % [tex, tris.size(), pos.snapped(Vector3.ONE * 0.0001), n.snapped(Vector3.ONE * 0.001), width]
+	if _laid.has(key):
+		return _place(root, _laid[key], path, t)
 	var near := _near(tris, pos, maxf(w, h) * 0.8 + 0.01)
 	var nx := 14
 	var ny := clampi(roundi(nx * aspect), 3, 14)
@@ -63,6 +67,10 @@ static func patch(root: Node3D, tris: PackedVector3Array, pos: Vector3, n: Vecto
 	arrays[Mesh.ARRAY_INDEX] = idx
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_laid[key] = mesh
+	return _place(root, mesh, path, t)
+
+static func _place(root: Node3D, mesh: Mesh, path: String, t: Texture2D) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	mi.material_override = _mat(path, t)

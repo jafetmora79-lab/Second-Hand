@@ -39,6 +39,44 @@ static func actionable(it: Dictionary, tools: Array, craft: Craft) -> bool:
 		return false
 	return not cleaning(it, tools).is_empty() or not step(it, tools, craft).is_empty()
 
+## How many repair tasks can be worked through now, one after another, with these tools (cleaning not counted).
+static func doable(it: Dictionary, tools: Array, craft: Craft) -> int:
+	if Mechanism.next_step(it).is_empty() or tools.is_empty():
+		return 0
+	var done: Array = (it.get("repair", {}) as Dictionary).get("done", [])
+	var n := 0
+	for s: Dictionary in Mechanism.steps_of(it):
+		if s["id"] in done or String(s.get("kind", "")) == "clean":
+			continue
+		if (s.has("kit") and not craft.legacy and not String(s["kit"]) in craft.delivered) or not craft.allows(it) \
+				or (s.has("tool") and not String(s["tool"]) in tools):
+			break
+		n += 1
+	return n
+
+## The bench's cleaning bar, 0..1, of the cleaning these tools can do: 100% once it is done. New tools open more to do.
+static func clean_share(it: Dictionary, tools: Array) -> float:
+	var total := 0.0
+	var gone := 0.0
+	var start: Dictionary = it.get("cond0", {})
+	for layer: String in Condition.layers(it):
+		if not LAYER_TOOL[layer] in tools:
+			continue
+		var left := Condition.amount(it, layer)
+		var s := maxf(float(start.get(layer, left)), left)
+		total += s
+		gone += s - (0.0 if left <= CLEAN_ENOUGH else left)
+	return 1.0 if total <= 0.0 else clampf(gone / total, 0.0, 1.0)
+
+## The repair bar, 0..1, or -1 while there is no repair these tools can carry on.
+static func repair_share(it: Dictionary, tools: Array, craft: Craft) -> float:
+	var left := doable(it, tools, craft)
+	if left == 0:
+		return -1.0
+	var done: Array = (it.get("repair", {}) as Dictionary).get("done", [])
+	var mended := Mechanism.steps_of(it).filter(func(s: Dictionary) -> bool: return s["id"] in done and String(s.get("kind", "")) != "clean").size()
+	return float(mended) / float(mended + left)
+
 ## True if the piece still wants work, whether or not it can be done now.
 static func unfinished(it: Dictionary) -> bool:
 	for layer: String in Condition.layers(it):

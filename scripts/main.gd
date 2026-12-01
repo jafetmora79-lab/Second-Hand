@@ -182,6 +182,8 @@ func _ready() -> void:
 		Prefs.apply_screen()
 		if title_menu:
 			_title_view()
+			if DisplayServer.get_name() != "headless":
+				_warm_up()
 		else:
 			_open_day()
 	else:
@@ -730,8 +732,9 @@ func answer_door() -> void:
 	var title := String(visitor["info"]["name"]) if int(r.get("visits", 0)) > 0 else "Someone at the door"
 	if id == "sheriff":
 		title = "Sheriff Reed"                           ## the badge says it
-	var porch := String(STORY_PORCH[id]) if STORY_PORCH.has(id) else _line(id, "porch")
-	ui.show_door(title, "*Bzzz.*  " + porch, _memory(id))
+	var known := int(r.get("visits", 0)) > 0
+	var who := String(visitor["info"]["name"]).get_slice(",", 0)
+	ui.show_door(title, "*Bzzz.*" + ("  Look at that, %s is back." % who if known else ""), _memory(id))
 
 ## The caller on the step goes away unanswered.
 func _caller_gives_up(why: String) -> void:
@@ -876,7 +879,7 @@ var bench_yaw := 0.0                         ## your look about while standing a
 var bench_pitch := 0.0
 const BENCH_SNAP := 0.55                   ## look within this angle (radians) of the bench to be offered the walk to it
 const RESTORE_GAIN := 1.12                 ## a cleaned genuine piece's value
-const BRUSH := 0.08                        ## the brush's radius, as a fraction of the piece's size
+const BRUSH := 0.108                        ## the brush's radius, as a fraction of the piece's size
 const BRUSH_STEP := 6.0                    ## pixels between brush touches along a stroke
 const BRUSH_STRENGTH := 0.22               ## grime off per touch at the brush's middle (a few passes clean a spot)
 const CLEAN_ENOUGH := 0.03                 ## surface grime left when the last specks are wiped and the piece counts as clean
@@ -1189,6 +1192,7 @@ func stop_restore(keep_open: bool = false) -> void:
 	if not restoring:
 		return
 	_note_tried()
+	set_seek(false)
 	_finishing = false
 	_session = {}
 	ui.hide_result()
@@ -1199,6 +1203,7 @@ func stop_restore(keep_open: bool = false) -> void:
 	_turning = false
 	_bench_ready = false
 	ui.bench_progress = -1.0
+	ui.repair_progress = -1.0
 	ui.hide_actions()
 	ui.hide_tools()
 	ui.hide_appraisal()
@@ -1261,6 +1266,7 @@ func _check_finished(delta: float) -> void:
 		_finish_session()
 
 func _finish_session() -> void:
+	set_seek(false)
 	_finishing = true
 	var st := restore_st
 	var it: Dictionary = st["item"]
@@ -1271,7 +1277,7 @@ func _finish_session() -> void:
 	var after := value_range(it)
 	var gain := roundi((after.x + after.y) * 0.5 - (before.x + before.y) * 0.5)
 	var pristine := not Restore.unfinished(it)
-	var said := "Pristine! Couldn't ask for better." if pristine else "That's as good as I can get it with what I have."
+	var said := "Pristine! Couldn't ask for better." if pristine else "Much better. Look at that finish."
 	if gain <= 0 and not pristine:
 		said = "Looks better, at least."
 	ui.think(said, 3.4)
@@ -1420,7 +1426,7 @@ func _facing(side: Vector3) -> Quaternion:
 	return (seen * own.transposed()).get_rotation_quaternion()
 
 const LAYER_TOOL := {"corrosion": "rust_brush", "tarnish": "cloth", "dirt": "soft_brush"}
-const ALL_BUT_DONE := 0.05                 ## with this little of a layer left, it finishes itself
+const ALL_BUT_DONE := 0.12                 ## with this little of a layer left, it finishes itself
 
 ## The layer to clean next with a tool that's here, [layer, tool]: rust first, then tarnish, then dirt. [] if there's none.
 func _cleaning_job(it: Dictionary) -> Array:
@@ -1468,9 +1474,7 @@ func _bench_next() -> String:
 			_tool_name("soft_brush"), ceili(part * 100.0)]
 	var job := _cleaning_job(it)
 	if job.is_empty():
-		if Restore.unfinished(it) and FrontierItems.has_kind(String(it["kind"])):
-			return FrontierText.message("equipment")
-		return Restore.NONE if Restore.unfinished(it) else "All done."
+		return "All done."
 	var layer: String = job[0]
 	var tool2: String = job[1]
 	var what: String = {"dirt": "dirt", "tarnish": "tarnish", "corrosion": "verdigris" if Condition.info(String(it["kind"])).get("verdigris", false) else "rust"}[layer]
@@ -1478,7 +1482,7 @@ func _bench_next() -> String:
 	var left := "%d%% %s left." % [ceili(Condition.amount(it, layer) * 100.0), what]
 	if tool_down or tool_kind != tool2:
 		return "%s: pick up the %s. %s" % [head, _tool_name(tool2), left]
-	return "%s: with the %s, hold the left button on the piece and rub. %s\nTo reach the other sides, hold the right button on it and drag (H turns the dirtiest side to you)." % [head, String(BenchTools.INFO[tool2]["name"]).to_lower(), left]
+	return "%s: with the %s, hold the left button on the piece and rub. %s\nHold the right button and drag to turn it. V shows where the dirt is; H turns that side to you." % [head, String(BenchTools.INFO[tool2]["name"]).to_lower(), left]
 
 ## True if a press at screen point `sp` is meant for the piece (on it, or very nearly): beside it, a drag turns it instead.
 func _on_piece(sp: Vector2) -> bool:
@@ -1505,12 +1509,13 @@ func _show_repair() -> void:
 	var steps := Mechanism.steps_of(it)
 	var done := steps.filter(func(s: Dictionary) -> bool: return Mechanism.done(it, s["id"])).size()
 	var nxt := Mechanism.next_step(it)
-	var note := "" if steps.is_empty() else "Repair: %d of %d steps done" % [done, steps.size()]
+	var can := Restore.doable(it, tools_owned, craft)
+	var note := "" if steps.is_empty() or can == 0 else "Repair: %d of %d steps done" % [done, steps.size()]
 	if int(nxt.get("cost", 0)) > 0 and not Restore.step(it, tools_owned, craft).is_empty():
 		note += "   Next uses $%d of %s" % [int(nxt["cost"]), String(nxt["uses"])]
 	var mech := Mechanism.of(restore_st["node"])
 	var b: Array = mech.button() if mech != null else []
-	var stuck := Restore.unfinished(it) and not Restore.actionable(it, tools_owned, craft)
+	var stuck := false                                     ## (what your tools can't do isn't spoken of at the bench)
 	ui.show_repair(note, String(b[0]) if not b.is_empty() else "", func() -> void:
 		var m2 := Mechanism.of(restore_st.get("node"))
 		if m2 != null:
@@ -1695,7 +1700,8 @@ func _bench_frame() -> void:
 				it[Condition.KEYS[d.layer][0]] = 0.0
 			_restored(restore_st, not Mechanism.next_step(it).is_empty())   ## (stays on the bench while there's repair work to do)
 			return
-	ui.bench_progress = Condition.progress(it) if it.has("as_found") else 1.0 - float(it.get("grime", 0.0))
+	ui.bench_progress = Restore.clean_share(it, tools_owned) if it.has("as_found") else 1.0 - float(it.get("grime", 0.0))
+	ui.repair_progress = Restore.repair_share(it, tools_owned, craft)
 
 ## Clean. A genuine piece is worth more; a copy shows what it is.
 func _restored(st: Dictionary, stay := false) -> void:
@@ -2217,6 +2223,67 @@ func _door(open: bool) -> void:
 		Sound.play("door_close", -3.0)
 
 ## The porch camera: a camera over the door looking down at the step, drawn into a small picture for the UI.
+var _warm_keep: Array = []                 ## the callers' and antiques' scenes, kept loaded
+
+## Each caller and each kind of antique drawn once in a small hidden view under the shop's own lights, one a frame, so the first time
+## one walks in nothing has to be prepared for the screen (that was the hitch at the door and on the mat).
+func _warm_up() -> void:
+	var view := SubViewport.new()
+	view.size = Vector2i(64, 64)
+	view.world_3d = get_viewport().find_world_3d()
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(view)
+	var eye := Camera3D.new()
+	view.add_child(eye)
+	eye.current = true
+	eye.transform = Transform3D(Basis.looking_at(Vector3(0, 1.1, -1.5) - Vector3(0, 1.62, 0.45)), Vector3(0, 1.62, 0.45))
+	var porch := Camera3D.new()
+	var people: Array = []
+	for book: Dictionary in [People.FOLK, People.PASSERS, People.BUYERS, People.STORY, People.ROBBERS]:
+		for id: String in book:
+			people.append([book[id], id])
+	for p: Array in people:
+		if not is_inside_tree():
+			return
+		var path := "res://assets/people/%s.glb" % String(p[0].get("model", p[1]))
+		if ResourceLoader.exists(path):
+			_warm_keep.append(load(path))
+		var portrait := "res://assets/ui/portraits/%s.png" % String(p[1])
+		if ResourceLoader.exists(portrait):
+			_warm_keep.append(load(portrait))
+		var f := People.figure(p[0], p[1])
+		var outside := people.find(p) % 2 == 0                 ## (and through the porch camera, as at the door)
+		f.position = PORCH if outside else Vector3(0, 0, -1.5)
+		add_child(f)
+		if outside:
+			People.set_layers(f, 2)
+			if feed != null:
+				feed.render_target_update_mode = SubViewport.UPDATE_ONCE
+		await get_tree().process_frame
+		await get_tree().process_frame
+		f.queue_free()
+	porch.free()
+	var dice := RandomNumberGenerator.new()
+	for kind: String in Items.KINDS:
+		var variants := maxi(1, (Items.kind_info(kind).get("variants", []) as Array).size())
+		for v in variants:
+			for copy: float in [0.0, 1.0]:                       ## the real one and a copy: their marks are fitted once, here
+				if not is_inside_tree():
+					return
+				var it := Items.make(kind, dice, copy, v)
+				var n := Models.build(it)
+				Mechanism.attach(n, it)
+				Dirt.prepare(n)
+				n.position = Shop.MAT + Vector3(0, 0.1, 0)
+				add_child(n)
+				Dirt.show(n, it)
+				await get_tree().process_frame
+				n.queue_free()
+		for path: String in ["res://assets/items/%s.glb" % kind, "res://assets/items/%s_parts.glb" % kind]:
+			if ResourceLoader.exists(path):
+				_warm_keep.append(load(path))
+	view.queue_free()
+
 func _build_feed() -> void:
 	feed = SubViewport.new()
 	feed.size = Vector2i(384, 288)
@@ -3337,6 +3404,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if restoring:
 		if event is InputEventMouse:
 			bench_mouse = (event as InputEventMouse).position
+		if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo and (event as InputEventKey).keycode == KEY_V:
+			set_seek(not seeking)
+			return
 		if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo 				and (event as InputEventKey).keycode >= KEY_1 and (event as InputEventKey).keycode < KEY_1 + BenchTools.KINDS.size():
 			choose_tool(BenchTools.KINDS[(event as InputEventKey).keycode - KEY_1])
 			return
@@ -3519,6 +3589,29 @@ func choose_tool(kind: String) -> void:
 		select_tool(kind)
 
 ## Puts the tool in hand back on the roll (key 0, or choosing it again).
+var seeking := false                       ## the bench's close look (V): what is left glows, and the place to mend is marked
+
+func set_seek(on: bool) -> void:
+	seeking = on and restoring and not _finishing
+	if restoring and restore_st.get("node") != null:
+		Dirt.reveal(restore_st["node"], restore_st["item"], seeking)
+	if seeking:
+		Sound.play("concentrate", -8.0)
+
+## Where on screen the next repair wants a tool (while looking closely).
+func seek_marks() -> Array:
+	if not seeking or not restoring:
+		return []
+	var mech := Mechanism.of(restore_st["node"])
+	if mech == null or Restore.step(restore_st["item"], tools_owned, craft).is_empty():
+		return []
+	var out: Array = []
+	for tn: String in mech.step_targets():
+		var w: Array = mech.target_world(tn)
+		if not w.is_empty() and not cam.is_position_behind(w[0]):
+			out.append(cam.unproject_position(w[0]))
+	return out
+
 func put_tool_down() -> void:
 	if not restoring or tool_down:
 		return

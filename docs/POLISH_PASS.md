@@ -207,3 +207,9 @@ The end-of-day page follows the owner's mockup (`art_src/closing/`): icons cut b
 * Townspeople who came to sell may be offered a piece they like (`TASTES` in scripts/main.gd). Their lines are placeholders.
 * A layer of dirt, tarnish or rust down to 5% finishes itself.
 * While appraising, "Try it" (or winding the key) shows whether a piece works and finds the faults that using it shows.
+
+# After the first outside play-test
+* The door shows only the buzzer, and a line for someone who has been in before.
+* Dirt is only asked for on open surfaces; a layer finishes itself at 12%. The Clean bar counts what the tools can do; Repair has its own.
+* V at the bench lights what is left and rings the place to mend.
+* Callers and antiques are drawn once, out of sight, while the title is up; fitted marks are kept.

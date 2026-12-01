@@ -100,16 +100,16 @@ func run() -> void:
 	await wait(0.9)
 	check("right button" in g.bench_guide(), "the card says how to reach the other sides: %s" % g.bench_guide())
 	for d: Dirt in Dirt.all(box["node"], box["item"]):
-		d.set_all(0.09)
-		box["item"][Condition.KEYS[d.layer][0]] = 0.09
+		d.set_all(0.2)
+		box["item"][Condition.KEYS[d.layer][0]] = 0.2
 	g._rubbed = true
 	await wait(0.3)
-	check(absf(float(box["item"]["grime"]) - 0.09) < 0.01, "nine per cent left stays")
+	check(absf(float(box["item"]["grime"]) - 0.2) < 0.01, "twenty per cent left stays")
 	for d: Dirt in Dirt.all(box["node"], box["item"]):
-		d.set_all(0.045)
+		d.set_all(0.1)
 	g._rubbed = true
 	await wait(0.3)
-	check(float(box["item"]["grime"]) == 0.0, "under five per cent, it comes clean (%.3f)" % box["item"]["grime"])
+	check(float(box["item"]["grime"]) == 0.0, "under twelve per cent, it comes clean (%.3f)" % box["item"]["grime"])
 	await snap("4_guide")
 	print("RESULT: case_view, %d failures" % fails)
 	quit(1 if fails > 0 else 0)

@@ -398,20 +398,32 @@ func _sample() -> void:
 		_sbare.append(1 if on.has_meta("bare") else 0)
 		_snames.append(String(on.name))
 
-## True if some ray out from world point `p` (on a face looking along `n`) leaves the piece without meeting it again.
+## True if world point `p` (on a face looking along `n`) lies open to a brush: of the lines going out from it, most of them leave the
+## piece. Deep seams, wheel wells and the inside of anything aren't asked for.
 func _reachable(space: PhysicsDirectSpaceState3D, body: Node, p: Vector3, n: Vector3, reach: float, rng: RandomNumberGenerator) -> bool:
-	for k in 6:
+	var out := 0
+	var tried := 0
+	var from := p + n * 0.003
+	for k in 14:
 		var d := n
 		if k > 0:
-			d = (n * 0.6 + Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1)).normalized()).normalized()
-			if d.dot(n) < 0.15:
-				continue
-		var from := p + n * 0.003
+			d = (n + Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1)).normalized() * 0.85).normalized()
+		if d.dot(n) < 0.45:
+			continue
 		var q := PhysicsRayQueryParameters3D.create(from, from + d * reach)
 		var hit := space.intersect_ray(q)
+		tried += 1
 		if hit.is_empty() or hit.get("collider") != body:
-			return true
-	return false
+			out += 1
+		if tried >= 8:
+			break
+	return out * 3 >= tried * 2
+
+## Lights up what is left of this layer (the bench's close look), or puts it out.
+static func reveal(item_root: Node3D, item: Dictionary, on: bool) -> void:
+	for d: Dirt in all(item_root, item):
+		for mat in d.mats:
+			mat.set_shader_parameter("reveal", 1.0 if on else 0.0)
 
 ## Where a ray hit the piece's "Hit" body (a dictionary from intersect_ray), in item space at rest: [point, normal], or [] if it hit
 ## something else. The normal faces back toward `ray_dir`'s origin.
