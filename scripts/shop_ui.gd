@@ -2476,8 +2476,7 @@ func _progress_slip(font: Font, top: float, word: String, share: float, col: Col
 		draw_style_box(fill, Rect2(bar.position, Vector2(maxf(22.0, bar.size.x * done), bar.size.y)))
 	var figure := "%d%%" % floori(done * 100.0 + 0.001)
 	var at := Vector2(bar.position.x, _mid_y(font, bar, 13))
-	draw_string_outline(font, at, figure, HORIZONTAL_ALIGNMENT_CENTER, bar.size.x, UiStyle.px(13), 3, Color(0.14, 0.09, 0.05))
-	draw_string(font, at, figure, HORIZONTAL_ALIGNMENT_CENTER, bar.size.x, UiStyle.px(13), UiStyle.CREAM)
+	draw_string(font, at, figure, HORIZONTAL_ALIGNMENT_CENTER, bar.size.x, UiStyle.px(13), UiStyle.CREAM if done >= 0.55 else UiStyle.INK)      ## (no outline: it clots the small figures)
 
 ## The pointer while you look a piece over: a small square sight, brighter on the piece, filling square by square as a detail is read.
 func _reticle(font: Font) -> void:
