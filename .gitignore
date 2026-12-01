@@ -3,3 +3,6 @@ build/
 *.tmp
 tools/shots/
 docs/concepts/raw/
+
+# Meshy originals and other sources the game no longer uses: kept on this PC, out of the repo (still in its history)
+archive/

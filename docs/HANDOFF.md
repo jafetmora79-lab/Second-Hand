@@ -96,6 +96,9 @@ bars, V shows the dirt, less lag). Details in `docs/POLISH_PASS.md`.
 - `visitor["offered"]` belongs to the dialogue choices; the shelf offer uses `visitor["shelf_offer"]`.
 - Saving: `save_now` writes only the morning's week; `save_game` (when `cinematics` is on) writes it as it stands.
 - Scripts keep CRLF line endings; scripted edits should preserve them.
+- The Meshy originals the game no longer uses (whole models later split into `_parts`, `*_base_color.png`, the cut kettle, spyglass,
+  coffee grinder and barometer, the unused HK kit pieces) left the repo after `fbe7f5f`. On the owner's PC they are in `archive/meshy_originals/`
+  (ignored by git and Godot); anywhere else, `git checkout fbe7f5f -- <path>` brings one back. `tools/split_items.py` needs them to re-split.
 - The in-app "Wheel zoom at the bench" report was never reproduced; the bench ignores the wheel.
 
 ## Answering the owner
