@@ -60,6 +60,23 @@ const MECH_CLUES := {
 	"water": ["Some water has leaked: an air gap under the dome", false],
 }
 
+## The pieces whose working can be tried while appraising, and what trying one sounds like ("": it is wound by its key).
+const TRYABLE := {"music_box": "", "toy_car": "", "pocket_watch": "mech_tick", "compass": "mech_creak", "camera": "mech_shutter",
+	"snow_globe": "mech_tone", "candlestick_phone": "mech_ratchet", "lantern": "mech_ratchet", "carriage_clock": "mech_tick"}
+
+## What is known of whether it works, as found: [badge ("good", "warn" or ""), words].
+static func working(item: Dictionary) -> Array:
+	if Mechanism.fixed(item):
+		return ["good", Mechanism.fixed_text(item)]
+	for c: Dictionary in item["clues"]:
+		if MECH_CLUES.has(c["id"]) and c["id"] in item["found"]:
+			return ["good" if MECH_CLUES[c["id"]][1] else "warn", MECH_CLUES[c["id"]][0]]
+	if not item.get("tried", false):
+		return ["", "Not tried yet."]
+	if Mechanism.steps_of(item).is_empty():
+		return ["good", "Tried: it works."]
+	return ["warn", "Tried: it moves, but wants work on the bench."]
+
 static func info(kind: String) -> Dictionary:
 	if FrontierItems.CONDITION.has(kind):
 		return FrontierItems.condition(kind)
@@ -216,6 +233,8 @@ static func appraisal(item: Dictionary) -> Array:
 		for c: Dictionary in item["clues"]:
 			if MECH_CLUES.has(c["id"]) and c["id"] in item["found"]:
 				m = MECH_CLUES[c["id"]][0]
+		if item.get("tried", false) and m == "untested":
+			m = String(working(item)[1])
 		if Mechanism.fixed(item):
 			m = Mechanism.fixed_text(item)
 		elif not ((item.get("repair", {}) as Dictionary).get("done", []) as Array).is_empty():

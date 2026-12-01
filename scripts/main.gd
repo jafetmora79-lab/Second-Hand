@@ -3711,6 +3711,34 @@ func _windup_bench(n: Node3D, it: Dictionary) -> void:
 	lv.run_sound = load(SOUNDS + run)
 	lv.run_len = maxf(1.0, (lv.run_sound as AudioStream).get_length() - tail) * Mechanism.run_share(it)
 
+## "Try it", while appraising: the key is wound, or the piece is worked by hand. What its working shows goes into the notes.
+func try_mechanism() -> void:
+	if state != "inspect" or item.is_empty() or item_node == null or not Condition.TRYABLE.has(item.get("kind", "")):
+		return
+	var lv := _living()
+	var noise := String(Condition.TRYABLE[item["kind"]])
+	if noise == "" and lv != null and lv.has_key():
+		lv.wind()                                            ## (heard once it has wound: _heard)
+		return
+	Sound.play(noise if noise != "" else "mech_ratchet", -6.0)
+	if lv != null and lv.has_hinges():
+		lv.toggle("")
+	var rock := create_tween()                                ## turned a little in the hand
+	rock.tween_property(pivot, "rotation:z", pivot.rotation.z + 0.12, 0.18).set_trans(Tween.TRANS_SINE)
+	rock.tween_property(pivot, "rotation:z", pivot.rotation.z, 0.3).set_trans(Tween.TRANS_SINE)
+	_tried_it()
+
+## It has been tried: its working is known from now on, and any detail only working it shows is found.
+func _tried_it() -> void:
+	item["tried"] = true
+	for c: Dictionary in item["clues"]:
+		if Condition.MECH_CLUES.has(c["id"]) and not c["id"] in item["found"] and not (c["id"] == "spring" and Mechanism.done(item, "new_spring")):
+			item["found"].append(c["id"])
+			ui.found_clue(c)
+			if c.get("fake", false):
+				_caught_fake(item)
+	ui.refresh_inspect(item)
+
 ## Clues you find by listening (winding the piece on the mat).
 func _heard() -> void:
 	if item.is_empty() or item_node == null:
@@ -3723,7 +3751,9 @@ func _heard() -> void:
 			any = true
 			if c.get("fake", false):
 				_caught_fake(item)
-	if any:
+	if Condition.TRYABLE.has(item.get("kind", "")):
+		_tried_it()
+	elif any:
 		ui.refresh_inspect(item)
 
 ## The piece's moving parts, if it has any.

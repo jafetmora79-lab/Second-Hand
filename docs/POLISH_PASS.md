@@ -206,3 +206,4 @@ The end-of-day page follows the owner's mockup (`art_src/closing/`): icons cut b
 * From day 2 about six callers sell and three buy; a buyer with nothing to look at waits for the next seller.
 * Townspeople who came to sell may be offered a piece they like (`TASTES` in scripts/main.gd). Their lines are placeholders.
 * A layer of dirt, tarnish or rust down to 5% finishes itself.
+* While appraising, "Try it" (or winding the key) shows whether a piece works and finds the faults that using it shows.

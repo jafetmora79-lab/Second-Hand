@@ -1921,6 +1921,19 @@ func refresh_inspect(item: Dictionary) -> void:
 	for c in _clues.get_children():
 		_clues.remove_child(c)
 		c.queue_free()
+	if Condition.TRYABLE.has(item.get("kind", "")):          ## whether it works is part of what it is worth
+		var how := Condition.working(item)
+		var row := _note_row(how[0] if how[0] != "" else null, "Works", [how[1]])
+		if not item.get("tried", false):
+			var b := Button.new()
+			b.name = "TryIt"
+			b.text = "Try it"
+			b.focus_mode = Control.FOCUS_NONE
+			UiStyle.style_button(b, "paper", 13)
+			b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			b.pressed.connect(func() -> void: game.try_mechanism())
+			row.add_child(b)
+		_clues.add_child(row)
 	if item["found"].is_empty():
 		_clues.add_child(_note_row(null, "", ["Nothing noted yet. Turn it over and look closely."]))
 	var condition: Array = []                                ## the knocks and breakages together, under one heading
