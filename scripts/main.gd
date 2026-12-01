@@ -333,6 +333,8 @@ func _start_day() -> void:
 		queue.append({"type": "buyer", "id": "decorator", "many": true})
 	elif "lodge_open" in today and day % 3 == 0:        ## the lodge is full: Jo comes by for a second look now and then
 		queue.append({"type": "buyer", "id": "decorator"})
+	if day >= 2 and not rent_day:                       ## and a third through the door, so there is someone to sell to
+		queue.insert(mini(5, queue.size()), {"type": "buyer", "id": ["collector_b", "decorator"][day % 2]})
 	var rob := 0.35 if "pass_closed" in today else 0.25    ## nobody can leave the valley: harder times on the street
 	if day >= 2 and rng.randf() < rob:                  ## from day 2, trouble: a masked man, now and then
 		queue.insert(rng.randi_range(1, queue.size()), {"type": "robber", "id": "robber"})
@@ -361,7 +363,7 @@ func _start_day() -> void:
 ## Passers-by with something to sell, over and above the townsfolk: one on the first day, two after it (one fewer in a snowstorm).
 ## Their own dice, so the week's other callers and goods are what they would have been; never ahead of the day's first caller, nor
 ## among the rent day's last buyers.
-const PASSERS_A_DAY := 2
+const PASSERS_A_DAY := 1
 func _add_passers(today: Array) -> void:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = game_seed * 977 + day
@@ -416,6 +418,13 @@ func _next_visitor() -> void:
 		var other := "decorator" if visitor["id"] == "collector_b" else "collector_b"
 		if _wants_any(other):
 			visitor["id"] = other
+		elif not visitor.get("waited", false) and queue.any(func(v: Dictionary) -> bool: return v["type"] == "seller"):
+			visitor["waited"] = true                           ## nothing for either of them yet: they call later, after the next seller
+			var at := 0
+			while queue[at]["type"] != "seller":
+				at += 1
+			queue.insert(at + 1, visitor)
+			visitor = queue.pop_front()
 	var info: Dictionary
 	match String(visitor["type"]):
 		"seller":
@@ -1411,6 +1420,7 @@ func _facing(side: Vector3) -> Quaternion:
 	return (seen * own.transposed()).get_rotation_quaternion()
 
 const LAYER_TOOL := {"corrosion": "rust_brush", "tarnish": "cloth", "dirt": "soft_brush"}
+const ALL_BUT_DONE := 0.05                 ## with this little of a layer left, it finishes itself
 
 ## The layer to clean next with a tool that's here, [layer, tool]: rust first, then tarnish, then dirt. [] if there's none.
 func _cleaning_job(it: Dictionary) -> Array:
@@ -1468,7 +1478,7 @@ func _bench_next() -> String:
 	var left := "%d%% %s left." % [ceili(Condition.amount(it, layer) * 100.0), what]
 	if tool_down or tool_kind != tool2:
 		return "%s: pick up the %s. %s" % [head, _tool_name(tool2), left]
-	return "%s: with the %s, hold the left button on the piece and rub. %s" % [head, String(BenchTools.INFO[tool2]["name"]).to_lower(), left]
+	return "%s: with the %s, hold the left button on the piece and rub. %s\nTo reach the other sides, hold the right button on it and drag (H turns the dirtiest side to you)." % [head, String(BenchTools.INFO[tool2]["name"]).to_lower(), left]
 
 ## True if a press at screen point `sp` is meant for the piece (on it, or very nearly): beside it, a drag turns it instead.
 func _on_piece(sp: Vector2) -> bool:
@@ -1673,6 +1683,8 @@ func _bench_frame() -> void:
 	if _rubbed:
 		_rubbed = false
 		for d: Dirt in Dirt.all(n, it):
+			if d.grime() > 0.0 and d.grime() <= ALL_BUT_DONE and Restore.LAYER_TOOL.get(d.layer, "") in tools_owned:
+				d.set_all(0.0)                                   ## the last few specks come away by themselves
 			d.flush()
 			it[Condition.KEYS[d.layer][0]] = d.grime()
 		Condition.revalue(it)
@@ -3868,7 +3880,7 @@ func decline() -> void:
 	if not tutor.allows("decline"):
 		return
 	visitor["tx"] = "lowball" if visitor.get("tx", "") == "lowball" else "declined"
-	_leave("\"%s\"" % _line(visitor["id"], "decline"))
+	_farewell("\"%s\"" % _line(visitor["id"], "decline"))
 
 func _buy(price: int) -> void:
 	if price > money:
@@ -3917,7 +3929,8 @@ func _buy(price: int) -> void:
 	if n != null:
 		_grime(n, item)
 	pivot.scale = Vector3.ONE
-	_leave("\"%s\"" % _line(visitor["id"], "accept"))
+	visitor["just_bought"] = stock[-1]
+	_farewell("\"%s\"" % _line(visitor["id"], "accept"))
 
 const PRICEY := 150                        ## pay this much or more and the piece goes in the glass case, not on a shelf
 
@@ -3966,6 +3979,96 @@ func _free_shelf() -> Vector3:
 		if not used:
 			return s
 	return Vector3.INF
+
+# ---- selling to someone who came to sell -----------------------------------------------------------------------------------------
+
+## What each of the townspeople would take off your shelves, and the most they can pay for one piece.
+const TASTES := {"trapper": {"cats": ["instruments", "curios"], "purse": 110}, "widow": {"cats": ["household", "folk art"], "purse": 130},
+	"kid": {"cats": ["toys", "curios"], "purse": 60}, "collector": {"cats": ["watches", "instruments"], "purse": 220},
+	"drifter": {"cats": ["curios", "household"], "purse": 70}}
+const TOWN_EYE := 0.4                      ## how often a townsperson sees through a copy
+
+## What they would pay for `st`: about what it is worth (a copy that fools them, as a plain example), less than a buyer after it.
+func offer_price(st: Dictionary) -> int:
+	var it: Dictionary = st["item"]
+	var worth := float(it["base"]) if it["fake"] else float(it["value"])
+	var steady := RandomNumberGenerator.new()                  ## the same figure however often it is asked
+	steady.seed = hash([game_seed, day, visitor.get("id", ""), it.get("wear_seed", 0), it["kind"]])
+	var good_name := 1.0 + float(standing - STANDING_START) / 500.0
+	return maxi(5, roundi(worth * steady.randf_range(1.0, 1.15) * good_name / 5.0) * 5)
+
+## The pieces this caller would look at: their kind of thing, within their purse, not what they just sold you, nothing of the story's.
+func offerable() -> Array:
+	var taste: Dictionary = TASTES.get(visitor.get("id", ""), {})
+	if taste.is_empty() or visitor.get("type", "") != "seller" or visitor.get("tutorial", false) or visitor.has("story") or visitor.get("epilogue", false):
+		return []
+	return stock.filter(func(st: Dictionary) -> bool: return st["item"]["cat"] in taste["cats"] and st != visitor.get("just_bought", {}) \
+		and not st["item"].has("story") and offer_price(st) <= int(taste["purse"]))
+
+## Their business done: before they go, a chance to sell them something, if you have what they'd like.
+func _farewell(text: String) -> void:
+	if figure == null or not is_instance_valid(figure) or visitor.get("shelf_offer", false) or offerable().is_empty():
+		_leave(text)
+		return
+	visitor["shelf_offer"] = true
+	var info: Dictionary = visitor["info"]
+	if item_node != null:
+		var n := item_node
+		item_node = null
+		create_tween().tween_property(pivot, "scale", Vector3.ONE * 0.01, 0.25).finished.connect(n.queue_free)
+	state = "sell"
+	_shop_view()
+	ui.hide_choices()
+	_say(info["name"], text + "\n(They glance along your shelves.)")
+	ui.show_offer_start()
+
+func offer_choose() -> void:
+	ui.show_offer_pieces(offerable())
+
+func offer_piece(st: Dictionary) -> void:
+	var info: Dictionary = visitor["info"]
+	var it: Dictionary = st["item"]
+	if it["fake"] and rng.randf() < TOWN_EYE:
+		if Items.known_fake(it):
+			_standing(-8, "fraud")
+		_leave("(They turn the %s over, frown, and hand it back.)" % String(it["name"]).to_lower())
+		return
+	var price := offer_price(st)
+	visitor["deal"] = st
+	visitor["deal_price"] = price
+	_say(info["name"], "(They'd pay $%d for the %s. You paid $%d.)" % [price, String(it["name"]).to_lower(), st["paid"]])
+	ui.show_offer_price(price)
+
+func offer_accept() -> void:
+	if not visitor.has("deal"):
+		return
+	var deal: Dictionary = visitor["deal"]
+	var price: int = visitor["deal_price"]
+	var it: Dictionary = deal["item"]
+	money += price
+	Sound.play("till", -3.0)
+	_ring_sale()
+	day_log["sold"] += 1
+	day_log["earned"] += price
+	day_log["profit"] += price - int(deal["paid"])
+	week_profit += price - int(deal["paid"])
+	var sold: Dictionary = deal.get("record", {})
+	sold["status"] = "sold"
+	sold["sold_for"] = price
+	sold["to"] = String(visitor["info"]["name"])
+	_rec(visitor["id"])["sold_to_them"] = int(_rec(visitor["id"])["sold_to_them"]) + 1
+	_trust(visitor["id"], 3)
+	ui.cash(price)
+	if deal["node"] != null and is_instance_valid(deal["node"]):
+		(deal["node"] as Node3D).queue_free()
+	stock.erase(deal)
+	visitor.erase("deal")
+	_leave("(Sold. They tuck it under their arm.)")
+
+## Goodbye without a sale.
+func offer_end() -> void:
+	visitor.erase("deal")
+	_leave("(They nod and head for the door.)")
 
 # ---- buyers ------------------------------------------------------------------------------------------------------------------------
 

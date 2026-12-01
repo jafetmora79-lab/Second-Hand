@@ -1858,6 +1858,26 @@ func show_present_choices(choices: Array) -> void:
 		game.sell_decline(), "stop")
 	show_choices()
 
+## Someone who came to sell, about to go: sell them something first?
+func show_offer_start() -> void:
+	hide_actions()
+	actions_owner = "buyer"
+	_action("Offer something", func() -> void: game.offer_choose(), "go")
+	_action("Goodbye", func() -> void: game.offer_end(), "stop")
+
+func show_offer_pieces(pieces: Array) -> void:
+	hide_actions()
+	actions_owner = "buyer"
+	for st: Dictionary in pieces.slice(0, 6):
+		_action(String(st["item"]["name"]), func() -> void: game.offer_piece(st), "paper")
+	_action("Goodbye", func() -> void: game.offer_end(), "stop")
+
+func show_offer_price(price: int) -> void:
+	hide_actions()
+	actions_owner = "buyer"
+	_action("Sell for $%d" % price, func() -> void: game.offer_accept(), "go")
+	_action("Keep it", func() -> void: game.offer_end(), "stop")
+
 func show_buyer_actions(price: int) -> void:
 	hide_actions()
 	actions_owner = "buyer"
@@ -2570,7 +2590,7 @@ func _draw_overlays(size: Vector2, font: Font) -> void:
 			draw_style_box(fill, Rect2(bar.position, Vector2(maxf(22.0, bar.size.x * done), bar.size.y)))
 		var figure := "%d%%" % floori(done * 100.0)
 		var at := Vector2(bar.position.x, _mid_y(font, bar, 13))
-		draw_string_outline(font, at, figure, HORIZONTAL_ALIGNMENT_CENTER, bar.size.x, UiStyle.px(13), 5, Color(0.14, 0.09, 0.05))
+		draw_string_outline(font, at, figure, HORIZONTAL_ALIGNMENT_CENTER, bar.size.x, UiStyle.px(13), 3, Color(0.14, 0.09, 0.05))
 		draw_string(font, at, figure, HORIZONTAL_ALIGNMENT_CENTER, bar.size.x, UiStyle.px(13), UiStyle.CREAM)
 	# the speaker's tag, above the portrait
 	if _tag_text != "" and _speech.visible and not _hint.visible:      ## (the controls strip has that spot while you inspect)

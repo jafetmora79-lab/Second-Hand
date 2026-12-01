@@ -201,3 +201,8 @@ For fidgeting only; none of it changes the game.
 # Closing time
 The end-of-day page follows the owner's mockup (`art_src/closing/`): icons cut by `tools/make_closing_art.py`, the picture by
 `tools/render_closing_night.gd`. The endings keep the plain page. The door and resume notices now widen with their words.
+
+# Trade and cleaning
+* From day 2 about six callers sell and three buy; a buyer with nothing to look at waits for the next seller.
+* Townspeople who came to sell may be offered a piece they like (`TASTES` in scripts/main.gd). Their lines are placeholders.
+* A layer of dirt, tarnish or rust down to 5% finishes itself.

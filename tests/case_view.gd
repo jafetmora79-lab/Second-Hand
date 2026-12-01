@@ -95,5 +95,21 @@ func run() -> void:
 	g._rubbed = true
 	await wait(0.4)
 	await snap("3_bar")
+	# the last specks come away by themselves
+	g.select_tool("soft_brush")
+	await wait(0.9)
+	check("right button" in g.bench_guide(), "the card says how to reach the other sides: %s" % g.bench_guide())
+	for d: Dirt in Dirt.all(box["node"], box["item"]):
+		d.set_all(0.09)
+		box["item"][Condition.KEYS[d.layer][0]] = 0.09
+	g._rubbed = true
+	await wait(0.3)
+	check(absf(float(box["item"]["grime"]) - 0.09) < 0.01, "nine per cent left stays")
+	for d: Dirt in Dirt.all(box["node"], box["item"]):
+		d.set_all(0.045)
+	g._rubbed = true
+	await wait(0.3)
+	check(float(box["item"]["grime"]) == 0.0, "under five per cent, it comes clean (%.3f)" % box["item"]["grime"])
+	await snap("4_guide")
 	print("RESULT: case_view, %d failures" % fails)
 	quit(1 if fails > 0 else 0)

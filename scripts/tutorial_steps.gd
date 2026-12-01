@@ -269,7 +269,7 @@ static func bench_tour(g: Node3D) -> Array:
 			func() -> bool: return not "soft_brush" in g.tools_owned or (g.restoring and Condition.amount(g.restore_st["item"], "dirt") <= 0.03), 0.0],
 		["brushed", "Hold the left mouse button and gently brush away the dirt.", ["mouse_left"], func() -> Rect2: return Rect2(),
 			func() -> bool: return g.restoring and Condition.amount(g.restore_st["item"], "dirt") <= 0.03, 0.0],
-		["turned", "Hold the right mouse button and drag the piece to examine another side.", ["mouse_right", "mouse_drag"], func() -> Rect2: return Rect2(),
+		["turned", "Dirt hides on every side. Hold the right mouse button on the piece and drag to turn it, then keep cleaning.", ["mouse_right", "mouse_drag"], func() -> Rect2: return Rect2(),
 			func() -> bool: return false, 0.0],
 		["part", "", ["mouse_right"], func() -> Rect2: return Rect2(), func() -> bool: return g.restoring and g._bench_ready and hinge.call() == "", 0.0],
 		["finished", "Looking after your stock can make it worth considerably more.", [], func() -> Rect2: return Rect2(), func() -> bool: return false, 25.0],
