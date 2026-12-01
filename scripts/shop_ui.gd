@@ -2475,8 +2475,8 @@ func _progress_slip(font: Font, top: float, word: String, share: float, col: Col
 		fill.set_corner_radius_all(11)
 		draw_style_box(fill, Rect2(bar.position, Vector2(maxf(22.0, bar.size.x * done), bar.size.y)))
 	var figure := "%d%%" % floori(done * 100.0 + 0.001)
-	var at := Vector2(bar.position.x, _mid_y(font, bar, 13))
-	draw_string(font, at, figure, HORIZONTAL_ALIGNMENT_CENTER, bar.size.x, UiStyle.px(13), UiStyle.CREAM if done >= 0.55 else UiStyle.INK)      ## (no outline: it clots the small figures)
+	var at := Vector2(bar.position.x, _mid_y(font, bar, 26))
+	draw_string(font, at, figure, HORIZONTAL_ALIGNMENT_CENTER, bar.size.x, UiStyle.px(26), UiStyle.CREAM if done >= 0.55 else UiStyle.INK)      ## (no outline: it clots the small figures)
 
 ## The pointer while you look a piece over: a small square sight, brighter on the piece, filling square by square as a detail is read.
 func _reticle(font: Font) -> void:
@@ -2646,7 +2646,7 @@ func _draw_overlays(size: Vector2, font: Font) -> void:
 			t_right = _inspect.position.x - 14.0
 		elif _haggle.visible:
 			t_right = _haggle.position.x - 14.0
-		var t_top := 74.0 if bench_progress < 0.0 else (130.0 if repair_progress < 0.0 else 180.0)     ## under the bench slips while they are there
+		var t_top := 74.0 if bench_progress < 0.0 else _slip_top() + (56.0 if repair_progress < 0.0 else 106.0)     ## under the bench slips while they are there
 		for c: Control in [_appraisal, _appraisal_tab, _notice]:      ## ...and clear of whatever holds the top right corner
 			if c != null and c.is_visible_in_tree() and c.modulate.a > 0.0:
 				t_right = minf(t_right, c.position.x - 14.0)
