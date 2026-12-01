@@ -3289,8 +3289,8 @@ func _input(event: InputEvent) -> void:
 		if not _look_dragging and mm.position.distance_to(_look_from) >= DRAG_START:
 			_look_dragging = true
 		if _look_dragging:
-			var k := DRAG_TURN / maxf(get_viewport().get_visible_rect().size.x, 1.0)
-			_look(-mm.relative.x * k, -mm.relative.y * k)
+			var k := DRAG_TURN / maxf(get_viewport().get_visible_rect().size.x, 1.0) * (1.9 if Touch.on else 1.0)     ## (a finger: a small screen, a bigger swing)
+			_look(mm.relative.x * k, -mm.relative.y * k)       ## drag left and the view turns right (the owner's choice), and the other way
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and not event.pressed:
 		if not _look_dragging and state in VIEW_STATES and not restoring and till_at(_look_from) != "":
 			use_till(till_at(_look_from))

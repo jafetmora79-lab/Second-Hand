@@ -157,6 +157,11 @@ const PHONE_WORDS := [
 	["Hold the left mouse button and drag to look around.", "Drag a finger across the screen to look around."],
 	["Hold and drag to turn the piece.", "Drag a finger across the piece to turn it."],
 	["Hold the left button on the piece and rub", "Hold a finger on the piece and rub"],
+	["hold the left button on the piece and rub", "hold a finger on the piece and rub"],
+	["Hold the left mouse button and gently brush away the dirt.", "Hold a finger on the piece and gently brush away the dirt."],
+	["Hold the right mouse button on the piece and drag to turn it", "Drag two fingers across the piece to turn it"],
+	["Hold the right button and drag to turn it.", "Drag two fingers to turn it."],
+	["V shows where the dirt is; H turns that side to you.", "Find the dirt shows where it is; Where? turns that side to you."],
 	["hold the left button on it and rub", "hold a finger on it and rub"],
 	["Right-click a moving part to operate it.", "Press and hold a moving part to operate it."],
 	["Press V to concentrate.", "Tap Insight to concentrate."],
@@ -199,7 +204,9 @@ func _unkey(n: Node) -> void:
 			continue
 		if c is Button or c is Label:
 			var t: String = c.text
-			if t.contains(" ("):
+			if t == "SPACE  >":                                 ## the speech box's "more to come": a tap, not a key
+				c.text = "TAP  >"
+			elif t.contains(" ("):
 				var k := keyless(t)
 				if k != t:
 					c.text = k
@@ -411,7 +418,7 @@ func wanted() -> Array:
 	if game == null or not on:
 		return []
 	var s: String = game.state
-	if s == "menu" or game.menus.open != "" or game.ui.cinema or (game.ui._summary != null and is_instance_valid(game.ui._summary)):      ## (nor over a day's page)
+	if s == "menu" or game.menus.open != "" or game.ui.cinema or (game.ui._summary != null and is_instance_valid(game.ui._summary)) 			or game.ui._supplies != null or game.ui._ledger != null:      ## (nor over the catalogue or the ledger)      ## (nor over a day's page)
 		return []
 	var out := ["pause"]
 	if game.restoring:

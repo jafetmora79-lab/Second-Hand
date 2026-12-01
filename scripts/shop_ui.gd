@@ -139,6 +139,7 @@ func _build_speech() -> void:
 	_speech.offset_top = SPEECH_TOP
 	_speech.offset_bottom = SPEECH_BOTTOM
 	_speech.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_speech.grow_horizontal = Control.GROW_DIRECTION_BEGIN   ## too narrow for its words: wider to the left, never under the buttons
 	_speech.visible = false
 	add_child(_speech)
 	var h := HBoxContainer.new()
@@ -162,16 +163,18 @@ func _build_speech() -> void:
 	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(v)
 	_speech_name = UiStyle.text_label("", 18, UiStyle.AMBER)      ## the name and every line start at the same place, beside the picture
+	if Touch.small_px() > 13:                                     ## a phone: smaller words, so the box fits beside the buttons
+		_speech_name.add_theme_font_size_override("font_size", 18)
 	v.add_child(_speech_name)
 	_speech_text = RichTextLabel.new()
 	_speech_text.bbcode_enabled = true
 	_speech_text.fit_content = true
 	_speech_text.scroll_active = false
 	_speech_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_speech_text.custom_minimum_size = Vector2(260.0, 0)        ## grows with the box; the box narrows on small screens
+	_speech_text.custom_minimum_size = Vector2(260.0 if Touch.small_px() <= 13 else 170.0, 0)        ## grows with the box; the box narrows on small screens
 	_speech_text.custom_effects = [_hop]
 	_speech_text.add_theme_font_override("normal_font", UiStyle.ui_font())
-	_speech_text.add_theme_font_size_override("normal_font_size", UiStyle.px(18))
+	_speech_text.add_theme_font_size_override("normal_font_size", speech_px())
 	_speech_text.add_theme_color_override("default_color", UiStyle.CREAM)
 	_speech_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(_speech_text)
@@ -823,9 +826,13 @@ func _fit(text: String) -> Array:
 		rest += "\n" + "\n".join(paras.slice(1))
 	return [" ".join(words.slice(0, best)), rest.strip_edges()]
 
+## The size of the words in the speech box: the interface's usual, or on a phone the smallest text's size (18 on the larger canvas).
+static func speech_px() -> int:
+	return 18 if Touch.small_px() > 13 else UiStyle.px(18)
+
 func _fits(t: String) -> bool:
 	var font := UiStyle.ui_font()
-	var fs := UiStyle.px(18)
+	var fs := speech_px()
 	var box_w := _speech.size.x if _speech.size.x > 300.0 else SPEECH_W      ## the box's own width (the label's is its minimum until laid out)
 	var w := box_w - PORTRAIT - 12.0 - 64.0                                  ## less the portrait, the gap, the margins and a little to spare
 	return font.get_multiline_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, w, fs).y <= font.get_height(fs) * PAGE_LINES + 2.0
@@ -1357,7 +1364,24 @@ func _slip() -> VBoxContainer:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 6)
 	slip.add_child(v)
+	_fit_slip.call_deferred(center, slip)
 	return v
+
+## A slip taller than the screen (a phone on its side) is drawn smaller, so its last button shows. (A container puts its child's
+## scale back to 1: the holder is scaled, over a larger area, so the slip stays in the middle.)
+func _fit_slip(center: Control, slip: Control) -> void:
+	await get_tree().process_frame
+	if not is_instance_valid(slip):
+		return
+	var room := get_viewport_rect().size - Vector2(16, 16)
+	var f := minf(1.0, room.y / maxf(slip.size.y, 1.0))
+	if f >= 1.0:
+		return
+	var area := get_viewport_rect().size
+	center.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	center.position = Vector2.ZERO
+	center.size = area / f
+	center.scale = Vector2(f, f)
 
 func _drop_slip() -> void:
 	if supplies_modal():
@@ -1664,6 +1688,10 @@ func _build_guide() -> void:
 	_guide.offset_left = -410
 	_guide.offset_right = 322
 	_guide.offset_bottom = -14
+	if Touch.small_px() > 13:                                ## a phone: above its row of buttons and clear of "Put it back"
+		_guide.offset_left = -400
+		_guide.offset_right = 225
+		_guide.offset_bottom = -58
 	_guide.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_guide.visible = false
 	var row := HBoxContainer.new()
@@ -2331,7 +2359,11 @@ func _process(delta: float) -> void:
 	var vw := get_viewport_rect().size.x
 	var limit := vw - 24.0                                         ## the furthest right its edge may go
 	if _actions.get_child_count() > 0:
-		limit = minf(vw + _actions.offset_left, _actions.position.x) - 18.0     ## its real left edge, if a long label widened it
+		var edge := minf(vw + _actions.offset_left, _actions.position.x)       ## its real left edge, if a long label widened it...
+		for c in _actions.get_children():
+			if c is Control and (c as Control).visible:
+				edge = minf(edge, (c as Control).global_position.x)      ## ...or a button wider than the column (larger text on a phone)
+		limit = edge - 18.0
 	var from := 24.0                                               ## ...and the furthest left: beside the questions, while there are any
 	if _choices_wanted and not (_inspect.visible or _haggle.visible):
 		from = 24.0 + CHOICES_W + 14.0
@@ -2369,6 +2401,8 @@ func _stack_right() -> void:
 	if _appraisal_tab != null:
 		_appraisal_tab.offset_top = top
 		_appraisal_tab.reset_size()
+		_appraisal_tab.offset_left = -18.0 - _appraisal_tab.size.x      ## kept to the right edge (a shorter label once left it wide)
+		_appraisal_tab.offset_right = -18.0
 	if _appraisal != null:
 		_appraisal.offset_top = maxf(112.0, top + (_appraisal_tab.size.y + 8.0 if _appraisal_tab != null else 42.0))
 		_appraisal.reset_size()
@@ -2685,7 +2719,10 @@ func _draw_overlays(size: Vector2, font: Font) -> void:
 		for c: Control in [_appraisal, _appraisal_tab, _notice]:      ## ...and clear of whatever holds the top right corner
 			if c != null and c.is_visible_in_tree() and c.modulate.a > 0.0:
 				t_right = minf(t_right, c.position.x - 14.0)
-		if game.restoring and is_instance_valid(game.restore_st.get("node")):      ## at the bench, left of the piece
+		if Touch.phone and game.restoring:                       ## a phone's bench: along the top, between the slips and the notices
+			t_left = maxf(t_left, 340.0)
+			t_top = 56.0
+		elif game.restoring and is_instance_valid(game.restore_st.get("node")):      ## at the bench, left of the piece
 			t_right = minf(t_right, maxf(320.0, game.screen_rect_of(game.restore_st["node"]).position.x - 14.0))
 		if t_right - t_left < 420.0 and _tip.visible:            ## too narrow up there: the free space under the tip card instead
 			t_left = _tip.position.x

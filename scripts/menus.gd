@@ -11,6 +11,20 @@ var _box: VBoxContainer
 var _note := ""
 var _ask := {}                             ## the question on the confirm page: {"text", "yes", "do"}
 
+## The same, for a finger (a touch screen shows this one instead).
+const TOUCH_CONTROLS := [
+	["Around the shop", [["Look about", "Drag a finger"], ["Look closer", "Tap Look closer (again to step back)"], ["Porch monitor", "Tap Monitor (again to look away)"],
+		["Walk to the workbench", "Tap the button"], ["Banker's lamp", "Tap it"], ["Turn a page of speech", "Tap the box"], ["Say something", "Tap a question"],
+		["Ledger", "Tap Ledger"], ["Pause", "Tap Menu"]]],
+	["Looking a piece over", [["Turn it", "Drag a finger"], ["Work a lid, cover or key", "Press and hold it, or Open / wind"],
+		["Examine a detail", "Tap it (the glass or Insight for some)"], ["Magnifying glass", "Tap Glass (again to put it down)"], ["Glass strength", "Pinch while it is up"],
+		["Expert Insight", "Tap Insight (again to stop)"], ["Flip / reset", "Turn over / Reset"]]],
+	["At the workbench", [["Choose a piece", "Select an antique, then tap it"], ["Pick up a tool", "Tap it on the bench"], ["Put the tool down", "Put down"],
+		["Use it", "Hold a finger on the piece"], ["Turn the piece", "Drag two fingers on it"], ["Work a lid or cover", "Press and hold it"],
+		["Work lamp", "Tap it"], ["Where the dirt is", "Find the dirt (again to stop)"], ["Show the place", "Where?"], ["Appraisal", "Tap Appraisal"],
+		["Put it back", "Tap the button"]]],
+]
+
 const CONTROLS := [
 	["Around the shop", [["Look about", "Drag with the left button, or WASD / arrows"], ["Look closer", "Hold Z, over what you want to see"], ["Porch monitor", "C (looking answers the door)"], ["Back to the counter", "Q"],
 		["Walk to the workbench", "E, or the button"], ["Banker's lamp", "Click it"],
@@ -209,7 +223,7 @@ func _controls() -> void:
 	var list := VBoxContainer.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(list)
-	for group: Array in CONTROLS:
+	for group: Array in (TOUCH_CONTROLS if Touch.on else CONTROLS):
 		list.add_child(UiStyle.read_label(group[0], 17, Color(0.5, 0.17, 0.08)))
 		var grid := GridContainer.new()
 		grid.columns = 2

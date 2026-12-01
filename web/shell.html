@@ -38,6 +38,31 @@ body { background: #1b1420; overflow: hidden; touch-action: none; color: #f6e7c4
 #credit { font-size: 11px; color: #b9a7ad; text-align: center; padding: 0 4vw; }
 #status-notice { display: none; max-width: 34em; margin: 0 2rem; background: #3b1c18; border: 2px solid #c98f35; padding: 1rem;
 	font: 15px/1.5 sans-serif; text-align: center; }
+/* phones. Held sideways (a short screen): everything smaller and closer together, so the sign, the tip and the bar each have room.
+   Held upright: the sign larger over the picture's lit porch, and a word to turn the phone (the game itself is played sideways). */
+#upright { display: none; font-size: 15px; color: #ffe9b8; text-align: center; padding: 0 6vw; text-shadow: 0 2px 0 #000; }
+@media (orientation: landscape) and (max-height: 520px) {
+	#title { top: 3vh; }
+	#title h1 img { width: min(40vw, 54vh); }
+	#title p { margin-top: .4em; font-size: 12px; }
+	#foot { bottom: 2.5vh; gap: 1.2vh; }
+	#tip { font-size: 13px; max-width: 70vw; }
+	#bar { width: min(400px, 56vw); border-width: 10px; border-image-width: 10px; }
+	#track { height: 10px; }
+	#percent { font-size: 13px; }
+	#credit { font-size: 9px; }
+}
+@media (orientation: portrait) and (max-width: 640px) {
+	#status { background-position: 62% center; }
+	#title { top: 8vh; }
+	#title h1 img { width: 86vw; }
+	#title p { font-size: 14px; margin-top: .7em; }
+	#foot { bottom: 4vh; gap: 2vh; }
+	#tip { font-size: 15px; }
+	#bar { width: 82vw; border-width: 12px; border-image-width: 12px; }
+	#track { height: 12px; }
+	#upright { display: block; }
+}
 </style>
 $GODOT_HEAD_INCLUDE
 </head>
@@ -57,6 +82,7 @@ $GODOT_HEAD_INCLUDE
 		<div id="tip"></div>
 		<div id="bar" role="progressbar" aria-label="Loading"><div id="track"><div id="fill"></div></div></div>
 		<div id="percent">Opening up the shop...</div>
+		<div id="upright">Turn your phone sideways to play.</div>
 		<div id="credit">Made with Godot Engine, &copy; Godot Engine contributors, MIT licence</div>
 	</div>
 </div>
@@ -81,6 +107,10 @@ const engine = new Engine(GODOT_CONFIG);
 		'Clean a copy and it gives itself away.',
 		'Rent falls due every seventh day.',
 	];
+	if (window.matchMedia('(pointer: coarse)').matches) {       // a finger: the same tips, without the keyboard
+		tips[2] = 'Someone at the door? Tap Monitor to check the porch camera.';
+		tips[3] = 'At the till, look right and tap Work at the bench.';
+	}
 	let tipAt = 0;
 	el('tip').textContent = tips[0];
 	const turn = setInterval(() => {

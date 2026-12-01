@@ -159,7 +159,7 @@ func run() -> void:
 	await drag(Vector2(640, 300), Vector2(3, 0))
 	check(is_equal_approx(g.look_yaw, y), "a short click leaves the view alone")
 	await drag(Vector2(640, 300), Vector2(200, 0))
-	check(g.look_yaw < y - 0.2, "a drag turns it (%.2f)" % g.look_yaw)
+	check(g.look_yaw > y + 0.2, "a drag turns it, the other way: drag right, the view turns left (%.2f)" % g.look_yaw)
 	y = g.look_yaw
 	await motion(Vector2(5, 5), Vector2(-300, 0), false)
 	await wait(0.5)
