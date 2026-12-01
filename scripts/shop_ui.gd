@@ -2138,7 +2138,8 @@ func _thin_rule() -> ColorRect:
 	return r
 
 ## The day's books as a ledger page: the shop at night, the figures in rows, what the town thinks, and on to tomorrow.
-## `d`: day, bought, sold, spent, earned, profit, robbed, equipment, rent_paid, money, pieces, stock_value, opinion, good.
+## `d`: day, bought, sold, spent, earned, profit, robbed, equipment, rent_paid, money, pieces, stock_value, opinion, good; and for an
+## ending, "title", "story" (its words) and "button".
 func show_closing(d: Dictionary, cb: Callable) -> void:
 	hide_actions()
 	_speech.visible = false
@@ -2156,7 +2157,8 @@ func show_closing(d: Dictionary, cb: Callable) -> void:
 	var head := HBoxContainer.new()
 	v.add_child(head)
 	head.add_child(_art("corner"))
-	var title := _line("Closing Time \u2014 Day %d" % int(d["day"]), 52, UiStyle.INK, HORIZONTAL_ALIGNMENT_CENTER)
+	var ending := d.has("story")
+	var title := _line(String(d.get("title", "Closing Time \u2014 Day %d" % int(d["day"]))), 52, UiStyle.INK, HORIZONTAL_ALIGNMENT_CENTER)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
 	head.add_child(_art("corner", 1.0, true))
@@ -2183,15 +2185,21 @@ func show_closing(d: Dictionary, cb: Callable) -> void:
 	col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	body.add_child(col)
 	var notes: Array = []                                    ## [text, colour]
-	if int(d["day"]) == 1:
+	if int(d["day"]) == 1 and not ending:
 		notes.append(["A quiet end to the first day.\nA good start for the shop.", UiStyle.INK])
 	if int(d.get("rent_paid", 0)) > 0:
 		notes.append(["Rent paid: $%d." % int(d["rent_paid"]), LOST])
 	if int(d.get("robbed", 0)) > 0:
 		notes.append(["Robbed of $%d." % int(d["robbed"]), LOST])
+	if ending:
+		var tale := _line(String(d["story"]), 26, UiStyle.INK)
+		tale.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		tale.custom_minimum_size = Vector2(570, 0)
+		col.add_child(tale)
 	for n: Array in notes:
-		col.add_child(_line(n[0], 26, n[1]))
-	if not notes.is_empty():
+		if not ending:                                       ## (an ending's own words say how it went)
+			col.add_child(_line(n[0], 26, n[1]))
+	if ending or not notes.is_empty():
 		var gap := Control.new()
 		gap.custom_minimum_size = Vector2(0, 8)
 		col.add_child(gap)
@@ -2212,10 +2220,10 @@ func show_closing(d: Dictionary, cb: Callable) -> void:
 	for r: Array in rows:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 16)
-		row.custom_minimum_size = Vector2(0, 39)
+		row.custom_minimum_size = Vector2(0, 30 if ending else 39)      ## (closer on an ending's page, under its words)
 		var slot := CenterContainer.new()
-		slot.custom_minimum_size = Vector2(46, 36)
-		slot.add_child(_art(r[0]))
+		slot.custom_minimum_size = Vector2(46, 28 if ending else 36)
+		slot.add_child(_art(r[0], 0.8 if ending else 1.0))
 		row.add_child(slot)
 		row.add_child(_line(r[1], 26))
 		var value := _line(r[2], 26, r[3], HORIZONTAL_ALIGNMENT_RIGHT)
@@ -2246,7 +2254,7 @@ func show_closing(d: Dictionary, cb: Callable) -> void:
 	words.add_child(_line(opinion.left(1).to_upper() + opinion.substr(1) + ".", 39, GAINED if d.get("good", false) else LOST))
 	town.add_child(_art("laurel_r"))
 	var b := Button.new()
-	b.text = "Open Tomorrow"
+	b.text = String(d.get("button", "Open Tomorrow"))
 	UiStyle.style_button(b, "go", 39)
 	b.add_theme_font_size_override("font_size", 39)
 	b.custom_minimum_size = Vector2(640, 66)
@@ -2663,6 +2671,10 @@ func _draw_overlays(size: Vector2, font: Font) -> void:
 		tw = minf(tw, maxf(font.get_string_size(_toast_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 8.0, 120.0))     ## a short notice, a small slip
 		var ts := font.get_multiline_string_size(_toast_text, HORIZONTAL_ALIGNMENT_CENTER, tw, fs)
 		var rr := Rect2(Vector2((t_left + t_right) * 0.5 - tw * 0.5 - pad_x, t_top), Vector2(tw + pad_x * 2.0, ts.y + pad_y * 2.0))
+		if game.tutor.active() and game.tutor._note != null and game.tutor._note.visible:
+			var said: Rect2 = game.tutor._note.get_global_rect()
+			if rr.intersects(said):
+				rr.position.y = said.end.y + 10.0
 		var sb := UiStyle.parchment_box(0.0, "parch_strip")
 		sb.modulate_color = Color(1, 1, 1, fade)
 		draw_style_box(sb, rr)

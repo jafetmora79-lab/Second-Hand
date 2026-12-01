@@ -1,28 +1,49 @@
 # Worth a Fortune
 
-(Formerly Second Hand; the repository and the play link keep the old name.)
-
-A small 3D browser game: you run a second-hand and antique shop in a snowed-in mountain town. Townsfolk bring in objects; you pick each one up,
-turn it in your hands, find the maker's marks, the damage and the tells of fakes with a loupe, then haggle. Sell to collectors, pay the rent.
+*The Antique Shop.* (Formerly Second Hand; the repository and the play link keep the old name.)
 
 **Play it in your browser: https://jafetmora79-lab.github.io/Second-Hand/**
 
-Made for the OpenGame Game Jam #1 (Simulation & management, Best use of Meshy AI). Godot 4.3, Compatibility renderer, single-threaded web export.
-Most models were made with Meshy from concept images; some pieces, such as the music box and pocket watch, are rebuilt in Blender
-(`tools/build_music_box.py`, `tools/build_pocket_watch.py`). The web download is about 38 MB compressed.
+A small 3D game about an antique shop in the snowed-in mountain town of Pinecrest, winter 1956. Townsfolk and passers-by ring the bell;
+you check them on the porch camera and let them in; you turn what they bring in your hands, hunt for the maker's marks, the damage and
+the tells of a fake, try whether it works, and haggle. Clean and repair your stock at the workbench, sell it to the right buyer, and have
+the rent ready every seventh day.
 
-- Design and schedule: `docs/DESIGN.md`
-- Concept-image prompts for ChatGPT: `docs/CHATGPT_PROMPTS.md`
-- The wider shop, restoration equipment, saves and download size: `docs/SHOP_EXPANSION.md`
-- The antiques' moving parts and known limitations: `docs/ANTIQUE_COHERENCE.md`
+Made for the OpenGame Game Jam #1 (Simulation & management, Best use of Meshy AI). Godot 4.3, Compatibility renderer, single-threaded
+web export. The web download is about 44 MB.
+
+## Controls
+| Where | Action | Keys |
+|---|---|---|
+| Shop | Look about | Drag with the left button, or WASD / arrows |
+| Shop | Look closer | Hold **Z** over what you want to see |
+| Shop | Porch camera / back to the counter | **C** / **Q** |
+| Shop | Walk to the workbench | **E** |
+| Shop | Lamps, cash register | Click them |
+| Appraising | Turn the piece | Hold the left button and drag |
+| Appraising | Work a lid, cover or key | Right-click it, or **E** |
+| Appraising | Magnifying glass / Expert Insight | **Z** / **V** |
+| Workbench | Choose a piece, pick up a tool | "Select an antique", then click the tool |
+| Workbench | Clean | Hold the left button on the piece and rub |
+| Workbench | Turn the piece | Hold the right button on it and drag |
+| Workbench | Show where the dirt is | **V** (**H** turns that side to you) |
+| Anywhere | Pause / ledger / music | **Esc** / **L** / **M** |
+
+## How it was made
+- Most models were made with Meshy from concept images; some pieces (among them the music box, the pocket watch and the cash register's
+  moving keys and drawer) are rebuilt or modelled in Blender by the scripts in `tools/`.
+- Sound and music are synthesised by the project's own scripts (`tools/make_audio.py`).
+- Code: Godot 4.3 and GDScript.
 
 ## Run
 - Desktop: open the project in Godot 4.3 and press Play.
 - Web: `godot --headless --export-release "Web" build/web/index.html`, then `python tools/serve_web.py` and open http://localhost:8060.
-- Test in headless Chrome on the real GPU: `node tools/web_probe.mjs "http://localhost:8060/" 12 <out_dir>` (console, screenshots, fps).
-- Publish: export as above, then push the contents of `build/web` (plus an empty `.nojekyll`) to the `gh-pages` branch; GitHub Pages serves it.
-- Tests (headless): `godot --headless --path . -s tests/smoke.gd`; also `layout`, `clue_reach`, `repairs`, `bench`, `save`, `progression`,
-  `windup`, `turning`, `interrupt`, `story`, `sound_check` and `rest_check`.
+- Publish: export as above, then push the contents of `build/web` (plus an empty `.nojekyll`) to the `gh-pages` branch.
+- Tests: `godot --headless --path . -s tests/<name>.gd` (for example `smoke`, `layout`, `bench`, `repairs`, `save`, `story`, `tutorial`,
+  `workshop`, `till`, `offer`, `try_it`, `playnotes`, `endings`).
 
-## Controls
-In the shop, use the buttons. While inspecting: drag to turn the object, scroll to zoom, rest the loupe (the mouse) on a detail to read it.
+## Notes
+- `docs/DESIGN.md`: design and schedule
+- `docs/POLISH_PASS.md`: the latest changes and what is still unverified
+- `docs/JAM_SUBMISSION.md`: draft of the jam page
+- `docs/SHOP_EXPANSION.md`, `docs/ANTIQUE_COHERENCE.md`: the wider shop, restoration, saves, and the antiques' moving parts

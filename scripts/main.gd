@@ -2793,13 +2793,17 @@ func _standing_word() -> String:
 
 ## Rent day's close: one of three endings.
 func _ending(books: String, due: int) -> void:
-	var week := "\n\nSo far: profit on sales $%d, rent paid $%d. The town's opinion of you: %s." % [week_profit, rent_paid_total, _standing_word()]
+	var page := day_log.duplicate()
+	page.merge({"day": day, "money": money, "pieces": stock.size(), "stock_value": _stock_value(), "opinion": _standing_word(),
+		"good": standing >= STANDING_GOOD, "rent_paid": int(day_log.get("rent", 0))}, true)
+	var week := "So far: profit on sales $%d, rent paid $%d." % [week_profit, rent_paid_total]
 	if money < due and day_log.get("rent", 0) == 0:
 		state = "over"
 		delete_save()
 		ending = "The Last Customer"
 		Sound.music("ending_bad", 1.5)
-		ui.show_summary("The Last Customer", "The rent was $%d and you had $%d. In the morning the landlord changes the locks, and the bell over the door rings for the last time.\n\n" % [due, money] + books + week, "Try again", _restart)
+		page.merge({"title": ending, "button": "Try again", "story": "The rent was $%d and you had $%d. In the morning the landlord changes the locks, and the bell over the door rings for the last time.\n%s" % [due, money, week]})
+		ui.show_closing(page, _restart)
 		return
 	var keep_on := func() -> void:                       ## the winter goes on: the shop stays open, the rent keeps coming
 		day += 1
@@ -2810,12 +2814,13 @@ func _ending(books: String, due: int) -> void:
 		else:
 			_start_day()
 	Sound.music("ending_good", 1.5)
-	if standing >= STANDING_GOOD:
-		ending = "A Place in Town"
-		ui.show_summary("A Place in Town", "Three weeks, three rents paid. People stop you in the street to ask what you've found this week. Worth a Fortune belongs to Pinecrest now.\n\n" + books + week, "Keep the shop open", keep_on)
-	else:
+	var tale := "Three weeks, three rents paid. People stop you in the street to ask what you've found this week. Worth a Fortune belongs to Pinecrest now."
+	ending = "A Place in Town"
+	if standing < STANDING_GOOD:
 		ending = "Open for Business"
-		ui.show_summary("Open for Business", "Three weeks, three rents paid. The shop stays open, for now. The town hasn't made up its mind about you.\n\n" + books + week, "Keep the shop open", keep_on)
+		tale = "Three weeks, three rents paid. The shop stays open, for now. The town hasn't made up its mind about you."
+	page.merge({"title": ending, "button": "Keep the shop open", "story": "%s\n%s" % [tale, week]})
+	ui.show_closing(page, keep_on)
 
 func _restart() -> void:
 	get_tree().reload_current_scene()
@@ -2999,18 +3004,19 @@ func _process(delta: float) -> void:
 	if restoring:
 		_bench_frame()
 	_till_frame(delta)
-	if browsing == "case" and _case_light == null:
+	if browsing != "" and _case_light == null:
 		_case_light = OmniLight3D.new()
 		_case_light.light_color = Color(1.0, 0.88, 0.7)
-		_case_light.light_energy = 0.4
-		_case_light.omni_range = 1.5
 		_case_light.set_meta("own", true)
 		add_child(_case_light)
 	if _case_light != null:
-		_case_light.visible = browsing == "case"
-		if browsing == "case":
-			var seen := _browse_view("case")
-			_case_light.position = (seen[0] as Vector3).lerp(seen[1], 0.45) + Vector3(0, 0.08, 0)
+		_case_light.visible = browsing != ""
+		if browsing != "":
+			var seen := _browse_view(browsing)
+			var in_case := browsing == "case"
+			_case_light.omni_range = 1.5 if in_case else 2.6
+			_case_light.light_energy = 0.4 if in_case else 2.0
+			_case_light.position = (seen[0] as Vector3).lerp(seen[1], 0.45 if in_case else 0.55) + Vector3(0, 0.08 if in_case else 0.35, 0)
 	_visits_frame(delta)
 	_case_frame()
 	_lesson_frame()
