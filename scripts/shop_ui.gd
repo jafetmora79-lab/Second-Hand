@@ -2604,7 +2604,6 @@ func _keyed(b: Button, key: String) -> void:
 
 ## Beside the workbench button at the counter, one small one for the other way: to the porch monitor, or back from looking about.
 var _porch_prompt: Button
-var _look_prompt: Button                   ## waiting for customers (the counter mat clicked): back to looking round
 func _station_button() -> void:
 	if _bench_prompt == null:
 		return
@@ -2629,21 +2628,6 @@ func _station_button() -> void:
 	_keyed(_porch_prompt, "Q" if away else "C")
 	_porch_prompt.offset_right = -_bench_prompt.size.x * 0.5 - 10.0
 	_porch_prompt.offset_left = _porch_prompt.offset_right
-	if _look_prompt == null:
-		_look_prompt = _status_button(self, "paper")
-		for side: String in ["anchor_left", "anchor_right"]:
-			_look_prompt.set(side, 0.5)
-		_look_prompt.anchor_top = 1.0
-		_look_prompt.anchor_bottom = 1.0
-		_look_prompt.grow_horizontal = Control.GROW_DIRECTION_END
-		_look_prompt.offset_top = -64
-		_look_prompt.offset_bottom = -26
-		_look_prompt.text = "Look around"
-		_look_prompt.pressed.connect(func() -> void: game.leave_counter_mode())
-	_look_prompt.visible = _bench_prompt.visible and game.counter_mode and not game.at_bench
-	_keyed(_look_prompt, "Q")
-	_look_prompt.offset_left = _bench_prompt.size.x * 0.5 + 10.0
-	_look_prompt.offset_right = _look_prompt.offset_left
 
 ## A button the tutorial holds back stays in view, plainly not to be pressed.
 func _dim_refused() -> void:

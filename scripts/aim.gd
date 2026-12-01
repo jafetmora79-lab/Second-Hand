@@ -1,12 +1,14 @@
 extends Control
 class_name Aim
-## The centre dot of the shop's first-person look, with a word under it for what it is on ("Workbench", "Porch monitor"...), and a
-## line that says what to do while the pointer is not yet captured by the page. Drawn over everything, takes no clicks.
+## The first-person look's reticle: a very small, thin, hollow ring at the middle of the screen (about 6 px across at 1080p, faint),
+## a little clearer, with a thin amber ring and a short word, over something that can be used. Like Timberline's: drawn, no picture.
+## A faint line low on the screen says how to get the cursor, and a discreet instruction shows while the page has not the mouse.
+## Takes no clicks; hidden whenever the cursor is free.
 
-var active := false                          ## the mouse is turning the view: show the dot
-var label := ""                              ## what the dot is on now ("" nothing)
-var hint := ""                               ## shown instead, in the middle, until the page has the mouse ("Click to look around")
-var foot := ""                               ## a small line low on the screen (how to get the cursor back)
+var active := false                          ## the mouse is turning the view: show the ring
+var label := ""                              ## what the ring is on now ("" nothing)
+var hint := ""                               ## shown instead, until the page has the mouse ("Click to look around")
+var foot := ""                               ## a faint line low on the screen
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -24,29 +26,35 @@ func show_state(on: bool, over: String, wait_hint: String, low: String) -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	var c := size * 0.5
+	var c := (size * 0.5).round()
+	var u := clampf(size.y / 1080.0, 0.7, 2.0)
 	var font := UiStyle.ui_font()
 	var cream := Color(0.98, 0.93, 0.78)
 	var ink := Color(0.1, 0.06, 0.03)
 	if hint != "":
-		var w := font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
-		var r := Rect2(c + Vector2(-w * 0.5 - 22.0, 40.0), Vector2(w + 44.0, 52.0))
+		var fs := 18
+		var w := font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var r := Rect2(c + Vector2(-w * 0.5 - 16.0, 36.0), Vector2(w + 32.0, 38.0))
 		draw_style_box(UiStyle.parchment_box(0.0, "parch_strip"), r)
-		draw_string(font, Vector2(r.position.x + 22.0, UiStyle.baseline_in(r.position.y + 6.0, 40.0, 26)), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, ink)
+		draw_string(font, Vector2(r.position.x + 16.0, UiStyle.baseline_in(r.position.y + 4.0, 30.0, fs)), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(ink, 0.9))
 		return
 	var on_thing := label != ""
-	var rad := 6.0 if on_thing else 3.0
-	draw_circle(c, rad + 2.0, Color(ink, 0.75))                      ## dark rim, so it shows on light walls and on dark
-	draw_circle(c, rad, cream if on_thing else Color(cream, 0.9))
+	var rad := maxf(2.5, 3.0 * u)                                    ## about 6 px across at 1080p, never under 5
 	if on_thing:
-		draw_arc(c, rad + 7.0, 0.0, TAU, 28, Color(cream, 0.85), 2.0)
-		var w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
-		var pos := Vector2(roundf(c.x - w * 0.5), c.y + 52.0)
-		for o: Vector2 in [Vector2(2, 0), Vector2(-2, 0), Vector2(0, 2), Vector2(0, -2), Vector2(2, 2), Vector2(-2, 2), Vector2(2, -2), Vector2(-2, -2)]:
-			draw_string(font, pos + o, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, ink)
-		draw_string(font, pos, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, cream)
+		rad = maxf(3.5, 4.2 * u)
+	draw_arc(c, rad + 0.8, 0.0, TAU, 20, Color(ink, 0.30), 1.0, true)         ## a hair of shadow so it holds on light walls
+	if on_thing:
+		draw_arc(c, rad, 0.0, TAU, 24, Color(0.96, 0.75, 0.38, 0.85), 1.2, true)
+		var fs := maxi(13, roundi(13.0 * u))
+		var w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var pos := Vector2(roundf(c.x - w * 0.5), c.y + rad + 22.0 * u)
+		for o: Vector2 in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+			draw_string(font, pos + o, label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(ink, 0.75))
+		draw_string(font, pos, label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(cream, 0.85))
+	else:
+		draw_arc(c, rad, 0.0, TAU, 24, Color(1, 1, 1, 0.5), 1.0, true)
 	if foot != "":
 		var fw := font.get_string_size(foot, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
-		var fp := Vector2(roundf(c.x - fw * 0.5), size.y - 22.0)
-		draw_string(font, fp + Vector2(1, 1), foot, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(ink, 0.8))
-		draw_string(font, fp, foot, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(cream, 0.75))
+		var fp := Vector2(roundf(c.x - fw * 0.5), size.y - 18.0)
+		draw_string(font, fp + Vector2(1, 1), foot, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(ink, 0.5))
+		draw_string(font, fp, foot, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(cream, 0.4))

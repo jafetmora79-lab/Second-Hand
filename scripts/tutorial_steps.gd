@@ -118,11 +118,11 @@ static func tour(g: Node3D) -> Array:
 	var catalogue := func() -> Rect2: return _button(g.ui._actions, "Equipment Catalogue")
 	var steps: Array = [
 		{"id": "look", "hold": true, "world": monitor,
-			"text": func() -> String: return "Hold the left mouse button and drag to look around." if g._drag_look() else "Move the mouse to look around. Click the porch monitor, the counter mat or the workbench to go there.",
+			"text": func() -> String: return "Hold the left mouse button and drag to look around." if g._drag_look() else "Move your mouse to look around.",
 			"icons": func() -> Array: return ["mouse_drag"] if g._drag_look() else [],
 			"when": func() -> bool: return g.state == "idle", "done": func() -> bool: return m.get("looked", false) or m.get("monitor", false)},
-		{"id": "monitor", "hold": true, "text": "Check the porch monitor before opening the door. You can decide who enters your shop.",
-			"icons": func() -> Array: return ["key:C"] if g._drag_look() else [], "world": monitor, "done": had.call("monitor")},
+		{"id": "monitor", "hold": true, "text": "That's the porch monitor. You'll use it to see who's at the door.",
+			"icons": [], "world": monitor, "done": had.call("monitor")},
 		{"id": "to_bench", "hold": true, "icons": ["key:E"], "world": bench,
 			"text": func() -> String: return "Order restoration equipment from the catalogue." if g._drag_look() else "Order restoration equipment from the catalogue: click the workbench.",
 			"done": func() -> bool: return m.get("bench", false) or m.get("catalogue", false)},
@@ -144,7 +144,7 @@ static func tour(g: Node3D) -> Array:
 			"target": func() -> Rect2: return _button(g.ui._supplies, "CloseCatalogue") if g.ui._supplies != null else _button(g.ui._actions, "Back to the counter"),
 			"world": func() -> Vector3: return Shop.MAT,
 			"done": func() -> bool: return g.station() == g.Station.COUNTER and g.ui._supplies == null},
-		{"id": "door", "icons": ["key:C"], "world": monitor, "enter": func() -> void: g.call_first_customer(), "text": "Someone's at the door.",
+		{"id": "door", "icons": [], "world": monitor, "enter": func() -> void: g.call_first_customer(), "text": "When a customer approaches, you can speak with them and examine their antiques.",
 			"when": func() -> bool: return g.state == "at_door",   ## (not while they are still on the path)
 			"done": func() -> bool: return g.door_engaged or m.get("admitted", false) or gone.call()},
 		{"id": "admit", "dim": false, "icons": func() -> Array: return ["mouse_left"] if g.ui.actions_owner == "door" else ["key:C"],
