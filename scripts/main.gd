@@ -2457,8 +2457,10 @@ func _close_books(books: String, due: int, paid: bool) -> void:
 	if day == FINALE_DAY:
 		_ending(books, due)
 		return
-	var head := "Closing time, day %d" % day
-	ui.show_summary(head, books + "\nThe town's opinion of you: %s." % _standing_word(), "Open tomorrow", func() -> void:
+	var page := day_log.duplicate()
+	page.merge({"day": day, "money": money, "pieces": stock.size(), "stock_value": _stock_value(), "opinion": _standing_word(),
+		"good": standing >= STANDING_GOOD, "rent_paid": due if paid else 0}, true)
+	ui.show_closing(page, func() -> void:
 		day += 1
 		save_game()
 		if cinematics:

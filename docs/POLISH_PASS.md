@@ -197,3 +197,7 @@ For fidgeting only; none of it changes the game.
 * **Closer look:** hold Z about the shop to zoom toward what the mouse is over (not while examining, nor at the bench).
 * **Banker's lamp:** the green glass glows while it is on (`tools/make_lamp_glow.py`), and its switch now works in a real week.
 * The other lights inside the shop are still off after the day's opening shot (left so on purpose).
+
+# Closing time
+The end-of-day page follows the owner's mockup (`art_src/closing/`): icons cut by `tools/make_closing_art.py`, the picture by
+`tools/render_closing_night.gd`. The endings keep the plain page. The door and resume notices now widen with their words.

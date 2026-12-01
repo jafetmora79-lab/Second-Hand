@@ -1516,6 +1516,9 @@ func update_status(st: Dictionary) -> void:
 	var resume := String(st["resume"])
 	_notice.visible = on and (door >= 0 or resume != "")
 	_notice.text = "Someone at the door: check (C)  %ds" % door if door >= 0 else "Resume the %s" % resume.to_lower()
+	var wide := ceilf(_notice.get_combined_minimum_size().x)      ## as wide as what it says now (it kept an earlier, shorter width)
+	_notice.offset_right = -24.0
+	_notice.offset_left = -24.0 - wide
 
 func _status_button(into: Node, kind: String) -> Button:
 	var b := Button.new()
@@ -2060,6 +2063,175 @@ func show_summary(t: String, text: String, button: String, cb: Callable) -> void
 		center.queue_free()
 		cb.call())
 	v.add_child(b)
+	_summary = center
+
+# ---- closing time: the day's page --------------------------------------------------------------------------------------------------------
+
+const CLOSING_ART := "res://assets/ui/closing/%s.png"
+const GAINED := Color(0.14, 0.36, 0.13)    ## money coming your way
+const LOST := Color(0.55, 0.12, 0.07)      ## money gone
+
+func _art(name: String, scale: float = 1.0, flip := false) -> TextureRect:
+	var r := TextureRect.new()
+	r.texture = load(CLOSING_ART % name) as Texture2D
+	r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_SCALE
+	r.custom_minimum_size = r.texture.get_size() * scale
+	r.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	r.flip_h = flip
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return r
+
+func _line(text: String, size: int, col: Color = UiStyle.INK, align: int = HORIZONTAL_ALIGNMENT_LEFT) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.horizontal_alignment = align as HorizontalAlignment
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.add_theme_font_override("font", UiStyle.pixel_font())
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", col)
+	return l
+
+func _thin_rule() -> ColorRect:
+	var r := ColorRect.new()
+	r.color = Color(0.72, 0.52, 0.24, 0.45)
+	r.custom_minimum_size = Vector2(0, 2)
+	return r
+
+## The day's books as a ledger page: the shop at night, the figures in rows, what the town thinks, and on to tomorrow.
+## `d`: day, bought, sold, spent, earned, profit, robbed, equipment, rent_paid, money, pieces, stock_value, opinion, good.
+func show_closing(d: Dictionary, cb: Callable) -> void:
+	hide_actions()
+	_speech.visible = false
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(center)
+	var page := PanelContainer.new()
+	page.name = "ClosingPage"
+	page.add_theme_stylebox_override("panel", UiStyle.parchment_box(18.0, "parch_tall"))
+	page.custom_minimum_size = Vector2(1040, 696)
+	center.add_child(page)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	page.add_child(v)
+	var head := HBoxContainer.new()
+	v.add_child(head)
+	head.add_child(_art("corner"))
+	var title := _line("Closing Time \u2014 Day %d" % int(d["day"]), 52, UiStyle.INK, HORIZONTAL_ALIGNMENT_CENTER)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	head.add_child(_art("corner", 1.0, true))
+	v.add_child(_art("divider"))
+	var body := HBoxContainer.new()
+	body.add_theme_constant_override("separation", 22)
+	body.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(body)
+	var frame := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.18, 0.11, 0.06)
+	sb.border_color = Color(0.74, 0.52, 0.22)
+	sb.set_border_width_all(4)
+	sb.set_corner_radius_all(8)
+	sb.corner_detail = 1                                     ## cut corners, as the mockup's
+	sb.set_content_margin_all(10)
+	frame.add_theme_stylebox_override("panel", sb)
+	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	body.add_child(frame)
+	frame.add_child(_art("shop_night", 2.0))
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 0)
+	col.custom_minimum_size = Vector2(570, 0)
+	col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	body.add_child(col)
+	var notes: Array = []                                    ## [text, colour]
+	if int(d["day"]) == 1:
+		notes.append(["A quiet end to the first day.\nA good start for the shop.", UiStyle.INK])
+	if int(d.get("rent_paid", 0)) > 0:
+		notes.append(["Rent paid: $%d." % int(d["rent_paid"]), LOST])
+	if int(d.get("robbed", 0)) > 0:
+		notes.append(["Robbed of $%d." % int(d["robbed"]), LOST])
+	for n: Array in notes:
+		col.add_child(_line(n[0], 26, n[1]))
+	if not notes.is_empty():
+		var gap := Control.new()
+		gap.custom_minimum_size = Vector2(0, 8)
+		col.add_child(gap)
+	var money := func(x: int) -> String: return ("-$%d" % -x) if x < 0 else "$%d" % x
+	var supplies := int(d.get("equipment", 0))
+	var pieces := int(d["pieces"])
+	var rows := [
+		["crate", "Items bought:", str(int(d["bought"])), UiStyle.INK],
+		["tag", "Items sold:", str(int(d["sold"])), UiStyle.INK],
+		["coins", "Cash out:", money.call(int(d["spent"])), LOST if int(d["spent"]) > 0 else UiStyle.INK],
+		["coins", "Cash in:", money.call(int(d["earned"])), GAINED if int(d["earned"]) > 0 else UiStyle.INK],
+		["scales", "Profit on sales:", money.call(int(d["profit"])), GAINED if int(d["profit"]) > 0 else (LOST if int(d["profit"]) < 0 else UiStyle.INK)],
+		["books", "Till at closing:", money.call(int(d["money"])), UiStyle.INK],
+		["sparkle", "On the shelves:", "%d piece%s (\u2248 $%d)" % [pieces, "" if pieces == 1 else "s", int(d["stock_value"])], UiStyle.INK],
+		["tools", "Restoration supplies:", "%s%s" % [money.call(supplies), "  (in cash out)" if supplies > 0 else ""], LOST if supplies > 0 else UiStyle.INK],
+	]
+	col.add_child(_thin_rule())
+	for r: Array in rows:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 16)
+		row.custom_minimum_size = Vector2(0, 39)
+		var slot := CenterContainer.new()
+		slot.custom_minimum_size = Vector2(46, 36)
+		slot.add_child(_art(r[0]))
+		row.add_child(slot)
+		row.add_child(_line(r[1], 26))
+		var value := _line(r[2], 26, r[3], HORIZONTAL_ALIGNMENT_RIGHT)
+		value.name = String(r[1]).trim_suffix(":").replace(" ", "")
+		value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(value)
+		var pad := Control.new()
+		pad.custom_minimum_size = Vector2(0, 0)
+		row.add_child(pad)
+		col.add_child(row)
+		col.add_child(_thin_rule())
+	var town := HBoxContainer.new()
+	town.alignment = BoxContainer.ALIGNMENT_CENTER
+	town.add_theme_constant_override("separation", 18)
+	v.add_child(town)
+	town.add_child(_art("laurel_l"))
+	var banner := PanelContainer.new()
+	banner.add_theme_stylebox_override("panel", UiStyle.parchment_box(10.0, "parch_strip"))
+	banner.custom_minimum_size = Vector2(680, 58)
+	banner.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	town.add_child(banner)
+	var words := HBoxContainer.new()
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.add_theme_constant_override("separation", 14)
+	banner.add_child(words)
+	words.add_child(_line("The town's opinion of you:", 26))
+	var opinion := String(d["opinion"])
+	words.add_child(_line(opinion.left(1).to_upper() + opinion.substr(1) + ".", 39, GAINED if d.get("good", false) else LOST))
+	town.add_child(_art("laurel_r"))
+	var b := Button.new()
+	b.text = "Open Tomorrow"
+	UiStyle.style_button(b, "go", 39)
+	b.add_theme_font_size_override("font_size", 39)
+	b.custom_minimum_size = Vector2(640, 66)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	for side: Array in [["arrow_l", 0.0, 44.0], ["arrow_r", 1.0, -99.0]]:
+		var a := _art(side[0], 1.0)
+		a.anchor_left = side[1]
+		a.anchor_right = side[1]
+		a.anchor_top = 0.5
+		a.anchor_bottom = 0.5
+		a.offset_left = side[2]
+		a.offset_right = float(side[2]) + a.custom_minimum_size.x
+		a.offset_top = -13
+		a.offset_bottom = 13
+		b.add_child(a)
+	b.pressed.connect(func() -> void:
+		b.disabled = true
+		center.queue_free()
+		cb.call())
+	v.add_child(b)
+	center.modulate.a = 0.0
+	create_tween().tween_property(center, "modulate:a", 1.0, 0.5).set_trans(Tween.TRANS_SINE)
 	_summary = center
 
 # ---- every frame: the portrait, the speech box's place, the plaques, the loupe, toasts ---------------------------------------------------
