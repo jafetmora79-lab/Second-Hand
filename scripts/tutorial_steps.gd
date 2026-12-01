@@ -264,7 +264,7 @@ static func bench_tour(g: Node3D) -> Array:
 			"done": func() -> bool: note.call(); return m.get("fetched", false) or over.call()},
 	]
 	var held: Array = [
-		["lamp", "A little more light might help.", ["mouse_left"], lamp, func() -> bool: return false, 9.0],
+		["lamp", "A little more light might help.", ["mouse_left"], lamp, func() -> bool: return g.restoring and g.bench_lamp, 9.0],   ## (already lit: passed over)
 		["brush", "Pick up the soft brush.", ["mouse_left"], func() -> Rect2: return g.tool_rect("soft_brush"),
 			func() -> bool: return not "soft_brush" in g.tools_owned or (g.restoring and Condition.amount(g.restore_st["item"], "dirt") <= 0.03), 0.0],
 		["brushed", "Hold the left mouse button and gently brush away the dirt.", ["mouse_left"], func() -> Rect2: return Rect2(),

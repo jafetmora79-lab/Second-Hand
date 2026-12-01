@@ -570,7 +570,7 @@ static func _parts_tray(holder: Node3D, t: Vector3) -> void:
 		_cyl(holder, t + Vector3(p[0], 0.012, p[1]), 0.0018, 0.0018, 0.005, steel)
 	_kit_group(holder, mark, "precision")
 
-const BENCH_LIGHT := 2.2                  ## the work lamp's light (modest: brass mustn't burn out)
+const BENCH_LIGHT := 5.0                  ## the work lamp's light (modest: brass mustn't burn out)
 
 static func set_work_lamp(shop: Node3D, on: bool) -> void:
 	var light := shop.find_child("BenchLight", true, false) as SpotLight3D
