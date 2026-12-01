@@ -270,7 +270,7 @@ func run() -> void:
 	# ---- pacing
 	g.craft.delivered = []
 	g.tools_owned = []
-	check(g._pace_tier() == "idle" and Visits.PACE["gap"]["idle"] == [8.0, 18.0], "no tools: callers every 8-18 s")
+	check(g._pace_tier() == "idle" and Visits.PACE["gap"]["idle"] == [4.0, 8.0], "no tools: callers every 4-8 s")
 	g.craft.orders = [{"id": "cleaning", "ordered": 1, "arrives": 2, "price": 45}]
 	check(g._pace_tier() == "idle", "a kit on its way changes nothing")
 	check(Visits.PACE["first"] == [3.0, 8.0], "the first of a day in 3-8 s")

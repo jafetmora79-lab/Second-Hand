@@ -13,7 +13,7 @@ class_name Visits
 const PACE := {
 	"first": [3.0, 8.0] ,       ## from opening to the first ring
 	## from one caller wholly gone to the next ring, by the best equipment delivered: the less there is to do at the bench, the sooner
-	"gap": {"idle": [8.0, 18.0], "none": [8.0, 18.0], "cleaning": [15.0, 25.0], "mechanical": [22.0, 35.0], "advanced": [30.0, 45.0], "precision": [40.0, 60.0]},
+	"gap": {"idle": [4.0, 8.0], "none": [4.0, 8.0], "cleaning": [15.0, 25.0], "mechanical": [22.0, 35.0], "advanced": [30.0, 45.0], "precision": [40.0, 60.0]},
 	"idle": "idle",              ## ...and with equipment but nothing at the bench to use it on, this tier's gap
 	"quiet": [60.0, 90.0],       ## ...now and then, a quiet spell instead (only in a fully equipped shop with work waiting)
 	"quiet_chance": 0.15,
@@ -51,6 +51,14 @@ func schedule(more: bool) -> void:
 		return
 	var quiet := dice.randf() < float(PACE["quiet_chance"]) and tier == "precision"
 	next_in = _between("quiet") if quiet else _between("gap")
+
+## Nothing left to do at the bench (the last job finished while the next caller was still far off): they come sooner, as soon as a
+## shop with no work would have them. Never later than already set.
+func hurry() -> void:
+	if next_in < 0.0 or tier == String(PACE["idle"]):
+		return
+	tier = String(PACE["idle"])
+	next_in = minf(next_in, _between("gap"))
 
 ## They've rung: how long they'll wait.
 func ring() -> void:

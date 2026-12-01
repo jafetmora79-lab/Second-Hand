@@ -50,14 +50,38 @@ var _upright: Control
 ## Sets the interface's size for this window (and again whenever it changes).
 ## The smallest text, in canvas units: 13 (the font's own size), or 18 on a small screen, where 13 comes out a few pixels tall.
 ## Decided once, before the interface is built (UiStyle.px asks); the smaller side counts, so a phone held upright still gets it.
+## Also larger in a small desktop window (under 700 CSS px tall, such as 1024x640), where 13 comes out about 10 px.
 static var _small := 0
 static func small_px() -> int:
 	if _small == 0:
-		var sc := maxf(DisplayServer.screen_get_scale(), 1.0) if OS.has_feature("web") else 1.0
-		var css := Vector2(DisplayServer.window_get_size()) / sc
-		var small := OS.get_environment("TOUCH_UI") == "phone" or (minf(css.x, css.y) < 640.0 and css.x > 0.0)
-		_small = 18 if small else 13
+		var css := _css_size()
+		_small = 18 if small_screen() or (css.y > 0.0 and css.y < 700.0) else 13
 	return _small
+
+## A phone-sized screen: the interface is laid out for it (the conversation along the bottom, the touch buttons' room...). A small
+## desktop window is not one: it only gets the larger small text.
+static var _phone_screen := -1
+static func small_screen() -> bool:
+	if _phone_screen < 0:
+		var css := _css_size()
+		_phone_screen = 1 if OS.get_environment("TOUCH_UI") == "phone" or (handheld() and minf(css.x, css.y) < 640.0 and css.x > 0.0) else 0
+	return _phone_screen == 1
+
+static func _css_size() -> Vector2:
+	var sc := maxf(DisplayServer.screen_get_scale(), 1.0) if OS.has_feature("web") else 1.0
+	return Vector2(DisplayServer.window_get_size()) / sc
+
+## A phone or tablet: a touch screen as its main pointer (the browser's "coarse" pointer). A laptop with a touch screen as well as a
+## trackpad or mouse is not one, and keeps the mouse and keyboard interface. (TOUCH_UI=phone forces it, for tests on a desktop.)
+static var _hand := -1
+static func handheld() -> bool:
+	if _hand < 0:
+		var h := OS.get_environment("TOUCH_UI") == "phone" or OS.has_feature("mobile")
+		if not h and OS.has_feature("web"):
+			var r: Variant = JavaScriptBridge.eval("(navigator.maxTouchPoints > 0 && window.matchMedia('(pointer: coarse)').matches) ? 1 : 0", true)
+			h = r != null and int(r) == 1
+		_hand = 1 if h else 0
+	return _hand == 1
 
 ## CSS pixels (on a phone, about its own points) per canvas unit: how large a word of a given size really is on the glass.
 static func css_per_unit() -> float:
@@ -75,7 +99,7 @@ static func units_for(css: float) -> int:
 static func fit(win: Window) -> void:
 	var sc := maxf(DisplayServer.screen_get_scale(), 1.0) if OS.has_feature("web") else 1.0
 	var css := Vector2(win.size) / sc
-	phone = forced == "phone" or (css.y < 640.0 and css.x > 0.0 and DisplayServer.get_name() != "headless")      ## (tests without a window: a desktop)
+	phone = forced == "phone" or (handheld() and css.y < 640.0 and css.x > 0.0)      ## (a small desktop window is not a phone)
 	var f := 1.0
 	if phone:
 		var target := clampf(maxf(css.y * 1.25, 1040.0 * css.y / maxf(css.x, 1.0)), 480.0, 720.0)    ## the canvas's height: 390 CSS px
@@ -87,8 +111,8 @@ func _ready() -> void:
 	layer = 20
 	me = self
 	forced = OS.get_environment("TOUCH_UI")
-	on = DisplayServer.is_touchscreen_available() or forced == "phone"
-	if DisplayServer.is_touchscreen_available():
+	on = handheld()                                          ## a phone or tablet: not a laptop that merely has a touch screen
+	if on:
 		Input.emulate_mouse_from_touch = false             ## (fingers are read here instead)
 	var win := get_tree().root
 	fit(win)

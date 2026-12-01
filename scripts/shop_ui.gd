@@ -163,7 +163,7 @@ func _build_speech() -> void:
 	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(v)
 	_speech_name = UiStyle.text_label("", 18, UiStyle.AMBER)      ## the name and every line start at the same place, beside the picture
-	if Touch.small_px() > 13:                                     ## a phone: smaller words, so the box fits beside the buttons
+	if Touch.small_screen():                                     ## a phone: smaller words, so the box fits beside the buttons
 		_speech_name.add_theme_font_size_override("font_size", 18)
 	v.add_child(_speech_name)
 	_speech_text = RichTextLabel.new()
@@ -171,7 +171,7 @@ func _build_speech() -> void:
 	_speech_text.fit_content = true
 	_speech_text.scroll_active = false
 	_speech_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_speech_text.custom_minimum_size = Vector2(260.0 if Touch.small_px() <= 13 else 170.0, 0)        ## grows with the box; the box narrows on small screens
+	_speech_text.custom_minimum_size = Vector2(260.0 if not Touch.small_screen() else 170.0, 0)        ## grows with the box; the box narrows on small screens
 	_speech_text.custom_effects = [_hop]
 	_speech_text.add_theme_font_override("normal_font", UiStyle.ui_font())
 	_speech_text.add_theme_font_size_override("normal_font_size", speech_px())
@@ -419,7 +419,7 @@ func _frame_thought(delta: float) -> void:
 		_thought.position.y = minf(_thought.position.y, _guide.get_global_rect().position.y - 136.0)      ## over the bench's task card, not across it
 
 func _build_haggle() -> void:
-	var phone := Touch.small_px() > 13                       ## a phone's short screen: wider and shorter (two buttons to a row)
+	var phone := Touch.small_screen()                       ## a phone's short screen: wider and shorter (two buttons to a row)
 	_haggle = _card(470 if phone else 380)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 4 if phone else 8)
@@ -522,7 +522,7 @@ func _build_hint() -> void:
 	_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_hint.offset_top = -44
 	_hint.offset_bottom = -10
-	if Touch.small_px() > 13:                                ## a phone: from the left edge (the screen is too narrow to centre it),
+	if Touch.small_screen():                                ## a phone: from the left edge (the screen is too narrow to centre it),
 		_hint.anchor_left = 0.0                                  ## just above its row of buttons along the bottom
 		_hint.anchor_right = 0.0
 		_hint.offset_left = 10
@@ -546,7 +546,7 @@ func _build_tip() -> void:
 	_tip.offset_left = -560
 	_tip.offset_right = -240
 	_tip.offset_top = 112                                    ## under the shop's hours buttons
-	if Touch.small_px() > 13:                                ## a phone: from the left edge, clear of the touch buttons down it
+	if Touch.small_screen():                                ## a phone: from the left edge, clear of the touch buttons down it
 		_tip.anchor_left = 0.0
 		_tip.anchor_right = 0.0
 		_tip.offset_left = 132
@@ -839,7 +839,7 @@ func _fit(text: String) -> Array:
 
 ## The size of the words in the speech box: the interface's usual, or on a phone the smallest text's size (18 on the larger canvas).
 static func speech_px() -> int:
-	return clampi(Touch.units_for(14.4), 16, 26) if Touch.small_px() > 13 else UiStyle.px(18)
+	return clampi(Touch.units_for(14.4), 16, 26) if Touch.small_screen() else UiStyle.px(18)
 
 func _fits(t: String) -> bool:
 	var font := UiStyle.ui_font()
@@ -1699,7 +1699,7 @@ func _build_guide() -> void:
 	_guide.offset_left = -410
 	_guide.offset_right = 322
 	_guide.offset_bottom = -14
-	if Touch.small_px() > 13:                                ## a phone: above its row of buttons and clear of "Put it back"
+	if Touch.small_screen():                                ## a phone: above its row of buttons and clear of "Put it back"
 		_guide.offset_left = -400
 		_guide.offset_right = 225
 		_guide.offset_bottom = -58
@@ -1951,10 +1951,15 @@ func show_offer_pieces(pieces: Array) -> void:
 		_action(String(st["item"]["name"]), func() -> void: game.offer_piece(st), "paper")
 	_action("Goodbye", func() -> void: game.offer_end(), "stop")
 
-func show_offer_price(price: int) -> void:
+## A townsperson's price for a piece off your shelves: what it makes you over what you paid, and (once) asking for more.
+func show_offer_price(price: int, paid: int, can_ask: bool) -> void:
 	hide_actions()
 	actions_owner = "buyer"
-	_action("Sell for $%d" % price, func() -> void: game.offer_accept(), "go")
+	var gain := price - paid
+	var note := ("profit $%d" % gain) if gain >= 0 else ("a loss of $%d" % -gain)
+	_action("Sell for $%d (%s)" % [price, note], func() -> void: game.offer_accept(), "go")
+	if can_ask:
+		_action("Ask for more", func() -> void: game.offer_more())
 	_action("Keep it", func() -> void: game.offer_end(), "stop")
 
 func show_buyer_actions(price: int) -> void:

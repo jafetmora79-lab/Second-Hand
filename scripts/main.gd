@@ -623,6 +623,8 @@ func _visits_frame(delta: float) -> void:
 		pass
 	elif tutor.holds_callers():                          ## the tour comes first: nobody is on the way yet
 		pass
+	elif state == "idle" and visits.next_in > 0.0 and visits.hours == "open" and visits.tier != String(Visits.PACE["idle"]) 			and not restoring and not _work_waiting():
+		visits.hurry()                                   ## the work has run out: the next caller comes sooner (checked each frame)
 	elif state == "idle" and visits.tick_next(delta):
 		if visits.hours == "paused":
 			_missed_caller()
@@ -776,14 +778,15 @@ func _walk_off() -> void:
 	People.play(f, "walk")
 	f.look_at(LANE + Vector3(0, 0, 0.001), Vector3.UP, true)
 	var tw := create_tween()
+	var lane_out := LANE + Vector3(0, 0, -0.8)              ## (the far side of the lane: the next caller may pass on the near side)
 	tw.tween_interval(0.8)
-	tw.tween_property(f, "position", LANE, LANE.distance_to(PORCH) / WALK_SPEED)
-	tw.tween_callback(func() -> void: f.look_at(STREET + Vector3(0, 0, 0.001), Vector3.UP, true))
-	tw.tween_property(f, "position", STREET, STREET.distance_to(LANE) / WALK_SPEED)
+	tw.tween_property(f, "position", lane_out, lane_out.distance_to(PORCH) / WALK_SPEED)
+	tw.tween_callback(func() -> void: f.look_at(STREET + Vector3(0, 0, -0.799), Vector3.UP, true))
+	tw.tween_callback(_encounter_over)                      ## off the step: the next caller may be on the way
+	tw.tween_property(f, "position", STREET + Vector3(0, 0, -0.8), STREET.distance_to(LANE) / WALK_SPEED)
 	tw.tween_callback(func() -> void:
 		if is_instance_valid(f):
-			f.queue_free()
-		_encounter_over())
+			f.queue_free())
 
 # ---- jobs set aside ------------------------------------------------------------------------------------------------------------------
 
@@ -2479,11 +2482,15 @@ func _leave(text: String, hurry: bool = false) -> void:
 	tw.tween_callback(func() -> void:
 		_door(false)
 		ui.fade_speech(2.0))
-	_walk(tw, f, PORCH, [LANE, STREET], WALK_SPEED / k)
+	## off the porch and onto the far side of the lane: the encounter is over here, so the next caller may already be on the way (they
+	## pass on the lane, the near side theirs) while this one walks on out of sight
+	var lane_out := LANE + Vector3(0, 0, -0.8)
+	_walk(tw, f, PORCH, [lane_out], WALK_SPEED / k)
+	tw.tween_callback(_encounter_over)
+	_walk(tw, f, lane_out, [STREET + Vector3(0, 0, -0.8)], WALK_SPEED / k)
 	tw.tween_callback(func() -> void:
 		if is_instance_valid(f):
-			f.queue_free()
-		_encounter_over())
+			f.queue_free())
 
 ## A fake is found out (by your loupe, or by a buyer who won't touch it): whoever brought it in is remembered for it, once per object.
 func _caught_fake(it: Dictionary) -> void:
@@ -4209,8 +4216,33 @@ func offer_piece(st: Dictionary) -> void:
 	var price := offer_price(st)
 	visitor["deal"] = st
 	visitor["deal_price"] = price
-	_say(info["name"], "(They'd pay $%d for the %s. You paid $%d.)" % [price, String(it["name"]).to_lower(), st["paid"]])
-	ui.show_offer_price(price)
+	visitor.erase("asked_more")
+	## [placeholder line, for the owner's own words] they look it over and name their price
+	_say(info["name"], "(They'd pay $%d for the %s.)" % [price, String(it["name"]).to_lower()])
+	ui.show_offer_price(price, int(st["paid"]), true)
+
+## Asking a townsperson for more, once: they pay about 15% more if they trust you enough and it is still within their purse; if not,
+## they put it down and go. (Trust 60, the usual, is about an even chance; a friend more, a wary one less.)
+const ASK_MORE := 0.15
+func offer_more() -> void:
+	if not visitor.has("deal") or visitor.get("asked_more", false):
+		return
+	visitor["asked_more"] = true
+	var info: Dictionary = visitor["info"]
+	var st: Dictionary = visitor["deal"]
+	var taste: Dictionary = TASTES.get(visitor.get("id", ""), {})
+	var more := roundi(float(visitor["deal_price"]) * (1.0 + ASK_MORE) / 5.0) * 5
+	var trust := int(_rec(visitor["id"])["trust"])
+	var chance := clampf(0.2 + float(trust) * 0.005, 0.15, 0.75)
+	if more > int(taste.get("purse", 0)) or rng.randf() >= chance:
+		visitor.erase("deal")
+		## [placeholder line, for the owner's own words] too much: they put it back and go
+		_leave("(They shake their head, set the %s down and head for the door.)" % String(st["item"]["name"]).to_lower())
+		return
+	visitor["deal_price"] = more
+	## [placeholder line, for the owner's own words] they agree to the higher price
+	_say(info["name"], "(They think it over, then nod: $%d.)" % more)
+	ui.show_offer_price(more, int(st["paid"]), false)
 
 func offer_accept() -> void:
 	if not visitor.has("deal"):

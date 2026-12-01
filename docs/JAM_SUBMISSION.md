@@ -33,9 +33,9 @@ every seventh day.
 See the README, or "Controls" on the pause menu.
 
 ## Made with
-Godot 4.3 (MIT licence), Meshy, Blender. Sound and music synthesised by the project's scripts.
-
-*Owner: add any AI-tool disclosure the jam rules ask for, the team's names, and check the font's licence before submitting.*
+A solo entry. Made with Godot 4.3 (MIT licence), Blender, and AI tools: Claude (Anthropic) wrote the code with me and made the pixel
+font; ChatGPT made the concept images, the letters and newspapers, and helped write the image prompts; the 3D models were made with
+Meshy (on a paid plan, so the models are ours to use). Sound and music are synthesised by the project's scripts.
 
 ## Screenshots to attach
 Take these from the live build: the title, the porch camera, appraising with the magnifying glass, the workbench with the dirt shown,

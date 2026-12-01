@@ -92,7 +92,8 @@ func run() -> void:
 	st["item"]["fake"] = false
 	g.offer_piece(st)
 	await wait(0.3)
-	check("Sell for $%d" % price in buttons(), "a price is named: %s" % [buttons()])
+	var gain := price - int(st["paid"])
+	check(("Sell for $%d (profit $%d)" % [price, gain]) in buttons() and "Ask for more" in buttons(), "a price is named, with the profit, and asking for more: %s" % [buttons()])
 	await snap("3_price")
 	g.offer_accept()
 	check(g.money == money + price and g.stock.size() == n - 1 and not st in g.stock, "sold once: $%d, one piece fewer" % price)
@@ -108,6 +109,26 @@ func run() -> void:
 		g.offer_end()
 	await gone()
 	check(g.state == "idle", "goodbye ends the visit")
+	# asking for more: once; either about 15% more (still within the purse) or she puts it down and goes
+	await call_in("widow", "jug")
+	g.decline()
+	await wait(1.0)
+	var can2: Array = g.offerable()
+	if not can2.is_empty():
+		var st2: Dictionary = can2[0]
+		var first: int = g.offer_price(st2)
+		g.offer_piece(st2)
+		await wait(0.3)
+		g._rec("widow")["trust"] = 100                       ## a friend: the likelier answer, though never certain
+		g.offer_more()
+		await wait(0.3)
+		var raised: bool = g.visitor.has("deal") and int(g.visitor["deal_price"]) > first
+		var left: bool = not g.visitor.has("deal")
+		check(raised or left, "asking for more: a better price or a polite goodbye (%s)" % [buttons()])
+		if raised:
+			check(int(g.visitor["deal_price"]) <= int(g.TASTES["widow"]["purse"]) and not "Ask for more" in buttons(), "never past her purse, and only once")
+			g.offer_end()
+		await gone()
 	print("RESULT: offer, %d failures" % fails)
 	DirAccess.remove_absolute("user://week.save")
 	quit(1 if fails > 0 else 0)
