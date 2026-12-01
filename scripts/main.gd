@@ -187,7 +187,7 @@ func _ready() -> void:
 		if title_menu:
 			_title_view()
 			if DisplayServer.get_name() != "headless":
-				_warm_up()
+				_warm_behind_curtain()
 		else:
 			_open_day()
 	else:
@@ -2231,6 +2231,44 @@ var _warm_keep: Array = []                 ## the callers' and antiques' scenes,
 
 ## Each caller and each kind of antique drawn once in a small hidden view under the shop's own lights, one a frame, so the first time
 ## one walks in nothing has to be prepared for the screen (that was the hitch at the door and on the mat).
+## The warm-up stalls the page for a few seconds as each model and its shaders are first drawn (up to half a second at a time): the
+## snow would jump and the title stutter. So it runs behind a still curtain, the start-up splash's own picture (the loading page's
+## too), with a word that the shop is opening, and the title fades in once it is done.
+func _warm_behind_curtain() -> void:
+	var curtain := CanvasLayer.new()
+	curtain.layer = 100
+	add_child(curtain)
+	var bg := ColorRect.new()
+	bg.color = Color(0.106, 0.078, 0.125)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_STOP              ## (nothing under it is pressed meanwhile)
+	curtain.add_child(bg)
+	var pic := TextureRect.new()
+	pic.texture = load("res://assets/ui/boot_splash.png") as Texture2D
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	pic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg.add_child(pic)
+	var word := UiStyle.text_label("Opening up the shop...", 13, UiStyle.CREAM)
+	word.add_theme_font_override("font", UiStyle.ui_font())
+	word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	word.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	word.offset_top = -64
+	word.offset_bottom = -30
+	word.add_theme_color_override("font_outline_color", Color(0.06, 0.04, 0.03))
+	word.add_theme_constant_override("outline_size", 6)
+	bg.add_child(word)
+	await _warm_up()
+	if not is_inside_tree():
+		return
+	await get_tree().process_frame
+	var fade := create_tween()
+	fade.tween_property(bg, "modulate:a", 0.0, 0.5)
+	fade.tween_callback(curtain.queue_free)
+
+## (Its figures stand T-posed on the porch and at the counter for a moment each, and its pieces on the mat: the curtain above hides
+## them, as it hides the stalls.)
 func _warm_up() -> void:
 	var view := SubViewport.new()
 	view.size = Vector2i(64, 64)
