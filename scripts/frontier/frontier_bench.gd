@@ -533,7 +533,8 @@ func _show_tray() -> void:
 # ---------------------------------------------------------------- the revolver: a cylinder, a hammer and a trigger that work
 
 const REV_CYL := Vector3(0.07, 0.006, -0.115)      ## the cylinder's axis (along x) in the model's own units, and its size
-const REV_CYL_R := 0.077
+const REV_CYL_R := 0.073                      ## (the drum is slimmer than the fused one it replaces: the frame's window is cut to REV_CUT_R)
+const REV_CUT_R := 0.077
 const REV_CYL_X := Vector2(-0.03, 0.17)
 const REV_HAMMER := Vector3(0.285, 0.0, -0.148)  ## the hammer's pivot (it turns in the profile's plane: about y)
 const REV_TRIGGER := Vector3(0.135, 0.0, -0.01)
@@ -568,7 +569,7 @@ func _build_revolver() -> void:
 		return holder
 	var gone := _cut(mi, func(p: Vector3, _n: Vector3) -> bool:              ## the model's own fused cylinder goes (every triangle in it, big or small); a clean one is built in its place
 		var u: Vector3 = inv * p
-		return u.x > REV_CYL_X.x - 0.004 and u.x < REV_CYL_X.y + 0.004 and Vector2(u.y - REV_CYL.y, u.z - REV_CYL.z).length() < REV_CYL_R * 1.04, true)
+		return u.x > REV_CYL_X.x - 0.004 and u.x < REV_CYL_X.y + 0.004 and Vector2(u.y - REV_CYL.y, u.z - REV_CYL.z).length() < REV_CUT_R * 1.04, true)
 	for tid: String in ["cyl_oil", "cyl_on"]:                  ## (with the cylinder out, these are worked on the bay's floor, not on the cylinder's top)
 		if targets.has(tid):
 			var pl: Array = (PLACES["revolver"] as Dictionary)[tid]
@@ -580,10 +581,17 @@ func _build_revolver() -> void:
 	## The new cylinder wears the piece's own skin: the material of the surface it was cut from, mapped onto the texture patch the old cylinder used,
 	## so its metal, wear and pixel density are this variant's own (and its dirt and rust layers lie on it as on the rest of the gun).
 	var skin := _skin_patch(gone, mi.mesh)
-	var body_mesh := _cylinder_mesh(skin["rect"])
-	body_mesh.surface_set_material(0, skin["mat"])
+	var cyl_skin := skin
+	var base_mat: Material = gone.surface_get_material(0) if gone != null else null
+	var base_tex: Texture2D = (base_mat as StandardMaterial3D).albedo_texture if base_mat is StandardMaterial3D else null
+	if base_tex != null and base_tex.resource_path != "":      ## the drum's own baked texture (engraved band, notches, wear), painted with the same metal as the frame
+		var own_path := base_tex.resource_path.get_base_dir() + "/cyl_" + base_tex.resource_path.get_file()
+		if ResourceLoader.exists(own_path):
+			cyl_skin = _patch_result(base_mat, {"tex": load(own_path), "rect": Rect2(0.0, 0.0, 1.0, 1.0)})
+	var body_mesh := _cylinder_mesh(cyl_skin["rect"])
+	body_mesh.surface_set_material(0, cyl_skin["mat"])
 	var body := _mesh_node("CylinderMesh", body_mesh, null, _rev_cyl)
-	if skin.has("pieced"):
+	if cyl_skin.has("pieced"):
 		body.set_meta("no_layer", true)                        ## (its own texture: the atlas's rust and polish layers don't map onto it; polishing lifts its tarnish instead)
 	var holes := _mat(Color(0.05, 0.04, 0.035), 0.9)
 	for end: float in [-1.0, 1.0]:                             ## the six chambers, bored through from both ends
@@ -598,8 +606,8 @@ func _build_revolver() -> void:
 	_rev_trigger = make.call("Trigger", REV_TRIGGER, func(u: Vector3) -> bool:
 		return u.x > 0.122 and u.x < 0.192 and u.z > 0.0 and u.z < 0.068)
 	if _rev_cyl != null:                                       ## what lies behind it: the bolt window's dark, the base pin it turns on and its ratchet star
-		var dark := _mat(Color(0.05, 0.04, 0.035), 0.9)
-		var win := _mesh_node("Window", _box(REV_CYL_X.y - REV_CYL_X.x, REV_CYL_R * 1.2, REV_CYL_R * 1.2), dark, mi,
+		var dark := _mat(Color(0.04, 0.035, 0.03), 0.9)
+		var win := _mesh_node("Window", _box(REV_CYL_X.y - REV_CYL_X.x, REV_CUT_R * 1.2, REV_CUT_R * 1.2), dark, mi,
 			Transform3D(Basis(), Vector3((REV_CYL_X.x + REV_CYL_X.y) * 0.5, REV_CYL.y, REV_CYL.z)))
 		win.set_meta("no_dirt", true)
 		var pin := _mesh_node("BasePin", _skinned(_cyl(0.008, REV_CYL_X.y - REV_CYL_X.x + 0.04, 8), skin), null, mi,
@@ -713,7 +721,7 @@ func _skin_patch(cut: Mesh, body: Mesh) -> Dictionary:
 
 ## The skin for one piece: its own copy of the material when the texture was pieced (so polishing it never touches another piece's).
 func _patch_result(mat: Material, found: Dictionary) -> Dictionary:
-	var tex: ImageTexture = found["tex"]
+	var tex: Texture2D = found["tex"]
 	if tex == null or not mat is StandardMaterial3D:
 		return {"mat": mat, "rect": found["rect"]}
 	var own := (mat as StandardMaterial3D).duplicate() as StandardMaterial3D
@@ -814,8 +822,8 @@ func _skinned(m: Mesh, skin: Dictionary) -> ArrayMesh:
 func _cylinder_mesh(patch: Rect2) -> ArrayMesh:
 	var half := (REV_CYL_X.y - REV_CYL_X.x) * 0.5
 	var R := REV_CYL_R
-	var rings: Array = [[-half, R * 0.9], [-half * 0.9, R], [-half * 0.15, R], [half * 0.9, R], [half, R * 0.9]]   ## (x, radius scale) along it
-	var n := 24
+	var rings: Array = [[-half, 0.84], [-half * 0.96, 0.96], [-half * 0.88, 0.96], [-half * 0.82, 1.0], [half * 0.82, 1.0], [half * 0.88, 0.96], [half * 0.96, 0.96], [half, 0.84]]   ## (x, radius scale): turned shoulders at each end
+	var n := 36
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var pt := func(x: float, rad: float, flute: float, i: int) -> Vector3:
@@ -831,10 +839,10 @@ func _cylinder_mesh(patch: Rect2) -> ArrayMesh:
 	var prev_x := 0.0
 	for r: Array in rings:
 		var x := float(r[0])
-		var fl := 0.0 if absf(x) > half * 0.95 else 0.14
+		var fl := 0.0 if absf(x) > half * 0.83 else 0.12
 		var cur: Array = []
 		for i in n + 1:
-			cur.append(pt.call(x, float(r[1]), fl, i % n))
+			cur.append(pt.call(x, float(r[1]) * R, fl, i % n))
 		if not prev.is_empty():
 			for i in n:
 				for q: Array in [[prev, prev_x, i], [cur, x, i + 1], [cur, x, i], [prev, prev_x, i], [prev, prev_x, i + 1], [cur, x, i + 1]]:
@@ -845,7 +853,7 @@ func _cylinder_mesh(patch: Rect2) -> ArrayMesh:
 	for sgn: float in [-1.0, 1.0]:                             ## the two flat ends
 		var edge: Array = []
 		for i in n + 1:
-			edge.append(pt.call(sgn * half, R * 0.9, 0.0, i % n))
+			edge.append(pt.call(sgn * half, R * 0.84, 0.0, i % n))
 		for i in n:
 			var tri: Array = [Vector3(sgn * half, 0, 0), edge[i], edge[i + 1]] if sgn > 0.0 else [Vector3(sgn * half, 0, 0), edge[i + 1], edge[i]]
 			for v: Vector3 in tri:
