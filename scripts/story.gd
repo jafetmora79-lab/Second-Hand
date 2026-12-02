@@ -208,8 +208,13 @@ func case_made() -> bool:
 func unsubmitted() -> bool:
 	return String(state["deal"]) == "" and (state["found"] as Array).any(func(s: String) -> bool: return not s in state["submitted"])
 
+## Reed has called in person at least once (so he has told you he's the one to bring it to).
+func reed_met() -> bool:
+	return ["reed_intro", "reed_info", "reed_final"].any(func(k: String) -> bool: return (state["done"] as Dictionary).has(k))
+
+## Word can only be sent to a sheriff you've met.
 func can_send_word() -> bool:
-	return on() and not over() and not bool(state["send_word"]) and unsubmitted()
+	return on() and not over() and reed_met() and not bool(state["send_word"]) and unsubmitted()
 
 # ---- who's due ----------------------------------------------------------------------------------------------------------------------
 
@@ -401,8 +406,8 @@ func answer(enc: String, choice: String, day: int) -> Dictionary:
 		return out
 	else:
 		match [enc, choice]:
-			["reed_intro", "thanks"]: out["say"] = "\"Good habit. Welcome to town.\""
-			["reed_intro", "why"]: out["say"] = "\"Estate sales, mostly. The Harlan place is being cleared out. Welcome to town.\""
+			["reed_intro", "thanks"]: out["say"] = "\"Good habit. If you ever turn something up about the Harlan business, write it in your notes and send word to me. I'll call round.\"\n\"Welcome to town.\""
+			["reed_intro", "why"]: out["say"] = "\"Estate sales, mostly. The Harlan place is being cleared out. If you find anything that bears on it, write it in your notes and send word. I'll call round.\"\n\"Welcome to town.\""
 			["vale_interest", "tell"]: out["say"] = "\"Thank you. Truly.\""
 			["vale_interest", "auction"]: out["say"] = "\"You worked there? I see. Perhaps we should speak another time.\""
 			["vale_interest", "no"]: out["say"] = "\"As you like.\""

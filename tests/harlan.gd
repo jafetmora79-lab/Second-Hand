@@ -204,6 +204,12 @@ func run() -> void:
 	g.queue = []
 	g.story.gain("clock_receipt")
 	g.visits.hours = "open"
+	g.story.state["done"].erase("reed_intro")
+	g.story.state["done"].erase("reed_info")
+	check(not g.story.can_send_word(), "no word can go to a sheriff you have not met")
+	g.send_word()
+	check(g.queue.is_empty(), "and nothing is queued")
+	g.story.state["done"]["reed_intro"] = 2
 	g.send_word()
 	check(g.queue.size() == 1 and g.queue[0]["enc"] == "reed_word", "send word: Reed calls today")
 	g._next_visitor()

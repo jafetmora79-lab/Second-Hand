@@ -2088,7 +2088,7 @@ func _hint_due(id: String) -> bool:
 		"ledger": return calm and not purchases.is_empty()
 		"rent": return calm and day >= 2
 		"post": return calm and not (story.state["mail"] as Array).is_empty()
-		"notes": return calm and not (story.state["found"] as Array).is_empty()
+		"notes": return calm and story.can_send_word()
 		"closing": return calm and day >= 2 and visits.hours == "open"
 		"saving": return calm and day >= 2
 	return false

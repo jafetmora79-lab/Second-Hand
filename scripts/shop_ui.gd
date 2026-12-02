@@ -2394,7 +2394,12 @@ func show_closing(d: Dictionary, cb: Callable) -> void:
 	page.name = "ClosingPage"
 	page.add_theme_stylebox_override("panel", UiStyle.parchment_box(18.0, "parch_tall"))
 	page.custom_minimum_size = Vector2(1040, 696)
-	center.add_child(page)
+	var card := Control.new()                                ## (a card on the view, not the whole of it: the page, drawn at three quarters)
+	card.custom_minimum_size = Vector2(1040, 696) * 0.74
+	page.scale = Vector2(0.74, 0.74)
+	page.size = Vector2(1040, 696)
+	card.add_child(page)
+	center.add_child(card)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 6)
 	page.add_child(v)

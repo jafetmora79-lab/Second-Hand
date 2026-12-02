@@ -858,32 +858,85 @@ static func _furnish(shop: Node3D) -> Dictionary:
 			m.emission_energy_multiplier = SHADE_GLOW
 			mi.material_override = m
 			shade.append(m)
-	# the wall clock on the back wall, between the door and the stove; hands drawn on its blank dial
+	# the wall clock on the back wall, between the door and the stove; hands made for its blank dial
 	var hands: Array = []
 	var clock := _prop(shop, "shop/wall_clock", Vector3(-1.25, 1.42, -3.8), 0.78, 0.0)
 	if clock != null:
 		var box := prop_box(clock)
-		var dial := Vector3(box.get_center().x - 0.0033, box.position.y + box.size.y * 0.6735, box.end.z + 0.004)      ## the painted centre pin
-		var ink := _mat(Color(0.12, 0.09, 0.07), 0.6)
-		for spec: Array in [[0.05, 0.007], [0.072, 0.005]]:      ## hour hand, minute hand
+		## The dial's own centre: the painted pin (measured on a straight-on render of the model), and the surface of the dial itself.
+		## (The box's front is the case's top ornaments, well proud of the dial: hands set there floated and slid off-centre in any oblique view.)
+		var dx := box.get_center().x + box.size.x * -0.01058
+		var dy := box.position.y + box.size.y * 0.6738
+		var dz := _front_z(clock, dx, dy)
+		if dz == -INF:
+			dz = box.end.z - 0.04
+		var ink := _mat(Color(0.1, 0.075, 0.055), 0.55)
+		var brass := Finish.brass()
+		var specs: Array = [
+			[PackedVector2Array([Vector2(-0.002, -0.012), Vector2(0.002, -0.012), Vector2(0.0026, 0.004), Vector2(0.0026, 0.026), Vector2(0.0085, 0.034), Vector2(0.0, 0.052),
+				Vector2(-0.0085, 0.034), Vector2(-0.0026, 0.026), Vector2(-0.0026, 0.004)]), 0.0022],                     ## the hour hand: short, with a spade
+			[PackedVector2Array([Vector2(-0.0016, -0.016), Vector2(0.0016, -0.016), Vector2(0.0022, 0.0), Vector2(0.0022, 0.06), Vector2(0.0036, 0.064), Vector2(0.0, 0.082),
+				Vector2(-0.0036, 0.064), Vector2(-0.0022, 0.06), Vector2(-0.0022, 0.0)]), 0.0042]]                        ## the minute hand: long and slim, in front
+		for spec: Array in specs:
 			var pivot := Node3D.new()
-			pivot.position = dial
+			pivot.position = Vector3(dx, dy, dz)
 			shop.add_child(pivot)
 			var hand := MeshInstance3D.new()
-			var bm := BoxMesh.new()
-			bm.size = Vector3(spec[1], spec[0], 0.003)
-			hand.mesh = bm
+			hand.mesh = _hand_mesh(spec[0] as PackedVector2Array, 0.0012)
 			hand.material_override = ink
-			hand.position = Vector3(0, spec[0] * 0.4, 0)          ## turns about its tail end, near the dial's middle
+			hand.position = Vector3(0, 0, float(spec[1]))                 ## the hour hand lies on the dial, the minute hand over it
 			pivot.add_child(hand)
 			hands.append(pivot)
+		var cap := MeshInstance3D.new()                                   ## the little brass boss the hands turn on: it hides the pivot exactly
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.0055
+		cm.bottom_radius = 0.0055
+		cm.height = 0.0022
+		cm.radial_segments = 12
+		cap.mesh = cm
+		cap.material_override = brass
+		cap.position = Vector3(dx, dy, dz + 0.0058)
+		cap.rotation.x = PI * 0.5
+		shop.add_child(cap)
 	return {"desk_lamp": {"node": lamp, "chain": chain, "bulb": bulb, "shade": shade, "on": true}, "clock_hands": hands}
+
+## A flat hand: the outline (x across, y along from the pivot) as a thin double-sided plate `thick` deep.
+static func _hand_mesh(outline: PackedVector2Array, thick: float) -> ArrayMesh:
+	var idx := Geometry2D.triangulate_polygon(outline)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for side in [1.0, -1.0]:
+		for i in range(0, idx.size(), 3):
+			var tri := [idx[i], idx[i + 1], idx[i + 2]] if side > 0.0 else [idx[i + 2], idx[i + 1], idx[i]]
+			for k: int in tri:
+				st.add_vertex(Vector3(outline[k].x, outline[k].y, thick * 0.5 * side))
+	st.generate_normals()
+	return st.commit()
+
+## The frontmost surface of a prop at (x, y) in the shop's space (a ray straight in from the front), or -INF.
+static func _front_z(holder: Node3D, x: float, y: float) -> float:
+	var best := -INF
+	for mi in holder.find_children("*", "MeshInstance3D", true, false):
+		var xf := Models._rel(holder.get_parent(), mi as Node3D)
+		var f := (mi as MeshInstance3D).mesh.get_faces()
+		for i in range(0, f.size(), 3):
+			var a := xf * f[i]
+			var b := xf * f[i + 1]
+			var c := xf * f[i + 2]
+			var d := (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y)
+			if absf(d) < 1e-9:
+				continue
+			var u := ((x - a.x) * (c.y - a.y) - (c.x - a.x) * (y - a.y)) / d
+			var v := ((b.x - a.x) * (y - a.y) - (x - a.x) * (b.y - a.y)) / d
+			if u >= 0.0 and v >= 0.0 and u + v <= 1.0:
+				best = maxf(best, a.z + u * (b.z - a.z) + v * (c.z - a.z))
+	return best
 
 ## The clock's hands at `hours` (0..24).
 static func set_clock(hands: Array, hours: float) -> void:
 	if hands.size() < 2:
 		return
-	(hands[0] as Node3D).rotation.z = -fmod(hours, 12.0) / 12.0 * TAU
+	(hands[0] as Node3D).rotation.z = -fmod(hours, 12.0) / 12.0 * TAU     ## (clockwise from the front; the hour hand creeps with the minutes, as on a real clock)
 	(hands[1] as Node3D).rotation.z = -fmod(hours, 1.0) * TAU
 
 ## The OPEN sign's glow, 0 (switched off: a dull board) to 1 (lit).
