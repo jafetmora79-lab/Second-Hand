@@ -3061,7 +3061,12 @@ func _view(delta: float) -> void:
 	var rate := LOOK_EASE
 	var eye := SHOP_EYE
 	var to_mon := (monitor_screen - SHOP_EYE).normalized()
-	var near_monitor := monitor_screen != Vector3.ZERO and not monitor_view and tutor.allows("monitor") and (-want.z).angle_to(to_mon) < MONITOR_SNAP
+	var near_monitor := false
+	if monitor_screen != Vector3.ZERO and not monitor_view and tutor.allows("monitor"):
+		var f := (monitor_screen - SHOP_EYE).normalized()
+		var bf := -base.z
+		var mon_yaw := atan2(-f.x, -f.z) - atan2(-bf.x, -bf.z)
+		near_monitor = (-want.z).angle_to(to_mon) < MONITOR_SNAP or look_yaw > mon_yaw - 0.1      ## on it, or turned on past it to the left: the monitor stays zoomed
 	if (monitor_view or near_monitor) and not restoring and not at_bench and walk_t <= 0.0 and not talk_focus and monitor_screen != Vector3.ZERO:
 		# the monitor, because it was asked for: lean in and zoom until its screen fills the middle of the view
 		eye = SHOP_EYE + to_mon * maxf(0.0, SHOP_EYE.distance_to(monitor_screen) - 0.9)    ## near enough to read, the whole set in view
@@ -3632,6 +3637,8 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and not event.pressed:
 		if not _look_dragging and state in VIEW_STATES and not restoring and till_at(_look_from) != "":
 			use_till(till_at(_look_from))
+		elif not _look_dragging and state in VIEW_STATES and not restoring and not at_bench and ledger_at(_look_from):
+			ui.toggle_ledger()                              ## the book on the counter is the ledger
 		elif not _look_dragging and state in VIEW_STATES and not restoring and _clicked_lamp(_look_from):
 			pull_lamp()
 		elif not _look_dragging and state in VIEW_STATES and not restoring and lamp_at(_look_from):
@@ -3707,8 +3714,13 @@ func _look(dyaw: float, dpitch: float) -> void:
 	if monitor_view:
 		monitor_view = false                               ## (dragging leaves a monitor that was asked for; the view goes on from where it points)
 	if at_bench:
-		bench_yaw = clampf(bench_yaw + dyaw, -0.9, 0.9)
 		bench_pitch = clampf(bench_pitch + dpitch, -0.45, 0.45)
+		if restoring:
+			bench_yaw = clampf(bench_yaw + dyaw, -0.9, 0.9)
+		else:
+			bench_yaw = wrapf(bench_yaw + dyaw, -PI, PI)
+			if absf(bench_yaw) > 2.2 and walk_t >= 1.0:
+				to_counter()                                ## turned right round, away from the bench: back at the till (no button needed)
 		return
 	if absf(look_yaw) < 0.001 and absf(look_pitch) < 0.001:
 		# starting from the talk framing: continue from where the camera actually points, not jump back to the counter view
@@ -4047,6 +4059,14 @@ func pull_lamp() -> void:
 		var a := 0.35 * pow(0.55, k) * (1.0 if k % 2 == 0 else -1.0)
 		sway.tween_property(chain, "rotation:z", a, 0.14).set_trans(Tween.TRANS_SINE)
 	sway.tween_property(chain, "rotation:z", 0.0, 0.14).set_trans(Tween.TRANS_SINE)
+
+## True if screen point `mp` is on the ledger lying on the counter (within a hand's width of it).
+func ledger_at(mp: Vector2) -> bool:
+	var at := Vector3(-0.6, Shop.COUNTER_TOP + 0.05, -0.57)
+	if cam.is_position_behind(at):
+		return false
+	var scale := get_viewport().get_visible_rect().size.y / 720.0
+	return cam.unproject_position(at).distance_to(mp) < 58.0 * scale
 
 ## True if the mouse is on the banker's lamp (within a hand's width of it on screen).
 func _clicked_lamp(mp: Vector2) -> bool:

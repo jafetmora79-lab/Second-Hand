@@ -341,6 +341,28 @@ func _frame_guidance(delta: float) -> void:
 	_guide_box.position = at.clamp(Vector2(8, 8), get_viewport_rect().size - _guide_box.size - Vector2(8, 8)).round()
 	move_child(_guide_box, get_child_count() - 1)
 
+## The ledger on the counter says what it is when the pointer is on it.
+var _ledger_tag: Label
+func _frame_ledger_tag(delta: float) -> void:
+	if _ledger_tag == null:
+		_ledger_tag = Label.new()
+		_ledger_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_ledger_tag.text = "Ledger (L)"
+		_ledger_tag.add_theme_font_size_override("font_size", 26)
+		_ledger_tag.add_theme_color_override("font_color", Color(0.98, 0.91, 0.72))
+		_ledger_tag.add_theme_color_override("font_outline_color", Color(0.1, 0.06, 0.03))
+		_ledger_tag.add_theme_constant_override("outline_size", 8)
+		_ledger_tag.modulate.a = 0.0
+		add_child(_ledger_tag)
+	var mp := get_viewport().get_mouse_position()
+	var on: bool = not Touch.on and _ledger == null and not cinema and game.state in game.VIEW_STATES and not game.restoring and not game.at_bench 		and String(game.browsing) == "" and get_viewport().gui_get_hovered_control() == null and game.tutor.allows("ledger") and game.ledger_at(mp)
+	_ledger_tag.modulate.a = move_toward(_ledger_tag.modulate.a, 1.0 if on else 0.0, delta * 8.0)
+	_ledger_tag.visible = _ledger_tag.modulate.a > 0.0
+	if _ledger_tag.visible:
+		_ledger_tag.reset_size()
+		_ledger_tag.position = (mp + Vector2(-_ledger_tag.size.x * 0.5, 34.0)).clamp(Vector2(8, 8), get_viewport_rect().size - _ledger_tag.size - Vector2(8, 8)).round()
+		move_child(_ledger_tag, get_child_count() - 1)
+
 ## At the bench, a small label by the pointer: the name of the tool you are over, or of the one in your hand where it will work.
 var _cursor_sign: HBoxContainer
 var _cursor_pic: TextureRect
@@ -1272,15 +1294,16 @@ func _build_supplies() -> void:
 	_supplies = dim
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var left := 0.0                                          ## the tutorial's note keeps its place at the left: the page sits in the rest
+	var left := 0.0                                          ## in the middle of the screen; only if the tutorial's note would be covered does it move over, and only that far
+	var vw := get_viewport_rect().size.x
+	var wide := minf(820.0, vw - 40.0)
 	if game.tutor.active() and game.tutor.tag == "tour":
-		left = game.tutor.note_rect().end.x + 16.0
+		wide = clampf(vw - 2.0 * (game.tutor.note_rect().end.x + 8.0), 520.0, wide)      ## always centred: during the tour it is only a little narrower, clear of the note
 	center.offset_left = left
 	dim.add_child(center)
 	var page := PanelContainer.new()
 	page.name = "Page"
 	page.add_theme_stylebox_override("panel", UiStyle.parchment_box(24.0, "parch_tall"))
-	var wide := minf(820.0, get_viewport_rect().size.x - left - 40.0)
 	page.custom_minimum_size = Vector2(wide, 0)
 	center.add_child(page)
 	var v := VBoxContainer.new()
@@ -2415,6 +2438,7 @@ func _process(delta: float) -> void:
 	_frame_bench_cursor()
 	_frame_selection()
 	_frame_guidance(delta)
+	_frame_ledger_tag(delta)
 	_frame_rest(delta)
 
 ## The speech box on a computer's screen.
@@ -2590,8 +2614,16 @@ func _stack_right() -> void:
 		_appraisal.reset_size()
 
 ## A key's cap at the left end of a button that has one (the button's words move over to make room).
+const KEY_DAYS := 4                       ## the keys are shown on the buttons for the first days; after that the buttons are plain, their words centred
 func _keyed(b: Button, key: String) -> void:
 	var cap := b.get_node_or_null("Cap") as KeyCap
+	if game.day > KEY_DAYS:
+		if cap != null:
+			b.remove_child(cap)
+			cap.queue_free()
+			for st: String in ["normal", "hover", "pressed", "hover_pressed"]:
+				b.remove_theme_stylebox_override(st)
+		return
 	if cap != null and cap.label == key:
 		return
 	if cap != null:
@@ -2699,7 +2731,7 @@ func _arbitrate() -> void:
 		_porch_prompt.visible = false
 	var lb := get_node_or_null("LedgerButton") as Control
 	if lb != null:
-		lb.visible = not cinema and not game.restoring and not page and not game.state in ["inspect", "haggle"]
+		lb.visible = Touch.on and not cinema and not game.restoring and not page and not game.state in ["inspect", "haggle"]      ## (a finger has no L key and no cursor: the button stays there; with a mouse the book on the counter is the ledger)
 
 ## Where the bench's slips begin: at the left, off the piece, under the tip card or the tutorial's skip button.
 func _slip_top() -> float:
