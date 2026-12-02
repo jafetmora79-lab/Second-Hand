@@ -321,7 +321,7 @@ func run() -> void:
 	check(g.visits.hours == "closed" and g.queue.is_empty(), "closing with someone on the step sends them off; nobody else is coming")
 	await until("idle", 30.0)
 	await wait(1.0)
-	check(g.state == "idle" and g.visits.next_in < 0.0, "after hours, the day doesn't end by itself")
+	check(g.state in ["idle", "day_end"] and g.visits.next_in < 0.0, "after hours nobody else comes (with nothing to work on, the shop closes itself; else it waits for you)")
 	g.set_hours("open")
 	check(g.visits.hours == "closed", "closed for the day stays closed")
 	var d0: int = g.day

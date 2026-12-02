@@ -605,7 +605,25 @@ func _trading_done() -> void:
 	state = "idle"
 	_night = true                                         ## the evening runs on to dark (_clock_frame)
 	_show_sign()
-	ui.toast("That was the day's last caller. Work at the bench as long as you like, then finish the day.")
+	_closing_time("That was the day's last caller.")
+
+## Night falls on a shut shop (the last caller gone, or you closed for the day). With something on the shelves to work on, you are asked
+## whether to stay at the bench; with nothing, the shop says so and closes up by itself.
+func _closing_time(lead: String) -> void:
+	if test_session or tutor.active() or tutorial >= 0:
+		ui.toast("%s Work at the bench as long as you like, then finish the day." % lead)
+		return
+	if not _work_waiting():
+		ui.toast("%s Nothing to work on tonight. Closing the shop." % lead)
+		get_tree().create_timer(3.2, false).timeout.connect(func() -> void:
+			if state == "idle" and visits.hours == "closed" and not _work_waiting():
+				finish_day())
+		return
+	ui.show_night_prompt(func() -> void:
+		ui.hide_actions()
+		ui.hide_speech()
+		ui.toast("The bench is yours. Finish the day when you're ready."),
+		func() -> void: finish_day())
 
 ## A caller has been seen to and is on their way: the wait for the next one starts now.
 func _encounter_over() -> void:
@@ -716,7 +734,8 @@ func set_hours(to: String) -> void:
 			queue.clear()
 			visits.next_in = -1.0
 			_night = true
-			ui.toast("Closed for the day. The bench is yours; finish the day when you're ready.")
+			_show_sign()
+			_closing_time("Closed for the day.")
 	_show_sign()
 
 ## Ends the day when you choose: after closing for the day (or with nobody else coming).

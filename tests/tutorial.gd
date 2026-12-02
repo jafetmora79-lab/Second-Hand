@@ -149,8 +149,6 @@ func run() -> void:
 	no("bench", "monitor lesson"); no("admit", "monitor lesson"); no("negotiate", "monitor lesson")
 	g.look_at_porch()
 	check(await until(func() -> bool: return g.at_monitor, 3.0), "the monitor is entered on purpose")
-	await wait(2.9)                                           ## (the lesson holds until the note has been read)
-	check(g.at_monitor, "the monitor stays zoomed while its note is read")
 	await key(KEY_C)
 	# 3 workbench
 	await step("to_bench", 1.0)
@@ -196,6 +194,9 @@ func run() -> void:
 	await key(KEY_C)
 	# 9 admit
 	await step("admit", 1.0)
+	g._look(0.01, 0.0)                                       ## (a nudge of the mouse lets go of a monitor that was asked for)
+	await wait(0.8)
+	check(g.at_monitor, "while he is at the door the monitor stays zoomed on the look, lesson or not")
 	target_ok("admit")
 	g.turn_away()
 	check(g.state == "at_door", "he can't be turned away in the lesson")

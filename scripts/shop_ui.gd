@@ -956,6 +956,14 @@ static func _plain(t: String) -> String:
 			out += ch
 	return out
 
+## Closing time with work waiting: stay at the bench through the night, or close up and end the day.
+func show_night_prompt(stay: Callable, close: Callable) -> void:
+	say("Closing time", "Would you like to stay tonight and work at the bench?")
+	hide_actions()
+	actions_owner = "night"
+	_action("Stay and work at the bench", stay, "go")
+	_action("Close up for the night", close)
+
 ## A caller about the Harlan affair: your answers.
 func show_story_actions(choices: Array) -> void:
 	hide_actions()
