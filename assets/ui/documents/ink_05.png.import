@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c8mxoo0oke0rs"
-path="res://.godot/imported/04_letter_vale.png-6b6a7cee7269b440b0b89f1f0a6ad655.ctex"
+uid="uid://o0aw5hfqqscx"
+path="res://.godot/imported/ink_05.png-c27840e12e7321e7965d74752f7987d6.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/documents/04_letter_vale.png"
-dest_files=["res://.godot/imported/04_letter_vale.png-6b6a7cee7269b440b0b89f1f0a6ad655.ctex"]
+source_file="res://assets/ui/documents/ink_05.png"
+dest_files=["res://.godot/imported/ink_05.png-c27840e12e7321e7965d74752f7987d6.ctex"]
 
 [params]
 
@@ -31,4 +31,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=0
+detect_3d/compress_to=1

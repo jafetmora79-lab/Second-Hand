@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dkqslpw1hgk21"
-path="res://.godot/imported/08_paper_questions.png-de31cbdffb57ac23b7db9379bdece6a5.ctex"
+uid="uid://c6qmrhpj0l425"
+path="res://.godot/imported/ink_06.png-26493aade80b84a272450ccb5d7ab20e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/documents/08_paper_questions.png"
-dest_files=["res://.godot/imported/08_paper_questions.png-de31cbdffb57ac23b7db9379bdece6a5.ctex"]
+source_file="res://assets/ui/documents/ink_06.png"
+dest_files=["res://.godot/imported/ink_06.png-26493aade80b84a272450ccb5d7ab20e.ctex"]
 
 [params]
 
@@ -31,4 +31,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=0
+detect_3d/compress_to=1

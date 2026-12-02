@@ -28,8 +28,21 @@ var _zoom: Button
 var _drag := false
 var _dragged := 0.0
 
+static var _made := {}                   ## the sheets already put together
+
+## The finished sheet: the shared paper with this document's ink laid over it (the nine used to be nine full pictures; most of each was the
+## same paper, so the paper is kept once and only the ink per document: see tools/split_documents.py).
 static func texture(id: String) -> Texture2D:
-	return load(DIR + String(FILES[id]) + ".png") as Texture2D
+	if _made.has(id):
+		return _made[id]
+	var paper := (load(DIR + "paper.png") as Texture2D).get_image()
+	var ink := (load(DIR + "ink_" + String(FILES[id]).get_slice("_", 0) + ".png") as Texture2D).get_image()
+	paper.convert(Image.FORMAT_RGBA8)
+	ink.convert(Image.FORMAT_RGBA8)
+	paper.blend_rect(ink, Rect2i(Vector2i.ZERO, ink.get_size()), Vector2i.ZERO)
+	var tex := ImageTexture.create_from_image(paper)
+	_made[id] = tex
+	return tex
 
 func _init(which: Array, final_label: String = "Keep it") -> void:
 	ids = which.duplicate()

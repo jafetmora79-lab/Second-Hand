@@ -44,6 +44,15 @@ func run() -> void:
 		var t: Texture2D = view._sheet.texture
 		var img := t.get_image()
 		check(view.current() == id and t.get_size() == Vector2(1152, 1248), "%s: its own page at 1152 x 1248" % id)
+		var orig := Image.load_from_file(ProjectSettings.globalize_path("res://art_src/documents/%02d_%s.png" % [i + 1, DocumentView.FILES[id].substr(3)]))
+		var worst := 0.0
+		for y in range(0, 1248, 7):
+			for x in range(0, 1152, 7):
+				var c1 := img.get_pixel(x, y)
+				var c2 := orig.get_pixel(x, y)
+				if c2.a > 0.99 and c1.a > 0.99:
+					worst = maxf(worst, maxf(absf(c1.r - c2.r), maxf(absf(c1.g - c2.g), absf(c1.b - c2.b))))
+		check(worst < 0.07, "%s: the sheet put together from paper and ink matches the original picture (off by at most %.3f)" % [id, worst])
 		check(img.get_pixel(0, 0).a == 0.0 and img.get_pixel(1151, 1247).a == 0.0 and img.get_pixel(576, 624).a == 1.0,
 			"%s: transparent round the paper, solid on it" % id)
 		var r: Rect2 = view._sheet.get_global_rect()

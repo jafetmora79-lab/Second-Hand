@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bpe0jlylxs056"
-path="res://.godot/imported/09_paper_reopened.png-1e07d729d24691701aeaaa2960792428.ctex"
+uid="uid://b3uhmy5b5yr2t"
+path="res://.godot/imported/ink_08.png-810eefeef8cb8d45bcf5afe0f4891e30.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/documents/09_paper_reopened.png"
-dest_files=["res://.godot/imported/09_paper_reopened.png-1e07d729d24691701aeaaa2960792428.ctex"]
+source_file="res://assets/ui/documents/ink_08.png"
+dest_files=["res://.godot/imported/ink_08.png-810eefeef8cb8d45bcf5afe0f4891e30.ctex"]
 
 [params]
 
@@ -31,4 +31,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=0
+detect_3d/compress_to=1

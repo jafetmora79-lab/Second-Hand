@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://0oyvovjq1p0y"
-path="res://.godot/imported/01_paper_estate.png-c888a464ee8d52a922b17910340db779.ctex"
+uid="uid://cbnpxyfsneptp"
+path="res://.godot/imported/ink_01.png-601782791a1f08302359504a55fb04e3.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/documents/01_paper_estate.png"
-dest_files=["res://.godot/imported/01_paper_estate.png-c888a464ee8d52a922b17910340db779.ctex"]
+source_file="res://assets/ui/documents/ink_01.png"
+dest_files=["res://.godot/imported/ink_01.png-601782791a1f08302359504a55fb04e3.ctex"]
 
 [params]
 
@@ -31,4 +31,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=0
+detect_3d/compress_to=1

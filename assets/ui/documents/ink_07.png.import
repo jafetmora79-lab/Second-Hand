@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d3f22060hlsw1"
-path="res://.godot/imported/02_paper_theft.png-95576163abaad8b73836faa2b5ee94a6.ctex"
+uid="uid://b2blvsih00jtb"
+path="res://.godot/imported/ink_07.png-a527b7231c1057090bebcbb946f0eda8.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/documents/02_paper_theft.png"
-dest_files=["res://.godot/imported/02_paper_theft.png-95576163abaad8b73836faa2b5ee94a6.ctex"]
+source_file="res://assets/ui/documents/ink_07.png"
+dest_files=["res://.godot/imported/ink_07.png-a527b7231c1057090bebcbb946f0eda8.ctex"]
 
 [params]
 
@@ -31,4 +31,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=0
+detect_3d/compress_to=1
