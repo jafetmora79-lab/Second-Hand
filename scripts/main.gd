@@ -4081,6 +4081,8 @@ func _operate_part(mp: Vector2) -> void:
 	var mech := Mechanism.of(n)
 	var lv := n.get_node_or_null("Living") as Living
 	if lv == null:
+		if mech is FrontierBench and (mech as FrontierBench).has_fidget():
+			_fidget_at(mp, mech as FrontierBench)
 		return
 	var from := cam.project_ray_origin(mp)
 	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + cam.project_ray_normal(mp) * 3.0))
@@ -4100,6 +4102,18 @@ func _operate_part(mp: Vector2) -> void:
 				_show_repair()
 				return
 	lv.toggle(pname)
+
+## A right click on a frontier piece with working parts (the revolver's trigger, hammer and cylinder): works that part.
+func _fidget_at(mp: Vector2, fb: FrontierBench) -> void:
+	var from := cam.project_ray_origin(mp)
+	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + cam.project_ray_normal(mp) * 3.0))
+	if hit.is_empty():
+		return
+	var body := hit["collider"] as CollisionObject3D
+	var pname := Living.part_of(body.shape_owner_get_owner(body.shape_find_owner(int(hit["shape"]))) as Node)
+	if pname != "":
+		fb.fidget(pname)
+		_show_repair()
 
 ## The banker's lamp: pull its chain (click the lamp). The chain dips, then springs back with a bounce and a little sway,
 ## and the lamp clicks on or off: its glow, and the light on the mat.
@@ -4278,6 +4292,10 @@ func _operated(_part: String, kind: String, lv: Living) -> void:
 
 ## What each part is called under the pointer: the approved wording. "" if it is not a part.
 func part_label(pname: String) -> String:
+	if pname != "":
+		var fb := Mechanism.of(item_node) as FrontierBench
+		if fb != null and fb.has_fidget():
+			return fb.fidget_label(pname)
 	var lv := _living()
 	if lv == null or pname == "":
 		return ""
@@ -4371,7 +4389,10 @@ func _click_part(mp: Vector2) -> void:
 	if not tutor.allows("part"):
 		return
 	var pname := _part_at(mp)
-	if pname != "" and lv != null:
+	var fb := Mechanism.of(item_node) as FrontierBench if pname != "" else null
+	if fb != null and fb.has_fidget():
+		fb.fidget(pname)
+	elif pname != "" and lv != null:
 		lv.toggle(pname)
 	elif pname == "" and _part_hit and Condition.TRYABLE.has(item.get("kind", "")) and (lv == null or not lv.has_key()) and not item.get("tried", false):
 		try_mechanism()                                       ## a piece with no key or crown to turn is worked by hand

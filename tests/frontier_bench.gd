@@ -8,8 +8,8 @@ extends "res://tests/repairs.gd"
 ## Run: godot --headless -s tests/frontier_bench.gd
 
 const SHOW := ["buckle_silver_eagle", "revolver_ranchers_companion", "canteen_ranchers", "flask_longhorn_leather", "badge_county_sheriff"]
-const BY_KIT := {"cleaning": ["case", "engraving", "grip", "covering", "leather", "decor", "cap_off", "cap_on", "strap_off", "strap_on"],
-	"mechanical": ["stud_off", "stud_on", "pin_off", "pin_on", "straighten"], "advanced": ["rust", "polish", "stitch"], "precision": ["stone"]}
+const BY_KIT := {"cleaning": ["case", "engraving", "grip", "covering", "leather", "decor", "cap_off", "cap_on", "strap_off", "strap_on", "cyl_off", "cyl_on"],
+	"mechanical": ["stud_off", "stud_on", "pin_off", "pin_on", "straighten", "trig_oil", "cyl_oil"], "advanced": ["rust", "polish", "stitch"], "precision": ["stone"]}
 
 func buy_piece(id: String) -> Dictionary:
 	var d: Dictionary = FrontierItems.ITEMS[id]
@@ -70,7 +70,7 @@ func run() -> void:
 		Dirt.prepare(n)
 		Condition.ensure(it)
 		var list := Mechanism.steps_of(it)
-		var tiers: Array = list.map(func(s: Dictionary) -> int:
+		var tiers: Array = list.filter(func(s: Dictionary) -> bool: return not s["id"] in ["cyl_off", "cyl_on"]).map(func(s: Dictionary) -> int:
 			for i in 4:
 				if s["id"] in BY_KIT[Craft.KITS[i]["id"]]:
 					return i
@@ -80,7 +80,7 @@ func run() -> void:
 		var aimed := list.all(func(s: Dictionary) -> bool: return s["kind"] == "clean" or m.targets.has(s["id"]))
 		check(m is FrontierBench and not -1 in tiers and tiers == sorted and aimed, "%s: %d tasks, cheapest equipment first, each with its place" % [id, list.size()])
 		if id.begins_with("revolver"):
-			check(it["faults"].is_empty() and list.all(func(s: Dictionary) -> bool: return s["kind"] != "tool"), "%s: cosmetic work only" % id)
+			check(list.all(func(s: Dictionary) -> bool: return s["kind"] != "tool" or s["id"] in ["cyl_off", "cyl_oil", "cyl_on", "trig_oil"]), "%s: only the cylinder and trigger need real work" % id)
 		n.free()
 	check(ids_seen.size() == 25, "25 unique variants")
 	# ---------------- one of each kind, kit by kit

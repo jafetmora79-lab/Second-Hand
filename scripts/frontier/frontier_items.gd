@@ -52,7 +52,7 @@ const STONES := ["silver_eagle"]
 
 ## Broken things, each also a clue the loupe can find, put right at the bench (FrontierBench.TASKS). Each turns up on 40% of the
 ## pieces that can have it, real or reproduction. "mult": what it takes off the price until mended.
-const KIND_FAULTS := {"belt_buckle": ["stud", "stone"], "revolver": [], "canteen": ["cap", "strap"], "flask": ["cap", "stitch"], "sheriff_badge": ["pin", "bent"]}
+const KIND_FAULTS := {"belt_buckle": ["stud", "stone"], "revolver": ["stuck", "stiff"], "canteen": ["cap", "strap"], "flask": ["cap", "stitch"], "sheriff_badge": ["pin", "bent"]}
 const FAULTS := {
 	"stud": {"mult": 0.88, "clue": {"from": "bottom", "spot": Vector2(-0.265, 0.0)}},
 	"stone": {"mult": 0.8, "clue": {"from": "top", "spot": Vector2(0.293, 0.0)}},
@@ -61,6 +61,8 @@ const FAULTS := {
 	"stitch": {"mult": 0.88, "clue": {"from": "front", "spot": Vector2(-0.065, 0.172)}},
 	"pin": {"mult": 0.85, "clue": {"from": "bottom", "spot": Vector2(0.05, 0.0)}},
 	"bent": {"mult": 0.85, "clue": {"from": "top", "spot": Vector2(0.0, -0.37)}},
+	"stuck": {"mult": 0.82, "clue": {"from": "top", "spot": Vector2(0.06, -0.13)}},
+	"stiff": {"mult": 0.9, "clue": {"from": "top", "spot": Vector2(0.15, 0.045)}},
 }
 
 

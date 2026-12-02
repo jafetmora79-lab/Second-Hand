@@ -18,7 +18,9 @@
   "equipment": "Additional restoration equipment is required.",
   "cash": "Not enough cash for the replacement materials.",
   "waiting": "Someone is at the door. You can set your work aside and return to it later.",
-  "resuming": "Continue where you left off."
+  "resuming": "Continue where you left off.",
+  "cylinder": "The cylinder turns freely again.",
+  "trigger": "The trigger moves cleanly again."
  },
  "steps": {
   "case": "surface",
@@ -35,7 +37,9 @@
   "stone": "turquoise",
   "stud_on": "stud",
   "pin_on": "pin",
-  "straighten": "point"
+  "straighten": "point",
+  "cyl_on": "cylinder",
+  "trig_oil": "trigger"
  },
  "leather_coverings": [
   "ranchers_canteen",

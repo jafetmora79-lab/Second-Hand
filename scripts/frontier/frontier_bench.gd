@@ -33,11 +33,15 @@ const TASKS := {
 	"stone": {"kind": "tool", "tool": "tweezers", "hold": 1.6, "fault": "stone", "kit": "precision", "cost": 12, "final": true},
 	"pin_off": {"kind": "tool", "tool": "pliers", "hold": 0.9, "fault": "pin"},
 	"pin_on": {"kind": "tool", "tool": "pliers", "hold": 1.2, "fault": "pin", "cost": 3, "final": true},
+	"cyl_off": {"kind": "tool", "tool": "", "hold": 1.0, "fault": "stuck"},                        ## (the revolver: the cylinder slid out of its frame,
+	"cyl_oil": {"kind": "tool", "tool": "oiler", "hold": 0.0, "fault": "stuck", "cost": 3},          ##  its bearing and ratchet oiled, and slid home;
+	"cyl_on": {"kind": "tool", "tool": "", "hold": 1.0, "fault": "stuck", "final": true},          ##  a sluggish trigger freed with a drop at its pivot)
+	"trig_oil": {"kind": "tool", "tool": "oiler", "hold": 0.0, "fault": "stiff", "cost": 2, "final": true},
 	"straighten": {"kind": "tool", "tool": "pliers", "hold": 2.0, "fault": "bent", "final": true},
 }
 ## The order steps are done in (after "case"): by the equipment they need, so nothing waits behind a tool not yet delivered.
 const ORDER := ["engraving", "grip", "covering", "leather", "decor", "cap_off", "cap_on", "strap_off", "strap_on",       ## (by hand: no kit at all)
-	"stud_off", "stud_on", "pin_off", "pin_on", "straighten",                                                         ## (the pliers)
+	"stud_off", "stud_on", "pin_off", "pin_on", "straighten", "trig_oil", "cyl_off", "cyl_oil", "cyl_on",              ## (the pliers; the oiler)
 	"rust", "polish", "stitch", "stone"]                                                                              ## (the advanced kit, then the precision tweezers)
 ## A part that comes off and its replacement goes on: the step pairs.
 const PAIRS := [["stud_off", "stud_on"], ["cap_off", "cap_on"], ["strap_off", "strap_on"], ["pin_off", "pin_on"]]
@@ -46,7 +50,9 @@ const PAIRS := [["stud_off", "stud_on"], ["cap_off", "cap_on"], ["strap_off", "s
 const PLACES := {
 	"belt_buckle": {"engraving": ["top", Vector2(0.0, 0.02), 0.05], "polish": ["top", Vector2(0.12, 0.08), 0.06],
 		"stud_off": ["bottom", Vector2(-0.265, 0.0), 0.022], "stud_on": ["bottom", Vector2(-0.265, 0.0), 0.024], "stone": ["top", Vector2(0.293, 0.0), 0.022]},
-	"revolver": {"engraving": ["top", Vector2(0.06, -0.045), 0.045], "grip": ["top", Vector2(0.37, 0.12), 0.045], "polish": ["top", Vector2(-0.2, -0.155), 0.06]},
+	"revolver": {"engraving": ["top", Vector2(0.06, -0.045), 0.045], "grip": ["top", Vector2(0.37, 0.12), 0.045], "polish": ["top", Vector2(-0.2, -0.155), 0.06],
+		"cyl_off": ["top", Vector2(0.06, -0.13), 0.05], "cyl_oil": ["top", Vector2(0.06, -0.13), 0.035], "cyl_on": ["top", Vector2(0.06, -0.13), 0.05],
+		"trig_oil": ["top", Vector2(0.15, 0.045), 0.03]},
 	"canteen": {"covering": ["front", Vector2(0.03, -0.27), 0.07], "decor": ["front", Vector2(0.03, -0.1), 0.05], "cap_off": ["top", Vector2(0.0, 0.0), 0.028],
 		"cap_on": ["top", Vector2(0.0, 0.0), 0.045], "strap_off": ["left", Vector2(0.09, -0.2), 0.04], "strap_on": ["left", Vector2(0.09, -0.2), 0.06]},
 	"flask": {"leather": ["front", Vector2(-0.17, -0.22), 0.06], "decor": ["front", Vector2(0.02, -0.07), 0.05], "polish": ["front", Vector2(0.1, -0.43), 0.05],
@@ -76,6 +82,15 @@ var _worn_seat := {}                       ## fault -> the damaged part's
 var _bend_meshes: Array = []               ## [MeshInstance3D, its mesh as made]
 var _bent_by := -1.0
 var _thread: Node3D                        ## the loose ends at a burst seam
+var _rev_cyl: Node3D                       ## the revolver's cylinder, cut out of the model and turning on its own axis
+var _rev_hammer: Node3D
+var _rev_trigger: Node3D
+var _rev_angle := 0.0                      ## where the cylinder is turned to (it comes to rest a chamber at a time)
+var _rev_want := 0.0
+var _rev_cocked := false
+var _rev_pull := 0.0                       ## how far the trigger is drawn (0..1) and, with it, the hammer
+var _rev_pull_t := -1.0
+var _rev_jig := 0.0                        ## a seized cylinder's shudder
 var _new_stitches: Array = []              ## the new stitches, laid one by one along the seam as the needle works
 var _stitch_props: Array = []
 var _tray: Node3D                          ## what lies in the bench's parts tray while this piece is worked on
@@ -191,6 +206,8 @@ func _build_frontier() -> void:
 				var m := mi as MeshInstance3D
 				if m.mesh != null:
 					_bend_meshes.append([m, m.mesh])
+	if kind == "revolver":
+		_build_revolver()
 	_build_layers()
 	if "stitch" in faults:
 		_build_thread()
@@ -447,6 +464,148 @@ func _show_tray() -> void:
 			var c := src.mesh.get_aabb().get_center()
 			n.global_transform = Transform3D(lay.scaled(Vector3.ONE * size), at - lay * c * size)
 
+# ---------------------------------------------------------------- the revolver: a cylinder, a hammer and a trigger that work
+
+const REV_CYL := Vector3(0.06, 0.0, -0.132)      ## the cylinder's axis (along x) in the model's own units, and its size
+const REV_CYL_R := 0.064
+const REV_CYL_X := Vector2(-0.018, 0.142)
+const REV_HAMMER := Vector3(0.285, 0.0, -0.148)  ## the hammer's pivot (it turns in the profile's plane: about y)
+const REV_TRIGGER := Vector3(0.135, 0.0, -0.01)
+
+## The cylinder, hammer and trigger are cut out of the model (they were fused into it) and hung on their own pivots, so they really
+## move: the trigger drawn back draws the hammer and turns the cylinder one chamber; the hammer cocked by hand does the same. A seized
+## cylinder won't turn, and a gummed trigger drags, until they are seen to at the bench. There is no cartridge in it, ever: a click.
+func _build_revolver() -> void:
+	var mi: MeshInstance3D = null
+	for m in _model.find_children("*", "MeshInstance3D", true, false):
+		if (m as MeshInstance3D).mesh != null:
+			mi = m
+			break
+	if mi == null:
+		return
+	var inv := _rel(root, mi).affine_inverse()
+	var make := func(pname: String, pivot: Vector3, pick: Callable) -> Node3D:
+		var cut := _cut(mi, func(p: Vector3, _n: Vector3) -> bool: return pick.call(inv * p))
+		if cut == null:
+			return null
+		var holder := Node3D.new()
+		holder.name = pname
+		holder.position = pivot
+		mi.add_child(holder)
+		var part := _mesh_node(pname + "Mesh", cut, null, holder, Transform3D(Basis(), -pivot))
+		part.material_override = mi.material_override
+		for si in cut.get_surface_count():
+			if mi.get_surface_override_material(si) != null:
+				part.set_surface_override_material(si, mi.get_surface_override_material(si))
+		_collide(pname.to_lower(), part)
+		(_shapes[pname.to_lower()][0] as CollisionShape3D).set_meta("living_part", pname.to_lower())
+		return holder
+	_rev_cyl = make.call("Cylinder", REV_CYL, func(u: Vector3) -> bool:
+		return u.x > REV_CYL_X.x and u.x < REV_CYL_X.y and Vector2(u.y, u.z - REV_CYL.z).length() < REV_CYL_R)
+	_rev_hammer = make.call("Hammer", REV_HAMMER, func(u: Vector3) -> bool:
+		return u.x > 0.245 and u.x < 0.43 and u.z > -0.23 and u.z < -0.13)
+	_rev_trigger = make.call("Trigger", REV_TRIGGER, func(u: Vector3) -> bool:
+		return u.x > 0.122 and u.x < 0.192 and u.z > 0.0 and u.z < 0.068)
+	if _rev_cyl != null:                                       ## what lies behind it: the bolt window's dark, the base pin it turns on and its ratchet star
+		var steel := _mat(Color(0.5, 0.5, 0.54), 0.35, 0.8)
+		var dark := _mat(Color(0.04, 0.04, 0.05), 0.9)
+		var win := _mesh_node("Window", _box(REV_CYL_X.y - REV_CYL_X.x, REV_CYL_R * 1.5, REV_CYL_R * 1.5), dark, mi,
+			Transform3D(Basis(), Vector3((REV_CYL_X.x + REV_CYL_X.y) * 0.5, 0.0, REV_CYL.z)))
+		win.set_meta("no_dirt", true)
+		var pin := _mesh_node("BasePin", _cyl(0.008, REV_CYL_X.y - REV_CYL_X.x + 0.04, 8), steel, mi,
+			Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(REV_CYL.x, 0.0, REV_CYL.z)))
+		pin.set_meta("no_dirt", true)
+		var star := _mesh_node("Ratchet", gear_mesh(0.03, 6, 0.012), steel, _rev_cyl, Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(0.082, 0.0, 0.0)))
+		star.set_meta("no_dirt", true)
+		targets["cylinder"] = [mi, REV_CYL + Vector3(0, 0.06, 0), 0.06]
+
+## True for a piece with moving works (the revolver): what a right-click on a part does.
+func has_fidget() -> bool:
+	return _rev_cyl != null
+
+## What the pointer says over a part: "" if it is not one of the works.
+func fidget_label(part: String) -> String:
+	match part:
+		"cylinder":
+			return "Turn the cylinder"
+		"trigger":
+			return "Pull the trigger"
+		"hammer":
+			return "Release the hammer" if _rev_cocked else "Cock the hammer"
+	return ""
+
+func _cylinder_free() -> bool:
+	return not ("stuck" in (item.get("faults", []) as Array)) or Mechanism.done(item, "cyl_on")
+
+func _trigger_free() -> bool:
+	return not ("stiff" in (item.get("faults", []) as Array)) or Mechanism.done(item, "trig_oil")
+
+## The player works a part by hand. The cylinder is turned a chamber; the trigger drawn: the hammer goes back and falls and the cylinder
+## comes round one chamber; the hammer cocked or let down by hand, the cylinder coming round as it is cocked. Seized: it only shudders.
+func fidget(part: String) -> void:
+	if _rev_cyl == null or (Mechanism.done(item, "cyl_off") and not Mechanism.done(item, "cyl_on")):
+		return                                                 ## (the cylinder is out of the frame: nothing to work)
+	match part:
+		"cylinder":
+			_advance()
+		"trigger":
+			_rev_pull_t = 0.0
+			if _rev_cocked:
+				_rev_cocked = false                            ## (already cocked: the trigger only lets it fall)
+				Sound.play("click", -6.0, 1.3)
+			else:
+				_advance()                                     ## (not cocked: drawn right through, it cocks and drops the hammer, and turns the cylinder)
+				Sound.play("click", -6.0, 1.3)
+		"hammer":
+			if _rev_cocked:
+				_rev_cocked = false
+				Sound.play("click", -6.0, 1.3)
+			else:
+				_rev_cocked = true
+				_advance()
+				Sound.play("mech_ratchet", -9.0, 1.2)
+
+func _advance() -> void:
+	if _cylinder_free():
+		_rev_want += TAU / 6.0
+		Sound.play("mech_ratchet", -10.0, 1.4)
+	else:
+		_rev_jig = 0.3                                         ## seized: it shudders and creaks, and goes nowhere
+		Sound.play("mech_creak", -8.0, 0.9)
+
+func _revolver_frame(delta: float) -> void:
+	if _rev_cyl == null:
+		return
+	var s := Mechanism.next_step(item)
+	var id := String(s.get("id", ""))
+	var out := 0.0                                             ## the cylinder slid out of the frame, up and out to the side of the frame, clear of the bay
+	if id == "cyl_off":
+		out = _fraction("cyl_off")
+	elif id == "cyl_on":
+		out = 1.0 - _fraction("cyl_on")
+	elif Mechanism.done(item, "cyl_off") and not Mechanism.done(item, "cyl_on"):
+		out = 1.0
+	_rev_cyl.position = REV_CYL + Vector3(0.0, 0.12, 0.23) * (out * out * (3.0 - 2.0 * out))
+	_rev_angle = move_toward(_rev_angle, _rev_want, delta * 11.0)
+	var jig := 0.0
+	if _rev_jig > 0.0:
+		_rev_jig = maxf(0.0, _rev_jig - delta)
+		jig = sin(_rev_jig * 70.0) * 0.07 * (_rev_jig / 0.3)
+	_rev_cyl.rotation = Vector3(_rev_angle + jig, 0.0, 0.0)
+	var drag := 1.0 if _trigger_free() else 0.4                ## a gummed trigger is slow and gives only part of its travel
+	if _rev_pull_t >= 0.0:
+		_rev_pull_t += delta * (1.0 if _trigger_free() else 0.45)
+		var t := _rev_pull_t / 0.35
+		_rev_pull = sin(clampf(t, 0.0, 1.0) * PI) * drag
+		if t >= 1.0:
+			_rev_pull_t = -1.0
+			_rev_pull = 0.0
+	var cocked := 1.0 if _rev_cocked else 0.0
+	if _rev_trigger != null:
+		_rev_trigger.rotation = Vector3(0.0, _rev_pull * 0.5, 0.0)
+	if _rev_hammer != null:
+		_rev_hammer.rotation = Vector3(0.0, -(cocked * 0.55 + _rev_pull * (0.55 if not _rev_cocked else 0.0)), 0.0)
+
 # ---------------------------------------------------------------- each frame
 
 ## How far the hold on step `id` has got, 0 .. 1.
@@ -571,6 +730,7 @@ func _process(delta: float) -> void:
 		return
 	_visuals()
 	_held()
+	_revolver_frame(delta)
 	_show_tray()
 
 func _clean_enough(s: Dictionary) -> bool:
@@ -597,6 +757,8 @@ func _complete(s: Dictionary) -> void:
 			Sound.play("click", -10.0, 0.85)
 		"straighten":
 			Sound.play("mech_creak", -14.0, 0.9)
+		"cyl_on", "trig_oil":
+			Sound.play("mech_ratchet", -10.0, 1.1)
 		"stitch", "strap_on":
 			Sound.play("tool_tweeze", -10.0, 0.8)
 

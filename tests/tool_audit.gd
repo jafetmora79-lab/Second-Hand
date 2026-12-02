@@ -23,7 +23,7 @@ func run() -> void:
 		and Craft.kit("precision")["tools"] == ["tweezers", "case_opener"] and Craft.kit("cleaning")["tools"] == ["soft_brush", "cloth"], "the four kits hold the approved tools")
 	check(Craft.kit("cleaning")["price"] == 45 and Craft.kit("mechanical")["price"] == 85 and Craft.kit("advanced")["price"] == 150 and Craft.kit("precision")["price"] == 250, "prices unchanged")
 	var screw_ok := ["click", "new_cord"]                          ## real screws and terminal screws
-	var hand_only := ["cap", "cap_on", "cap_off", "uncork", "felt", "stopper", "plug", "refit", "fill", "old_cord", "strap_off", "strap_on"]
+	var hand_only := ["cap", "cap_on", "cap_off", "uncork", "felt", "stopper", "plug", "refit", "fill", "old_cord", "strap_off", "strap_on", "cyl_off", "cyl_on"]
 	var steps: Array = []
 	for kind: String in Mechanism.STEPS.keys():
 		steps.append_array((Mechanism.STEPS[kind] as Array).map(func(s: Dictionary) -> Array: return [kind, s]))
@@ -57,7 +57,7 @@ func run() -> void:
 			why = "the oiler used to fill"
 		elif tool == "tweezers" and id in ["strap_off", "strap_on", "uncork", "stitch", "felt", "stopper"]:
 			why = "tweezers on something large"
-		elif pair[0] == "revolver" and tool != "" and tool not in ["soft_brush", "cloth"]:
+		elif pair[0] == "revolver" and tool != "" and tool not in ["soft_brush", "cloth", "oiler"]:
 			why = "a revolver repair"
 		if why != "":
 			bad += 1

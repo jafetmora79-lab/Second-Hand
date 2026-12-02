@@ -490,6 +490,18 @@
 			"noticed": "the bent point",
 			"after_repair": "The top point has been eased back true; a faint crease shows where.",
 			"appraisal": "the point set straight"
+		},
+		"stuck": {
+			"clue": "The cylinder is seized: it will not turn when the hammer is cocked.",
+			"noticed": "the seized cylinder",
+			"after_repair": "The cylinder turns freely on its freshly oiled bearing.",
+			"appraisal": "the cylinder freed"
+		},
+		"stiff": {
+			"clue": "The trigger is gummed and heavy, and drags as it comes back.",
+			"noticed": "the gummed trigger",
+			"after_repair": "The trigger breaks cleanly and returns smartly.",
+			"appraisal": "the trigger freed"
 		}
 	},
 	"tasks": {
@@ -556,6 +568,20 @@
 		},
 		"straighten": {
 			"text": "Ease the bent point back"
+		},
+		"cyl_off": {
+			"text": "Slide the cylinder out of the frame"
+		},
+		"cyl_oil": {
+			"text": "Oil the cylinder's bearing and ratchet",
+			"uses": "gun oil"
+		},
+		"cyl_on": {
+			"text": "Slide the cylinder back and seat it"
+		},
+		"trig_oil": {
+			"text": "Free the trigger with a drop of oil",
+			"uses": "gun oil"
 		}
 	},
 	"appraisal": {
