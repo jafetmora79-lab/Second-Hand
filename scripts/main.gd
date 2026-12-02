@@ -1725,6 +1725,10 @@ func _bench_frame() -> void:
 		Condition.revalue(it)
 		ui.show_appraisal(Condition.appraisal(it))
 		if Condition.clean(it, CLEAN_ENOUGH):                      ## (cleaned again: done again, though it pays nothing twice)
+			if not restore_st.get("shone", false):
+				restore_st["shone"] = true
+				ui.start_shine()                                   ## spotless: the aura and the stars, whether or not repairs are still to do
+				Sound.play("clue", -9.0)
 			for d: Dirt in Dirt.all(n, it):
 				d.set_all(0.0)
 				it[Condition.KEYS[d.layer][0]] = 0.0

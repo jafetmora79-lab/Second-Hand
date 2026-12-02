@@ -1150,7 +1150,7 @@ func _frame_selection() -> void:
 		_tag_state.autowrap_mode = TextServer.AUTOWRAP_OFF
 		v.add_child(_tag_state)
 		add_child(_tag)
-	_glints.visible = game.browsing != "" or game._finishing
+	_glints.visible = game.browsing != "" or game._finishing or Time.get_ticks_msec() * 0.001 < shine_until
 	if _glints.visible:
 		_glints.queue_redraw()
 	var st: Dictionary = game.browse_over
@@ -1164,8 +1164,15 @@ func _frame_selection() -> void:
 	var box: Rect2 = game.screen_rect_of(st["node"])           ## under the piece, clear of it
 	_tag.position = Vector2(box.get_center().x - _tag.size.x * 0.5, box.end.y + 26.0).clamp(Vector2(8, 8), get_viewport_rect().size - _tag.size - Vector2(8, 8)).round()
 
+var shine_until := 0.0                     ## a piece has just come clean: its aura and stars show until then (whether it has repairs still to do or not)
+func start_shine() -> void:
+	shine_until = Time.get_ticks_msec() * 0.001 + 3.2
+
 func _draw_glints() -> void:
 	var now := Time.get_ticks_msec() * 0.001
+	if now < shine_until and game.restoring and not game.restore_st.is_empty():
+		_draw_shine(game.restore_st["node"], now, clampf(minf(shine_until - now, (now - (shine_until - 3.2)) * 2.5), 0.0, 1.0))
+		return
 	var spots: Array = []                    ## [node, how much of the time it glints]
 	if game.browsing != "":
 		for k in game.stock.size():
@@ -1191,7 +1198,7 @@ func _draw_glints() -> void:
 			_glints.draw_rect(Rect2(q, Vector2(4, 4)), Color(1.0, 0.86, 0.4, a))
 
 ## A pristine piece: a warm aura round it and little pixel stars leaping off it.
-func _draw_shine(n: Node3D, now: float) -> void:
+func _draw_shine(n: Node3D, now: float, fade: float = 1.0) -> void:
 	if n == null or not is_instance_valid(n):
 		return
 	var box: Rect2 = game.screen_rect_of(n)
@@ -1199,14 +1206,14 @@ func _draw_shine(n: Node3D, now: float) -> void:
 	var rad := maxf(box.size.x, box.size.y) * 0.5
 	var pulse := 0.5 + 0.5 * sin(now * 3.0)
 	for k in 9:                                              ## the aura: layers of soft gold, wider and fainter outward
-		_glints.draw_circle(mid, rad * (0.7 + 0.09 * k) + pulse * 6.0, Color(1.0, 0.9, 0.55, 0.032 * (1.0 - float(k) / 9.0) + 0.008))
+		_glints.draw_circle(mid, rad * (0.7 + 0.09 * k) + pulse * 6.0, Color(1.0, 0.9, 0.55, (0.032 * (1.0 - float(k) / 9.0) + 0.008) * fade))
 	for i in 18:                                             ## the stars: each lives a second, lifting off the piece and fading
 		var life := fposmod(now * 0.85 + float(i) * 0.337, 1.0)
 		var ang := float(i) * 2.399 + floorf(now * 0.85 + float(i) * 0.337) * 1.7
 		var start := mid + Vector2.from_angle(ang) * rad * (0.45 + 0.4 * fposmod(float(i) * 0.618, 1.0))
 		var at := start + Vector2.from_angle(ang) * (life * 46.0) + Vector2(0, -life * 26.0)
 		var q := (at / 4.0).floor() * 4.0
-		var a := sin(PI * life)
+		var a := sin(PI * life) * fade
 		var sz := 4.0 if i % 3 != 0 else 8.0
 		var col := Color(1.0, 0.96, 0.7, a)
 		_glints.draw_rect(Rect2(q - Vector2(sz * 0.5, sz * 0.5), Vector2(sz, sz)), col)                       ## a plus-shaped pixel star
@@ -2954,10 +2961,6 @@ func _draw_overlays(size: Vector2, font: Font) -> void:
 		_progress_slip(font, top, "Clean", bench_progress, UiStyle.GREEN)
 		if repair_progress >= 0.0 and game.can_repair():
 			_progress_slip(font, top + 50.0, "Repair", repair_progress, Color(0.62, 0.42, 0.12))
-	for at: Vector2 in game.seek_marks():                    ## the place to mend, ringed while you look closely
-		var beat := 1.0 + 0.18 * sin(Time.get_ticks_msec() * 0.006)
-		draw_arc(at, 26.0 * beat, 0.0, TAU, 32, Color(0.12, 0.06, 0.0, 0.8), 7.0)
-		draw_arc(at, 26.0 * beat, 0.0, TAU, 32, Color(1.0, 0.8, 0.2), 4.0)
 	# the speaker's tag, above the portrait
 	if _tag_text != "" and _speech.visible and not _hint.visible:      ## (the controls strip has that spot while you inspect)
 		var tfs := UiStyle.px(13)

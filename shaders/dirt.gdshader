@@ -59,9 +59,9 @@ void fragment() {
 	ALPHA = tint.a * clamp(d, 0.0, 1.0) * mix(1.0, spots, blotch);
 	if (reveal > 0.0) {
 		float left = smoothstep(0.03, 0.2, d) * (blotch > 0.0 ? mix(1.0, spots, blotch * 0.6) : 1.0);
-		float pulse = 0.72 + 0.28 * sin(TIME * 4.0);
-		ALBEDO = mix(ALBEDO, vec3(1.0, 0.72, 0.1), left);
-		EMISSION = vec3(0.34, 0.2, 0.0) * left * pulse;
-		ALPHA = max(ALPHA, 0.42 * left * pulse);
+		float pulse = 0.85 + 0.15 * sin(TIME * 2.5);
+		ALBEDO = mix(ALBEDO, vec3(0.72, 0.2, 0.15), left * 0.38);          // the dirt that is left: a soft red
+		EMISSION = vec3(0.1, 0.015, 0.01) * left * pulse;
+		ALPHA = max(ALPHA, 0.22 * left * pulse);
 	}
 }
