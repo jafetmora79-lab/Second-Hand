@@ -69,7 +69,7 @@ const LOOK_EASE := 10.0
 var look_yaw := 0.0                        ## the player's own look-around, relative to the counter view
 var look_pitch := 0.0
 const DRAG_START := 6.0                    ## pixels the held left button must move before a click becomes a drag of the view
-const DRAG_TURN := 2.6                     ## radians the view turns for a drag the width of the screen
+const DRAG_TURN := 3.5                     ## radians the view turns for a drag the width of the screen
 var _look_from := Vector2.INF              ## where the left button went down on the scenery (INF: it isn't held there)
 var _look_dragging := false
 var marks := {}                            ## what the player has done during the tour (TutorialSteps.observe), saved with the week
@@ -3027,13 +3027,16 @@ func _view(delta: float) -> void:
 	var rate := LOOK_EASE
 	var eye := SHOP_EYE
 	var to_mon := (monitor_screen - SHOP_EYE).normalized()
-	if monitor_view and not restoring and not at_bench and walk_t <= 0.0 and not talk_focus and monitor_screen != Vector3.ZERO:
+	var near_monitor := monitor_screen != Vector3.ZERO and not monitor_view and tutor.allows("monitor") and (-want.z).angle_to(to_mon) < MONITOR_SNAP
+	if (monitor_view or near_monitor) and not restoring and not at_bench and walk_t <= 0.0 and not talk_focus and monitor_screen != Vector3.ZERO:
 		# the monitor, because it was asked for: lean in and zoom until its screen fills the middle of the view
 		eye = SHOP_EYE + to_mon * maxf(0.0, SHOP_EYE.distance_to(monitor_screen) - 0.9)    ## near enough to read, the whole set in view
 		want = Basis.looking_at(monitor_screen - Vector3(0, 0.045, 0) - eye)    ## a little low, so the screen sits above the speech box
 		fov = MONITOR_FOV
 		rate = TALK_EASE
 		at_monitor = true
+		if near_monitor and state == "at_door" and not door_engaged:        ## looking at them is answering
+			answer_door()
 	elif at_bench and browsing != "":
 		var view := _browse_view(browsing)
 		eye = view[0]
@@ -3096,6 +3099,8 @@ func _track_settle(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_free_look_frame(delta)
+	if _look_dragging and state == "idle" and looking_at_bench() and tutor.allows("bench"):
+		to_bench()                                         ## dragging the view round to the workbench walks over to it
 	_clock_frame(delta)
 	_track_settle(delta)
 	if amber != null:
@@ -3421,7 +3426,7 @@ var _lock_age := 0.0                       ## seconds the mouse has been capture
 
 ## Dragging the view by hand: a phone, or a browser that refused the mouse.
 func _drag_look() -> bool:
-	return Touch.on or _lock_failed
+	return true                                            ## the view is dragged (the owner's choice); the mouse is never captured
 
 ## (Test runs in a window set NO_CAPTURE=1 so the real mouse is left alone.)
 func _set_mouse(mode: Input.MouseMode) -> void:
@@ -3589,7 +3594,7 @@ func _input(event: InputEvent) -> void:
 			if Touch.on:
 				_look(mm.relative.x * k, -mm.relative.y * k)   ## a finger: drag left and the view turns right (the owner's choice)
 			else:
-				_look(-mm.relative.x * k, -mm.relative.y * k)  ## a mouse dragged: as a mouse look would turn it
+				_look(mm.relative.x * k, mm.relative.y * k)    ## a mouse dragged: left turns the view right, right turns it left, down looks up, up looks down
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and not event.pressed:
 		if not _look_dragging and state in VIEW_STATES and not restoring and till_at(_look_from) != "":
 			use_till(till_at(_look_from))
@@ -3665,6 +3670,8 @@ func _aim_at(p: Vector3) -> void:
 ## Looking around from behind the counter: turn the view, within what a person turning their head and shoulders could see.
 func _look(dyaw: float, dpitch: float) -> void:
 	talk_focus = false
+	if monitor_view:
+		monitor_view = false                               ## (dragging leaves a monitor that was asked for; the view goes on from where it points)
 	if at_bench:
 		bench_yaw = clampf(bench_yaw + dyaw, -0.9, 0.9)
 		bench_pitch = clampf(bench_pitch + dpitch, -0.45, 0.45)
@@ -3676,7 +3683,7 @@ func _look(dyaw: float, dpitch: float) -> void:
 		var bf := -base.z
 		look_yaw = atan2(-f.x, -f.z) - atan2(-bf.x, -bf.z)
 		look_pitch = asin(clampf(f.y, -1.0, 1.0)) - asin(clampf(bf.y, -1.0, 1.0))
-	look_yaw = wrapf(look_yaw + dyaw, -PI, PI)     ## all the way round: no corner of the room is out of reach
+	look_yaw = clampf(wrapf(look_yaw + dyaw, -PI, PI), -1.6, 1.35)     ## further to the right: the workstation
 	look_pitch = clampf(look_pitch + dpitch, -0.55, 0.6)
 
 func _unhandled_input(event: InputEvent) -> void:

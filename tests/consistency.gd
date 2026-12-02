@@ -51,21 +51,9 @@ func run() -> void:
 	await new_game()
 	calm_shop()
 	await wait(1.0)
-	# ---- Z, with the mouse captured: the lens narrows on the middle and turns nothing
-	var yaw := float(g.look_yaw)
 	var fov0: float = g.cam.fov
-	g.free_look = true
-	await key(KEY_Z, true)
-	await wait(0.8)
-	check(g._zoom_fov and g._zoom_dir == Vector3.ZERO, "captured: the zoom narrows the lens on the ring, turning nothing")
-	check(g.cam.fov < fov0 * 0.6, "captured: the view is closer (%.1f -> %.1f)" % [fov0, g.cam.fov])
-	await key(KEY_Z, false)
-	await wait(1.0)
-	check(not g._zoom_fov and absf(g.cam.fov - fov0) < 2.0 and is_equal_approx(g.look_yaw, yaw), "released: the original view comes back (%.1f)" % g.cam.fov)
 	# ---- Z, with a free cursor: toward the cursor's own ray, in viewport coordinates, however near the edge
-	await key(KEY_TAB, true)
-	await key(KEY_TAB, false)
-	check(not g.free_look, "Tab gives the cursor")
+	check(not g.free_look, "the mouse is never captured: the cursor is always there")
 	for at: Vector2 in [Vector2(0.5, 0.5), Vector2(0.06, 0.5), Vector2(0.94, 0.9), Vector2(0.5, 0.05)]:
 		var vp: Vector2 = root.get_visible_rect().size
 		var px := at * vp
@@ -88,11 +76,6 @@ func run() -> void:
 	await wait(1.5)
 	check(not g.monitor_view and not g.at_monitor and not g.talk_focus, "the bell turns no camera and enters no monitor view")
 	check(g.ui._notice != null, "the monitor is lit and the notification shows")
-	var y0: float = g.look_yaw
-	g.look_yaw = clampf(g.look_yaw + 0.4, -1.5, 1.3)
-	await wait(1.0)
-	check(not g.at_monitor, "looking near the monitor doesn't lock the view to it")
-	g.look_yaw = y0
 	# ---- on purpose: C enters, C or Q leaves, the old view returns
 	await key(KEY_C, true)
 	await key(KEY_C, false)
@@ -114,7 +97,7 @@ func run() -> void:
 	await wait(0.4)
 	g.accept_ask()
 	check(await until(func() -> bool: return g.state == "idle", 40.0), "the deal ends")
-	check(await until(func() -> bool: return g.free_look and not g.talk_focus and not g.monitor_view, 6.0), "after the visit the view is free again")
+	check(await until(func() -> bool: return not g.talk_focus and not g.monitor_view, 6.0), "after the visit the view is free again")
 	# ---- the clock
 	await new_game()
 	g.skip_tutorial()

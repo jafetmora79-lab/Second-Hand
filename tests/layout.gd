@@ -79,7 +79,7 @@ func run() -> void:
 	g._aim_at(g.BENCH_SPOT)
 	await wait(1.5)
 	check(not g.at_bench and g.cam.position.distance_to(g.SHOP_EYE) < 0.05, "looking right moves you nowhere")
-	check(g.looking_at_bench() and not g.ui._bench_prompt.visible, "...the dot names it, and no button (the mouse is on the view)")
+	check(g.looking_at_bench() and g.ui._bench_prompt.visible, "...the prompt offers it")
 	g._cursor_key = true                                    ## Tab: the cursor, and the buttons with it
 	await wait(0.4)
 	check(g.looking_at_bench() and g.ui._bench_prompt.visible, "...with the cursor free it offers the walk")
