@@ -1,5 +1,5 @@
 extends SceneTree
-## The five flasks and five canteens' caps in the game's own models: as bought (cracked), sound, and replaced (build/caps/<id>_<state>.png):
+## The five flasks and five canteens' caps in the game's own models: as bought (damaged), the original, and the spare fitted (build/caps/<id>_<state>.png):
 ##   NO_CAPTURE=1 godot --path . --resolution 420x320 -s tools/render_caps.gd
 const IDS := ["canteen_military_surplus", "canteen_ranchers", "canteen_mountain_expedition", "canteen_copper_traveler", "canteen_tourist_reproduction",
 	"flask_longhorn_leather", "flask_silver_gentleman", "flask_mountain_hunter", "flask_copper_traveler", "flask_tourist_replica"]
@@ -23,9 +23,9 @@ func run() -> void:
 	env.environment.ambient_light_color = Color(0.65, 0.65, 0.65)
 	holder.add_child(env)
 	for id: String in IDS:
-		for state: String in ["cracked", "sound", "replaced"]:
+		for state: String in ["damaged", "original", "spare"]:
 			var it := FrontierItems.make_exact(id, ["*"], [], true)
-			it["faults"] = ["cap"] if state != "sound" else []
+			it["faults"] = ["cap"] if state != "original" else []
 			var n := Models.build(it)
 			holder.add_child(n)
 			Condition.ensure(it)
@@ -33,7 +33,7 @@ func run() -> void:
 			Dirt.prepare(n)
 			for d: Dirt in Dirt.all(n, it):
 				d.set_all(0.0)
-			if state == "replaced":
+			if state == "spare":
 				(it["repair"]["done"] as Array).append_array(["cap_off", "cap_on"])
 			for k in 4:
 				await process_frame

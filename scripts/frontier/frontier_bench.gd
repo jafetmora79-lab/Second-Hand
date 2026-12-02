@@ -21,8 +21,8 @@ const TASKS := {
 	# mechanical repair kit
 	"stud_off": {"kind": "tool", "tool": "pliers", "hold": 1.0, "fault": "stud"},
 	"stud_on": {"kind": "tool", "tool": "pliers", "hold": 1.1, "fault": "stud", "cost": 4, "final": true},
-	"cap_off": {"kind": "tool", "tool": "", "hold": 1.0, "fault": "cap"},
-	"cap_on": {"kind": "tool", "tool": "", "hold": 1.2, "fault": "cap", "cost": 4, "final": true},
+	"cap_off": {"kind": "tool", "tool": "", "hold": 0.8, "fault": "cap"},
+	"cap_on": {"kind": "tool", "tool": "", "hold": 0.9, "fault": "cap", "cost": 4, "final": true},
 	# advanced restoration kit
 	"rust": {"kind": "clean", "layers": ["corrosion"], "below": 0.15, "kit": "advanced"},
 	"polish": {"kind": "brush", "tool": "cloth", "mark": "polish", "kit": "advanced", "cost": 2, "share": 0.05},
@@ -261,7 +261,7 @@ func _build_part(f: String) -> void:
 	if f != "stone":                                          ## (a lost stone leaves nothing behind but its seat)
 		var old := MeshInstance3D.new()
 		old.name = "Worn" + String(PART[f])
-		old.mesh = _model.get_meta("torn_strap", good.mesh) if f == "strap" else good.mesh
+		old.mesh = _model.get_meta("torn_strap", good.mesh) if f == "strap" else (_damaged_cap(good.mesh) if f == "cap" else good.mesh)
 		good.get_parent().add_child(old)
 		for si in old.mesh.get_surface_count():
 			var mat := good.get_active_material(si) as StandardMaterial3D
@@ -269,16 +269,15 @@ func _build_part(f: String) -> void:
 				var worn := mat.duplicate() as StandardMaterial3D
 				worn.albedo_color = Color(0.55, 0.46, 0.4) if f != "pin" else Color(0.62, 0.5, 0.4)
 				if f == "cap":
-					worn.albedo_color = Color(0.8, 0.77, 0.74)       ## (a cracked cap is still this piece's own metal, only duller)
+					worn.albedo_color = Color(0.82, 0.78, 0.74)      ## (a damaged cap is still this piece's own metal, only duller, darker where it was struck)
+					worn.vertex_color_use_as_albedo = true
 				worn.roughness = 0.92
 				worn.metallic = worn.metallic * 0.4
 				old.set_surface_override_material(si, worn)
 		old.transform = good.transform * _broken(f, good.mesh)
 		if f == "cap":
-			var cracks := MeshInstance3D.new()                  ## the whole cap shows its cracks, on top and down its sides
-			cracks.name = "Cracks"
-			cracks.mesh = _crack_mesh(good.mesh)
-			old.add_child(cracks)
+			old.add_child(_cap_marks(old.mesh))                 ## scratches and stains across it, on the same part
+			_spare_cap(good)                                    ## and its replacement is a clean spare of the same metal
 		_old[f] = old
 		_worn_seat[f] = old.transform
 		_collide("old_" + f, old)
@@ -303,61 +302,172 @@ func _broken(f: String, mesh: Mesh) -> Transform3D:
 			return Transform3D.IDENTITY
 	return Transform3D(turn, pivot - turn * pivot)
 
-## Dark cracks laid on a cap's outside: five forking from the middle of its top to the rim, five running down its side.
-func _crack_mesh(src: Mesh) -> ArrayMesh:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 41
+## A cap's own frame: the middle of its round body (a lug or chain ring sticking out one side of the box is left out), its radius and the height of its top.
+func _cap_frame(src: Mesh) -> Dictionary:
 	var b := src.get_aabb()
-	var r := minf(b.size.x, b.size.z) * 0.5                    ## (a round cap, its lug or chain ring sticking out one side of the box)
+	var r := minf(b.size.x, b.size.z) * 0.5
 	var c := b.get_center()
 	if b.size.x > b.size.z * 1.1:
 		c.x = b.position.x + r
 	elif b.size.z > b.size.x * 1.1:
 		c.z = b.position.z + r
-	var cap_top := b.position.y                                ## (the cap's own top: the highest point over its middle, not the lug's)
+	var top := b.position.y
 	for v: Vector3 in src.get_faces():
 		if Vector2(v.x - c.x, v.z - c.z).length() < r * 0.7:
-			cap_top = maxf(cap_top, v.y)
-	var w := r * 0.075
-	var top := cap_top + r * 0.012
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for k in 5:                                                ## across the top
-		var a0 := TAU * float(k) / 5.0 + rng.randf_range(-0.3, 0.3)
-		var prev := Vector3(c.x, top, c.z)
-		for seg in 5:
-			var rad := r * 0.88 * float(seg + 1) / 5.0
-			var ang := a0 + rng.randf_range(-0.28, 0.28)
-			var p := Vector3(c.x + cos(ang) * rad, top, c.z + sin(ang) * rad)
-			var d := (p - prev).normalized()
-			var sd := Vector3(-d.z, 0.0, d.x) * w * (1.0 - 0.12 * float(seg))
-			st.add_vertex(prev - sd)
-			st.add_vertex(prev + sd)
-			st.add_vertex(p + sd)
-			st.add_vertex(prev - sd)
-			st.add_vertex(p + sd)
-			st.add_vertex(p - sd)
-			prev = p
-	for k in 5:                                                ## down the side, from the rim
-		var ang := TAU * (float(k) + 0.5) / 5.0 + rng.randf_range(-0.2, 0.2)
-		var prev := Vector3(c.x + cos(ang) * r * 1.01, cap_top, c.z + sin(ang) * r * 1.01)
-		for seg in 4:
-			ang += rng.randf_range(-0.12, 0.12)
-			var p := Vector3(c.x + cos(ang) * r * 1.01, cap_top - b.size.y * 0.7 * float(seg + 1) / 4.0, c.z + sin(ang) * r * 1.01)
-			var tang := Vector3(-sin(ang), 0.0, cos(ang)) * w
-			st.add_vertex(prev - tang)
-			st.add_vertex(prev + tang)
-			st.add_vertex(p + tang)
-			st.add_vertex(prev - tang)
-			st.add_vertex(p + tang)
-			st.add_vertex(p - tang)
-			prev = p
+			top = maxf(top, v.y)
+	return {"c": c, "r": r, "top": top, "box": b}
+
+static func _hash3(p: Vector3, k: float) -> float:
+	return fposmod(sin(p.x * 91.7 + p.y * 33.1 + p.z * 57.3 + k * 12.9) * 43758.5453, 1.0)
+
+## The damaged cap: the sound cap's own shape knocked about. A little off true (the rim sits lower on one side), three shallow dents, a chewed edge,
+## and the metal darker round every blow (vertex colour): no painted cracks. Every vertex moves by its position alone, so the mesh never tears at a seam.
+func _damaged_cap(src: Mesh) -> ArrayMesh:
+	var fr := _cap_frame(src)
+	var c: Vector3 = fr["c"]
+	var r: float = fr["r"]
+	var b: AABB = fr["box"]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 41
+	var dents: Array = []
+	for k in 3:
+		var ang := TAU * (float(k) + rng.randf_range(0.0, 0.7)) / 3.0
+		var rad := r * rng.randf_range(0.35, 0.95)
+		var on_top := k != 1                                    ## (two on the top, one on the side)
+		var pos := Vector3(c.x + cos(ang) * (rad if on_top else r), float(fr["top"]) - (0.0 if on_top else b.size.y * 0.3), c.z + sin(ang) * (rad if on_top else r))
+		dents.append([pos, r * rng.randf_range(0.26, 0.4), r * rng.randf_range(0.05, 0.085)])
+	var tdir := Vector2(cos(rng.randf() * TAU), sin(rng.randf() * TAU))
+	var out := ArrayMesh.new()
+	for si in src.get_surface_count():
+		var a := src.surface_get_arrays(si)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL] if a[Mesh.ARRAY_NORMAL] != null else PackedVector3Array()
+		var col := PackedColorArray()
+		col.resize(v.size())
+		for i in v.size():
+			var p := v[i]
+			var q := Vector2(p.x - c.x, p.z - c.z)
+			var rad := q.length()
+			var h := clampf((p.y - b.position.y) / maxf(b.size.y, 0.0001), 0.0, 1.0)
+			var body := 1.0 if rad < r * 1.12 else 0.0           ## (the lug is left alone)
+			var dark := 0.0
+			p.y -= 0.05 * r * (q.dot(tdir) / r) * h * body        ## off true: one side of the rim sits lower
+			for d: Array in dents:
+				var dist := (p - (d[0] as Vector3)).length()
+				var w := exp(-pow(dist / float(d[1]), 2.0)) * body
+				if w > 0.001:
+					var nn := n[i] if i < n.size() else Vector3.UP
+					p -= nn * float(d[2]) * w
+					dark += w
+			if h > 0.55 and rad > r * 0.82 and body > 0.0:        ## the rim's edge chewed: it bites in at a few places
+				var ang := atan2(q.y, q.x)
+				var bite := maxf(sin(ang * 3.0 + 0.7) * sin(ang * 7.0 + 2.1), 0.0)
+				var nz := _hash3(Vector3(roundf(ang * 6.0), 0, 0), 3.0)
+				var chip := bite * (0.5 + nz) * smoothstep(0.55, 0.9, h)
+				if rad > 0.001:
+					p.x -= q.x / rad * r * 0.06 * chip
+					p.z -= q.y / rad * r * 0.06 * chip
+				p.y -= r * 0.03 * chip
+				dark += chip * 0.8
+			var stain := _hash3(Vector3(roundf(p.x / r * 3.0), roundf(p.y / r * 3.0), roundf(p.z / r * 3.0)), 7.0)
+			var d2 := clampf(dark * 0.8, 0.0, 0.75)
+			var tint := 1.0 - 0.1 * stain                          ## (a little blotchy where it has been knocked and handled)
+			col[i] = Color(tint * (1.0 - d2), tint * (1.0 - d2 * 1.05), tint * (1.0 - d2 * 1.1))
+			v[i] = p
+		a[Mesh.ARRAY_VERTEX] = v
+		a[Mesh.ARRAY_COLOR] = col
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		out.surface_set_material(si, src.surface_get_material(si))
+	return out
+
+static var _marks_tex: ImageTexture
+## A transparent sheet of scratches, stains and pits, mapped in the cap's own space (triplanar, so it needs no UVs), the same on every variant.
+static func _marks_texture() -> ImageTexture:
+	if _marks_tex != null:
+		return _marks_tex
+	var N := 128
+	var img := Image.create(N, N, false, Image.FORMAT_RGBA8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	for k in 6:                                                ## stains: soft dark patches
+		var cx := rng.randf() * N
+		var cy := rng.randf() * N
+		var rad := rng.randf_range(9.0, 20.0)
+		for y in N:
+			for x in N:
+				var d := Vector2(x - cx, y - cy).length() / rad
+				if d < 1.0:
+					var al := (1.0 - d) * 0.42
+					var old := img.get_pixel(x, y)
+					img.set_pixel(x, y, Color(0.06, 0.045, 0.035, maxf(old.a, al)))
+	for k in 16:                                               ## scratches: thin, pale, short, mostly one way
+		var p := Vector2(rng.randf() * N, rng.randf() * N)
+		var ang := rng.randfn(0.5, 0.5)
+		var len := rng.randf_range(8.0, 34.0)
+		for i in int(len):
+			var q := p + Vector2(cos(ang), sin(ang)) * float(i)
+			img.set_pixel(posmod(int(q.x), N), posmod(int(q.y), N), Color(0.9, 0.86, 0.8, 0.62))
+	for k in 20:                                               ## pits
+		img.set_pixel(rng.randi() % N, rng.randi() % N, Color(0.03, 0.025, 0.02, 0.85))
+	_marks_tex = ImageTexture.create_from_image(img)
+	return _marks_tex
+
+func _cap_marks(mesh: Mesh) -> MeshInstance3D:
+	var fr := _cap_frame(mesh)
+	var c: Vector3 = fr["c"]
+	var r: float = fr["r"]
+	var mi := MeshInstance3D.new()
+	mi.name = "Damage"
+	mi.mesh = mesh
 	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.05, 0.035, 0.03)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_texture = _marks_texture()
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	m.uv1_triplanar = true
+	m.uv1_scale = Vector3.ONE / (r * 2.0)
 	m.roughness = 1.0
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	st.set_material(m)
-	return st.commit()
+	for si in mesh.get_surface_count():
+		mi.set_surface_override_material(si, m)
+	mi.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 1.004), c - c * 1.004)
+	mi.set_meta("no_layer", true)
+	mi.set_meta("no_dirt", true)
+	return mi
+
+## The spare: the same cap, kept clean. Its metal is the piece's own but brighter and more polished, with less patina, and a bright turned rim gives
+## it a crisp edge. (Used for the cap fitted in place of the damaged one; a sound piece keeps its original, aged cap.)
+func _spare_cap(good: MeshInstance3D) -> void:
+	for si in good.mesh.get_surface_count():
+		var mat := good.get_active_material(si) as StandardMaterial3D
+		if mat == null:
+			continue
+		var spare := mat.duplicate() as StandardMaterial3D
+		spare.albedo_color = Color(1.16, 1.13, 1.08)
+		spare.roughness = clampf(mat.roughness * 0.62, 0.22, 0.7)
+		spare.metallic = clampf(mat.metallic + 0.2, 0.0, 0.85)
+		good.set_surface_override_material(si, spare)
+	var fr := _cap_frame(good.mesh)
+	var r: float = fr["r"]
+	var rim := MeshInstance3D.new()
+	rim.name = "Rim"
+	var tor := TorusMesh.new()
+	tor.inner_radius = r * 0.9
+	tor.outer_radius = r * 0.99
+	tor.rings = 20
+	tor.ring_segments = 4
+	rim.mesh = tor
+	var rm := StandardMaterial3D.new()
+	var base := good.get_active_material(0) as StandardMaterial3D
+	rm.albedo_color = (base.albedo_color if base != null else Color(0.8, 0.8, 0.8)).lerp(Color(1, 0.96, 0.88), 0.35)
+	rm.metallic = 0.7
+	rm.roughness = 0.25
+	rim.material_override = rm
+	var c: Vector3 = fr["c"]
+	rim.position = Vector3(c.x, float(fr["top"]) - r * 0.08, c.z)
+	rim.scale = Vector3(1.0, 0.55, 1.0)
+	rim.set_meta("no_layer", true)
+	rim.set_meta("no_dirt", true)
+	good.add_child(rim)
 
 ## Takes away the loupe's shape that Models.build made for `mi` (the bench keeps its own, which follows the part).
 func _drop_shape(mi: MeshInstance3D) -> void:
@@ -531,6 +641,9 @@ func _show_tray() -> void:
 			n.mesh = src.mesh
 			for si in src.mesh.get_surface_count():
 				n.set_surface_override_material(si, src.get_active_material(si))
+			for ch in src.get_children():
+				if ch is MeshInstance3D:
+					n.add_child(ch.duplicate())
 			_tray.add_child(n)
 			var size := _model.scale.x * bench_size * (0.6 if what[1] == "strap" else 1.0)
 			var lay := Basis(Vector3.BACK, PI * 0.5) if what[1] == "strap" else Basis.IDENTITY
@@ -1083,9 +1196,9 @@ func _visuals() -> void:
 		var out := _fraction(pair[0])
 		var in_ := _fraction(pair[1])
 		_present("old_" + f, old, not off and not on)
-		old.transform = _away(f, _worn_seat[f], out)
+		old.transform = _cap_travel(_worn_seat[f], 1.0 - out, 0, old) if f == "cap" else _away(f, _worn_seat[f], out)
 		_present("new_" + f, good, on or (off and in_ > 0.0))
-		good.transform = _seat[f] if on else _away(f, _seat[f], 1.0 - in_)
+		good.transform = _seat[f] if on else (_cap_travel(_seat[f], in_, 1, good) if f == "cap" else _away(f, _seat[f], 1.0 - in_))
 	if _new.has("stone"):
 		var set_ := Mechanism.done(item, "stone")
 		var k := _fraction("stone")
@@ -1111,6 +1224,31 @@ func _away(f: String, seat: Transform3D, k: float) -> Transform3D:
 		var c: Vector3 = (_new[f] as MeshInstance3D).mesh.get_aabb().get_center()
 		var spin := Basis(Vector3.UP, k * TAU * 1.5)
 		t = t * Transform3D(spin, c - spin * c)
+	return t
+
+## A cap's journey between its seat and its square in the parts tray, `e` 0 (lying in the tray) .. 1 (seated): across and up in one short arc, then turned down
+## into its thread (a three-quarter turn, easing in). Run backwards it is the way off. It starts and ends exactly where the tray's copy lies, so nothing pops.
+func _cap_travel(seat: Transform3D, e: float, cell: int, part: MeshInstance3D) -> Transform3D:
+	if e >= 1.0:
+		return seat
+	var c := part.mesh.get_aabb().get_center()
+	var lift := func(h: float, spin: float) -> Transform3D:
+		var t := seat
+		t.origin += Vector3(0.0, h, 0.0)
+		var sp := Basis(Vector3.UP, spin)
+		return t * Transform3D(sp, c - sp * c)
+	var turn := TAU * 0.75
+	var parent := part.get_parent() as Node3D
+	if e >= 0.5 or not on_bench or parent == null or not parent.is_inside_tree():
+		var v := smoothstep(0.0, 1.0, clampf((e - 0.5) * 2.0, 0.0, 1.0))
+		return lift.call(0.28 * (1.0 - v), turn * (1.0 - v))
+	var size := _model.scale.x * bench_size
+	var cc: Vector2 = Shop.TRAY_CELLS[cell]
+	var at := Shop.WORK_TRAY + Vector3(cc.x, 0.034, cc.y)
+	var tray := parent.global_transform.affine_inverse() * Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * size), at - c * size)
+	var u := smoothstep(0.0, 1.0, e * 2.0)
+	var t := tray.interpolate_with(lift.call(0.28, turn) as Transform3D, u)
+	t.origin.y += sin(u * PI) * 0.05
 	return t
 
 func _present(pname: String, mi: MeshInstance3D, there: bool) -> void:

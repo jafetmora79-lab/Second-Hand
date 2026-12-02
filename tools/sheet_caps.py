@@ -7,7 +7,7 @@ ids = ["canteen_military_surplus", "canteen_ranchers", "canteen_mountain_expedit
 w, h = 280, 210
 sheet = Image.new("RGB", (w * 3, h * len(ids)))
 for r, i in enumerate(ids):
-    for c, st in enumerate(["cracked", "sound", "replaced"]):
+    for c, st in enumerate(["damaged", "original", "spare"]):
         im = Image.open("build/caps/%s_%s.png" % (i, st)).convert("RGB").resize((w, h))
         ImageDraw.Draw(im).text((6, 5), "%s  %s" % (i, st), fill=(255, 255, 255))
         sheet.paste(im, (c * w, r * h))
