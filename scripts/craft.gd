@@ -12,21 +12,40 @@ const KITS := [
 	{"id": "cleaning", "name": "Basic Cleaning Kit", "short": "cleaning kit", "price": 45, "days": 1, "needs": "",
 		"tools": ["soft_brush", "cloth"], "contents": "Soft brush and polishing cloth.", "unlocks": "Cleaning and polishing"},
 	{"id": "mechanical", "name": "Mechanical Repair Kit", "short": "repair kit", "price": 85, "days": 2, "needs": "cleaning",
-		"tools": ["screwdriver", "oiler"], "contents": "Screwdriver, precision oiler and basic repair supplies.", "unlocks": "Basic mechanical repairs",
-		"proof": ["screwdriver"], "note": "Many repairs also need tweezers, from the advanced kit."},
+		"tools": ["screwdriver", "oiler", "pliers"], "contents": "Screwdriver, precision oiler and small padded pliers.", "unlocks": "Basic mechanical repairs",
+		"proof": ["screwdriver"], "note": "Real screws, pivots, pins and small metal fittings."},
 	{"id": "advanced", "name": "Advanced Restoration Kit", "short": "advanced kit", "price": 150, "days": 2, "needs": "mechanical",
-		"tools": ["tweezers", "rust_brush"], "contents": "Tweezers and rust brush.", "unlocks": "Advanced restoration"},
+		"tools": ["rust_brush", "needle_thread", "adhesive"], "contents": "Corrosion brush, needle and thread, and an adhesive applicator.", "unlocks": "Advanced restoration",
+		"proof": ["tweezers", "rust_brush"], "note": "Corrosion, leather seams, patches and coverings."},
 	{"id": "precision", "name": "Precision Restoration Kit", "short": "precision kit", "price": 250, "days": 3, "needs": "advanced",
-		"tools": [], "contents": "Specialist components and restoration manuals.", "unlocks": "Precision repairs and collector commissions"},
+		"tools": ["tweezers", "case_opener"], "contents": "Precision tweezers and a precision case-opening tool.", "unlocks": "Precision repairs and collector commissions",
+		"note": "Delicate components, stones and press-fit casings."},
 ]
-## Shown on the bench's guide the first time a tool is used.
+## The first-use card for each tool (the owner's approved text): [title, what it does, how to use it].
+const CARDS := {
+	"soft_brush": ["Soft Brush", "Removes loose dirt without harming the original finish.", "Hold left-click and brush across the dirty surface."],
+	"cloth": ["Polishing Cloth", "Brings back the original finish without removing its character.", "Hold left-click and gently rub the surface."],
+	"screwdriver": ["Screwdriver", "Loosens and secures mechanical fastenings.", "Hold left-click over the screw to turn it."],
+	"oiler": ["Precision Oiler", "A little oil can free a stiff mechanical fitting.", "Left-click the indicated pivot to apply a drop."],
+	"pliers": ["Precision Pliers", "Grips small metal fittings and corrects minor bends.", "Hold left-click over the affected fitting."],
+	"rust_brush": ["Corrosion Brush", "Removes surface corrosion from suitable metal fittings.", "Hold left-click and scrub the affected area."],
+	"needle_thread": ["Needle and Thread", "Repairs split seams in leather and fabric coverings.", "Hold left-click along the damaged seam."],
+	"adhesive": ["Adhesive Applicator", "Secures loose coverings and suitable restoration patches.", "Apply the adhesive to the indicated area, then fit the patch."],
+	"tweezers": ["Precision Tweezers", "Handles delicate parts that are too small to grip comfortably.", "Hold left-click over the small component."],
+	"case_opener": ["Precision Opening Tool", "Releases delicate press-fit covers without damaging their edges.", "Hold left-click at the indicated opening lip."],
+}
+## Shown on the bench's guide the first time a tool is used (the card's own words, in one line).
 const FIRST_USE := {
 	"soft_brush": "Hold the left button on the piece and rub: it lifts dirt and harms nothing.",
 	"cloth": "Rub tarnish with it until the metal shows; on wood it buffs.",
-	"screwdriver": "Hold it on the glowing mark to turn a screw or open a cover.",
+	"screwdriver": "Hold it on the glowing mark to turn a screw.",
 	"tweezers": "Hold them on the glowing mark to lift small parts out or set them in.",
 	"oiler": "Touch the glowing mark: one drop is enough. Oil costs money each time it's used up.",
 	"rust_brush": "Only for rust and verdigris: rub in short strokes where it shows.",
+	"pliers": "Hold them on the glowing mark to grip a small fitting.",
+	"needle_thread": "Hold the needle along the damaged seam.",
+	"adhesive": "Touch the glowing area, then fit the patch.",
+	"case_opener": "Hold it at the glowing lip to release the cover.",
 }
 
 var delivered: Array = []                   ## kit ids that have arrived

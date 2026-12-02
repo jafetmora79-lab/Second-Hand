@@ -1210,6 +1210,10 @@ func select_tool(kind: String) -> void:
 	if restoring:
 		bench_tools.pick(kind)
 		_show_repair()
+		if not kind in craft.seen and not (tutor.active() and tutor.tag == "bench"):
+			ui.show_tool_card(kind)                          ## the first time in hand: what it is for and how to use it
+		else:
+			ui.hide_tool_card()
 
 ## Puts the piece back on its shelf (progress kept).
 func stop_restore(keep_open: bool = false) -> void:
@@ -1467,8 +1471,6 @@ static func _tool_name(kind: String) -> String:
 func bench_guide() -> String:
 	if not restoring:
 		return ""
-	if not tool_down and tool_kind in tools_owned and not tool_kind in craft.seen and _bench_next() != Restore.NONE:      ## a new tool: how it is used
-		return "New, the %s. %s\n%s" % [String(BenchTools.INFO[tool_kind]["name"]).to_lower(), Craft.FIRST_USE[tool_kind], _bench_next()]
 	return _bench_next()
 
 func _bench_next() -> String:
@@ -1487,6 +1489,8 @@ func _bench_next() -> String:
 		return "Turn it with its face toward you, then leave it: the needle should settle on north."
 	if kind == "tool" or kind == "brush":
 		var tool := String(s["tool"])
+		if tool == "" and int(s.get("cost", 0)) <= money:    ## by hand: nothing to pick up
+			return "%s: put any tool down, then hold the left button on the glowing mark." % s["text"] if not tool_down else "%s: hold the left button on the glowing mark." % s["text"]
 		if int(s.get("cost", 0)) > money:
 			if FrontierItems.has_kind(String(it["kind"])):
 				return FrontierText.message("cash")
@@ -1638,8 +1642,15 @@ func _deliveries() -> void:
 ## A tool used for the first time has been tried: no more instructions for it.
 func _note_tried() -> void:
 	if _tried != "" and not _tried in craft.seen:
-		craft.seen.append(_tried)
+		craft.seen.append(_tried)                            ## shown how, and used: not shown again (saved with the week)
 	_tried = ""
+	ui.hide_tool_card()
+
+## "Skip" on a tool's card: counted as seen.
+func skip_tool_card(kind: String) -> void:
+	if not kind in craft.seen:
+		craft.seen.append(kind)
+	ui.hide_tool_card()
 
 ## A repair step done: say so, and the card and the appraisal catch up.
 func _repair_step(id: String, text: String) -> void:
@@ -1704,15 +1715,22 @@ func _bench_frame() -> void:
 	var it: Dictionary = restore_st["item"]
 	if bench_tools.touching and not bench_tools.held in craft.seen:
 		_tried = bench_tools.held
+		ui.tool_card_used(bench_tools.held)
 	var mech := Mechanism.of(n)
 	if mech != null:
-		if not _scrubbing:
+		if not _scrubbing and not _hand_down:
 			_press_pos = Vector2.INF
 		elif _press_pos == Vector2.INF:
 			_press_pos = bench_mouse
-		mech.still = _scrubbing and bench_mouse.distance_to(_press_pos) < STILL
-		mech.bench_update(get_process_delta_time(), bench_tools.held if bench_tools.in_hand() else "", bench_tools.tip_world,
-			bench_tools.touching, _stroke_t > 0.0)
+		mech.still = (_scrubbing or _hand_down) and bench_mouse.distance_to(_press_pos) < STILL
+		var in_hand := bench_tools.held if bench_tools.in_hand() else ""
+		var tip := bench_tools.tip_world
+		var pressed := bench_tools.touching
+		if in_hand == "":                                    ## the hands: the tip is where the pointer meets the piece
+			var aim := _tool_aim()
+			tip = aim["pos"] if aim.get("hit", false) else Vector3.INF
+			pressed = _hand_down and aim.get("hit", false)
+		mech.bench_update(get_process_delta_time(), in_hand, tip, pressed, _stroke_t > 0.0)
 		if not restoring:
 			return
 	if _rubbed:
@@ -2129,12 +2147,7 @@ func _lesson_frame() -> void:
 		return
 	var it: Dictionary = restore_st["item"]
 	var repair := Restore.step(it, tools_owned, craft)
-	var order: Array = [tool_kind] + BenchTools.KINDS
-	for tool: String in order:
-		if "bench" in lessons and tool in tools_owned and not tool in lessons and not tool in craft.seen and TutorialSteps.LESSONS.has(tool) \
-				and (work_left(tool) > 0.05 or String(repair.get("tool", "")) == tool):
-			tutor.start(TutorialSteps.tool_lesson(self, tool), tool)
-			return
+	## (a tool's first-use card, shown when it is picked up, has taken the place of the old one-line lessons)
 
 ## They ring. The porch camera comes on and shows them. At the bench you're told, and left to finish what you're doing; otherwise
 ## you turn to the monitor.
@@ -3841,8 +3854,10 @@ func _unhandled_input(event: InputEvent) -> void:
 					choose_tool(tool)
 					return
 				_scrubbing = not tool_down and _on_piece(at)
+				_hand_down = tool_down and _on_piece(at)
 			else:
 				_scrubbing = false
+				_hand_down = false
 		elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_RIGHT:
 			## held and moved on the piece it turns it; let go where it went down, it works the part there
 			var rb := event as InputEventMouseButton
@@ -3931,6 +3946,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		var right := cam.global_transform.basis.x
 		want_q = (Quaternion(Vector3.UP, mm.relative.x * 0.008) * Quaternion(right, mm.relative.y * 0.008) * want_q).normalized()
 
+var _hand_down := false                  ## the left button is held on the piece with nothing in hand: the hands at work (a step whose tool is "")
 var tool_down := false                     ## the chosen tool is back on the roll: nothing in your hand
 var _right_from := Vector2.INF             ## where the right button went down on the piece at the bench (INF: it isn't down)
 var bench_lamp := false                    ## the work lamp, as you left it
@@ -4024,6 +4040,7 @@ func put_tool_down() -> void:
 		return
 	tool_down = true
 	_scrubbing = false
+	ui.hide_tool_card()
 	bench_tools.put_down()
 	_show_repair()
 

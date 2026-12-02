@@ -21,19 +21,19 @@ const TASKS := {
 	# mechanical repair kit
 	"stud_off": {"kind": "tool", "tool": "screwdriver", "hold": 1.0, "fault": "stud"},
 	"stud_on": {"kind": "tool", "tool": "screwdriver", "hold": 1.1, "fault": "stud", "cost": 4, "final": true},
-	"cap_off": {"kind": "tool", "tool": "screwdriver", "hold": 1.0, "fault": "cap"},
-	"cap_on": {"kind": "tool", "tool": "screwdriver", "hold": 1.2, "fault": "cap", "cost": 4, "final": true},
+	"cap_off": {"kind": "tool", "tool": "", "hold": 1.0, "fault": "cap"},
+	"cap_on": {"kind": "tool", "tool": "", "hold": 1.2, "fault": "cap", "cost": 4, "final": true},
 	# advanced restoration kit
 	"rust": {"kind": "clean", "layers": ["corrosion"], "below": 0.15, "kit": "advanced"},
 	"polish": {"kind": "brush", "tool": "cloth", "mark": "polish", "kit": "advanced", "cost": 2, "share": 0.05},
-	"strap_off": {"kind": "tool", "tool": "tweezers", "hold": 1.0, "fault": "strap", "kit": "advanced"},
-	"strap_on": {"kind": "tool", "tool": "tweezers", "hold": 1.4, "fault": "strap", "kit": "advanced", "cost": 6, "final": true},
-	"stitch": {"kind": "tool", "tool": "tweezers", "hold": 2.2, "fault": "stitch", "kit": "advanced", "cost": 2, "final": true},
+	"strap_off": {"kind": "tool", "tool": "", "hold": 1.0, "fault": "strap"},
+	"strap_on": {"kind": "tool", "tool": "", "hold": 1.4, "fault": "strap", "cost": 6, "final": true},
+	"stitch": {"kind": "tool", "tool": "needle_thread", "hold": 2.2, "fault": "stitch", "kit": "advanced", "cost": 2, "final": true},
 	# precision restoration kit
 	"stone": {"kind": "tool", "tool": "tweezers", "hold": 1.6, "fault": "stone", "kit": "precision", "cost": 12, "final": true},
-	"pin_off": {"kind": "tool", "tool": "tweezers", "hold": 0.9, "fault": "pin", "kit": "precision"},
-	"pin_on": {"kind": "tool", "tool": "tweezers", "hold": 1.2, "fault": "pin", "kit": "precision", "cost": 3, "final": true},
-	"straighten": {"kind": "tool", "tool": "tweezers", "hold": 2.0, "fault": "bent", "kit": "precision", "final": true},
+	"pin_off": {"kind": "tool", "tool": "pliers", "hold": 0.9, "fault": "pin"},
+	"pin_on": {"kind": "tool", "tool": "pliers", "hold": 1.2, "fault": "pin", "cost": 3, "final": true},
+	"straighten": {"kind": "tool", "tool": "pliers", "hold": 2.0, "fault": "bent", "final": true},
 }
 ## The order steps are done in (after "case"): by the equipment they need, so nothing waits behind a tool not yet delivered.
 const ORDER := ["engraving", "grip", "covering", "leather", "decor", "stud_off", "stud_on", "cap_off", "cap_on", "rust", "polish",

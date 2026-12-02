@@ -1574,6 +1574,91 @@ func _page_button(text: String, kind: String, cb: Callable) -> Button:
 	b.pressed.connect(cb)
 	return b
 
+## The first-use card of a tool, shown the first time it is picked up: its picture, name, what it is for, how to use it, and the mouse
+## button to use. It sits at the left, clear of the piece and the tools, and goes (smoothly) once the tool has been used on the piece,
+## or when another is taken up, or when skipped. Nothing waits on it.
+var _tool_card: PanelContainer
+var _tool_card_kind := ""
+var _tool_card_alpha := 0.0
+var _tool_card_going := -1.0               ## >= 0: the tool has been used; the card stays this many seconds more, then fades
+func show_tool_card(kind: String) -> void:
+	if not Craft.CARDS.has(kind):
+		return
+	if _tool_card == null:
+		_tool_card = PanelContainer.new()
+		_tool_card.name = "ToolCard"
+		_tool_card.add_theme_stylebox_override("panel", UiStyle.parchment_box(14.0, "parch_tall"))
+		_tool_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_tool_card.modulate.a = 0.0
+		add_child(_tool_card)
+	_tool_card_kind = kind
+	_tool_card_going = -1.0
+	for c in _tool_card.get_children():
+		c.queue_free()
+	var card: Array = Craft.CARDS[kind]
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 5)
+	var pic := TextureRect.new()
+	pic.texture = load("res://assets/ui/toolcards/%s.png" % kind) as Texture2D
+	pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	pic.custom_minimum_size = Vector2(190, 140)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(pic)
+	var title := _ink(String(card[0]), 18)
+	title.add_theme_font_override("font", UiStyle.ui_font())
+	v.add_child(title)
+	var what := _ink(String(card[1]), 13, UiStyle.INK_SOFT)
+	what.add_theme_font_override("font", UiStyle.ui_font())
+	what.custom_minimum_size.x = 200
+	v.add_child(what)
+	var how := HBoxContainer.new()
+	var mouse := TextureRect.new()
+	mouse.texture = load("res://assets/ui/tutorial/mouse_left.png") as Texture2D
+	mouse.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	mouse.custom_minimum_size = Vector2(26, 34)
+	mouse.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	mouse.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	mouse.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	how.add_child(mouse)
+	var line := _ink(String(card[2]), 13)
+	line.add_theme_font_override("font", UiStyle.ui_font())
+	line.custom_minimum_size.x = 168
+	how.add_child(line)
+	v.add_child(how)
+	var skip := _page_button("Skip", "paper", func() -> void: game.skip_tool_card(kind))
+	skip.size_flags_horizontal = Control.SIZE_SHRINK_END
+	v.add_child(skip)
+	_tool_card.add_child(v)
+	_tool_card.reset_size()
+
+func hide_tool_card() -> void:
+	_tool_card_kind = ""
+	_tool_card_going = -1.0
+
+## The tool has done its work on the piece: the card stays a moment (so it can be read), then fades.
+func tool_card_used(kind: String) -> void:
+	if kind == _tool_card_kind and _tool_card_going < 0.0:
+		_tool_card_going = 1.6
+
+func _frame_tool_card(delta: float) -> void:
+	if _tool_card == null:
+		return
+	if _tool_card_going >= 0.0:
+		_tool_card_going -= delta
+		if _tool_card_going <= 0.0:
+			hide_tool_card()
+	var want := 1.0 if _tool_card_kind != "" and game.restoring and not game._finishing else 0.0
+	_tool_card_alpha = move_toward(_tool_card_alpha, want, delta * 3.0)
+	_tool_card.modulate.a = _tool_card_alpha
+	_tool_card.visible = _tool_card_alpha > 0.0
+	if _tool_card.visible:
+		_tool_card.mouse_filter = Control.MOUSE_FILTER_STOP if _tool_card_kind != "" else Control.MOUSE_FILTER_IGNORE
+		_tool_card.reset_size()
+		var top := _slip_top() + (110.0 if bench_progress >= 0.0 else 0.0)
+		_tool_card.position = Vector2(24.0, minf(top, get_viewport_rect().size.y - _tool_card.size.y - 60.0)).round()
+
 ## While a piece is on the bench.
 func show_restore_actions() -> void:
 	hide_actions()
@@ -1581,9 +1666,6 @@ func show_restore_actions() -> void:
 	if not Touch.on:                                         ## (a touch screen has it among its own buttons)
 		_action("Find the dirt (V)", func() -> void: game.set_seek(not game.seeking), "paper")
 	_action("Put it back", func() -> void: game.stop_restore(), "stop")
-	if not Touch.on and game.day <= KEY_DAYS:                 ## the first days: how the bench's two buttons work, along the foot of the screen
-		_hint_label.text = "Hold the left button on the piece: use your tool      Hold the right button and drag: turn the piece      V: show the dirt"
-		_hint.visible = true
 
 var bench_progress := -1.0                 ## 0..1 while a piece is being cleaned, -1 otherwise
 var repair_progress := -1.0                ## 0..1 while there is a repair the tools can carry on, -1 otherwise
@@ -2487,6 +2569,7 @@ func _process(delta: float) -> void:
 	_frame_selection()
 	_frame_guidance(delta)
 	_frame_ledger_tag(delta)
+	_frame_tool_card(delta)
 	_frame_rest(delta)
 
 ## The speech box on a computer's screen.

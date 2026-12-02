@@ -100,7 +100,7 @@ func run() -> void:
 	await wait(0.5)
 	g.select_tool("soft_brush")
 	await wait(0.2)
-	check(g.restoring and g.bench_guide().begins_with("New, the soft brush."), "a new tool comes with a short instruction")
+	check(g.restoring and g.ui._tool_card_kind == "soft_brush", "a new tool comes with its first-use card")
 	g.stop_restore()
 	await wait(0.8)
 	# ---------------- without the advanced kit: rust stays
@@ -127,7 +127,7 @@ func run() -> void:
 	check(g.order_kit("advanced") and g.craft.order_of("advanced")["arrives"] == 6, "the advanced kit, ordered day 4, is due day 6")
 	g.day = 6
 	g._deliveries()
-	check("rust_brush" in g.tools_owned and "tweezers" in g.tools_owned and board.call("advanced"), "day 6: tweezers and rust brush")
+	check("rust_brush" in g.tools_owned and "needle_thread" in g.tools_owned and "adhesive" in g.tools_owned and not "tweezers" in g.tools_owned and board.call("advanced"), "day 6: corrosion brush, needle and thread, adhesive (tweezers wait for the precision kit)")
 	g.start_restore(ln)
 	await wait(1.0)
 	g.select_tool("rust_brush")
@@ -248,11 +248,11 @@ func run() -> void:
 	old["tools"] = ["soft_brush", "cloth", "screwdriver", "tweezers", "oiler", "rust_brush"]
 	var till := int(old["money"])
 	write.call(old)
-	check(h.load_game() and h.money == till and h.craft.delivered == ["cleaning", "mechanical", "advanced"] and h.craft.spent == 0 and h.tools_owned.size() == 6 and not h.craft.allows({"kind": "pocket_watch"}), "a week from the lessons keeps its three levels as kits, paying nothing")
+	check(h.load_game() and h.money == till and h.craft.delivered == ["cleaning", "mechanical", "advanced"] and h.craft.spent == 0 and (old["tools"] as Array).all(func(k: String) -> bool: return k in h.tools_owned) and h.tools_owned.size() == 9 and not h.craft.allows({"kind": "pocket_watch"}), "a week from the lessons keeps its three levels as kits, and every tool it had (tweezers too), paying nothing")
 	old.erase("craft")
 	old["tools"] = ["soft_brush", "cloth", "screwdriver", "rust_brush"]
 	write.call(old)
-	check(h.load_game() and (old["tools"] as Array).all(func(k: String) -> bool: return k in h.tools_owned) and h.tools_owned.size() == 5 and "oiler" in h.tools_owned and h.craft.delivered == ["cleaning", "mechanical"] and h.money == till, "an older week keeps its tools, a bought one too, and its repair kit is complete (%s)" % ", ".join(h.tools_owned))
+	check(h.load_game() and (old["tools"] as Array).all(func(k: String) -> bool: return k in h.tools_owned) and h.tools_owned.size() == 6 and "oiler" in h.tools_owned and "pliers" in h.tools_owned and h.craft.delivered == ["cleaning", "mechanical"] and h.money == till, "an older week keeps its tools, a bought one too, and its repair kit is complete (%s)" % ", ".join(h.tools_owned))
 	check(h.craft.allows({"kind": "pocket_watch"}), "...and may still work on a watch")
 	old["craft"] = {"level": 0}
 	old["tools"] = []

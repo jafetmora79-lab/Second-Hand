@@ -15,7 +15,7 @@ class_name BenchTools
 ## What each tool takes off is in INFO "removes" (by Condition layer) and "reach" (its brush size); the wire brush "needs" rust to work on.
 ## "cleans" is how hard it takes dirt. The screwdriver, the tweezers and the oiler only touch, for now.
 
-const KINDS: Array[String] = ["soft_brush", "cloth", "screwdriver", "tweezers", "oiler", "rust_brush"]
+const KINDS: Array[String] = ["soft_brush", "cloth", "screwdriver", "tweezers", "oiler", "rust_brush", "pliers", "needle_thread", "adhesive", "case_opener"]
 const INFO := {
 	"soft_brush": {"name": "Soft brush", "short": "Brush", "cleans": 1.0, "reach": 1.0, "sound": "tool_brush", "every": 0.16, "lean": 0.62,
 		"removes": {"dirt": 1.0},
@@ -32,6 +32,14 @@ const INFO := {
 	"rust_brush": {"name": "Rust brush", "short": "Rust brush", "cleans": 1.6, "reach": 0.6, "sound": "tool_rust", "every": 0.12, "lean": 0.6,
 		"removes": {"dirt": 1.6, "corrosion": 1.0, "tarnish": 0.4}, "needs": "corrosion",
 		"fx": Color(0.62, 0.32, 0.14), "tip": "Stiff brass wire for rust and verdigris, in a narrow line. Only where there's rust: it would scar anything else."},
+	"pliers": {"name": "Precision pliers", "short": "Pliers", "cleans": 0.0, "reach": 0.0, "sound": "tool_tweeze", "every": 0.0, "lean": 0.55, "removes": {},
+		"fx": null, "tip": "Small padded jaws for pins, fittings and minor bends. It cleans nothing."},
+	"needle_thread": {"name": "Needle and thread", "short": "Needle", "cleans": 0.0, "reach": 0.0, "sound": "tool_cloth", "every": 0.3, "lean": 0.5, "removes": {},
+		"fx": null, "tip": "Stitches split leather and fabric seams. It cleans nothing."},
+	"adhesive": {"name": "Adhesive applicator", "short": "Adhesive", "cleans": 0.0, "reach": 0.0, "sound": "tool_oil", "every": 0.0, "lean": 0.5, "removes": {},
+		"fx": Color(0.78, 0.55, 0.2), "tip": "Glue for patches and loose coverings. It cleans nothing."},
+	"case_opener": {"name": "Precision opening tool", "short": "Opener", "cleans": 0.0, "reach": 0.0, "sound": "tool_screw", "every": 0.0, "lean": 0.55, "removes": {},
+		"fx": null, "tip": "A broad blunt blade for press-fit covers. It cleans nothing."},
 }
 const HOVER := 0.01                        ## the tip's gap above the surface while you aren't pressing (m)
 const PICK_TIME := 0.38                    ## seconds to lift a tool off the roll (or lay it back)
@@ -63,12 +71,19 @@ var fx: CPUParticles3D
 
 ## Lays the roll and the tools out on the bench: `at` the roll's middle on the countertop, tools pointing `along` (away from you), in a
 ## row `across`.
+## Where each tool lives: on the roll beside the mat (the things that lie flat), on the pegboard hooks (the long metal ones), or in the
+## parts tray (the needle). The same everywhere, whoever owns what: only what has arrived is shown.
+const ROLL_KINDS := ["soft_brush", "cloth"]
+const BACK_ROW := {"oiler": 0.33, "adhesive": 0.41}             ## lying at the back of the bench, right of the manuals (z)
+const PEGGED := {"screwdriver": -0.15, "pliers": -0.06, "case_opener": 0.03, "tweezers": 0.12, "rust_brush": 0.21}    ## (z along the board)
+const IN_TRAY := ["needle_thread"]
+
 func setup(at: Vector3, along: Vector3, across: Vector3) -> void:
 	along = along.normalized()
 	across = across.normalized()
 	var roll := MeshInstance3D.new()
 	var rb := BoxMesh.new()
-	rb.size = Vector3(0.27, 0.004, ROLL_GAP * KINDS.size() + 0.03)
+	rb.size = Vector3(0.27, 0.004, ROLL_GAP * ROLL_KINDS.size() + 0.03)
 	roll.mesh = rb
 	roll.material_override = _mat(Color(0.32, 0.17, 0.09), 0.9)
 	roll.name = "ToolRoll"
@@ -81,7 +96,32 @@ func setup(at: Vector3, along: Vector3, across: Vector3) -> void:
 		add_child(m)
 		models[kind] = m
 		var lie: float = m.get_meta("lie")
-		var spot := at + across * ((float(i) - (KINDS.size() - 1) * 0.5) * ROLL_GAP) + along * 0.1 + Vector3(0, 0.004 + lie, 0)
+		var slot := ROLL_KINDS.find(kind)
+		if PEGGED.has(kind):                                 ## hung on the board by its handle end, its tip down
+			rests[kind] = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(Shop.PEG_X, 1.46 - float(m.get_meta("length")), float(PEGGED[kind])))
+			m.global_transform = rests[kind]
+			continue
+		if BACK_ROW.has(kind):
+			var by := -along
+			var bx := across
+			var bz := bx.cross(by)
+			if bz.y < 0.0:
+				bx = -bx
+				bz = -bz
+			rests[kind] = Transform3D(Basis(bx, by, bz), Vector3(4.47, Shop.COUNTER_TOP + 0.004 + lie, float(BACK_ROW[kind])))
+			m.global_transform = rests[kind]
+			continue
+		if kind in IN_TRAY:                                  ## laid across the parts tray
+			var ty := -along
+			var tx := across
+			var tz := tx.cross(ty)
+			if tz.y < 0.0:
+				tx = -tx
+				tz = -tz
+			rests[kind] = Transform3D(Basis(tx, ty, tz), Shop.WORK_TRAY + along * 0.09 + Vector3(0, 0.03 + lie, 0))
+			m.global_transform = rests[kind]
+			continue
+		var spot := at + across * ((float(slot) - (ROLL_KINDS.size() - 1) * 0.5) * ROLL_GAP) + along * 0.1 + Vector3(0, 0.004 + lie, 0)
 		# lying flat: the handle toward you (-along), its working face to the side
 		var y := -along
 		var x := across
@@ -91,7 +131,7 @@ func setup(at: Vector3, along: Vector3, across: Vector3) -> void:
 			z = -z
 		rests[kind] = Transform3D(Basis(x, y, z), spot)
 		if kind == "cloth":                                  ## the cloth lies flat, as folded
-			rests[kind] = Transform3D(Basis(), at + across * ((float(i) - (KINDS.size() - 1) * 0.5) * ROLL_GAP) + along * 0.085 + Vector3(0, 0.0045, 0))
+			rests[kind] = Transform3D(Basis(), at + across * ((float(slot) - (ROLL_KINDS.size() - 1) * 0.5) * ROLL_GAP) + along * 0.085 + Vector3(0, 0.0045, 0))
 		m.global_transform = rests[kind]
 	fx = CPUParticles3D.new()
 	fx.emitting = false
@@ -264,9 +304,9 @@ func _animate(m: Node3D, target: Transform3D, aim: Dictionary, press: bool, delt
 	var b := target.basis
 	var tip := target.origin
 	_reset_parts(m)
-	if held == "tweezers":                                  ## closing on what they're pressed to, held, and opening again as you let go
+	if held == "tweezers" or held == "pliers":              ## closing on what they're pressed to, held, and opening again as you let go
 		_pinch = move_toward(_pinch, 1.0 if press else 0.0, delta * (9.0 if press else 6.0))
-		var shut := smoothstep(0.0, 1.0, _pinch) * PINCH_ANGLE
+		var shut := smoothstep(0.0, 1.0, _pinch) * (PINCH_ANGLE if held == "tweezers" else 0.07)
 		_part(m, "arm_a").rotation.z = -shut
 		_part(m, "arm_b").rotation.z = shut
 	if not press:
@@ -302,6 +342,15 @@ func _animate(m: Node3D, target: Transform3D, aim: Dictionary, press: bool, delt
 			b = b.rotated(b.y, sin(_twist) * 0.9)
 		"oiler":
 			_part(m, "body").position.y = float(_part(m, "body").get_meta("y")) - 0.003 * SIZE
+		"needle_thread":                                     ## a short stitching motion: in through the seam and back out
+			var stitch := (0.5 + 0.5 * sin(_clock * 7.0)) if moving else 0.0
+			tip -= b.y * stitch * 0.009
+			b = b.rotated(b.x, sin(_clock * 3.5) * 0.12 * (1.0 if moving else 0.3))
+		"adhesive":                                          ## dabbed on, the brush giving a little
+			b = b.rotated(b.x, sin(_clock * 5.0) * 0.1 * (1.0 if moving else 0.3))
+			_squash(_part(m, "brush"), 0.9 - 0.06 * absf(sin(_clock * 5.0)), 1.1)
+		"case_opener":                                       ## a small controlled lever at the lip, and back
+			b = b.rotated(b.x, -0.32 * smoothstep(0.0, 1.0, absf(sin(_clock * 1.6))))
 	tip = _onto(tip, n)
 	return Transform3D(b.orthonormalized(), tip)
 
@@ -334,7 +383,7 @@ func _feedback(aim: Dictionary, delta: float) -> void:
 		fx.emitting = false
 		return
 	fx.global_transform = Transform3D(_frame(aim["normal"], aim["right"]), tip_world)
-	if held == "oiler":
+	if held == "oiler" or held == "adhesive":
 		if started:
 			fx.restart()                                         ## a drop or two, once per dab
 		return
@@ -348,7 +397,7 @@ func _fx_for(kind: String) -> void:
 		return
 	fx.color = col
 	match kind:
-		"oiler":
+		"oiler", "adhesive":
 			fx.amount = 2
 			fx.one_shot = true
 			fx.explosiveness = 1.0
@@ -411,7 +460,8 @@ static func _skin(metal: bool) -> StandardMaterial3D:
 
 ## [length up the handle, half thickness as it lies on the roll], metres before SIZE.
 const SHAPE := {"soft_brush": [0.15, 0.009], "rust_brush": [0.13, 0.0065], "cloth": [0.03, 0.001], "screwdriver": [0.125, 0.007],
-	"tweezers": [0.115, 0.004], "oiler": [0.09, 0.0155]}
+	"tweezers": [0.115, 0.004], "oiler": [0.09, 0.0155], "pliers": [0.142, 0.007], "needle_thread": [0.144, 0.011], "adhesive": [0.133, 0.0155],
+	"case_opener": [0.112, 0.008]}
 
 static func _build(kind: String) -> Node3D:
 	var r := Node3D.new()

@@ -46,8 +46,9 @@ const SCREEN_TOP := 1.7
 const WORK_BENCH := Rect2(3.78, -0.33, 0.85, 1.19)      ## its top, seen from above: x, z, width (x), length (z); its back on the wall
 const WORK_EYE := Vector3(3.06, 1.62, 0.35)             ## where you stand to work (the camera leans in from here)
 const WORK_SPOT := Vector3(4.09, 1.17, 0.135)           ## where a piece sits: right over the middle of the mat; it turns about a point just above this
-const WORK_TOOL_ROLL := Vector3(4.05, COUNTER_TOP, 0.56)  ## the tool roll's middle, to the right of the piece
+const WORK_TOOL_ROLL := Vector3(4.05, COUNTER_TOP, 0.44)  ## the tool roll's middle, to the right of the piece
 const WORK_TRAY := Vector3(3.9, COUNTER_TOP, -0.2)      ## the tray for screws and small parts, to the left
+const PEG_X := ROOM_R - 0.1 - 0.065                   ## where the tools hang on the pegboard, just off the board (LogWall.HALF_D is 0.1)
 const WORK_LAMP_BASE := Vector3(4.52, COUNTER_TOP, -0.23)
 const WORK_LAMP_HEAD := Vector3(4.37, 1.43, -0.11)      ## the work lamp's shade: its light falls from here on the piece
 ## The way on foot between the till and the bench: out through the gap behind the right arm of the counter.
@@ -680,29 +681,9 @@ static func _tool_board(holder: Node3D, z0: float, z1: float) -> void:
 		_rod(holder, Vector3(x - 0.012, y, z), Vector3(x - 0.012, y + 0.014, z), 0.0028, brass)
 	var rod := func(p: Vector2, q: Vector2, r: float, m: Material) -> void:      ## in (z, y) on the board
 		_rod(holder, Vector3(x, p.y, p.x), Vector3(x, q.y, q.x), r, m)
-	# the spare screwdriver and rust brush: the bench's own models, hung up
-	var mark := holder.get_child_count()
-	for spare: Array in [["screwdriver", a + 0.07, 1.27, 1.35], ["rust_brush", a + 0.15, 1.25, 1.45]]:
-		var m := BenchTools._build(spare[0])
-		m.position = Vector3(x, spare[2], spare[1])
-		m.scale = Vector3.ONE * float(spare[3]) / BenchTools.SIZE
-		m.rotation.y = PI * 0.5
-		holder.add_child(m)
-		hook.call(float(spare[2]) + float(m.get_meta("length")) * m.scale.x - 0.03, spare[1])
-		_kit_group(holder, mark, "mechanical" if spare[0] == "screwdriver" else "advanced")
-		mark = holder.get_child_count()
-	# pliers: jaws up, crossed at the rivet, red grips below
-	var p := Vector2(a + 0.27, 1.34)
-	for s: float in [-1.0, 1.0]:
-		rod.call(p, p + Vector2(s * 0.008, 0.062), 0.005, steel)
-		rod.call(p, p + Vector2(-s * 0.016, -0.05), 0.0045, steel)
-		rod.call(p + Vector2(-s * 0.016, -0.05), p + Vector2(-s * 0.026, -0.125), 0.0065, grip)
-	_rod(holder, Vector3(x - 0.008, p.y, p.x), Vector3(x + 0.006, p.y, p.x), 0.008, brass)
-	hook.call(p.y - 0.012, p.x)
-	_kit_group(holder, mark, "mechanical")
-	mark = holder.get_child_count()
+	var mark := holder.get_child_count()                           ## (the screwdriver, pliers, opening tool, tweezers and corrosion brush hang here as real tools: BenchTools)
 	# a file: tang in a turned handle, the blade tapering
-	var f := a + 0.39
+	var f := a + 0.55
 	_box(holder, Vector3(x, 1.285, f), Vector3(0.006, 0.15, 0.017), steel)
 	rod.call(Vector2(f, 1.36), Vector2(f, 1.385), 0.0045, steel)
 	rod.call(Vector2(f, 1.382), Vector2(f, 1.392), 0.012, brass)
@@ -711,7 +692,7 @@ static func _tool_board(holder: Node3D, z0: float, z1: float) -> void:
 	_kit_group(holder, mark, "advanced")
 	mark = holder.get_child_count()
 	# a small open-ended wrench
-	var w := a + 0.50
+	var w := a + 0.66
 	rod.call(Vector2(w, 1.2), Vector2(w, 1.37), 0.0075, steel)
 	for end: Array in [[1.39, 1.0, 0.024], [1.185, -1.0, 0.018]]:
 		var half: float = end[2]

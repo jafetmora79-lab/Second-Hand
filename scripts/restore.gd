@@ -32,8 +32,8 @@ static func step(it: Dictionary, tools: Array, craft: Craft) -> Dictionary:
 		return s if not cleaning(it, tools).is_empty() else {}
 	if not craft.allows(it):
 		return {}
-	if s.has("tool") and not String(s["tool"]) in tools:
-		return {}
+	if s.has("tool") and String(s["tool"]) != "" and not String(s["tool"]) in tools:
+		return {}              ## ("" is the hands: always there)
 	return s
 
 ## True if there's anything at all to do to the piece now.
@@ -52,7 +52,7 @@ static func doable(it: Dictionary, tools: Array, craft: Craft) -> int:
 		if s["id"] in done or String(s.get("kind", "")) == "clean":
 			continue
 		if (s.has("kit") and not craft.legacy and not String(s["kit"]) in craft.delivered) or not craft.allows(it) \
-				or (s.has("tool") and not String(s["tool"]) in tools):
+				or (s.has("tool") and String(s["tool"]) != "" and not String(s["tool"]) in tools):
 			break
 		n += 1
 	return n

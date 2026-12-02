@@ -59,14 +59,14 @@ const STEPS := {
 	"compass": [
 		{"id": "dial", "text": "Clean the dial", "kind": "clean", "meshes": ["Dial", "Card"], "below": 0.12},
 		{"id": "case", "text": "Clean the case", "kind": "clean", "below": 0.15},
-		{"id": "pin_out", "text": "Back the hinge pin out", "kind": "tool", "tool": "screwdriver", "target": "pin", "hold": 1.0},
+		{"id": "pin_out", "text": "Draw the hinge pin out with the pliers", "kind": "tool", "tool": "pliers", "target": "pin", "hold": 1.0},
 		{"id": "oil_hinge", "text": "Oil the hinge", "kind": "tool", "tool": "oiler", "target": "hinge", "hold": 0.0, "cost": 3, "uses": "clock oil"},
-		{"id": "pin_in", "text": "Seat the pin again", "kind": "tool", "tool": "screwdriver", "target": "pin", "hold": 1.0},
+		{"id": "pin_in", "text": "Seat the pin again with the pliers", "kind": "tool", "tool": "pliers", "target": "pin", "hold": 1.0},
 		{"id": "lid", "text": "Work the lid", "kind": "button", "button": "Work the lid"},
 		{"id": "needle", "text": "Turn it: the needle should settle on north", "kind": "test"},
 	],
 	"pocket_watch": [
-		{"id": "open", "text": "Open the back (screwdriver at the lip)", "kind": "tool", "tool": "screwdriver", "target": "lip", "hold": 0.8},
+		{"id": "open", "text": "Open the back (opening tool at the lip)", "kind": "tool", "tool": "case_opener", "target": "lip", "hold": 0.8},
 		{"id": "brush", "text": "Brush the movement clean", "kind": "brush", "tool": "soft_brush", "target": "movement"},
 		{"id": "oil", "text": "Oil the three jewelled pivots", "kind": "tool", "tool": "oiler", "target": "jewels", "hold": 0.0, "cost": 6, "uses": "watch oil"},
 		{"id": "wind", "text": "Wind it", "kind": "button", "button": "Wind it"},
@@ -82,11 +82,11 @@ const STEPS := {
 	"lantern": [
 		{"id": "case", "text": "Clean the lantern", "kind": "clean", "below": 0.15},
 		{"id": "tilt", "text": "Tip the glass back", "kind": "button", "button": "Tip it back"},
-		{"id": "old_wick", "text": "Pull out the old wick", "kind": "tool", "tool": "tweezers", "target": "wick", "hold": 0.8},
-		{"id": "new_wick", "text": "Fit a new wick", "kind": "tool", "tool": "tweezers", "target": "wick", "hold": 1.0, "cost": 3, "uses": "a new wick"},
+		{"id": "old_wick", "text": "Pull out the old wick", "kind": "tool", "tool": "pliers", "target": "wick", "hold": 0.8},
+		{"id": "new_wick", "text": "Fit a new wick", "kind": "tool", "tool": "pliers", "target": "wick", "hold": 1.0, "cost": 3, "uses": "a new wick"},
 		{"id": "wheel", "text": "Free the wick wheel with a drop of oil", "kind": "tool", "tool": "oiler", "target": "wheel", "hold": 0.0},
-		{"id": "cap", "text": "Unscrew the filler cap", "kind": "tool", "tool": "screwdriver", "target": "cap", "hold": 1.0},
-		{"id": "fill", "text": "Fill it with lamp oil", "kind": "tool", "tool": "oiler", "target": "filler", "hold": 1.0, "cost": 5, "uses": "lamp oil"},
+		{"id": "cap", "text": "Unscrew the filler cap by hand", "kind": "tool", "tool": "", "target": "cap", "hold": 1.0},
+		{"id": "fill", "text": "Pour in the lamp oil from its bottle", "kind": "tool", "tool": "", "target": "filler", "hold": 1.0, "cost": 5, "uses": "lamp oil"},
 		{"id": "cap_on", "text": "Screw the cap on", "kind": "button", "button": "Screw it on"},
 		{"id": "shut", "text": "Lower the glass", "kind": "button", "button": "Lower it"},
 		{"id": "light", "text": "Light it", "kind": "button", "button": "Strike a match"},
@@ -106,18 +106,15 @@ const STEPS := {
 	],
 	"jug": [
 		{"id": "case", "text": "Clean the jug", "kind": "clean", "below": 0.15},
-		{"id": "uncork", "text": "Draw the cork", "kind": "tool", "tool": "tweezers", "target": "cork", "hold": 0.8},
+		{"id": "uncork", "text": "Draw the cork by hand", "kind": "tool", "tool": "", "target": "cork", "hold": 0.8},
 		{"id": "neck", "text": "Brush out the neck", "kind": "brush", "tool": "soft_brush", "target": "neck", "meter": "neck"},
 		{"id": "cork", "text": "Cork it again", "kind": "button", "button": "Cork it"},
 	],
 	"candlestick_phone": [
 		{"id": "case", "text": "Clean the telephone", "kind": "clean", "below": 0.15},
 		{"id": "listen", "text": "Lift the earpiece and listen", "kind": "button", "button": "Listen"},
-		{"id": "mouth_off", "text": "Unscrew the mouthpiece", "kind": "tool", "tool": "screwdriver", "target": "mouthpiece", "hold": 1.0},
-		{"id": "carbon", "text": "Brush the packed carbon out", "kind": "brush", "tool": "soft_brush", "target": "carbon"},
-		{"id": "mouth_on", "text": "Screw the mouthpiece back", "kind": "tool", "tool": "screwdriver", "target": "seat", "hold": 1.0},
-		{"id": "old_cord", "text": "Pull out the frayed cord", "kind": "tool", "tool": "tweezers", "target": "cord_ear", "hold": 1.0},
-		{"id": "new_cord", "text": "Fit a new cord (screwdriver, both ends)", "kind": "tool", "tool": "screwdriver", "target": "cord_ends", "hold": 0.6, "cost": 6, "uses": "a cloth cord"},
+		{"id": "old_cord", "text": "Pull out the frayed cord by hand", "kind": "tool", "tool": "", "target": "cord_ear", "hold": 1.0},
+		{"id": "new_cord", "text": "Fit a new cord (screwdriver, at both terminals)", "kind": "tool", "tool": "screwdriver", "target": "cord_ends", "hold": 0.6, "cost": 6, "uses": "a cloth cord"},
 		{"id": "hook", "text": "Oil the switch hook", "kind": "tool", "tool": "oiler", "target": "hook", "hold": 0.0},
 		{"id": "test", "text": "Lift the earpiece again", "kind": "button", "button": "Try the line"},
 		{"id": "hang", "text": "Hang it up", "kind": "button", "button": "Hang up"},
@@ -132,19 +129,19 @@ const MULTI := {"jewels": ["jewel0", "jewel1", "jewel2"], "tabs": ["tab0", "tab1
 const CAR_FIRST := [
 	{"id": "case", "text": "Clean the tin", "kind": "clean", "below": 0.15},
 	{"id": "listen", "text": "Wind it and listen", "kind": "button", "button": "Wind it"},
-	{"id": "tabs", "text": "Undo the base's fastenings (screwdriver, each one)", "kind": "tool", "tool": "screwdriver", "target": "tabs", "hold": 0.5},
+	{"id": "tabs", "text": "Bend the base's folded tabs open (pliers, each one)", "kind": "tool", "tool": "pliers", "target": "tabs", "hold": 0.5},
 	{"id": "plate", "text": "Swing the base plate open", "kind": "button", "button": "Open the base"},
 ]
 const CAR_UNKNOWN := [{"id": "works", "text": "See to what the works need", "kind": "later"}]
 const CAR_BROKEN := [
-	{"id": "old_spring", "text": "Hook out the broken spring", "kind": "tool", "tool": "tweezers", "target": "spring", "hold": 0.8},
-	{"id": "new_spring", "text": "Fit a new mainspring", "kind": "tool", "tool": "tweezers", "target": "spring", "hold": 1.0, "cost": 12, "uses": "a mainspring"},
+	{"id": "old_spring", "text": "Hook out the broken spring", "kind": "tool", "tool": "pliers", "target": "spring", "hold": 0.8},
+	{"id": "new_spring", "text": "Fit a new mainspring", "kind": "tool", "tool": "pliers", "target": "spring", "hold": 1.0, "cost": 12, "uses": "a mainspring"},
 ]
 const CAR_SOUND := [{"id": "brush", "text": "Brush the works clean", "kind": "brush", "tool": "soft_brush", "target": "movement"}]
 const CAR_LAST := [
 	{"id": "oil", "text": "Oil the three arbors", "kind": "tool", "tool": "oiler", "target": "arbors", "hold": 0.0, "cost": 4, "uses": "light oil"},
 	{"id": "shut", "text": "Close the base plate", "kind": "button", "button": "Close the base"},
-	{"id": "fold", "text": "Fasten the base again (screwdriver, each one)", "kind": "tool", "tool": "screwdriver", "target": "tabs", "hold": 0.5},
+	{"id": "fold", "text": "Fold the tabs down again (pliers, each one)", "kind": "tool", "tool": "pliers", "target": "tabs", "hold": 0.5},
 	{"id": "run", "text": "Wind it and watch it run", "kind": "button", "button": "Wind it"},
 ]
 ## The camera's, in the same way: which middle step it needs isn't said until its bellows have been looked at.
@@ -153,7 +150,7 @@ const CAM_FIRST := [
 	{"id": "light_check", "text": "Hold the bellows to the light", "kind": "button", "button": "To the lamp"},
 ]
 const CAM_UNKNOWN := [{"id": "bellows_work", "text": "See to what the bellows need", "kind": "later"}]
-const CAM_HOLED := [{"id": "patch", "text": "Lay a leather patch over the pinholes", "kind": "tool", "tool": "tweezers", "target": "pinholes", "hold": 1.0, "cost": 5, "uses": "bellows leather"}]
+const CAM_HOLED := [{"id": "patch", "text": "Glue a leather patch over the pinholes", "kind": "tool", "tool": "adhesive", "target": "pinholes", "hold": 1.0, "cost": 5, "uses": "bellows leather"}]
 const CAM_SOUND := [{"id": "folds", "text": "Brush out the bellows' folds", "kind": "brush", "tool": "soft_brush", "target": "folds"}]
 const CAM_LAST := [
 	{"id": "polish", "text": "Polish the haze off the lens", "kind": "brush", "tool": "cloth", "target": "lens", "meter": "haze"},
@@ -166,27 +163,27 @@ const CAM_LAST := [
 const GLOBE_FIRST := [
 	{"id": "case", "text": "Clean the globe", "kind": "clean", "below": 0.15},
 	{"id": "check", "text": "Hold the dome to the light", "kind": "button", "button": "To the light"},
-	{"id": "felt", "text": "Peel back the felt", "kind": "tool", "tool": "tweezers", "target": "felt", "hold": 0.8},
-	{"id": "stopper", "text": "Draw out the stopper", "kind": "tool", "tool": "tweezers", "target": "stopper", "hold": 0.8},
+	{"id": "felt", "text": "Lift the felt back by hand", "kind": "tool", "tool": "", "target": "felt", "hold": 0.8},
+	{"id": "stopper", "text": "Draw out the stopper by hand", "kind": "tool", "tool": "", "target": "stopper", "hold": 0.8},
 ]
 const GLOBE_UNKNOWN := [{"id": "water_work", "text": "See to what the globe needs", "kind": "later"}]
 const GLOBE_LEAK := [
-	{"id": "fill", "text": "Top it up with distilled water", "kind": "tool", "tool": "oiler", "target": "stopper", "hold": 1.2, "cost": 4, "uses": "distilled water"},
-	{"id": "plug", "text": "Fit a new stopper", "kind": "tool", "tool": "tweezers", "target": "stopper", "hold": 0.8, "cost": 2, "uses": "a stopper"},
+	{"id": "fill", "text": "Top it up with distilled water from the dropper", "kind": "tool", "tool": "", "target": "stopper", "hold": 1.2, "cost": 4, "uses": "distilled water"},
+	{"id": "plug", "text": "Fit a new stopper by hand", "kind": "tool", "tool": "", "target": "stopper", "hold": 0.8, "cost": 2, "uses": "a stopper"},
 ]
 const GLOBE_FULL := [
 	{"id": "wash", "text": "Brush the old stopper clean", "kind": "brush", "tool": "soft_brush", "target": "loose"},
-	{"id": "refit", "text": "Fit the stopper back", "kind": "tool", "tool": "tweezers", "target": "stopper", "hold": 0.8},
+	{"id": "refit", "text": "Fit the stopper back by hand", "kind": "tool", "tool": "", "target": "stopper", "hold": 0.8},
 ]
 const GLOBE_LAST := [
-	{"id": "glue", "text": "Glue the felt back, pressing it flat", "kind": "brush", "tool": "cloth", "target": "glue", "meter": "press"},
+	{"id": "glue", "text": "Glue the felt back, pressing it flat", "kind": "brush", "tool": "adhesive", "target": "glue", "meter": "press"},
 	{"id": "shake", "text": "Shake it", "kind": "button", "button": "Shake it"},
 ]
 ## What the appraisal says once it's done.
 const FIXED_TEXT := {"compass": "repaired: the lid swings free and the needle finds north", "pocket_watch": "serviced: it runs and keeps time",
 	"music_box": "repaired: it holds a full wind and plays",
 	"lantern": "repaired: a new wick and fresh oil; it burns clean",
-	"candlestick_phone": "repaired: a new cord and a clean transmitter; the line is clear",
+	"candlestick_phone": "repaired: a new cord and the switch hook oiled; the line is clear",
 	"dog_bank": "restored: the coin slot is clear again",
 	"carved_bear": "restored: waxed and buffed to a soft shine",
 	"duck_decoy": "restored: both glass eyes polished bright",
@@ -2898,6 +2895,9 @@ func step_targets() -> Array:
 func bench_update(delta: float, tool: String, tip: Vector3, touching: bool, moving: bool) -> void:
 	var s := next_step(item)
 	if s.is_empty():
+		return
+	if String(s.get("id", "")) == "lid" and kind == "music_box" and not locked and lid_open():
+		_complete(s)                                             ## already opened by hand: the task doesn't ask for it again (no closing and reopening to get on)
 		return
 	if not touching:
 		_dabbed_now = false

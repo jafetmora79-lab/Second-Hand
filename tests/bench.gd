@@ -160,7 +160,7 @@ func tools_check(h: Node) -> void:
 		if (bt.models[k] as Node3D).global_position.distance_to((bt.rests[k] as Transform3D).origin) > 0.001:
 			all_back = false
 	check(not h.restoring and all_back, "the doorbell: the tool is laid back on its roll (%s, %s)" % [bt.held, bt.state])
-	check(h.tool_kind == "rust_brush", "and the bench remembers which tool you had")
+	check(h.tool_kind == BenchTools.KINDS[-1], "and the bench remembers which tool you had")
 	Engine.time_scale = 6.0
 	h.turn_away()                                         ## (answer them, so the next check starts with the shop empty)
 	t0 = Time.get_ticks_msec()

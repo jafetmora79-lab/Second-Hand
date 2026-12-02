@@ -64,14 +64,20 @@ func reach(st: Dictionary, mech: Mechanism, tn: String) -> bool:
 func hold_on(mech: Mechanism, tn: String, t: float) -> void:
 	g.bench_mouse = g.cam.unproject_position(mech.target_world(tn)[0])
 	await frames(3)
-	g._scrubbing = true
+	var hand: bool = g.tool_down                              ## (no tool in hand: the hands do it)
+	g._hand_down = hand
+	g._scrubbing = not hand
 	var end := Time.get_ticks_msec() + int(t * 1000.0)
 	while Time.get_ticks_msec() < end:
 		await process_frame
 	g._scrubbing = false
+	g._hand_down = false
 	await frames(3)
 func take(tool: String) -> void:
-	g.select_tool(tool)
+	if tool == "":
+		g.put_tool_down()                                     ## by hand
+	else:
+		g.select_tool(tool)
 	await wait(1.0)
 ## Cleans every layer of the piece. The first piece is scrubbed for real (each layer with its tool, side by side), so the clean step is
 ## proved to follow the bench's work; the rest are wiped at once, as a scrub would leave them (scrubbing is tests/bench.gd's to test,
@@ -206,7 +212,7 @@ func test_car_broken() -> void:
 	check("spring" in it["found"] and "old_spring" in ids(it) and "new_spring" in ids(it) and not lv.works and lv.running == 0.0,
 		"toy car: wound, the key slips: the broken spring is found, and the card asks for a new one")
 	# a caller rings, half-way through a tab
-	await take("screwdriver")
+	await take("pliers")
 	await reach(tp, tm, "tab0")
 	await hold_on(tm, "tab0", 0.2)
 	g.stop_restore()
@@ -310,11 +316,11 @@ func test_lantern() -> void:
 	check(wheel.position.distance_to(wpos) < 0.0001 and not wheel.basis.is_equal_approx(wrot) and absf(wheel.basis.x.dot(Vector3.RIGHT)) > 0.999, "lantern: freed, the wick wheel turns about its stem")
 	var cap := lm.parts["cap"] as Node3D
 	var cap0 := cap.position
-	await take("screwdriver")
+	await take("")                                            ## the cap comes off by hand
 	await reach(lp, lm, "cap")
 	g.bench_mouse = g.cam.unproject_position(lm.target_world("cap")[0])
 	await frames(3)
-	g._scrubbing = true
+	g._hand_down = true
 	await wait(0.5)
 	var off := cap.position - cap0
 	check(off.length() > 0.005 and off.normalized().dot(lm._cap_axis) > 0.99, "lantern: the cap comes off along its thread")
@@ -371,22 +377,6 @@ func test_phone() -> void:
 	check(cord_at(pm, top).distance_to(c_top) > 0.12 and cord_at(pm, base_end).distance_to(c_base) < 0.01, "phone: the cord bends after it, and stays put at the base")
 	await wait(1.8)
 	check(ear.transform.is_equal_approx(ear0) and cord_at(pm, top).distance_to(c_top) < 0.001, "phone: heard, it goes back, cord and all")
-	var horn := pm.parts["mouthpiece"] as Node3D
-	var horn0 := horn.transform
-	await do_step(pp)                                        ## mouthpiece off
-	await frames(3)
-	check(not horn.visible and pm._capsule.visible and pm._grit.visible, "phone: the mouthpiece comes off: the transmitter, packed with carbon")
-	g.stop_restore()
-	await wait(0.8)
-	check(not Mechanism.done(it, "mouth_off") and horn.transform.is_equal_approx(horn0) and horn.visible, "phone: put back open, the mouthpiece is screwed on again")
-	await start(pp)
-	await do_step(pp)
-	await do_step(pp)                                        ## brush
-	await frames(3)
-	check(not pm._grit.visible and float(it["repair"]["dust"]) == 0.0, "phone: the carbon brushed out")
-	await do_step(pp)                                        ## on
-	await frames(3)
-	check(horn.transform.is_equal_approx(horn0) and not pm._capsule.visible, "phone: screwed back where it was")
 	await do_step(pp)                                        ## old cord
 	await frames(3)
 	check(not pm._cord.visible and not pm._fray.visible, "phone: the frayed cord is out")
@@ -719,7 +709,7 @@ func run() -> void:
 	await hold_on(cm, "hinge", 0.4)
 	check(not Mechanism.done(cp["item"], "oil_hinge"), "compass: oiling the hinge before the pin is out counts for nothing")
 	# the pin, half out: on the hinge's axis all the way
-	await take("screwdriver")
+	await take("pliers")
 	await reach(cp, cm, "pin")
 	var pin := cm.parts["pin"] as Node3D
 	var rest_o: Vector3 = cn.global_transform * cm._pin_rest.origin

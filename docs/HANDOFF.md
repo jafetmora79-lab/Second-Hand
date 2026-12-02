@@ -112,6 +112,13 @@ bars, V shows the dirt, less lag). Details in `docs/POLISH_PASS.md`.
 - Mechanisms: no "Try it" button. Winding the key (`Living.wound`) or turning a watch's crown (`Living.operated`), or right-clicking a
   piece with nothing to turn, tests it once (`_tried_it`); the notes show "Mechanical condition". A found mechanical fault gives the
   "mechanism" negotiation tactic. Flask and canteen caps have no part geometry, so they cannot be tested by hand.
+- Ten tools (kits: cleaning = brush, cloth; mechanical = screwdriver, oiler, pliers; advanced = corrosion brush, needle and thread,
+  adhesive; precision = tweezers, opening tool). Models: `tools/make_workshop_tools.py` (Blender). Where they live: `BenchTools`
+  (ROLL_KINDS beside the mat, PEGGED on the pegboard hooks, BACK_ROW lying at the back, IN_TRAY the needle). A task whose `"tool"` is
+  `""` is done by hand: hold the left button on the glowing mark with nothing in hand (`_hand_down`). Tool assignments are audited by
+  `tests/tool_audit.gd`. Each tool has a first-use card (`Craft.CARDS`, pictures in `assets/ui/toolcards/` made by
+  `tools/render_tool_cards.gd`); `craft.seen` (saved) remembers which have been used. Steps already satisfied by what the player did
+  (an opened music box lid) complete themselves (`Mechanism.bench_update`).
 
 ## Answering the owner
 Plain, short, honest about what wasn't checked. Send screenshots to them (they often follow from another device). End a turn that needs

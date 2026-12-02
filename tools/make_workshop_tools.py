@@ -22,6 +22,7 @@ TILES = {  # name: (column, row, colour, noise, grain: "" | "wood" | "hair" | "w
     "dark_steel": (0, 1, (0.23, 0.23, 0.25), 0.10, "worn"), "bristle": (1, 1, (0.86, 0.77, 0.56), 0.07, "hair"),
     "wire": (2, 1, (0.55, 0.42, 0.20), 0.12, "wire"), "cloth": (3, 1, (0.80, 0.67, 0.44), 0.07, "cloth"),
     "cloth_dirty": (0, 2, (0.62, 0.50, 0.32), 0.09, "cloth"), "red_paint": (1, 2, (0.46, 0.10, 0.07), 0.08, "worn"),
+    "amber_glass": (2, 2, (0.62, 0.34, 0.07), 0.10, "worn"), "thread": (3, 2, (0.86, 0.78, 0.58), 0.06, "cloth"),
 }
 
 def make_atlas():
@@ -211,9 +212,62 @@ def cloth():
     sheet(corner, 0.0068, 0.018, 0.014, 0.002, "cloth", 0.004, (0.019, -0.011))
     return [pad, bunch, corner]
 
+# ---- the four tools of the mechanical, advanced and precision kits ---------------------------------------------------------
+PL = 0.09                      # the pliers' joint height
+
+def pliers():
+    """Small padded precision pliers: two steel arms crossing at a joint, wooden grips, soft pads in the jaws. Arms' origin is the joint."""
+    parts = []
+    for name, side in (("arm_a", 1.0), ("arm_b", -1.0)):
+        a = Part(name, (0, PL, 0))
+        jaw = [(0.0, 0.0010, 0.0016, 0.0050), (0.010, 0.0013, 0.0022, 0.0050), (0.028, 0.0016, 0.0030, 0.0044), (0.050, 0.0016, 0.0030, 0.0030),
+               (0.070, 0.0014, 0.0026, 0.0014), (PL, 0.0014, 0.0024, 0.0006)]
+        a.loft([(y, rx * 1.414, rz * 1.414, side * cx, 0.0) for y, rx, rz, cx in jaw], "dark_steel", True, 4)
+        a.loft([(0.0, 0.0006, 0.0014, side * 0.0030, 0.0), (0.012, 0.0006, 0.0018, side * 0.0030, 0.0)], "cloth_dirty", False, 4)    # the padded face
+        a.loft([(PL, 0.0018, 0.0030, side * 0.0006, 0.0), (PL + 0.009, 0.0026, 0.0040, side * 0.0010, 0.0), (PL + 0.034, 0.0038, 0.0048, side * 0.0040, 0.0),
+                (PL + 0.052, 0.0030, 0.0040, side * 0.0066, 0.0)], "dark_wood", False, 6)                                                 # the grip
+        a.loft([(PL - 0.003, 0.0020, 0.0034, side * 0.0, 0.0), (PL + 0.003, 0.0020, 0.0034, side * 0.0, 0.0)], "brass", True, 8)         # the joint's rivet
+        parts.append(a)
+    return parts
+
+def needle_thread():
+    """A steel needle with its thread trailing to a small wooden spool. Tip at the origin."""
+    needle = Part("needle")
+    needle.loft([(0.0, 0.00018, 0.00018), (0.010, 0.00045, 0.00045), (0.060, 0.00055, 0.00055), (0.068, 0.0007, 0.0004), (0.074, 0.0007, 0.0004)], "steel", True, 5)
+    thread = Part("thread")
+    for i, (y0, y1, cx) in enumerate([(0.066, 0.086, 0.0010), (0.086, 0.104, 0.0040), (0.104, 0.118, 0.0070)]):
+        thread.loft([(y0, 0.00055, 0.00055, cx - 0.0018, 0.0), (y1, 0.00055, 0.00055, cx + 0.0018, 0.0)], "thread", False, 4)
+    spool = Part("spool")
+    spool.loft([(0.114, 0.0070, 0.0070, 0.0090, 0.0), (0.116, 0.0100, 0.0100, 0.0090, 0.0), (0.128, 0.0046, 0.0046, 0.0090, 0.0), (0.142, 0.0100, 0.0100, 0.0090, 0.0),
+                (0.144, 0.0070, 0.0070, 0.0090, 0.0)], "worn_wood", False, 8)
+    spool.loft([(0.118, 0.0052, 0.0052, 0.0090, 0.0), (0.140, 0.0052, 0.0052, 0.0090, 0.0)], "thread", False, 8, False)
+    return [needle, thread, spool]
+
+def adhesive():
+    """A small amber glass bottle with a worn wooden cap and a short applicator brush. The brush tip is the origin."""
+    brush = Part("brush")
+    brush.loft([(0.0, 0.0012, 0.0012), (0.004, 0.0030, 0.0030), (0.014, 0.0028, 0.0028)], "bristle", False, 7)
+    brush.loft([(0.014, 0.0017, 0.0017), (0.030, 0.0012, 0.0012), (0.062, 0.0012, 0.0012)], "steel", True, 6)
+    bottle = Part("bottle")
+    bottle.loft([(0.060, 0.0060, 0.0060), (0.064, 0.0110, 0.0110), (0.070, 0.0150, 0.0150), (0.104, 0.0150, 0.0150), (0.110, 0.0110, 0.0110), (0.114, 0.0070, 0.0070)], "amber_glass", False, 10)
+    cap = Part("cap")
+    cap.loft([(0.113, 0.0080, 0.0080), (0.116, 0.0100, 0.0100), (0.130, 0.0100, 0.0100), (0.133, 0.0086, 0.0086)], "dark_wood", False, 10)
+    return [brush, bottle, cap]
+
+def case_opener():
+    """A short broad blunt steel blade in a small wooden handle (distinct from the screwdriver's narrow tip). Tip at the origin."""
+    blade = Part("blade")
+    blade.loft([(0.0, 0.0050, 0.00030), (0.006, 0.0056, 0.00055), (0.030, 0.0050, 0.00085), (0.046, 0.0040, 0.0012)], "steel", True, 4)
+    cap = Part("cap")
+    cap.loft([(0.044, 0.0030, 0.0030), (0.048, 0.0056, 0.0056), (0.056, 0.0056, 0.0056), (0.059, 0.0044, 0.0044)], "brass", True, 10)
+    handle = Part("handle")
+    rings = [(0.058, 0.0050), (0.066, 0.0066), (0.076, 0.0072), (0.092, 0.0078), (0.104, 0.0070), (0.110, 0.0050), (0.112, 0.0030)]
+    handle.loft([(y, r, r * 0.92) for y, r in rings], "dark_wood", n=8)
+    return [blade, cap, handle]
+
 def main():
     os.makedirs(OUT, exist_ok=True)
-    for build in (soft_brush, cloth, screwdriver, tweezers, oiler, rust_brush):
+    for build in (soft_brush, cloth, screwdriver, tweezers, oiler, rust_brush, pliers, needle_thread, adhesive, case_opener):
         bpy.ops.wm.read_factory_settings(use_empty=True)
         if build is soft_brush:
             make_atlas()
