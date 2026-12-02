@@ -25,13 +25,13 @@ body { background: #1b1420; overflow: hidden; touch-action: none; color: #f6e7c4
 #bar { width: min(560px, 76vw); box-sizing: border-box; border: 16px solid transparent; border-image: url(@@FRAME@@) 18 fill / 16px stretch;
 	image-rendering: pixelated; padding: 2px; }
 #track { height: 16px; background: #1a0d07; box-shadow: inset 0 2px 0 #000; overflow: hidden; }
-/* one bar for the whole wait, full only when the game is ready: the download takes it to 70%, and while the engine starts (the page
-   is too busy to update it) it creeps on towards the end, an animation of `transform` alone so that it keeps moving */
+/* one bar for the whole wait, full only when the game is ready and not before: the download takes it to 60%, while the engine
+   starts it creeps a little (the page is too busy to update it), then the game itself reports its own set-up (60% to 100%) and hands
+   over to the title menu at 100% */
 #fill { height: 100%; width: 100%; background: linear-gradient(#f6cf7a, #c98f35 45%, #8e5a1d); transform: scaleX(0); transform-origin: left;
 	transition: transform .25s; will-change: transform; }
-#fill.opening { animation: creep 40s linear forwards; }
-@keyframes creep { 0% { transform: scaleX(.7); } 8% { transform: scaleX(.78); } 20% { transform: scaleX(.85); } 45% { transform: scaleX(.92); }
-	100% { transform: scaleX(.97); } }
+#fill.opening { animation: creep 20s linear forwards; }
+@keyframes creep { 0% { transform: scaleX(.6); } 100% { transform: scaleX(.66); } }
 #percent { text-align: center; padding: 0 4vw; }
 #percent { font-size: 16px; text-shadow: 0 2px 0 #000; min-height: 1.2em; }
 #tip { font-size: min(18px, 3.6vw); color: #ffe3ae; text-align: center; padding: 0 4vw; min-height: 1.4em; text-shadow: 0 2px 0 #000; transition: opacity .4s; }
@@ -173,20 +173,34 @@ const engine = new Engine(GODOT_CONFIG);
 	}
 	// the right button works lids and moving parts: never the browser's own menu over the game
 	el('canvas').addEventListener('contextmenu', (e) => e.preventDefault());
+	let reported = false;
+	// the game calls these as it sets itself up behind this page (scripts/main.gd, _warm_behind_curtain): f runs 0 to 1
+	window.gameLoadProgress = function (f) {
+		if (!loading) return;
+		reported = true;
+		fill.style.transform = getComputedStyle(fill).transform;
+		fill.classList.remove('opening');
+		f = Math.min(1, Math.max(0, f));
+		fill.style.transform = 'scaleX(' + (0.6 + 0.4 * f) + ')';
+		el('percent').textContent = 'Loading ' + Math.floor(60 + 40 * f) + '%';
+	};
+	window.gameLoadDone = function () { if (loading) finish(); };
 	engine.startGame({
 		'onProgress': function (current, total) {
 			if (current > 0 && total > 0) {
 				const part = Math.min(1, current / total);
 				if (part < 1) {
-					fill.style.transform = 'scaleX(' + (part * 0.7) + ')';
-					el('percent').textContent = 'Loading ' + Math.floor(part * 70) + '%';
-				} else if (!fill.classList.contains('opening')) {
+					fill.style.transform = 'scaleX(' + (part * 0.6) + ')';
+					el('percent').textContent = 'Loading ' + Math.floor(part * 60) + '%';
+				} else if (!fill.classList.contains('opening') && !reported) {
 					fill.classList.add('opening');
-					el('percent').textContent = 'Opening up the shop… this can take half a minute. No need to click.';
+					el('percent').textContent = 'Loading 60%';
 				}
 			}
 		},
-	}).then(finish, fail);
+	}).then(function () {
+		setTimeout(function () { if (!reported && loading) finish(); }, 25000);      // (a build that never reports: open anyway)
+	}, fail);
 }());
 </script>
 </body>

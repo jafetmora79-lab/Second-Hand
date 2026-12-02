@@ -218,7 +218,7 @@ func run() -> void:
 	await frames(3)
 	# 12 turn
 	await step("turn", 1.0)
-	no("lens", "turn lesson"); no("negotiate", "turn lesson")
+	no("negotiate", "turn lesson")
 	check(not g.ui._inspect.find_child("Glass", true, false), "the sheet has no looking tools on it")
 	var panel: Rect2 = g.tutor.note_rect()
 	g.want_q = Quaternion(Vector3.UP, 1.2) * g.rest_q

@@ -159,7 +159,7 @@ static func tour(g: Node3D) -> Array:
 	var inspecting := func(words: String) -> Callable:       ## the note says how to get the piece in hand again, if it has been put down
 		return func() -> String: return words if g.state == "inspect" else "Take a closer look at the music box."
 	var pick_up := func() -> Rect2: return _button(g.ui._actions, act("Take a closer look"))
-	var piece := ["turn", "putdown", "inspect"]
+	var piece := ["turn", "putdown", "inspect", "lens", "eye", "examine", "part"]     ## (looking at the piece any way is never held back: the lessons only ask for things in order)
 	var steps: Array = [
 		{"id": "look", "hold": true, "allow": [], "world": monitor,
 			"text": func() -> String: return "Hold the left mouse button and drag to look around." if g._drag_look() else "Move your mouse to look around the shop.",

@@ -2276,6 +2276,14 @@ var _warm_keep: Array = []                 ## the callers' and antiques' scenes,
 ## snow would jump and the title stutter. So it runs behind a still curtain, the start-up splash's own picture (the loading page's
 ## too), with a word that the shop is opening, and the title fades in once it is done.
 func _warm_behind_curtain() -> void:
+	if OS.has_feature("web"):                                  ## the page's own loading screen stays up, its bar run on from the download by this
+		var report := func(f: float) -> void: JavaScriptBridge.eval("window.gameLoadProgress && window.gameLoadProgress(%f)" % f)
+		await _warm_up(report)
+		if not is_inside_tree():
+			return
+		await get_tree().process_frame
+		JavaScriptBridge.eval("window.gameLoadDone && window.gameLoadDone()")        ## 100%: the title menu is under it, ready
+		return
 	var curtain := CanvasLayer.new()
 	curtain.layer = 100
 	add_child(curtain)
@@ -2300,7 +2308,22 @@ func _warm_behind_curtain() -> void:
 	word.add_theme_color_override("font_outline_color", Color(0.06, 0.04, 0.03))
 	word.add_theme_constant_override("outline_size", 6)
 	bg.add_child(word)
-	await _warm_up()
+	var track := ColorRect.new()                              ## the bar: one run from empty to full, the menu ready at the end
+	track.color = Color(0.1, 0.05, 0.03)
+	track.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	track.offset_left = -220
+	track.offset_right = 220
+	track.offset_top = -96
+	track.offset_bottom = -80
+	bg.add_child(track)
+	var fill := ColorRect.new()
+	fill.color = Color(0.9, 0.7, 0.35)
+	fill.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
+	fill.offset_right = 0
+	track.add_child(fill)
+	await _warm_up(func(f: float) -> void:
+		fill.offset_right = 440.0 * f
+		word.text = "Loading %d%%" % roundi(f * 100.0))
 	if not is_inside_tree():
 		return
 	await get_tree().process_frame
@@ -2310,7 +2333,7 @@ func _warm_behind_curtain() -> void:
 
 ## (Its figures stand T-posed on the porch and at the counter for a moment each, and its pieces on the mat: the curtain above hides
 ## them, as it hides the stalls.)
-func _warm_up() -> void:
+func _warm_up(report: Callable = Callable()) -> void:
 	var view := SubViewport.new()
 	view.size = Vector2i(64, 64)
 	view.world_3d = get_viewport().find_world_3d()
@@ -2325,6 +2348,10 @@ func _warm_up() -> void:
 	for book: Dictionary in [People.FOLK, People.PASSERS, People.BUYERS, People.STORY, People.ROBBERS]:
 		for id: String in book:
 			people.append([book[id], id])
+	var total := float(people.size())
+	for kind: String in Items.KINDS:
+		total += float(maxi(1, (Items.kind_info(kind).get("variants", []) as Array).size())) * 2.0
+	var done := 0.0
 	for p: Array in people:
 		if not is_inside_tree():
 			return
@@ -2343,8 +2370,12 @@ func _warm_up() -> void:
 			if feed != null:
 				feed.render_target_update_mode = SubViewport.UPDATE_ONCE
 		await get_tree().process_frame
-		await get_tree().process_frame
+		if outside:
+			await get_tree().process_frame                       ## (the porch picture takes a frame more)
 		f.queue_free()
+		done += 1.0
+		if report.is_valid():
+			report.call(done / total)
 	porch.free()
 	var dice := RandomNumberGenerator.new()
 	for kind: String in Items.KINDS:
@@ -2362,6 +2393,9 @@ func _warm_up() -> void:
 				Dirt.show(n, it)
 				await get_tree().process_frame
 				n.queue_free()
+				done += 1.0
+				if report.is_valid():
+					report.call(minf(done / total, 1.0))
 		for path: String in ["res://assets/items/%s.glb" % kind, "res://assets/items/%s_parts.glb" % kind]:
 			if ResourceLoader.exists(path):
 				_warm_keep.append(load(path))
