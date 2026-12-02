@@ -261,6 +261,8 @@ func _build_part(f: String) -> void:
 			if mat != null:
 				var worn := mat.duplicate() as StandardMaterial3D
 				worn.albedo_color = Color(0.55, 0.46, 0.4) if f != "pin" else Color(0.62, 0.5, 0.4)
+				if f == "cap":
+					worn.albedo_color = Color(0.8, 0.77, 0.74)       ## (a cracked cap is still this piece's own metal, only duller)
 				worn.roughness = 0.92
 				worn.metallic = worn.metallic * 0.4
 				old.set_surface_override_material(si, worn)
@@ -562,7 +564,7 @@ func _build_revolver() -> void:
 		_collide(pname.to_lower(), part)
 		(_shapes[pname.to_lower()][0] as CollisionShape3D).set_meta("living_part", pname.to_lower())
 		return holder
-	_cut(mi, func(p: Vector3, _n: Vector3) -> bool:              ## the model's own fused cylinder goes (every triangle in it, big or small); a clean one is built in its place
+	var gone := _cut(mi, func(p: Vector3, _n: Vector3) -> bool:              ## the model's own fused cylinder goes (every triangle in it, big or small); a clean one is built in its place
 		var u: Vector3 = inv * p
 		return u.x > REV_CYL_X.x - 0.004 and u.x < REV_CYL_X.y + 0.004 and Vector2(u.y - REV_CYL.y, u.z - REV_CYL.z).length() < REV_CYL_R * 1.04, true)
 	for tid: String in ["cyl_oil", "cyl_on"]:                  ## (with the cylinder out, these are worked on the bay's floor, not on the cylinder's top)
@@ -573,8 +575,13 @@ func _build_revolver() -> void:
 	_rev_cyl.name = "Cylinder"
 	_rev_cyl.position = REV_CYL
 	mi.add_child(_rev_cyl)
-	var body := _mesh_node("CylinderMesh", _cylinder_mesh(), _mat(Color(0.5, 0.47, 0.44), 0.55, 0.6), _rev_cyl)
-	var holes := _mat(Color(0.03, 0.03, 0.035), 0.9)
+	## The new cylinder wears the piece's own skin: the material of the surface it was cut from, mapped onto the texture patch the old cylinder used,
+	## so its metal, wear and pixel density are this variant's own (and its dirt and rust layers lie on it as on the rest of the gun).
+	var skin := _skin_patch(gone, mi.mesh)
+	var body_mesh := _cylinder_mesh(skin["rect"])
+	body_mesh.surface_set_material(0, skin["mat"])
+	var body := _mesh_node("CylinderMesh", body_mesh, null, _rev_cyl)
+	var holes := _mat(Color(0.05, 0.04, 0.035), 0.9)
 	for end: float in [-1.0, 1.0]:                             ## the six chambers, bored through from both ends
 		for k in 6:
 			var a := TAU * float(k) / 6.0
@@ -587,48 +594,160 @@ func _build_revolver() -> void:
 	_rev_trigger = make.call("Trigger", REV_TRIGGER, func(u: Vector3) -> bool:
 		return u.x > 0.122 and u.x < 0.192 and u.z > 0.0 and u.z < 0.068)
 	if _rev_cyl != null:                                       ## what lies behind it: the bolt window's dark, the base pin it turns on and its ratchet star
-		var steel := _mat(Color(0.5, 0.5, 0.54), 0.35, 0.8)
-		var dark := _mat(Color(0.04, 0.04, 0.05), 0.9)
+		var dark := _mat(Color(0.05, 0.04, 0.035), 0.9)
 		var win := _mesh_node("Window", _box(REV_CYL_X.y - REV_CYL_X.x, REV_CYL_R * 1.2, REV_CYL_R * 1.2), dark, mi,
 			Transform3D(Basis(), Vector3((REV_CYL_X.x + REV_CYL_X.y) * 0.5, REV_CYL.y, REV_CYL.z)))
 		win.set_meta("no_dirt", true)
-		var pin := _mesh_node("BasePin", _cyl(0.008, REV_CYL_X.y - REV_CYL_X.x + 0.04, 8), steel, mi,
+		var pin := _mesh_node("BasePin", _skinned(_cyl(0.008, REV_CYL_X.y - REV_CYL_X.x + 0.04, 8), skin), null, mi,
 			Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(REV_CYL.x, REV_CYL.y, REV_CYL.z)))
 		pin.set_meta("no_dirt", true)
-		var star := _mesh_node("Ratchet", gear_mesh(0.03, 6, 0.012), steel, _rev_cyl, Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3((REV_CYL_X.y - REV_CYL_X.x) * 0.5 + 0.002, 0.0, 0.0)))
+		var star := _mesh_node("Ratchet", _skinned(gear_mesh(0.03, 6, 0.012), skin), null, _rev_cyl, Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3((REV_CYL_X.y - REV_CYL_X.x) * 0.5 + 0.002, 0.0, 0.0)))
 		star.set_meta("no_dirt", true)
 		targets["cylinder"] = [mi, REV_CYL + Vector3(0, 0.06, 0), 0.06]
 
-## The cylinder: a round drum along x with six flutes between the chambers, a groove round it for the bolt, a little step at each end.
-func _cylinder_mesh() -> ArrayMesh:
+static var _patches := {}                  ## (texture path -> its plain-metal patch: found once)
+
+## The surface material and a patch of its texture (a Rect2 in UV space) for the new cylinder: the plainest bare-metal window of this variant's own atlas,
+## as near the colour of the frame's flanks beside the cylinder as can be found, so there is no lettering, wood or rust in it, and its size
+## follows the model's own pixel density. (The cylinder's UVs run twice round it, mirrored, so the window is not stretched.)
+func _skin_patch(cut: Mesh, body: Mesh) -> Dictionary:
+	var mat: Material = cut.surface_get_material(0) if cut != null else null
+	if mat == null:
+		mat = _mat(Color(0.5, 0.47, 0.44), 0.55, 0.6)
+	var tex: Texture2D = (mat as StandardMaterial3D).albedo_texture if mat is StandardMaterial3D else null
+	var key := tex.resource_path if tex != null else ""
+	if key != "" and _patches.has(key):
+		return {"mat": mat, "rect": _patches[key]}
+	var img: Image = tex.get_image() if tex != null else null
+	var us: Array = []                                         ## the frame's flat flank faces beside the cylinder: where plain metal is known to be
+	var vs: Array = []
+	var density: Array = []
+	for si in body.get_surface_count():
+		var a := body.surface_get_arrays(si)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var t: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+		var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] is PackedInt32Array else PackedInt32Array()
+		for k in range(0, idx.size() - 2, 3):
+			var cross := (v[idx[k + 1]] - v[idx[k]]).cross(v[idx[k + 2]] - v[idx[k]])
+			var area := cross.length() * 0.5
+			var cen := (v[idx[k]] + v[idx[k + 1]] + v[idx[k + 2]]) / 3.0
+			if area < 0.00002 or area > 0.002 or absf(cross.normalized().y) < 0.8 or absf(cen.y) < 0.03:
+				continue
+			if cen.x < REV_CYL_X.x - 0.02 or cen.x > REV_CYL_X.y + 0.02 or absf(cen.z - REV_CYL.z) > REV_CYL_R:
+				continue
+			var area_uv := absf((t[idx[k + 1]] - t[idx[k]]).cross(t[idx[k + 2]] - t[idx[k]])) * 0.5
+			if area_uv > 0.0:
+				density.append(sqrt(area_uv / area))
+			us.append((t[idx[k]].x + t[idx[k + 1]].x + t[idx[k + 2]].x) / 3.0)
+			vs.append((t[idx[k]].y + t[idx[k + 1]].y + t[idx[k + 2]].y) / 3.0)
+	density.sort()
+	var per_unit := float(density[density.size() / 2]) if density.size() > 3 else 1.0
+	var half := (REV_CYL_X.y - REV_CYL_X.x) * 0.5
+	var size := Vector2(clampf(TAU * REV_CYL_R * 0.5 * per_unit, 0.06, 0.3), clampf(half * 2.0 * per_unit, 0.06, 0.3))
+	var rect := Rect2(0.4, 0.4, size.x, size.y)
+	if img != null and img.get_width() > 8:
+		if img.is_compressed():
+			img.decompress()
+		var w := img.get_width()
+		var h := img.get_height()
+		var ref := Color(0.5, 0.5, 0.5)                          ## the flanks' own metal: the middle colour of the texels under their triangles
+		if us.size() > 3:
+			var rs: Array = []
+			var gs: Array = []
+			var bs: Array = []
+			for k in us.size():
+				var c := img.get_pixel(clampi(int(float(us[k]) * w), 0, w - 1), clampi(int(float(vs[k]) * h), 0, h - 1))
+				rs.append(c.r)
+				gs.append(c.g)
+				bs.append(c.b)
+			rs.sort()
+			gs.sort()
+			bs.sort()
+			ref = Color(float(rs[rs.size() / 2]), float(gs[gs.size() / 2]), float(bs[bs.size() / 2]))
+		var full := size
+		var best := INF
+		for shrink: float in [1.0, 0.7, 0.5, 0.35]:             ## (a smaller window if no big enough stretch of bare metal exists: a little more stretch beats lettering or wood)
+			size = full * shrink
+			var step := 0.02
+			var nx := int((1.0 - size.x) / step)
+			var ny := int((1.0 - size.y) / step)
+			best = INF
+			for gx in nx + 1:
+				for gy in ny + 1:
+					var o := Vector2(float(gx) * step, float(gy) * step)
+					var score := 0.0
+					var worst := 0.0
+					for sx in 16:
+						for sy in 16:
+							var c := img.get_pixel(int((o.x + size.x * (float(sx) + 0.5) / 16.0) * w), int((o.y + size.y * (float(sy) + 0.5) / 16.0) * h))
+							var d := absf(c.r - ref.r) + absf(c.g - ref.g) + absf(c.b - ref.b)
+							score += d
+							worst = maxf(worst, d)
+					score = score / 256.0 + worst * 0.7          ## (near the metal's colour throughout, with no lettering or wood anywhere in it)
+					if score < best:
+						best = score
+						rect = Rect2(o, size)
+			if best < 0.32:
+				break
+	if key != "":
+		_patches[key] = rect
+	return {"mat": mat, "rect": rect}
+
+## `m` as an ArrayMesh that wears the skin: every vertex at the middle of its texture patch, so it takes the metal's colour and wear.
+func _skinned(m: Mesh, skin: Dictionary) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	var rect: Rect2 = skin["rect"]
+	for si in m.get_surface_count():
+		var a := m.surface_get_arrays(si)
+		var n := (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+		var uv := PackedVector2Array()
+		uv.resize(n)
+		uv.fill(rect.get_center())
+		a[Mesh.ARRAY_TEX_UV] = uv
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		out.surface_set_material(si, skin["mat"])
+	return out
+
+## The cylinder: a round drum along x with six flutes between the chambers and a step at each end, its UVs laid on `patch` (round it, along it).
+func _cylinder_mesh(patch: Rect2) -> ArrayMesh:
 	var half := (REV_CYL_X.y - REV_CYL_X.x) * 0.5
 	var R := REV_CYL_R
 	var rings: Array = [[-half, R * 0.9], [-half * 0.9, R], [-half * 0.15, R], [half * 0.9, R], [half, R * 0.9]]   ## (x, radius scale) along it
-	var n := 36
+	var n := 24
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var ring_pts := func(x: float, rad: float, flute: float) -> Array:
-		var out: Array = []
-		for i in n:
-			var a := TAU * float(i) / float(n)
-			var d := absf(fposmod(a - TAU / 12.0, TAU / 6.0) - TAU / 12.0)   ## angle from the middle of a flute (between two chambers)
-			var dip := 1.0 - flute * exp(-pow(d / 0.2, 2.0))
-			out.append(Vector3(x, sin(a) * rad * dip, cos(a) * rad * dip))
-		return out
+	var pt := func(x: float, rad: float, flute: float, i: int) -> Vector3:
+		var a := TAU * float(i) / float(n)
+		var d := absf(fposmod(a - TAU / 12.0, TAU / 6.0) - TAU / 12.0)   ## angle from the middle of a flute (between two chambers)
+		var dip := 1.0 - flute * exp(-pow(d / 0.2, 2.0))
+		return Vector3(x, sin(a) * rad * dip, cos(a) * rad * dip)
+	var uv_at := func(x: float, i: int) -> Vector2:
+		var around := absf(fposmod(float(i) * 2.0 / float(n), 2.0) - 1.0) if i < n else 1.0     ## (twice round, mirrored: no seam, and no stretch)
+		around = 1.0 - absf(fposmod(float(i) * 2.0 / float(n), 2.0) - 1.0) if i < n else 0.0
+		return Vector2(patch.position.x + patch.size.x * around, patch.position.y + patch.size.y * (x + half) / (2.0 * half))
 	var prev: Array = []
+	var prev_x := 0.0
 	for r: Array in rings:
-		var cur: Array = ring_pts.call(float(r[0]), float(r[1]), 0.0 if absf(float(r[0])) > half * 0.95 else 0.14)
+		var x := float(r[0])
+		var fl := 0.0 if absf(x) > half * 0.95 else 0.14
+		var cur: Array = []
+		for i in n + 1:
+			cur.append(pt.call(x, float(r[1]), fl, i % n))
 		if not prev.is_empty():
 			for i in n:
-				var j := (i + 1) % n
-				for v: Vector3 in [prev[i], cur[j], cur[i], prev[i], prev[j], cur[j]]:
-					st.add_vertex(v)
+				for q: Array in [[prev, prev_x, i], [cur, x, i + 1], [cur, x, i], [prev, prev_x, i], [prev, prev_x, i + 1], [cur, x, i + 1]]:
+					st.set_uv(uv_at.call(q[1], q[2]))
+					st.add_vertex((q[0] as Array)[q[2]])
 		prev = cur
+		prev_x = x
 	for sgn: float in [-1.0, 1.0]:                             ## the two flat ends
-		var edge: Array = ring_pts.call(sgn * half, R * 0.9, 0.0)
+		var edge: Array = []
+		for i in n + 1:
+			edge.append(pt.call(sgn * half, R * 0.9, 0.0, i % n))
 		for i in n:
-			var j := (i + 1) % n
-			for v: Vector3 in ([Vector3(sgn * half, 0, 0), edge[i], edge[j]] if sgn > 0.0 else [Vector3(sgn * half, 0, 0), edge[j], edge[i]]):
+			var tri: Array = [Vector3(sgn * half, 0, 0), edge[i], edge[i + 1]] if sgn > 0.0 else [Vector3(sgn * half, 0, 0), edge[i + 1], edge[i]]
+			for v: Vector3 in tri:
+				st.set_uv(patch.get_center() + Vector2(v.y, v.z) * patch.size.x * 0.4)
 				st.add_vertex(v)
 	st.generate_normals()
 	return st.commit()
