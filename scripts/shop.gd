@@ -573,18 +573,19 @@ static func _parts_tray(holder: Node3D, t: Vector3) -> void:
 		_cyl(holder, t + Vector3(p[0], 0.012, p[1]), 0.0018, 0.0018, 0.005, steel)
 	_kit_group(holder, mark, "precision")
 
+const LIGHT_OFF := 0.001                ## a switched-off lamp: not zero, so the light stays in the renderer's list and switching it costs no hitch
 const BENCH_LIGHT := 5.0                  ## the work lamp's light (modest: brass mustn't burn out)
 
 static func set_work_lamp(shop: Node3D, on: bool) -> void:
 	var light := shop.find_child("BenchLight", true, false) as SpotLight3D
 	if light != null:
-		light.light_energy = BENCH_LIGHT if on else 0.0
+		light.light_energy = BENCH_LIGHT if on else LIGHT_OFF
 	var face := shop.find_child("LampGlow", true, false) as MeshInstance3D
 	if face != null:
 		var m := face.material_override as StandardMaterial3D
-		m.emission_enabled = on
+		m.emission_enabled = true                           ## (always on in the material: only its strength changes, so the switch is never a shader rebuild)
 		m.emission = Color(1.0, 0.82, 0.5)
-		m.emission_energy_multiplier = 1.4
+		m.emission_energy_multiplier = 1.4 if on else 0.0
 
 ## The jointed lamp: a weighted foot, two pairs of arms with knurled knobs at the joints, and a spun shade, its paint rubbed.
 static func _work_lamp(holder: Node3D) -> void:
@@ -626,7 +627,7 @@ static func _work_lamp(holder: Node3D) -> void:
 	light.spot_range = 1.2
 	light.spot_attenuation = 0.5
 	light.light_color = Color(1.0, 0.9, 0.72)
-	light.light_energy = 0.0
+	light.light_energy = LIGHT_OFF
 	light.shadow_enabled = false
 	holder.add_child(light)
 	var rim := MeshInstance3D.new()

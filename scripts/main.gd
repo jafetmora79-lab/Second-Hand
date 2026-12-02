@@ -4036,10 +4036,10 @@ func pull_lamp() -> void:
 	tw.tween_callback(func() -> void:
 		dl["on"] = not dl["on"]
 		var on: bool = dl["on"]
-		(dl["bulb"] as OmniLight3D).light_energy = Shop.BULB_ON if on else 0.0
-		(shop["lamp"] as SpotLight3D).light_energy = Shop.LAMP_ON if on else 0.0
+		(dl["bulb"] as OmniLight3D).light_energy = Shop.BULB_ON if on else Shop.LIGHT_OFF       ## (never to zero, never a material switch: either makes the renderer rebuild shaders, a hitch)
+		(shop["lamp"] as SpotLight3D).light_energy = Shop.LAMP_ON if on else Shop.LIGHT_OFF
 		for m: StandardMaterial3D in dl.get("shade", []):
-			m.emission_enabled = on)
+			m.emission_energy_multiplier = Shop.SHADE_GLOW if on else 0.0)
 	tw.tween_property(chain, "position", rest, 0.7).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 	tw.tween_callback(func() -> void: dl["pulling"] = false)
 	var sway := create_tween()                                ## and it swings a little as it springs back
