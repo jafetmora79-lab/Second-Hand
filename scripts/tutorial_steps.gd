@@ -63,6 +63,12 @@ static func observe(g: Node3D, m: Dictionary) -> void:
 	if g.at_monitor:
 		m["monitor"] = true
 		m["looked"] = true
+		if not m.has("monitor_since"):
+			m["monitor_since"] = Time.get_ticks_msec()
+		elif Time.get_ticks_msec() - int(m["monitor_since"]) >= 2500:
+			m["monitor_read"] = true                                 ## (leaning in long enough to read the note about it)
+	elif not m.get("monitor_read", false):
+		m.erase("monitor_since")
 	if g.station() == g.Station.BENCH:
 		m["bench"] = true
 	if g.ui._supplies != null:
@@ -166,8 +172,8 @@ static func tour(g: Node3D) -> Array:
 			"icons": func() -> Array: return ["mouse_drag"] if g._drag_look() else [],
 			"when": func() -> bool: return g.state == "idle", "done": had.call("looked")},
 		{"id": "monitor", "hold": true, "allow": ["monitor"], "text": "That's the porch monitor. Check it before letting anyone inside.",
-			"icons": [], "world": monitor, "done": had.call("monitor")},
-		{"id": "to_bench", "hold": true, "allow": ["bench"], "icons": ["key:E"], "world": bench,
+			"icons": [], "world": monitor, "done": had.call("monitor_read")},
+		{"id": "to_bench", "hold": true, "allow": ["bench", "monitor"], "icons": ["key:E"], "world": bench,
 			"text": "This is where you'll clean and restore the pieces you buy.",
 			"done": had.call("bench")},
 		{"id": "catalogue", "hold": true, "dim": false, "allow": ["catalogue"], "text": "You can order restoration equipment from this catalogue.",

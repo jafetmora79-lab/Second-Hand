@@ -122,6 +122,7 @@ func to_amos() -> void:
 	await gets_to("monitor")
 	await wait(0.4)
 	await key(KEY_C)
+	await wait(2.9)
 	await wait(0.8)
 	await key(KEY_Q)
 	await key(KEY_E)

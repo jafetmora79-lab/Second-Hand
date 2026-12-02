@@ -2249,7 +2249,7 @@ func buzz_in() -> void:
 	ui.hide_actions()
 	ui.hide_speech()                                     ## the porch camera's picture and words go as they come in
 	_porch_off()
-	leave_monitor()                                      ## (back to where they were looking: the view turns to the caller when they arrive)
+	_snap_to_counter()                                   ## (letting them in: the view is back at the middle of the desk, at once, every time)
 	_remember(visitor["id"], "visits")
 	state = "walking"
 	_door(true)
@@ -3750,6 +3750,15 @@ func look_at_counter() -> void:
 		leave_monitor()
 	else:
 		_aim_at(Vector3.ZERO)
+
+## The view at the middle of the counter, at once (no glide): the monitor left, the look-around centred.
+func _snap_to_counter() -> void:
+	monitor_view = false
+	_zoom_dir = Vector3.ZERO
+	look_yaw = 0.0
+	look_pitch = 0.0
+	cam.transform = Transform3D(Basis.looking_at(SHOP_LOOK - SHOP_EYE), SHOP_EYE)
+	cam.fov = SHOP_FOV
 
 ## Out of the monitor's view, back to looking where they were looking before.
 func leave_monitor() -> void:
