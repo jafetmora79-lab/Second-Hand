@@ -17,7 +17,9 @@ func check(ok: bool, what: String) -> void:
 
 func tex_of(mi: MeshInstance3D) -> String:
 	var m := mi.get_active_material(0) as StandardMaterial3D
-	return m.albedo_texture.resource_path if m != null and m.albedo_texture != null else ""
+	if m == null or m.albedo_texture == null:
+		return ""
+	return m.albedo_texture.resource_path if m.albedo_texture.resource_path != "" else "pieced:%d" % m.albedo_texture.get_instance_id()   ## (a texture pieced from the atlas's metal has no file)
 
 func run() -> void:
 	var seen := {}
@@ -32,8 +34,9 @@ func run() -> void:
 		check(cyl != null and body != null, "%s: has its built cylinder" % id)
 		if cyl != null and body != null:
 			var path := tex_of(cyl)
-			check(path != "" and path == tex_of(body), "%s: the cylinder wears the gun's own atlas (%s)" % [id, path])
-			seen[path] = true
+			var pieced := path.begins_with("pieced:")
+			check(path != "" and (path == tex_of(body) or pieced), "%s: the cylinder wears the gun's own atlas, or a texture pieced from it (%s)" % [id, path])
+			seen[tex_of(body) if not pieced else id] = true
 			var uvs: PackedVector2Array = cyl.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
 			var inside := not uvs.is_empty()
 			for u: Vector2 in uvs:
@@ -41,7 +44,7 @@ func run() -> void:
 			check(inside, "%s: the cylinder's UVs lie inside the atlas" % id)
 			for part: String in ["BasePin", "Ratchet"]:
 				var mi := n.find_child(part, true, false) as MeshInstance3D
-				check(mi != null and tex_of(mi) == tex_of(body), "%s: %s wears the same atlas" % [id, part])
+				check(mi != null and tex_of(mi) in [tex_of(body), path], "%s: %s wears the same skin as the cylinder or the gun" % [id, part])
 		n.queue_free()
 	check(seen.size() == 5, "the five revolvers' cylinders use five different textures (%d)" % seen.size())
 	for id: String in FrontierItems.ITEMS.keys():

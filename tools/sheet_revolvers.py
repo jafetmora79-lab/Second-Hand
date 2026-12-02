@@ -6,7 +6,7 @@ ids = ["revolver_frontier_standard", "revolver_silver_presentation", "revolver_r
 w, h = 480, 330
 sheet = Image.new("RGB", (w * 2, h * len(ids)))
 for r, i in enumerate(ids):
-    for c, a in enumerate(["front", "close"]):
+    for c, a in enumerate(["side", "close"]):
         im = Image.open("build/revolvers/%s_%s.png" % (i, a)).convert("RGB").resize((w, h))
         ImageDraw.Draw(im).text((8, 6), "%s  (%s)" % (i[9:], a), fill=(255, 255, 255))
         sheet.paste(im, (c * w, r * h))

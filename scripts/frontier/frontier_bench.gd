@@ -393,7 +393,7 @@ func _build_layers() -> void:
 	var meshes: Array = _model.find_children("*", "MeshInstance3D", true, false)
 	for mi in meshes:
 		var m := mi as MeshInstance3D
-		if m.mesh == null or String(m.name).begins_with("Gem") or String(m.name).begins_with("Bezel"):
+		if m.mesh == null or String(m.name).begins_with("Gem") or String(m.name).begins_with("Bezel") or m.get_meta("no_layer", false):
 			continue
 		var torn := String(m.name) == "WornStrap"
 		for si in m.mesh.get_surface_count():
@@ -471,6 +471,8 @@ func _tray_contents() -> Array:
 	var out: Array = []
 	var s := Mechanism.next_step(item)
 	var id := String(s.get("id", ""))
+	for cm: StandardMaterial3D in _cyl_mats:                   ## the pieced cylinder tarnishes and polishes with the rest of the metal
+		cm.albedo_color = Color(1, 1, 1).lerp(Color(0.72, 0.69, 0.64), _left("polish"))
 	for pair: Array in PAIRS:
 		var f := String(TASKS[pair[0]]["fault"])
 		if Mechanism.done(item, pair[0]) and not Mechanism.done(item, pair[1]):
@@ -581,6 +583,8 @@ func _build_revolver() -> void:
 	var body_mesh := _cylinder_mesh(skin["rect"])
 	body_mesh.surface_set_material(0, skin["mat"])
 	var body := _mesh_node("CylinderMesh", body_mesh, null, _rev_cyl)
+	if skin.has("pieced"):
+		body.set_meta("no_layer", true)                        ## (its own texture: the atlas's rust and polish layers don't map onto it; polishing lifts its tarnish instead)
 	var holes := _mat(Color(0.05, 0.04, 0.035), 0.9)
 	for end: float in [-1.0, 1.0]:                             ## the six chambers, bored through from both ends
 		for k in 6:
@@ -601,11 +605,15 @@ func _build_revolver() -> void:
 		var pin := _mesh_node("BasePin", _skinned(_cyl(0.008, REV_CYL_X.y - REV_CYL_X.x + 0.04, 8), skin), null, mi,
 			Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(REV_CYL.x, REV_CYL.y, REV_CYL.z)))
 		pin.set_meta("no_dirt", true)
+		pin.set_meta("no_layer", skin.has("pieced"))
 		var star := _mesh_node("Ratchet", _skinned(gear_mesh(0.03, 6, 0.012), skin), null, _rev_cyl, Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3((REV_CYL_X.y - REV_CYL_X.x) * 0.5 + 0.002, 0.0, 0.0)))
 		star.set_meta("no_dirt", true)
+		star.set_meta("no_layer", skin.has("pieced"))
 		targets["cylinder"] = [mi, REV_CYL + Vector3(0, 0.06, 0), 0.06]
 
-static var _patches := {}                  ## (texture path -> its plain-metal patch: found once)
+static var _patches := {}                  ## (texture path -> its plain-metal patch, and for some atlases a patchwork texture: made once)
+const PATCHWORK := ["silver_presentation", "ranchers_companion", "western_replica"]   ## (atlases with no big enough bare window: the cylinder gets a texture pieced from their clean metal)
+var _cyl_mats: Array = []                  ## the cylinder's own materials: tarnish lifts from them as the metal is polished
 
 ## The surface material and a patch of its texture (a Rect2 in UV space) for the new cylinder: the plainest bare-metal window of this variant's own atlas,
 ## as near the colour of the frame's flanks beside the cylinder as can be found, so there is no lettering, wood or rust in it, and its size
@@ -617,7 +625,7 @@ func _skin_patch(cut: Mesh, body: Mesh) -> Dictionary:
 	var tex: Texture2D = (mat as StandardMaterial3D).albedo_texture if mat is StandardMaterial3D else null
 	var key := tex.resource_path if tex != null else ""
 	if key != "" and _patches.has(key):
-		return {"mat": mat, "rect": _patches[key]}
+		return _patch_result(mat, _patches[key])
 	var img: Image = tex.get_image() if tex != null else null
 	var us: Array = []                                         ## the frame's flat flank faces beside the cylinder: where plain metal is known to be
 	var vs: Array = []
@@ -645,11 +653,13 @@ func _skin_patch(cut: Mesh, body: Mesh) -> Dictionary:
 	var half := (REV_CYL_X.y - REV_CYL_X.x) * 0.5
 	var size := Vector2(clampf(TAU * REV_CYL_R * 0.5 * per_unit, 0.06, 0.3), clampf(half * 2.0 * per_unit, 0.06, 0.3))
 	var rect := Rect2(0.4, 0.4, size.x, size.y)
+	var pieced: ImageTexture = null
 	if img != null and img.get_width() > 8:
 		if img.is_compressed():
 			img.decompress()
 		var w := img.get_width()
 		var h := img.get_height()
+		var mean_lum := 0.4
 		var ref := Color(0.5, 0.5, 0.5)                          ## the flanks' own metal: the middle colour of the texels under their triangles
 		if us.size() > 3:
 			var rs: Array = []
@@ -660,10 +670,14 @@ func _skin_patch(cut: Mesh, body: Mesh) -> Dictionary:
 				rs.append(c.r)
 				gs.append(c.g)
 				bs.append(c.b)
+			var tot := 0.0
+			for k in rs.size():
+				tot += Color(float(rs[k]), float(gs[k]), float(bs[k])).get_luminance()
+			mean_lum = tot / float(rs.size())
 			rs.sort()
 			gs.sort()
 			bs.sort()
-			ref = Color(float(rs[rs.size() / 2]), float(gs[gs.size() / 2]), float(bs[bs.size() / 2]))
+			ref = Color(float(rs[int(rs.size() * 0.65)]), float(gs[int(gs.size() * 0.65)]), float(bs[int(bs.size() * 0.65)]))
 		var full := size
 		var best := INF
 		for shrink: float in [1.0, 0.7, 0.5, 0.35]:             ## (a smaller window if no big enough stretch of bare metal exists: a little more stretch beats lettering or wood)
@@ -689,9 +703,97 @@ func _skin_patch(cut: Mesh, body: Mesh) -> Dictionary:
 						rect = Rect2(o, size)
 			if best < 0.32:
 				break
+		for name: String in PATCHWORK:
+			if key.contains(name):
+				pieced = _patchwork(img, ref, per_unit, key, mean_lum)
+	var found := {"rect": rect, "tex": pieced}
 	if key != "":
-		_patches[key] = rect
-	return {"mat": mat, "rect": rect}
+		_patches[key] = found
+	return _patch_result(mat, found)
+
+## The skin for one piece: its own copy of the material when the texture was pieced (so polishing it never touches another piece's).
+func _patch_result(mat: Material, found: Dictionary) -> Dictionary:
+	var tex: ImageTexture = found["tex"]
+	if tex == null or not mat is StandardMaterial3D:
+		return {"mat": mat, "rect": found["rect"]}
+	var own := (mat as StandardMaterial3D).duplicate() as StandardMaterial3D
+	own.albedo_texture = tex
+	own.uv1_scale = Vector3.ONE
+	own.uv1_offset = Vector3.ZERO
+	own.normal_texture = null
+	own.roughness_texture = null
+	own.metallic_texture = null
+	own.ao_texture = null
+	own.next_pass = null
+	_cyl_mats.append(own)
+	return {"mat": own, "rect": Rect2(0.0, 0.0, 1.0, 1.0), "pieced": true}
+
+## A texture for the cylinder pieced from the atlas's own plain metal: small tiles with no lettering, wood or long scratches, in the colour
+## of the frame's flanks, laid overlapping with soft edges at the atlas's own pixel density.
+func _patchwork(img: Image, ref: Color, per_unit: float, key: String, mean_lum: float) -> ImageTexture:
+	var w := img.get_width()
+	var h := img.get_height()
+	var tile := 28
+	var cands: Array = []
+	for gx in range(0, w - tile, 20):
+		for gy in range(0, h - tile, 20):
+			var score := 0.0
+			var worst := 0.0
+			var edge := 0.0
+			for sx in 10:
+				for sy in 10:
+					var c := img.get_pixel(gx + sx * 2, gy + sy * 2)
+					var d := absf(c.r - ref.r) + absf(c.g - ref.g) + absf(c.b - ref.b)
+					score += d
+					worst = maxf(worst, d)
+					var c2 := img.get_pixel(gx + sx * 2 + 1, gy + sy * 2)
+					edge += absf(c.get_luminance() - c2.get_luminance())
+			cands.append([score / 100.0 + worst * 0.5 + edge / 100.0 * 3.0, gx, gy])
+	cands.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	var pick: Array = []
+	for c: Array in cands:
+		var apart := true
+		for q: Array in pick:
+			if absf(float(c[1]) - float(q[1])) < tile * 0.75 and absf(float(c[2]) - float(q[2])) < tile * 0.75:
+				apart = false
+				break
+		if apart:
+			pick.append(c)
+		if pick.size() >= 16:
+			break
+	var px := per_unit * float(w)                               ## texels per model unit
+	var ow := clampi(int(TAU * REV_CYL_R * 0.5 * px * 5.0), 256, 960)
+	var oh := clampi(int((REV_CYL_X.y - REV_CYL_X.x) * px * 5.0), 128, 480)
+	var out := Image.create(ow, oh, false, Image.FORMAT_RGBA8)
+	out.fill(ref)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(key)
+	for ty in range(-6, oh, 20):
+		for tx in range(-6, ow, 20):
+			var src: Array = pick[rng.randi() % pick.size()]
+			var flip := rng.randf() < 0.5
+			for yy in tile:
+				for xx in tile:
+					var ox := tx + xx
+					var oy := ty + yy
+					if ox < 0 or oy < 0 or ox >= ow or oy >= oh:
+						continue
+					var f := minf(minf(float(xx), float(tile - 1 - xx)), minf(float(yy), float(tile - 1 - yy))) / 7.0
+					var col := img.get_pixel(int(src[1]) + (tile - 1 - xx if flip else xx), int(src[2]) + yy)
+					out.set_pixel(ox, oy, out.get_pixel(ox, oy).lerp(col, clampf(f, 0.0, 1.0)))
+	var lum := 0.0                                              ## (as light overall as the frame's own flanks are)
+	for y in range(0, oh, 3):
+		for x in range(0, ow, 3):
+			lum += out.get_pixel(x, y).get_luminance()
+	lum /= float(((oh + 2) / 3) * ((ow + 2) / 3))
+	var lift := 1.4 if key.contains("ranchers_companion") else 1.0   ## (its frame reads lighter than its texels' average: its pale scratches and patches catch the light)
+	var k := clampf(mean_lum * lift / maxf(lum, 0.01), 0.85, 2.2)
+	if absf(k - 1.0) > 0.03:
+		for y in oh:
+			for x in ow:
+				var c := out.get_pixel(x, y)
+				out.set_pixel(x, y, Color(minf(c.r * k, 1.0), minf(c.g * k, 1.0), minf(c.b * k, 1.0)))
+	return ImageTexture.create_from_image(out)
 
 ## `m` as an ArrayMesh that wears the skin: every vertex at the middle of its texture patch, so it takes the metal's colour and wear.
 func _skinned(m: Mesh, skin: Dictionary) -> ArrayMesh:

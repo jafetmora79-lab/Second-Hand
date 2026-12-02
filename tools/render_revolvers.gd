@@ -35,10 +35,10 @@ func run() -> void:
 		await process_frame
 		var mi := n.find_child("revolver", true, false) as MeshInstance3D
 		var c: Vector3 = mi.global_transform * mi.mesh.get_aabb().get_center()
-		for ang: Array in [["top", Vector3(0.0, 1.0, 0.18), 0.2], ["front", Vector3(-0.7, 0.55, 0.5), 0.2], ["close", Vector3(0.3, 1.0, 0.45), 0.09]]:
+		for ang: Array in [["side", Vector3(0.0, 1.0, 0.02), 0.2], ["close", Vector3(0.0, 1.0, 0.02), 0.085]]:
 			var look := c if ang[0] != "close" else (n.find_child("Cylinder", true, false) as Node3D).global_position
 			cam.global_position = look + (ang[1] as Vector3).normalized() * float(ang[2])
-			cam.look_at(look, Vector3.BACK if ang[0] == "top" else Vector3.UP)
+			cam.look_at(look, Vector3.BACK)
 			for k in 6:
 				await process_frame
 			await RenderingServer.frame_post_draw
