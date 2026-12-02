@@ -665,7 +665,7 @@ func work_lid() -> bool:
 	var lv := root.get_node_or_null("Living") as Living
 	if lv == null:
 		return false
-	var free := done(item, "pin_in") or kind != "compass"
+	var free := done(item, "pin_in") or kind != "compass" or not needs(item, "hinge", 60)       ## (a hinge that was never stiff swings free as it is)
 	if not free:
 		Sound.play("mech_creak", -6.0)
 		_lid_jiggle = 0.6
@@ -825,7 +825,8 @@ func wind_watch() -> bool:
 	var lv := root.get_node_or_null("Living") as Living
 	if lv != null:
 		lv.turn_crown()
-	if not (done(item, "brush") and done(item, "oil")):
+	var serviced := not needs(item, "movement", 65) or (done(item, "brush") and done(item, "oil"))      ## (a sound movement runs as it is: nothing to service first)
+	if not serviced:
 		return false
 	_run = 14.0
 	return true
