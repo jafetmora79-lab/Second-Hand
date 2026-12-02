@@ -55,7 +55,7 @@ static var _small := 0
 static func small_px() -> int:
 	if _small == 0:
 		var css := _css_size()
-		_small = 18 if small_screen() or (css.y > 0.0 and css.y < 700.0) else 13
+		_small = 18 if small_screen() or (css.y > 0.0 and css.y < 700.0) else 14
 	return _small
 
 ## A phone-sized screen: the interface is laid out for it (the conversation along the bottom, the touch buttons' room...). A small

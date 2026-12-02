@@ -918,7 +918,7 @@ func _fit(text: String) -> Array:
 
 ## The size of the words in the speech box: the interface's usual, or on a phone the smallest text's size (18 on the larger canvas).
 static func speech_px() -> int:
-	return clampi(Touch.units_for(14.4), 16, 26) if Touch.small_screen() else UiStyle.px(18)
+	return clampi(Touch.units_for(14.4), 16, 26) if Touch.small_screen() else 26      ## (NPC speech keeps its size: only the other text was trimmed)
 
 func _fits(t: String) -> bool:
 	var font := UiStyle.ui_font()

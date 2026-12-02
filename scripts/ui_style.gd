@@ -52,7 +52,7 @@ static func px(size: int) -> int:
 	if size <= 15:
 		return Touch.small_px()
 	if size <= 32:
-		return 26
+		return 20
 	return 39 if size <= 45 else 52
 
 static func title_font() -> Font:
@@ -220,7 +220,7 @@ static func read_label(text: String, size: int, col: Color = INK) -> Label:
 	var l := Label.new()
 	l.text = text
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_font_size_override("font_size", 20 if size == 26 else (Touch.small_px() if size == 13 else size))   ## the notes and shop pages: the same two sizes as the rest
 	l.add_theme_color_override("font_color", col)
 	return l
 
