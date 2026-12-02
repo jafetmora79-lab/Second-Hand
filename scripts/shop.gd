@@ -47,7 +47,8 @@ const WORK_BENCH := Rect2(3.78, -0.33, 0.85, 1.19)      ## its top, seen from ab
 const WORK_EYE := Vector3(3.06, 1.62, 0.35)             ## where you stand to work (the camera leans in from here)
 const WORK_SPOT := Vector3(4.09, 1.17, 0.135)           ## where a piece sits: right over the middle of the mat; it turns about a point just above this
 const WORK_TOOL_ROLL := Vector3(4.05, COUNTER_TOP, 0.44)  ## the tool roll's middle, to the right of the piece
-const WORK_TRAY := Vector3(3.9, COUNTER_TOP, -0.2)      ## the tray for screws and small parts, to the left
+const WORK_TRAY := Vector3(3.98, COUNTER_TOP + 0.04, -0.215)      ## the parts tray, to the left of the mat, raised on its little crate: six squares
+const TRAY_CELLS := [Vector2(-0.1, 0.055), Vector2(0.0, 0.055), Vector2(0.1, 0.055), Vector2(-0.1, -0.055), Vector2(0.0, -0.055), Vector2(0.1, -0.055)]   ## (x, z) of each square from the tray's middle: the top row holds what the repair at hand needs
 const PEG_X := ROOM_R - 0.1 - 0.065                   ## where the tools hang on the pegboard, just off the board (LogWall.HALF_D is 0.1)
 const WORK_LAMP_BASE := Vector3(4.52, COUNTER_TOP, -0.23)
 const WORK_LAMP_HEAD := Vector3(4.37, 1.43, -0.11)      ## the work lamp's shade: its light falls from here on the piece
@@ -540,21 +541,30 @@ static func _felt(parent: Node3D, which: String, at: Vector3) -> Node3D:
 static func _parts_tray(holder: Node3D, t: Vector3) -> void:
 	var rim := Finish.bench_wood(Color(0.66, 0.52, 0.38))
 	var floor_m := Finish.bench_wood(Color(0.36, 0.3, 0.25))
+	var crate := Finish.bench_wood(Color(0.5, 0.4, 0.3))
 	var brass := Finish.brass()
 	var steel := _mat(Color(0.55, 0.56, 0.58), 0.4, 0.6)
-	_box(holder, t + Vector3(0, 0.003, 0), Vector3(0.15, 0.006, 0.14), floor_m)
+	var hx := 0.15                                            ## half its length (x) and half its width (z): six squares, big enough for a cap or a strap
+	var hz := 0.105
+	_box(holder, t + Vector3(0, -0.02, 0), Vector3(hx * 2.0 + 0.016, 0.04, hz * 2.0 + 0.016), crate)          ## the crate it rests on
+	for k in 3:                                               ## (the crate's slats)
+		_box(holder, t + Vector3(0, -0.032 + 0.012 * float(k), 0), Vector3(hx * 2.0 + 0.02, 0.003, hz * 2.0 + 0.02), Finish.joint())
+	_box(holder, t + Vector3(0, 0.003, 0), Vector3(hx * 2.0, 0.006, hz * 2.0), floor_m)
 	for s: float in [-1.0, 1.0]:
-		Finish.bevel(holder, t + Vector3(-0.078, 0.0, s * 0.07 - 0.006), t + Vector3(0.078, 0.027, s * 0.07 + 0.006), 0.003, rim)
-		Finish.bevel(holder, t + Vector3(s * 0.072 - 0.006, 0.0, -0.064), t + Vector3(s * 0.072 + 0.006, 0.027, 0.064), 0.003, rim)
-	_box(holder, t + Vector3(0.0, 0.013, -0.008), Vector3(0.134, 0.016, 0.005), rim)      ## the dividers
-	_box(holder, t + Vector3(0.008, 0.013, 0.029), Vector3(0.005, 0.016, 0.07), rim)
+		Finish.bevel(holder, t + Vector3(-hx - 0.006, 0.0, s * hz - 0.006), t + Vector3(hx + 0.006, 0.027, s * hz + 0.006), 0.003, rim)
+		Finish.bevel(holder, t + Vector3(s * hx - 0.006, 0.0, -hz), t + Vector3(s * hx + 0.006, 0.027, hz), 0.003, rim)
+	_box(holder, t + Vector3(0.0, 0.013, 0.0), Vector3(hx * 2.0 - 0.012, 0.016, 0.005), rim)               ## the dividers: two rows of three
+	for dx: float in [-0.05, 0.05]:
+		_box(holder, t + Vector3(dx, 0.013, 0.0), Vector3(0.005, 0.016, hz * 2.0 - 0.012), rim)
 	var mark := holder.get_child_count()
-	for p: Array in [[-0.045, -0.042, 0.6], [-0.015, -0.03, 2.1], [0.02, -0.046, 1.2], [0.045, -0.027, -0.5], [0.0, -0.05, -1.4]]:     ## screws
-		var at := t + Vector3(p[0], 0.0085, p[1])
+	var c0: Vector2 = TRAY_CELLS[3]                             ## screws in one square
+	for p: Array in [[-0.03, -0.028, 0.6], [-0.01, -0.012, 2.1], [0.015, -0.03, 1.2], [0.032, -0.008, -0.5], [0.0, 0.03, -1.4]]:
+		var at := t + Vector3(c0.x + float(p[0]), 0.0085, c0.y + float(p[1]))
 		var dir := Vector3(cos(p[2]), 0, sin(p[2])) * 0.011
 		_rod(holder, at - dir, at + dir, 0.0017, steel)
 		_rod(holder, at + dir, at + dir * 1.3, 0.0042, steel)
-	for p: Vector2 in [Vector2(-0.043, 0.015), Vector2(-0.022, 0.033), Vector2(-0.047, 0.045), Vector2(-0.016, 0.052)]:   ## washers
+	var c1: Vector2 = TRAY_CELLS[4]                             ## washers in the next
+	for p: Vector2 in [Vector2(-0.025, 0.012), Vector2(0.0, -0.02), Vector2(0.026, 0.02), Vector2(-0.01, 0.035)]:
 		var ring := MeshInstance3D.new()
 		var tm := TorusMesh.new()
 		tm.inner_radius = 0.0035
@@ -562,15 +572,16 @@ static func _parts_tray(holder: Node3D, t: Vector3) -> void:
 		tm.rings = 10
 		tm.ring_segments = 5
 		ring.mesh = tm
-		ring.material_override = steel if p.y > 0.04 else brass
-		ring.position = t + Vector3(p.x, 0.008, p.y)
+		ring.material_override = steel if p.y > 0.03 else brass
+		ring.position = t + Vector3(c1.x + p.x, 0.008, c1.y + p.y)
 		ring.scale.y = 0.5
 		holder.add_child(ring)
 	_kit_group(holder, mark, "mechanical")
 	mark = holder.get_child_count()
-	for p: Array in [[0.03, 0.014, 0.008], [0.048, 0.034, 0.005], [0.028, 0.048, 0.0065]]:                               ## little wheels
-		_cyl(holder, t + Vector3(p[0], 0.0085, p[1]), p[2], p[2], 0.004, brass)
-		_cyl(holder, t + Vector3(p[0], 0.012, p[1]), 0.0018, 0.0018, 0.005, steel)
+	var c2: Vector2 = TRAY_CELLS[5]                             ## little wheels in the third
+	for p: Array in [[-0.02, -0.012, 0.011], [0.022, 0.012, 0.009], [-0.004, 0.034, 0.0075]]:
+		_cyl(holder, t + Vector3(c2.x + float(p[0]), 0.0085, c2.y + float(p[1])), p[2], p[2], 0.004, brass)
+		_cyl(holder, t + Vector3(c2.x + float(p[0]), 0.012, c2.y + float(p[1])), 0.0018, 0.0018, 0.005, steel)
 	_kit_group(holder, mark, "precision")
 
 const LIGHT_OFF := 0.001                ## a switched-off lamp: not zero, so the light stays in the renderer's list and switching it costs no hitch

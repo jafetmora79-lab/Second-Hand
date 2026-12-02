@@ -118,7 +118,7 @@ func setup(at: Vector3, along: Vector3, across: Vector3) -> void:
 			if tz.y < 0.0:
 				tx = -tx
 				tz = -tz
-			rests[kind] = Transform3D(Basis(tx, ty, tz), Shop.WORK_TRAY + along * 0.09 + Vector3(0, 0.03 + lie, 0))
+			rests[kind] = Transform3D(Basis(tx, ty, tz), Shop.WORK_TRAY + Vector3(0.0, 0.0, -0.055) + along * 0.095 + Vector3(0, 0.014 + lie, 0))
 			m.global_transform = rests[kind]
 			continue
 		var spot := at + across * ((float(slot) - (ROLL_KINDS.size() - 1) * 0.5) * ROLL_GAP) + along * 0.1 + Vector3(0, 0.004 + lie, 0)

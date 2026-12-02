@@ -425,7 +425,8 @@ func _show_tray() -> void:
 			t.queue_free(), CONNECT_ONE_SHOT)
 	for i in list.size():
 		var what: Array = list[i]
-		var at := Shop.WORK_TRAY + Vector3(0.0, 0.034, -0.075 + 0.075 * (i % 3))
+		var cell: Vector2 = Shop.TRAY_CELLS[i % 3]                       ## (the top row of squares: old part, new part, materials)
+		var at := Shop.WORK_TRAY + Vector3(cell.x, 0.034, cell.y)
 		var n: MeshInstance3D
 		if what[0] == "prop":
 			n = prop(what[1])

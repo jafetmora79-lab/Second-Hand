@@ -195,8 +195,8 @@ func test_car_broken() -> void:
 	var tn: Node3D = tp["node"]
 	var it: Dictionary = tp["item"]
 	var tm := Mechanism.of(tn)
-	check(tm != null and tm.parts.has("base") and tm.parts.has("works") and tm._gears.size() == 3 and tm._fast.size() == 4 and not tm._screwed,
-		"toy car: a base plate cut out of the underside, four tin tabs, and works behind it (a spring, three wheels)")
+	check(tm != null and tm.parts.has("base") and tm.parts.has("works") and tm._gears.size() == 4 and tm._fast.size() == 4 and not tm._screwed,
+		"toy car: a base plate cut out of the underside, four tin tabs, and works behind it (a spring, three wheels and a governor fly)")
 	var base := tm.parts["base"] as Node3D
 	var printed := false
 	for mi in base.find_children("*", "MeshInstance3D", true, false):

@@ -568,6 +568,9 @@ static func _frame(y: Vector3, x := Vector3.RIGHT) -> Basis:
 # ---- the compass ----------------------------------------------------------------------------------------------------------------------
 
 var _c_up := Vector3.UP
+var _c_lifter: Node3D                       ## the needle lifter: a small brass lever on the rim that lifts the card off its pivot when the lid shuts
+var _c_lift := 0.0
+var _c_card_y := 0.0
 var _c_R := 0.07
 var _pin_rest := Transform3D()
 var _pin_len := 0.02
@@ -641,6 +644,20 @@ func _build_compass() -> void:
 	var outward := Vector3(piv.x - c.x, 0, piv.z - c.z).normalized()       ## the hinge is on the compass's back edge
 	views["pin"] = (axis * 0.85 + _c_up * 0.35 + outward * 0.2).normalized()
 	views["hinge"] = views["pin"]
+	# the needle lifter: a thumb-piece on the rim, a quarter of the way round from the hinge, and the little arm under the card it works;
+	# shutting the lid presses it and the card is lifted off its pivot, so the needle isn't left swinging on it in a pocket
+	_c_card_y = c.y
+	var side := outward.rotated(_c_up, PI * 0.5)
+	var brass := _mat(Color(0.82, 0.62, 0.28), 0.4, 0.7)
+	_c_lifter = Node3D.new()
+	_c_lifter.name = "Lifter"
+	_c_lifter.position = c + side * R * 1.0 + _c_up * R * 0.1
+	root.add_child(_c_lifter)
+	_mesh_node("Thumb", _box(R * 0.2, R * 0.05, R * 0.14), brass, _c_lifter, Transform3D(_frame(_c_up, side), side * R * 0.08))
+	_mesh_node("Arm", _box(R * 0.55, R * 0.025, R * 0.045), brass, _c_lifter, Transform3D(_frame(_c_up, side), -side * R * 0.28 + _c_up * R * 0.02))
+	_mesh_node("Fork", _cyl(R * 0.05, R * 0.02, 8), brass, _c_lifter, Transform3D(_frame(_c_up), -side * R * 0.55 + _c_up * R * 0.03))
+	var jewel := _mesh_node("PivotPost", _cyl(R * 0.04, R * 0.12, 8), _mat(Color(0.7, 0.55, 0.25), 0.4, 0.6), root, Transform3D(_frame(_c_up), c - _c_up * R * 0.02))
+	jewel.set_meta("no_dirt", true)
 
 ## The compass's card, each frame: stuck in its grime until the dial is clean, then a magnet on a pivot, swinging round to north.
 func _compass_frame(delta: float) -> void:
@@ -658,6 +675,16 @@ func _compass_frame(delta: float) -> void:
 		elif s.get("id", "") == "pin_in":
 			out = 1.0 - _hold / float(s["hold"])
 		pin.transform = _pin_rest * Transform3D(Basis(Vector3.UP, -out * TAU * 3.0), Vector3(0, out * _c_R * 0.2, 0))
+	var shut := 0.0
+	var lvc := root.get_node_or_null("Living") as Living
+	if lvc != null:
+		for hp: Dictionary in lvc.parts:
+			if hp["type"] == "hinge":
+				shut = float(hp["t"])
+	_c_lift = move_toward(_c_lift, 1.0 if shut > 0.6 else 0.0, delta * 3.5)       ## (the lid shut: the lifter presses and the card comes off its pivot)
+	if _c_lifter != null:
+		_c_lifter.basis = Basis(_c_up, -_c_lift * 0.55)
+	pivot.position.y = _c_card_y + _c_R * 0.06 * _c_lift
 	if not done(item, "dial"):
 		return
 	var q := root.global_transform.basis.get_rotation_quaternion()
@@ -957,6 +984,14 @@ func _build_box() -> void:
 	_ratchet.transform = Transform3D(_frame(axis), Vector3(-u * 0.005, u * 0.07, 0))
 	work.add_child(_ratchet)
 	_mesh_node("Wheel", gear_mesh(u * 0.045, 16, u * 0.012), steel, _ratchet)
+	_mesh_node("Barrel", _cyl(u * 0.07, u * 0.045, 20), brass, work, Transform3D(_frame(axis), Vector3(-u * 0.005, u * 0.035, 0)))        ## the spring's barrel the ratchet sits on
+	var stop := Node3D.new()                                  ## the start/stop lever: a little brass lever on the bedplate that holds the governor still
+	stop.name = "StartStop"
+	stop.position = Vector3(-u * 0.03, u * 0.01, u * 0.085)
+	work.add_child(stop)
+	_mesh_node("Lever", _box(u * 0.075, u * 0.008, u * 0.012), brass, stop, Transform3D(Basis(Vector3.UP, 0.3), Vector3(-u * 0.035, 0, 0)))
+	_mesh_node("Knob", _cyl(u * 0.012, u * 0.02, 8), brass, stop, Transform3D(Basis(), Vector3(-u * 0.07, u * 0.008, -u * 0.012)))
+	_mesh_node("Pivot", _cyl(u * 0.01, u * 0.012, 8), steel, stop, Transform3D(Basis(), Vector3(0, u * 0.004, 0)))
 	_mesh_node("Arbor", _cyl(u * 0.008, u * 0.05, 8), steel, _ratchet)
 	# the click: a pawl on its stud, dropped off the ratchet until its spring's screw is tight
 	var click := Node3D.new()
@@ -1316,6 +1351,28 @@ func _build_works(body: MeshInstance3D, s: float, half: Vector2) -> void:
 		_collide("arbor%d" % i, arbor)
 		targets["arbor%d" % i] = [mv, top, 0.034 * s]
 	_mesh_node("Axle", _cyl(0.008, half.y * 2.0, 8), steel, mv, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.152, -0.068, 0)))
+	# the governor that stops the spring running down all at once: a pinion off the train driving a little two-bladed fly; and the brake lever
+	# that holds the train still until it is let go (a clockwork motor has both)
+	var gv := Node3D.new()
+	gv.name = "Governor"
+	gv.position = Vector3(half.x * 0.6, -0.05, -half.y * 0.7)
+	mv.add_child(gv)
+	_mesh_node("Pinion", gear_mesh(0.018, 10, 0.01), steel, gv)
+	_mesh_node("Spindle", _cyl(0.0035, 0.06, 6), steel, gv, Transform3D(Basis(), Vector3(0, 0.02, 0)))
+	var fly := Node3D.new()
+	fly.name = "Fly"
+	fly.position = Vector3(0, 0.04, 0)
+	gv.add_child(fly)
+	for blade: float in [0.0, PI]:
+		_mesh_node("Blade", _box(0.032, 0.002, 0.014), brass, fly, Transform3D(Basis(Vector3.UP, blade) * Basis(Vector3.RIGHT, 0.5), Vector3(cos(blade) * 0.017, 0, sin(blade) * 0.0)))
+	_gears.append([fly, 14.0])
+	var brake := Node3D.new()
+	brake.name = "Brake"
+	brake.position = Vector3(half.x * 0.05, -0.052, half.y * 0.86)
+	mv.add_child(brake)
+	_mesh_node("Lever", _box(0.09, 0.004, 0.009), steel, brake, Transform3D(Basis(Vector3.UP, -0.18), Vector3(0.03, 0, 0)))
+	_mesh_node("Stud", _cyl(0.007, 0.012, 8), brass, brake, Transform3D(Basis(), Vector3(-0.02, 0.0, 0)))
+	_mesh_node("Pin", _box(0.006, 0.014, 0.006), steel, brake, Transform3D(Basis(), Vector3(0.07, 0.008, -0.012)))
 	targets["movement"] = [mv, Vector3(0.0, -0.045, 0), 0.2 * s]
 	var to_item := _rel(root, body).basis
 	var open_view := (to_item * (_frame_car.basis * Vector3(-0.35, 1.0, 0.0))).normalized()    ## away from the open plate
@@ -1402,6 +1459,7 @@ const GLASS_TILT := 0.9                    ## how far the globe tips back (radia
 const GLASS_LIFT := 0.05
 var _glass: Node3D
 var _glass_a := 0.0
+var _lift_lever: Node3D
 var _cap: Node3D
 var _cap_rest := Transform3D()
 var _cap_axis := Vector3.UP
@@ -1606,6 +1664,14 @@ func _build_burner(body: MeshInstance3D, s: float) -> void:
 	var disc := _mesh_node("Knurl", gear_mesh(0.024, 18, 0.01), brass, _wheel, Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3.ZERO))
 	_collide("wheel", disc)
 	targets["wheel"] = [_wheel, Vector3.ZERO, 0.04 * s]
+	# the globe lift lever: a thumb lever on the font's shoulder with its wire up to the globe's rim; pressed, it lifts the globe clear
+	_lift_lever = Node3D.new()
+	_lift_lever.name = "LiftLever"
+	_lift_lever.position = Vector3(-0.1, 0.012, 0.0)
+	b.add_child(_lift_lever)
+	_mesh_node("Thumb", _box(0.075, 0.008, 0.014), brass, _lift_lever, Transform3D(Basis(), Vector3(-0.03, 0, 0)))
+	_mesh_node("Stud", _cyl(0.008, 0.016, 8), dull, _lift_lever, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO))
+	_mesh_node("Wire", _box(0.005, 0.2, 0.005), dull, b, Transform3D(Basis(), Vector3(-0.11, 0.11, 0.0)))
 	# the flame, and the light it gives (only once it's lit)
 	_flame = Node3D.new()
 	_flame.name = "Flame"
@@ -1673,6 +1739,8 @@ func _lantern_frame(delta: float) -> void:
 	_glass_a = move_toward(_glass_a, 1.0 if open else 0.0, delta / 0.6)
 	var e := _glass_a * _glass_a * (3.0 - 2.0 * _glass_a)
 	_glass.transform = Transform3D(Basis(Vector3.RIGHT, GLASS_TILT * e), (LAMP["hinge"] as Vector3) + Vector3(0, GLASS_LIFT * e, 0))
+	if _lift_lever != null:
+		_lift_lever.basis = Basis(Vector3.BACK, -0.45 * e)                ## (the thumb lever goes down as the globe comes up)
 	# the wick: the old one drawn up and out, the new one let down into the tube
 	var out := 1.0 if done(item, "old_wick") else (progress if sid == "old_wick" else 0.0)
 	_old_wick.position.y = 0.084 + out * 0.09
@@ -2221,6 +2289,14 @@ func _build_camera_works(body: MeshInstance3D, s: float) -> void:
 	var rail := _mirrored_rail(body.mesh as ArrayMesh)
 	if rail != null:
 		_collide("left_rail", _mesh_node("LeftRail", rail, null, body))
+	# the focusing rack: a toothed strip down the middle of the bed, and the pinion knob that runs the front along it
+	var rack := _mesh_node("Rack", _box(0.018, 0.012, 0.3), _mat(Color(0.7, 0.55, 0.28), 0.4, 0.7), body, Transform3D(Basis(), Vector3(0.0, -0.372, 0.2)))
+	rack.set_meta("no_dirt", true)
+	for t in 14:
+		var tooth := _mesh_node("Tooth%d" % t, _box(0.02, 0.006, 0.008), _mat(Color(0.7, 0.55, 0.28), 0.4, 0.7), body, Transform3D(Basis(), Vector3(0.0, -0.364, 0.07 + 0.02 * float(t))))
+		tooth.set_meta("no_dirt", true)
+	var knob := _mesh_node("FocusKnob", gear_mesh(0.026, 16, 0.016), _mat(Color(0.6, 0.45, 0.22), 0.45, 0.7), body, Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(0.05, -0.352, 0.05)))
+	knob.set_meta("no_dirt", true)
 	var k := 0
 	for spot: Vector3 in [Vector3(0.158, -0.356, 0.175), Vector3(-0.158, -0.356, 0.175)]:
 		targets["rail%d" % k] = [body, spot, 0.045 * s]
@@ -2474,6 +2550,13 @@ func _stopper(body: MeshInstance3D, pname: String, mat: Material, cracked: bool)
 	plug.radial_segments = 16
 	plug.rings = 1
 	_mesh_node("Plug", plug, mat, n, Transform3D(Basis(), Vector3(0, 0.012, 0)))
+	for k in 3:                                               ## the rubber stopper's ribs, that grip the hole
+		var rib := TorusMesh.new()
+		rib.inner_radius = 0.037 + 0.004 * float(k)
+		rib.outer_radius = 0.046 + 0.004 * float(k)
+		rib.rings = 14
+		rib.ring_segments = 4
+		_mesh_node("Rib%d" % k, rib, mat, n, Transform3D(Basis().scaled(Vector3(1, 0.5, 1)), Vector3(0, 0.0 + 0.011 * float(k), 0)))
 	_mesh_node("Tab", _box(0.05, 0.008, 0.012), mat, n, Transform3D(Basis(), Vector3(0, -0.025, 0)))
 	if cracked:                                               ## perished: split across
 		var dark := _mat(Color(0.05, 0.03, 0.02), 1.0)
