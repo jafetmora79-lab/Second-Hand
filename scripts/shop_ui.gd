@@ -476,11 +476,11 @@ func _build_haggle() -> void:
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 6)
-	for d: int in [-25, -5]:
-		row.add_child(_step_button("arrow_ll" if d == -25 else "arrow_l", d))
+	for d: int in [-10, -5]:
+		row.add_child(_step_button("arrow_ll" if d == -10 else "arrow_l", d))
 	_offer_label = _offer_edit()
 	row.add_child(_offer_label)
-	for d2: int in [5, 25]:
+	for d2: int in [5, 10]:
 		row.add_child(_step_button("arrow_r" if d2 == 5 else "arrow_rr", d2))
 	v.add_child(row)
 	_tactic_row = HFlowContainer.new()                       ## the arguments you can make, each once
@@ -525,7 +525,7 @@ func _build_haggle() -> void:
 	two.add_child(walk)
 	v.add_child(two)
 
-## The offer as a number you can click and type over (digits only; it settles on the nearest $5, never over the cap).
+## The offer as a number you can click and type over (digits only; any amount counts, odd ones too, never over the cap).
 func _offer_edit() -> LineEdit:
 	var e := LineEdit.new()
 	e.alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -534,7 +534,7 @@ func _offer_edit() -> LineEdit:
 	e.context_menu_enabled = false
 	e.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
 	e.select_all_on_focus = true
-	e.tooltip_text = "Click to type your own offer (it settles on the nearest $5)"
+	e.tooltip_text = "Click to type your own offer (any amount up to what you have)"
 	e.add_theme_font_size_override("font_size", 26)
 	e.add_theme_color_override("font_color", UiStyle.INK)
 	e.add_theme_color_override("font_selected_color", UiStyle.CREAM)
@@ -564,7 +564,7 @@ func _offer_edit() -> LineEdit:
 	e.text_submitted.connect(func(_t: String) -> void: e.release_focus())
 	e.focus_exited.connect(func() -> void:
 		if e.text.is_valid_int():
-			_set_offer(roundi(float(int(e.text)) / 5.0) * 5)
+			_set_offer(int(e.text))                           ## exactly what was typed (the arrows then step from it)
 		else:
 			_set_offer(_offer))                              ## (empty or nonsense: the number you had)
 	e.gui_input.connect(func(ev: InputEvent) -> void:
@@ -575,7 +575,7 @@ func _offer_edit() -> LineEdit:
 
 ## Sets the offer within $5 and what the card allows (the ask, or the cash in the till, whichever is less).
 func _set_offer(v: int) -> void:
-	_offer = clampi(v, 5, _offer_max)
+	_offer = clampi(v, 1, _offer_max)
 	_offer_label.text = "$%d" % _offer
 
 func _step_button(piece: String, d: int) -> Button:
@@ -2304,9 +2304,9 @@ func show_haggle(item: Dictionary, ask: int, patience: int) -> void:
 		_tactic_row.add_child(b)
 	_tactic_row.visible = _tactic_row.get_child_count() > 0
 	hide_choices()                                           ## haggling: the arguments are here instead
-	## Offers go in fives, never above the ask (past it, you pay the ask anyway) and never above the cash in the till.
-	_offer_max = maxi(5, int(floorf(minf(ceilf(float(ask) / 5.0) * 5.0, float(game.money)) / 5.0)) * 5)
-	_set_offer(_offer if again else roundi(minf(ask * 0.6, est.y) / 5.0) * 5)
+	## The arrows go in fives and tens; a typed offer can be any amount. Never above the ask (past it, you pay the ask anyway) nor the cash in the till.
+	_offer_max = maxi(1, int(minf(ceilf(float(ask) / 5.0) * 5.0, float(game.money))))
+	_set_offer(_offer if again else maxi(5, roundi(minf(ask * 0.6, est.y) / 5.0) * 5))
 
 func found_clue(c: Dictionary) -> void:
 	Sound.play("pencil", -4.0)

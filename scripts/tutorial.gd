@@ -10,7 +10,8 @@ signal finished(tag: String, skipped: bool)
 
 const ART := "res://assets/ui/tutorial/%s.png"
 const FADE := 0.22                       ## seconds for a step to come and go
-const DONE_SHOW := 0.18                  ## the tick stays this long after a step is done
+const DONE_SHOW := 0.18                  ## a step to read (a button, an explanation) goes this soon after it is done
+const DONE_HOLD := 1.0                   ## a step the player did something for stays up this long after, so they see it landed, then it fades
 const NOTE_W := 330.0
 const NARROW_W := 224.0
 ## Never held back: looking round, turning the piece in hand, the pause menu and its settings, and the register and lamp, which are for fun.
@@ -302,10 +303,11 @@ func _process(delta: float) -> void:
 	## pages held up over everything (the post, the day's accounts, the ledger) have the screen to themselves
 	var covered: bool = game.ui.reading() or game.ui.cinema
 	var waiting: bool = s.has("when") and not (s["when"] as Callable).call()
-	var show: bool = not covered and not waiting and _done_for < 0.0 and String(_now(s.get("text", ""))) != ""
+	var holding: bool = _done_for >= 0.0 and s.has("done")      ## done by the player: the note stays a moment before it fades
+	var show: bool = not covered and not waiting and (_done_for < 0.0 or holding) and String(_now(s.get("text", ""))) != ""
 	if _done_for >= 0.0:
 		_done_for += delta
-		if _done_for >= DONE_SHOW:
+		if _done_for >= (DONE_HOLD if s.has("done") else DONE_SHOW):
 			_advance()
 			return
 	elif _satisfied(s):                                      ## looked at every frame, shown or not

@@ -1,5 +1,5 @@
 extends SceneTree
-## The haggle card's offer: always in fives, never above the ask nor the cash in the till, and typed over by clicking the number.
+## The haggle card's offer: arrows in fives and tens, any typed amount, never above the ask nor the cash in the till, and typed over by clicking the number.
 ## Run: godot --headless -s tests/offer.gd
 var fails := 0
 var g: Node3D
@@ -34,31 +34,47 @@ func run() -> void:
 	var it := Items.make("music_box", g.rng, 0.0, 0)
 	g.money = 500
 	g.ui.show_haggle(it, 78, 3)
-	check(g.ui._offer_max == 80 and g.ui._offer % 5 == 0, "ask $78 with cash to spare: the most offered is $80, a multiple of five (%d)" % g.ui._offer_max)
-	for step in [-25, -5, 5, 25, 25, 25, 25]:
+	check(g.ui._offer_max == 80 and g.ui._offer % 5 == 0, "ask $78 with cash to spare: the most offered is $80, and the first offer is a multiple of five (%d)" % g.ui._offer_max)
+	for step in [-10, -5, 5, 10, 10, 10, 10, 10]:
+		var before: int = g.ui._offer
 		g.ui._set_offer(g.ui._offer + step)
-		check(g.ui._offer % 5 == 0 and g.ui._offer >= 5 and g.ui._offer <= 80, "stepping %+d gives $%d" % [step, g.ui._offer])
+		check(g.ui._offer == clampi(before + step, 1, 80), "arrow %+d from $%d gives $%d" % [step, before, g.ui._offer])
 	type_offer("93")
 	check(g.ui._offer == 80, "typing 93 settles on $80, the most the card allows (%d)" % g.ui._offer)
 	type_offer("47")
-	check(g.ui._offer == 45, "typing 47 settles on the nearest five, $45 (%d)" % g.ui._offer)
+	check(g.ui._offer == 47, "typing 47 stays $47, an odd amount is fine (%d)" % g.ui._offer)
+	g.ui._set_offer(g.ui._offer + 5)
+	check(g.ui._offer == 52, "the +5 arrow adds five to the typed amount: $52 (%d)" % g.ui._offer)
+	g.ui._set_offer(g.ui._offer - 10)
+	check(g.ui._offer == 42, "the -10 arrow takes ten off it: $42 (%d)" % g.ui._offer)
 	type_offer("x")
-	check(g.ui._offer == 45, "typing nothing usable keeps the number you had")
+	check(g.ui._offer == 42, "typing nothing usable keeps the number you had")
+	type_offer("0")
+	check(g.ui._offer == 1, "typing 0 settles on $1, the least (%d)" % g.ui._offer)
 	g.ui._offer_label.text = "4a7"
 	g.ui._offer_label.text_changed.emit("4a7")
 	check(g.ui._offer_label.text == "47", "letters are dropped as they are typed (%s)" % g.ui._offer_label.text)
+	var offered := [-1]
+	g.ui._offer_label.text = "63"
+	g.ui._offer_label.text_changed.emit("63")
+	g.ui._offer_label.focus_exited.emit()
+	check(g.ui._offer == 63, "$63 typed is kept when you click away (%d)" % g.ui._offer)
 	g.money = 42
 	g.ui.hide_haggle_card()
 	g.ui._keep_offer = false
 	g.ui._haggle.visible = false
 	g.ui.show_haggle(it, 78, 3)
-	check(g.ui._offer_max == 40, "with $42 in the till the most you can offer is $40 (%d)" % g.ui._offer_max)
+	check(g.ui._offer_max == 42, "with $42 in the till the most you can offer is exactly $42 (%d)" % g.ui._offer_max)
 	type_offer("75")
-	check(g.ui._offer == 40, "and typing $75 settles on $40 (%d)" % g.ui._offer)
+	check(g.ui._offer == 42, "and typing $75 settles on $42 (%d)" % g.ui._offer)
+	type_offer("41")
+	check(g.ui._offer == 41, "typing $41 keeps $41")
+	g.ui._set_offer(g.ui._offer + 5)
+	check(g.ui._offer == 42, "+5 from $41 stops at the $42 in the till (%d)" % g.ui._offer)
 	for ask in [51, 93, 100, 7, 2]:
 		g.money = 1000
 		g.ui._haggle.visible = false
 		g.ui._keep_offer = false
 		g.ui.show_haggle(it, ask, 3)
-		check(g.ui._offer % 5 == 0 and g.ui._offer_max % 5 == 0 and g.ui._offer_max >= ask - 4, "ask $%d: offers go in fives up to $%d" % [ask, g.ui._offer_max])
+		check(g.ui._offer % 5 == 0 and g.ui._offer_max % 5 == 0 and g.ui._offer_max >= ask - 4, "ask $%d: the card starts on a multiple of five, up to $%d" % [ask, g.ui._offer_max])
 	quit(1 if fails > 0 else 0)
