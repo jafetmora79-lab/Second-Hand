@@ -48,7 +48,8 @@ func take(tool: String) -> void:
 	await wait(1.0)
 func run() -> void:
 	var args := OS.get_cmdline_user_args()
-	kind = String(args[0]) if not args.is_empty() else "music_box"
+	var spec := String(args[0]) if not args.is_empty() else "music_box"            ## "kind", "kind:variant" (0 genuine, 1-4 copies) or "frontier:<id>" (every fault and mark)
+	kind = spec.replace(":", "_")                              ## ("kind:0:all", "kind:0:none", "toy_car:0:broken", "camera:0:holed", "snow_globe:0:leak")
 	DirAccess.make_dir_recursive_absolute("res://build/play/%s" % kind)
 	g = (load("res://main.tscn") as PackedScene).instantiate()
 	g.cinematics = false
@@ -66,7 +67,22 @@ func run() -> void:
 	g.bench_lamp = true
 	Shop.set_work_lamp(g.shop["node"], true)
 	g.visitor = {"type": "seller", "id": "widow", "info": People.FOLK["widow"]}
-	g.item = Items.make(kind, g.rng, 0.0)
+	if spec.begins_with("frontier:"):
+		g.item = FrontierItems.make_exact(spec.get_slice(":", 1), ["*"], ["*"], true)
+	elif ":" in spec:
+		g.item = Items.make(spec.get_slice(":", 0), g.rng, 0.0, int(spec.get_slice(":", 1)))
+	else:
+		g.item = Items.make(spec, g.rng, 0.0)
+	var third := spec.get_slice(":", 2) if spec.count(":") >= 2 else ""
+	if third == "none":
+		g.item["needs"] = []                                 ## a sound piece: clean and try it, nothing taken apart
+	elif third != "":
+		g.item["needs"] = ["*"]                              ## everything it can need
+		var damage := {"broken": "spring", "holed": "bellows", "leak": "water"}.get(third, "") as String
+		if damage != "" and not g.item["clues"].any(func(c: Dictionary) -> bool: return c["id"] == damage):
+			for c: Dictionary in Items.kind_info(String(g.item["kind"]))["clues"]:
+				if c["id"] == damage:
+					g.item["clues"].append(c.duplicate())
 	g._place_item()
 	g._buy(0)
 	await wait(0.3)
@@ -114,7 +130,8 @@ func run() -> void:
 		guard += 1
 		var s := Mechanism.next_step(it)
 		var tool := String(s.get("tool", ""))
-		log.store_line("%s  (%s: %s)" % [s["id"], String(s["kind"]), tool if s.has("tool") and tool != "" else ("hand" if s.has("tool") else "card button")])
+		var f0 := frame_n
+		var label := "%s  (%s: %s)" % [s["id"], String(s["kind"]), tool if s.has("tool") and tool != "" else ("hand" if s.has("tool") else "card button")]
 		match String(s["kind"]):
 			"clean":
 				for d: Dirt in Dirt.all(n, it):
@@ -159,6 +176,7 @@ func run() -> void:
 					await process_frame
 			_:
 				break
+		log.store_line("%s  frames %d-%d  \"%s\"" % [label, f0, frame_n, String(s["text"])])
 		if not Mechanism.done(it, s["id"]):
 			log.store_line("  ! not done (%s)" % s["id"])
 			mech._complete(s)                                ## (carried on so the rest can be seen)

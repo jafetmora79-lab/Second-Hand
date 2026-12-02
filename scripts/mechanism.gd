@@ -281,19 +281,75 @@ static func fixed(it: Dictionary) -> bool:
 static func done(it: Dictionary, id: String) -> bool:
 	return id in ((it.get("repair", {}) as Dictionary).get("done", []) as Array)
 
+## What a piece actually needs (not every one comes in worn): a hidden condition each piece has from its own wear, `pct` in a hundred
+## pieces. item["needs"] overrides it (["*"]: everything, [] nothing: tests and the debug player). Only what it needs is asked of the
+## player: a sound piece is cleaned and tried, not taken to bits.
+static var all_needs := false              ## (tests) every piece needs everything
+static func needs(it: Dictionary, key: String, pct: int) -> bool:
+	if all_needs:
+		return true
+	var n: Variant = it.get("needs")
+	if n is Array:
+		return "*" in (n as Array) or key in (n as Array)
+	return absi(hash("%s|%d|%s" % [it.get("kind", ""), int(it.get("wear_seed", 0)), key])) % 100 < pct
+
+## step id -> [the need it belongs to, how common the need is], per kind. A step not listed here is always asked.
+const NEED := {
+	"music_box": {"click": ["spring_wear", 45], "comb": ["debris", 45]},
+	"pocket_watch": {"open": ["movement", 65], "brush": ["movement", 65], "oil": ["movement", 65], "close": ["movement", 65]},
+	"compass": {"pin_out": ["hinge", 60], "oil_hinge": ["hinge", 60], "pin_in": ["hinge", 60]},
+	"lantern": {"old_wick": ["wick", 55], "new_wick": ["wick", 55], "wheel": ["wheel", 45], "cap": ["tank", 60], "fill": ["tank", 60], "cap_on": ["tank", 60]},
+	"candlestick_phone": {"old_cord": ["cord", 50], "new_cord": ["cord", 50], "hook": ["hook", 45]},
+	"carved_bear": {"wax": ["dry_wood", 60]},
+	"duck_decoy": {"eye_l": ["eyes", 70], "eye_r": ["eyes", 70]},
+	"jug": {"uncork": ["neck", 60], "neck": ["neck", 60], "cork": ["neck", 60]},
+}
+
+static func _wanted(it: Dictionary, kind: String, list: Array) -> Array:
+	var table: Dictionary = NEED.get(kind, {})
+	var out: Array = []
+	for s: Dictionary in list:
+		var need: Array = table.get(s["id"], [])
+		if need.is_empty() or needs(it, String(need[0]), int(need[1])):
+			out.append(s)
+	if kind == "lantern":                                    ## the glass only tips back for work inside it (the wick, the wheel)
+		var inside := needs(it, "wick", 55) or needs(it, "wheel", 45)
+		out = out.filter(func(s: Dictionary) -> bool: return inside or not String(s["id"]) in ["tilt", "shut"])
+	if kind == "dog_bank" and not "corrosion" in Condition.layers(it):
+		out = out.filter(func(s: Dictionary) -> bool: return String(s["id"]) != "slot")     ## (no rust: the slot is only dusty, and the surface brush has done it)
+	return out
+
 static func steps_of(it: Dictionary) -> Array:
-	if FrontierItems.has_kind(String(it.get("kind", ""))):
+	var kind := String(it.get("kind", ""))
+	if FrontierItems.has_kind(kind):
 		return FrontierBench.steps(it)
-	if String(it.get("kind", "")) == "snow_globe":
-		var globe_needs: Array = GLOBE_UNKNOWN if not done(it, "check") else (GLOBE_LEAK if leaking(it) else GLOBE_FULL)
-		return GLOBE_FIRST + globe_needs + GLOBE_LAST
-	if String(it.get("kind", "")) == "camera":
-		var needs: Array = CAM_UNKNOWN if not done(it, "light_check") else (CAM_HOLED if bellows_holed(it) else CAM_SOUND)
-		return CAM_FIRST + needs + CAM_LAST
-	if String(it.get("kind", "")) != "toy_car":
-		return STEPS.get(String(it.get("kind", "")), [])
-	var middle: Array = CAR_UNKNOWN if not done(it, "listen") else (CAR_BROKEN if spring_broken(it) else CAR_SOUND)
-	return CAR_FIRST + middle + CAR_LAST
+	if kind == "snow_globe":
+		if not done(it, "check"):
+			return [GLOBE_FIRST[0], GLOBE_FIRST[1]] + GLOBE_UNKNOWN + [GLOBE_LAST[1]]
+		if not leaking(it) and not needs(it, "stopper", 35):
+			return [GLOBE_FIRST[0], GLOBE_FIRST[1], GLOBE_LAST[1]]                ## sealed and sound: not opened
+		return GLOBE_FIRST + (GLOBE_LEAK if leaking(it) else GLOBE_FULL) + GLOBE_LAST
+	if kind == "camera":
+		var needs_c: Array = CAM_UNKNOWN if not done(it, "light_check") else (CAM_HOLED if bellows_holed(it) else CAM_SOUND)
+		var all_c: Array = CAM_FIRST + needs_c + CAM_LAST
+		var skip_c := {}
+		if not needs(it, "haze", 70):
+			skip_c["polish"] = true
+		if not needs(it, "rails", 50):
+			skip_c["rails"] = true
+			skip_c["run"] = true
+		if not needs(it, "lever", 40):
+			skip_c["lever"] = true
+		if done(it, "light_check") and not bellows_holed(it) and not needs(it, "folds", 50):
+			skip_c["folds"] = true
+		return all_c.filter(func(s: Dictionary) -> bool: return not skip_c.has(s["id"]))
+	if kind == "toy_car":
+		if not done(it, "listen"):
+			return [CAR_FIRST[0], CAR_FIRST[1]] + CAR_UNKNOWN + [CAR_LAST[3]]
+		if not spring_broken(it) and not needs(it, "works", 50):
+			return [CAR_FIRST[0], CAR_FIRST[1], CAR_LAST[3]]                       ## runs sweetly: not opened
+		return CAR_FIRST + (CAR_BROKEN if spring_broken(it) else CAR_SOUND) + CAR_LAST
+	return _wanted(it, kind, STEPS.get(kind, []))
 
 ## A toy car that came in with its mainspring broken (the clue you hear when you wind it).
 static func spring_broken(it: Dictionary) -> bool:

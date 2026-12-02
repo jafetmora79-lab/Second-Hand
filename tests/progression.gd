@@ -7,6 +7,7 @@ extends SceneTree
 var fails := 0
 var g: Node3D
 func _initialize() -> void:
+	Mechanism.all_needs = true                              ## (every piece needs everything, so the whole of each repair is exercised)
 	call_deferred("run")
 func check(ok: bool, what: String) -> void:
 	print(("ok   " if ok else "FAIL ") + what)

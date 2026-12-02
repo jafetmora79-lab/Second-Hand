@@ -5,6 +5,7 @@ extends SceneTree
 var fails := 0
 
 func _initialize() -> void:
+	Mechanism.all_needs = true                              ## (every piece needs everything, so the whole of each repair is exercised)
 	call_deferred("run")
 
 func wait(t: float) -> void:

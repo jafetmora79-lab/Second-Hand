@@ -8,8 +8,8 @@ extends "res://tests/repairs.gd"
 ## Run: godot --headless -s tests/frontier_bench.gd
 
 const SHOW := ["buckle_silver_eagle", "revolver_ranchers_companion", "canteen_ranchers", "flask_longhorn_leather", "badge_county_sheriff"]
-const BY_KIT := {"cleaning": ["case", "engraving", "grip", "covering", "leather", "decor"], "mechanical": ["stud_off", "stud_on", "cap_off", "cap_on"],
-	"advanced": ["rust", "polish", "strap_off", "strap_on", "stitch"], "precision": ["stone", "pin_off", "pin_on", "straighten"]}
+const BY_KIT := {"cleaning": ["case", "engraving", "grip", "covering", "leather", "decor", "cap_off", "cap_on", "strap_off", "strap_on"],
+	"mechanical": ["stud_off", "stud_on", "pin_off", "pin_on", "straighten"], "advanced": ["rust", "polish", "stitch"], "precision": ["stone"]}
 
 func buy_piece(id: String) -> Dictionary:
 	var d: Dictionary = FrontierItems.ITEMS[id]

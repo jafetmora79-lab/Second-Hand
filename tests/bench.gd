@@ -7,6 +7,7 @@ extends SceneTree
 ## Run: godot --headless -s tests/bench.gd
 var fails := 0
 func _initialize() -> void:
+	Mechanism.all_needs = true                              ## (every piece needs everything, so the whole of each repair is exercised)
 	call_deferred("run")
 func check(ok: bool, what: String) -> void:
 	print(("ok   " if ok else "FAIL ") + what)

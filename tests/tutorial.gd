@@ -8,6 +8,7 @@ var fails := 0
 var shots := DisplayServer.get_name() != "headless"
 var tall := 80.0 if shots else 130.0       ## (headless measures the font larger: three lines at most there)
 func _initialize() -> void:
+	Mechanism.all_needs = true                              ## (every piece needs everything, so the whole of each repair is exercised)
 	call_deferred("run")
 func check(ok: bool, what: String) -> void:
 	print("ok   " if ok else "FAIL ", what)

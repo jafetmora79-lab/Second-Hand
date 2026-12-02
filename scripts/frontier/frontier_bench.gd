@@ -19,8 +19,8 @@ const TASKS := {
 	"leather": {"kind": "brush", "tool": "soft_brush", "mark": "leather", "share": 0.03},
 	"decor": {"kind": "brush", "tool": "soft_brush", "mark": "decor", "share": 0.02},
 	# mechanical repair kit
-	"stud_off": {"kind": "tool", "tool": "screwdriver", "hold": 1.0, "fault": "stud"},
-	"stud_on": {"kind": "tool", "tool": "screwdriver", "hold": 1.1, "fault": "stud", "cost": 4, "final": true},
+	"stud_off": {"kind": "tool", "tool": "pliers", "hold": 1.0, "fault": "stud"},
+	"stud_on": {"kind": "tool", "tool": "pliers", "hold": 1.1, "fault": "stud", "cost": 4, "final": true},
 	"cap_off": {"kind": "tool", "tool": "", "hold": 1.0, "fault": "cap"},
 	"cap_on": {"kind": "tool", "tool": "", "hold": 1.2, "fault": "cap", "cost": 4, "final": true},
 	# advanced restoration kit
@@ -36,8 +36,9 @@ const TASKS := {
 	"straighten": {"kind": "tool", "tool": "pliers", "hold": 2.0, "fault": "bent", "final": true},
 }
 ## The order steps are done in (after "case"): by the equipment they need, so nothing waits behind a tool not yet delivered.
-const ORDER := ["engraving", "grip", "covering", "leather", "decor", "stud_off", "stud_on", "cap_off", "cap_on", "rust", "polish",
-	"strap_off", "strap_on", "stitch", "stone", "pin_off", "pin_on", "straighten"]
+const ORDER := ["engraving", "grip", "covering", "leather", "decor", "cap_off", "cap_on", "strap_off", "strap_on",       ## (by hand: no kit at all)
+	"stud_off", "stud_on", "pin_off", "pin_on", "straighten",                                                         ## (the pliers)
+	"rust", "polish", "stitch", "stone"]                                                                              ## (the advanced kit, then the precision tweezers)
 ## A part that comes off and its replacement goes on: the step pairs.
 const PAIRS := [["stud_off", "stud_on"], ["cap_off", "cap_on"], ["strap_off", "strap_on"], ["pin_off", "pin_on"]]
 
@@ -75,6 +76,7 @@ var _worn_seat := {}                       ## fault -> the damaged part's
 var _bend_meshes: Array = []               ## [MeshInstance3D, its mesh as made]
 var _bent_by := -1.0
 var _thread: Node3D                        ## the loose ends at a burst seam
+var _new_stitches: Array = []              ## the new stitches, laid one by one along the seam as the needle works
 var _stitch_props: Array = []
 var _tray: Node3D                          ## what lies in the bench's parts tray while this piece is worked on
 var _tray_has := ""
@@ -353,6 +355,15 @@ func _build_thread() -> void:
 			Transform3D(Basis(Vector3.BACK, 0.9 * sin(k * 1.9)) * Basis(Vector3.RIGHT, 0.6), at))
 		bit.set_meta("no_dirt", true)
 		bit.set_meta("marker", true)
+	var thread_mat := Mechanism._mat(Color(0.55, 0.42, 0.24), 0.9)       ## the new waxed thread: short stitches across the seam, one after another
+	for k in 8:
+		var sx := -0.034 + 0.068 * float(k) / 7.0
+		var st := _mesh_node("NewStitch%d" % k, Mechanism._box(0.0015, 0.0085, 0.0011), thread_mat, root,
+			Transform3D(Basis(Vector3.BACK, 0.35), _seam_at + Vector3(sx, 0.0, 0.0028)))
+		st.set_meta("no_dirt", true)
+		st.set_meta("marker", true)
+		st.visible = false
+		_new_stitches.append(st)
 
 # ---- things on the bench -------------------------------------------------------------------------------------------------------------
 
@@ -542,31 +553,16 @@ func _bend(angle: float) -> void:
 		if cs_old != null and (angle == 0.0 or angle == BEND):   ## the loupe's shape follows once it comes to rest
 			cs_old.shape = out.create_trimesh_shape()
 
-## The needle in the seam while it is stitched, the pliers on the bent point while it is eased.
+## The new stitches appearing along the seam as the needle (the real tool, in the player's hand) works along it. Nothing else is drawn
+## over the real tools: the needle and the pliers on the bench are the ones that do the work.
 func _held() -> void:
+	if _new_stitches.is_empty():
+		return
 	var s := Mechanism.next_step(item)
 	var id := String(s.get("id", "")) if on_bench and not locked else ""
-	_hold_prop("needle", "Needle", id == "stitch" and _fraction("stitch") > 0.0)
-	_hold_prop("pliers", "Pliers", id == "straighten")
-	if _held_props.has("needle") and (_held_props["needle"] as Node3D).visible:
-		var k := _fraction("stitch")
-		var at := _seam_at + Vector3(-0.036 + 0.072 * k, 0.003 * sin(k * 40.0), 0.0015 + 0.004 * maxf(0.0, sin(k * 40.0)))
-		(_held_props["needle"] as Node3D).transform = Transform3D(Basis(Vector3.BACK, -0.9) * Basis(Vector3.RIGHT, 0.7), at)
-	if _held_props.has("pliers") and (_held_props["pliers"] as Node3D).visible:
-		var angle := BEND * (1.0 - _fraction("straighten"))
-		var pivot := Vector3(0, 0, -BEND_FROM)
-		var tip := pivot + Basis(Vector3.RIGHT, angle) * (Vector3(0, 0.0, -0.46) - pivot)
-		var out := Basis(Vector3.RIGHT, angle) * Vector3(0, 0.1, -1).normalized()          ## the handles run away from the point
-		var x := Vector3.RIGHT
-		(_held_props["pliers"] as Node3D).transform = Transform3D(Basis(x, out, x.cross(out)).scaled(Vector3.ONE * 0.8), _model.transform * tip)
-
-func _hold_prop(key: String, pname: String, show_it: bool) -> void:
-	if show_it and not _held_props.has(key):
-		var n := prop(pname)
-		root.add_child(n)
-		_held_props[key] = n
-	if _held_props.has(key):
-		(_held_props[key] as Node3D).visible = show_it
+	var k := 1.0 if Mechanism.done(item, "stitch") else (_fraction("stitch") if id == "stitch" else 0.0)
+	for i in _new_stitches.size():
+		(_new_stitches[i] as Node3D).visible = (float(i) + 0.5) / float(_new_stitches.size()) <= k
 
 func _process(delta: float) -> void:
 	super(delta)
