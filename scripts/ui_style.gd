@@ -156,7 +156,40 @@ static func menu_theme() -> Theme:
 	knob.height = 18
 	t.set_icon("grabber", "HSlider", knob)
 	t.set_icon("grabber_highlight", "HSlider", knob)
+	_scrollbars(t)
 	return t
+
+## The game's own scroll bars (wherever a list outgrows its card): a narrow dark groove with a square, bevelled brass-brown handle,
+## in the same pixel-hard edges as the buttons. Readable on the parchment cards and on the dark menus alike.
+static func _scrollbars(t: Theme) -> void:
+	var groove := StyleBoxFlat.new()
+	groove.bg_color = Color(0.2, 0.12, 0.06, 0.45)
+	groove.border_color = Color(0.12, 0.07, 0.03, 0.7)
+	groove.set_border_width_all(2)
+	groove.content_margin_left = 9
+	groove.content_margin_right = 9
+	groove.content_margin_top = 12
+	groove.content_margin_bottom = 12
+	var grab := StyleBoxFlat.new()
+	grab.bg_color = Color(0.7, 0.48, 0.22)
+	grab.border_color = Color(0.22, 0.13, 0.06)
+	grab.set_border_width_all(2)
+	grab.border_width_top = 3                                ## a lit top edge and a darker foot: a little bevel
+	grab.border_color = Color(0.22, 0.13, 0.06)
+	grab.content_margin_left = 9
+	grab.content_margin_right = 9
+	grab.content_margin_top = 12
+	grab.content_margin_bottom = 12
+	var lit := grab.duplicate() as StyleBoxFlat
+	lit.bg_color = Color(0.84, 0.6, 0.28)
+	var held := grab.duplicate() as StyleBoxFlat
+	held.bg_color = Color(0.58, 0.38, 0.17)
+	for kind: String in ["VScrollBar", "HScrollBar"]:
+		t.set_stylebox("scroll", kind, groove)
+		t.set_stylebox("scroll_focus", kind, groove)
+		t.set_stylebox("grabber", kind, grab)
+		t.set_stylebox("grabber_highlight", kind, lit)
+		t.set_stylebox("grabber_pressed", kind, held)
 
 ## A label's box for text of `size` (tests/ui_align.gd measures that its capitals come out centred).
 static func label_box(size: int) -> StyleBoxEmpty:

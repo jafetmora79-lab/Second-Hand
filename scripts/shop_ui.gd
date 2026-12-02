@@ -48,7 +48,7 @@ var _asking: Label
 var _haggle: PanelContainer
 var _neg_item: Label
 var _neg_line: Label
-var _offer_label: Label
+var _offer_label: LineEdit                ## the number you offer: arrows step it, or click it and type your own
 var _offer := 0
 var _offer_max := 50
 var _pips: Array = []                      ## patience as five drawn pips
@@ -478,9 +478,7 @@ func _build_haggle() -> void:
 	row.add_theme_constant_override("separation", 6)
 	for d: int in [-25, -5]:
 		row.add_child(_step_button("arrow_ll" if d == -25 else "arrow_l", d))
-	_offer_label = _ink("", 26)
-	_offer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_offer_label.custom_minimum_size = Vector2(110, 0)
+	_offer_label = _offer_edit()
 	row.add_child(_offer_label)
 	for d2: int in [5, 25]:
 		row.add_child(_step_button("arrow_r" if d2 == 5 else "arrow_rr", d2))
@@ -527,13 +525,65 @@ func _build_haggle() -> void:
 	two.add_child(walk)
 	v.add_child(two)
 
+## The offer as a number you can click and type over (digits only; it settles on the nearest $5, never over the cap).
+func _offer_edit() -> LineEdit:
+	var e := LineEdit.new()
+	e.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	e.custom_minimum_size = Vector2(110, 0)
+	e.max_length = 5
+	e.context_menu_enabled = false
+	e.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+	e.select_all_on_focus = true
+	e.tooltip_text = "Click to type your own offer (it settles on the nearest $5)"
+	e.add_theme_font_size_override("font_size", 26)
+	e.add_theme_color_override("font_color", UiStyle.INK)
+	e.add_theme_color_override("font_selected_color", UiStyle.CREAM)
+	e.add_theme_color_override("caret_color", UiStyle.INK)
+	e.add_theme_color_override("selection_color", Color(UiStyle.INK, 0.8))
+	var calm := UiStyle.label_box(26)
+	e.add_theme_stylebox_override("normal", calm)
+	e.add_theme_stylebox_override("read_only", calm)
+	var lit := StyleBoxFlat.new()                            ## clicked: a little underlined field in the card's own ink
+	lit.bg_color = Color(UiStyle.INK, 0.08)
+	lit.border_color = UiStyle.INK_SOFT
+	lit.border_width_bottom = 2
+	lit.content_margin_top = calm.content_margin_top
+	lit.content_margin_bottom = calm.content_margin_bottom
+	lit.content_margin_left = 6
+	lit.content_margin_right = 6
+	e.add_theme_stylebox_override("focus", lit)
+	e.focus_entered.connect(func() -> void: e.text = str(_offer))
+	e.text_changed.connect(func(t: String) -> void:
+		var digits := ""
+		for ch in t:
+			if ch >= "0" and ch <= "9":
+				digits += ch
+		if digits != t:
+			e.text = digits
+			e.caret_column = digits.length())
+	e.text_submitted.connect(func(_t: String) -> void: e.release_focus())
+	e.focus_exited.connect(func() -> void:
+		if e.text.is_valid_int():
+			_set_offer(roundi(float(int(e.text)) / 5.0) * 5)
+		else:
+			_set_offer(_offer))                              ## (empty or nonsense: the number you had)
+	e.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventKey and (ev as InputEventKey).pressed and (ev as InputEventKey).keycode == KEY_ESCAPE:
+			e.release_focus()
+			e.accept_event())
+	return e
+
+## Sets the offer within $5 and what the card allows (the ask, or the cash in the till, whichever is less).
+func _set_offer(v: int) -> void:
+	_offer = clampi(v, 5, _offer_max)
+	_offer_label.text = "$%d" % _offer
+
 func _step_button(piece: String, d: int) -> Button:
 	var b := Button.new()
 	UiStyle.style_button(b, piece, 18)                       ## the arrow is drawn on the sheet's button
 	b.custom_minimum_size = Vector2(42, 38)
 	b.pressed.connect(func() -> void:
-		_offer = clampi(_offer + d, 5, _offer_max)
-		_offer_label.text = "$%d" % _offer)
+		_set_offer(_offer + d))
 	return b
 
 ## The controls while inspecting, in one small strip under the piece.
@@ -628,6 +678,8 @@ func _build_ledger_button() -> void:
 func _input(event: InputEvent) -> void:
 	if not (event is InputEventKey) or not (event as InputEventKey).pressed or (event as InputEventKey).echo or _ledger != null or (_summary != null and is_instance_valid(_summary)):
 		return
+	if get_viewport().gui_get_focus_owner() is LineEdit:
+		return                                               ## typing a number: those keys are the number's
 	var k := (event as InputEventKey).keycode
 	if k == KEY_SPACE or k == KEY_ENTER or k == KEY_KP_ENTER:
 		if advance():
@@ -2252,9 +2304,9 @@ func show_haggle(item: Dictionary, ask: int, patience: int) -> void:
 		_tactic_row.add_child(b)
 	_tactic_row.visible = _tactic_row.get_child_count() > 0
 	hide_choices()                                           ## haggling: the arguments are here instead
-	_offer_max = int(maxf(ask * 1.2, 50))
-	_offer = clampi(_offer if again else roundi(minf(ask * 0.6, est.y) / 5.0) * 5, 5, _offer_max)
-	_offer_label.text = "$%d" % _offer
+	## Offers go in fives, never above the ask (past it, you pay the ask anyway) and never above the cash in the till.
+	_offer_max = maxi(5, int(floorf(minf(ceilf(float(ask) / 5.0) * 5.0, float(game.money)) / 5.0)) * 5)
+	_set_offer(_offer if again else roundi(minf(ask * 0.6, est.y) / 5.0) * 5)
 
 func found_clue(c: Dictionary) -> void:
 	Sound.play("pencil", -4.0)
@@ -2566,9 +2618,30 @@ func _fold_notes(delta: float) -> void:
 	_speech.mouse_filter = Control.MOUSE_FILTER_IGNORE if game.state == "inspect" else Control.MOUSE_FILTER_STOP
 	_choices.visible = _choices_wanted and not speaking() and _pages.is_empty() and game.state != "inspect" and not _q_waiting()
 	_actions.visible = not (Touch.phone and _choices.visible)      ## a phone: the questions stand in the buttons' place for a while
+	if actions_owner in ["story", "seller", "buyer", "robbery"] and (speaking() or not _pages.is_empty()):
+		_actions.visible = false                               ## their answers wait until all of what was said has been read
 	_hint.modulate.a = 1.0 - 0.5 * _fold
 
+## Every line is read through before anything moves on: once a page has finished typing it waits for Space (or a click), and turns
+## itself after PAGE_WAIT seconds, so no page is ever missed.
+const PAGE_WAIT := 5.0
+var _page_idle := 0.0
+
+func _frame_pages(delta: float) -> void:
+	if not _speech.visible or speaking():
+		_page_idle = 0.0
+		return
+	_page_idle += delta
+	if _page_idle >= PAGE_WAIT and not _pages.is_empty():
+		_page_idle = 0.0
+		_next_page()
+
+## True when what was being said has been read: nothing showing, or the last page typed out and given a moment to be read.
+func speech_read() -> bool:
+	return not _speech.visible or (not speaking() and _pages.is_empty() and _page_idle >= 2.5)
+
 func _process(delta: float) -> void:
+	_frame_pages(delta)
 	_babble()
 	if Touch.phone:
 		_phone_layout()

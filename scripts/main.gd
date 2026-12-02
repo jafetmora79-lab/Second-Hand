@@ -2619,6 +2619,9 @@ func _leave(text: String, hurry: bool = false) -> void:
 		return
 	var k := 0.5 if hurry else 1.0
 	var tw := create_tween()
+	if not hurry and cinematics:
+		tw.pause()                                            ## they don't turn for the door until what they said has been read
+		_resume_when_read(tw)
 	tw.tween_interval(1.2 * k)
 	tw.tween_callback(func() -> void:
 		People.play(f, "run" if hurry else "walk")
@@ -2639,6 +2642,14 @@ func _leave(text: String, hurry: bool = false) -> void:
 	tw.tween_callback(func() -> void:
 		if is_instance_valid(f):
 			f.queue_free())
+
+## Lets `tw` go on once the last thing said has been read (Space, or a few seconds after it finished typing).
+func _resume_when_read(tw: Tween) -> void:
+	await get_tree().process_frame
+	while tw.is_valid() and not ui.speech_read():
+		await get_tree().process_frame
+	if tw.is_valid():
+		tw.play()
 
 ## A fake is found out (by your loupe, or by a buyer who won't touch it): whoever brought it in is remembered for it, once per object.
 func _caught_fake(it: Dictionary) -> void:
@@ -2771,11 +2782,21 @@ func _shot_pose(a: Array, b: Array, t: float) -> void:
 	var at: Vector3 = (a[1] as Vector3).lerp(b[1], t)
 	cine_cam.transform = Transform3D(Basis.looking_at(at - eye), eye)
 
-func _shot_begin() -> void:
+## Sets up a shot. `spread`: a frame apiece for each part (the visitor, the lights, the bars, the camera), so none of it lands in one
+## hitch on the way into the pan; the camera goes over last, once everything it will look at is ready.
+func _shot_begin(spread: bool = false) -> void:
 	Outside.cast_pan(get_node("Outside"), fx_rng)         ## a fresh visitor beside the shop for each pan
-	ui.set_cinema(true)
+	if spread:
+		await get_tree().process_frame
 	Outside.light_front(true)
+	if spread:
+		await get_tree().process_frame
 	Shop.light_front(shop["node"], true)
+	if spread:
+		await get_tree().process_frame
+	ui.set_cinema(true)
+	if spread:
+		await get_tree().process_frame
 	cine_cam.current = true
 
 func _shot_end() -> void:
@@ -2793,8 +2814,8 @@ func _sign_flicker(tw: Tween, k: float) -> void:
 		tw.tween_interval(0.07)
 
 func _close_shot() -> void:
-	_shot_begin()
 	_shot_pose(SHOT_NEAR, SHOT_FAR, 0.0)
+	await _shot_begin(cinematics)
 	var move := create_tween()
 	move.tween_method(func(t: float) -> void: _shot_pose(SHOT_NEAR, SHOT_FAR, t), 0.0, 1.0, 5.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	var beats := create_tween()
@@ -2817,8 +2838,8 @@ func _open_day() -> void:
 	_push_light(true)
 	Shop.set_sign(shop.get("sign"), 0.0)
 	Shop.set_room_lights(shop["node"], 0.15)
-	_shot_begin()
 	_shot_pose(SHOT_FAR, SHOT_NEAR, 0.0)
+	await _shot_begin(cinematics)
 	var move := create_tween()
 	move.tween_method(func(t: float) -> void: _shot_pose(SHOT_FAR, SHOT_NEAR, t), 0.0, 1.0, 4.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	ui.veil_to(0.0, 1.4)
@@ -4640,7 +4661,7 @@ func _buy(price: int) -> void:
 	var info: Dictionary = visitor["info"]
 	money -= price
 	Sound.play("till", -3.0)
-	_ring_sale()
+	_after_frames(1, _ring_sale)                         ## (the show of it is spread over a few frames: no hitch at the moment of the deal)
 	if visitor.get("tx", "") != "lowball":
 		visitor["tx"] = "bought"
 	_rec(visitor["id"])["bought_from_them"] = int(_rec(visitor["id"])["bought_from_them"]) + 1
@@ -4659,7 +4680,7 @@ func _buy(price: int) -> void:
 		story.moved(String(item["story"]), "owned", day, "", price)
 	day_log["bought"] += 1
 	day_log["spent"] += price
-	ui.cash(-price)
+	_after_frames(2, func() -> void: ui.cash(-price))
 	# the object goes onto a shelf
 	var slot := _free_slot(price)
 	var n := item_node
@@ -4672,13 +4693,25 @@ func _buy(price: int) -> void:
 		create_tween().tween_property(n, "global_transform", _seat(n, slot), 0.6).set_trans(Tween.TRANS_SINE)
 	if not item.has("grime"):
 		item["grime"] = 1.0                                  ## straight out of an attic: it wants a clean
-	Condition.ensure(item)                               ## ...and tarnish or rust, if it's that kind of piece (scripts/condition.gd)
-	stock.append({"item": item, "paid": price, "node": n, "slot": slot, "record": bought})
-	if n != null:
-		_grime(n, item)
+	var it := item
+	stock.append({"item": it, "paid": price, "node": n, "slot": slot, "record": bought})
+	_after_frames(3, func() -> void:
+		Condition.ensure(it)                             ## ...and tarnish or rust, if it's that kind of piece (scripts/condition.gd)
+		if n != null and is_instance_valid(n):
+			_grime(n, it))
 	pivot.scale = Vector3.ONE
 	visitor["just_bought"] = stock[-1]
-	_farewell("\"%s\"" % _line(visitor["id"], "accept"))
+	var farewell := "\"%s\"" % _line(visitor["id"], "accept")
+	_after_frames(5, func() -> void: _farewell(farewell))
+
+## Runs `cb` now when the shots are off (tests), else after `n` frames, so one frame never carries a whole deal's worth of work.
+func _after_frames(n: int, cb: Callable) -> void:
+	if not cinematics:
+		cb.call()
+		return
+	for i in n:
+		await get_tree().process_frame
+	cb.call()
 
 const PRICEY := 150                        ## pay this much or more and the piece goes in the glass case, not on a shelf
 
@@ -4820,7 +4853,7 @@ func offer_accept() -> void:
 	var it: Dictionary = deal["item"]
 	money += price
 	Sound.play("till", -3.0)
-	_ring_sale()
+	_after_frames(1, _ring_sale)
 	day_log["sold"] += 1
 	day_log["earned"] += price
 	day_log["profit"] += price - int(deal["paid"])
@@ -4922,7 +4955,7 @@ func sell_accept() -> void:
 	var sold_line := _line(id, "sold")                   ## said before the request is struck off: "that completes the request"
 	money += ask
 	Sound.play("till", -3.0)
-	_ring_sale()
+	_after_frames(1, _ring_sale)
 	day_log["sold"] += 1
 	day_log["earned"] += ask
 	day_log["profit"] += ask - int(deal["paid"])

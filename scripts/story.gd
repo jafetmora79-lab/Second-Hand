@@ -336,7 +336,7 @@ func open(enc: String, day: int) -> Dictionary:
 	var choices: Array = []
 	match enc:
 		"reed_intro":
-			say = "\"Morning. Sheriff Reed. Just making the rounds.\"\n\"Keep a record of what comes through your door. Things have a habit of changing hands around here.\""
+			say = "\"Morning. I'm Sheriff Reed, county sheriff's office. I don't believe we've met.\"\n\"I'm calling on the shops in the valley. Some of what went missing from the old Harlan place has never been found, and things like that tend to turn up in a shop like yours.\"\n\"Keep a record of what comes through your door. Things have a habit of changing hands around here.\""
 			choices = [_c("thanks", "I keep a ledger.", "go"), _c("why", "Anything I should look out for?")]
 		"reed_info", "reed_final", "reed_word":
 			if enc == "reed_word":
@@ -407,7 +407,7 @@ func answer(enc: String, choice: String, day: int) -> Dictionary:
 	else:
 		match [enc, choice]:
 			["reed_intro", "thanks"]: out["say"] = "\"Good habit. If something ever looks wrong, write it in your private notes and send word to me. I'll call round.\""
-			["reed_intro", "why"]: out["say"] = "\"Estate sales, mostly. The Harlan place is being cleared out, and some of what was in it went missing years back.\"\n\"If anything turns up that bears on it, write it in your private notes and send word. I'll call round.\""
+			["reed_intro", "why"]: out["say"] = "\"Estate lots, mostly, and anything with a maker's mark filed off or a story that changes in the telling.\"\n\"If anything turns up that bears on it, write it in your private notes and send word. I'll call round.\""
 			["vale_interest", "tell"]: out["say"] = "\"Thank you. Truly.\""
 			["vale_interest", "auction"]: out["say"] = "\"You worked there? I see. Perhaps we should speak another time.\""
 			["vale_interest", "no"]: out["say"] = "\"As you like.\""
