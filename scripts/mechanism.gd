@@ -147,6 +147,7 @@ const CAR_LAST := [
 ## The camera's, in the same way: which middle step it needs isn't said until its bellows have been looked at.
 const CAM_FIRST := [
 	{"id": "case", "text": "Clean the camera", "kind": "clean", "below": 0.15},
+	{"id": "unfold", "text": "Open the camera: draw the front out on its rails", "kind": "button", "button": "Open it"},
 	{"id": "light_check", "text": "Hold the bellows to the light", "kind": "button", "button": "To the lamp"},
 ]
 const CAM_UNKNOWN := [{"id": "bellows_work", "text": "See to what the bellows need", "kind": "later"}]
@@ -158,6 +159,7 @@ const CAM_LAST := [
 	{"id": "run", "text": "Run the front along its rails", "kind": "button", "button": "Run it"},
 	{"id": "lever", "text": "Free the shutter lever with a drop of oil", "kind": "tool", "tool": "oiler", "target": "lever", "hold": 0.0},
 	{"id": "fire", "text": "Fire the shutter", "kind": "button", "button": "Fire"},
+	{"id": "fold", "text": "Fold the camera shut: slide the front home on its rails", "kind": "button", "button": "Fold it"},
 ]
 ## The snow globe's, the same way.
 const GLOBE_FIRST := [
@@ -2143,6 +2145,7 @@ var _lever_a := 0.0
 var _haze: MeshInstance3D
 var _fluff: Node3D                         ## the dust lying in sound bellows' creases, till it's brushed out
 var _blades: MeshInstance3D
+const CAM_FOLDED := -0.14                 ## how far the front stands in when the camera is folded (the run goes to -0.11 and back)
 var _slide := 0.0                          ## the front standard's place along the rails (+ forward)
 var _run_t := -1.0                         ## seconds into a run along the rails (-1: still)
 var _blink := 0.0                          ## seconds left of the shutter's blink
@@ -2304,6 +2307,9 @@ func _build_camera_works(body: MeshInstance3D, s: float) -> void:
 		k += 1
 	targets["lever"] = [_lever, Vector3(0.0, 0.015, 0.024), 0.055 * s]
 	views["lever"] = Vector3(0.3, 0.35, 1.0).normalized()
+	if _bellows_arrays.size() > 0 and (not done(item, "unfold") or done(item, "fold")):
+		_slide = CAM_FOLDED                                   ## it comes folded: the front home against the case
+		_stretch(_slide)
 
 ## Pale clumps of dust lying along the top of the bellows.
 func _dust_folds(body: MeshInstance3D) -> void:
@@ -2405,6 +2411,12 @@ func _camera_frame(delta: float) -> void:
 	# the lever drops once freed
 	_lever_a = move_toward(_lever_a, 1.0 if done(item, "lever") else 0.0, delta * 3.0)
 	_lever.transform = Transform3D(Basis(Vector3.BACK, -0.65 * _lever_a), (CAMERA["lever"] as Vector3) + Vector3(0, -0.012 * _lever_a, 0))
+	# folded: the front pushed home against the case, the bellows closed; opened, it is drawn out to where it works (and folded again at the end)
+	if _run_t < 0.0:
+		var rest_d := CAM_FOLDED if (not done(item, "unfold") or done(item, "fold")) else 0.0
+		if absf(_slide - rest_d) > 0.0005:
+			_slide = move_toward(_slide, rest_d, delta * 0.2)
+			_stretch(_slide)
 	# a run along the rails: in toward the case, out past its mark, and home
 	if _run_t >= 0.0:
 		_run_t += delta
@@ -2437,6 +2449,8 @@ func _press_camera(s: Dictionary) -> void:
 		"fire":
 			_blink = 0.22
 			Sound.play("mech_shutter", -4.0)
+		"unfold", "fold":
+			Sound.play("mech_creak", -8.0)                    ## (the front draws out or slides home: _camera_frame moves it)
 	_complete(s)
 
 # ---- the snow globe -------------------------------------------------------------------------------------------------------------------
@@ -2485,6 +2499,20 @@ func _build_globe() -> void:
 	skin.material_override = body.material_override
 	var back := _mesh_node("Glued", _cyl(a * 0.97, 0.002, 10), _mat(Color(0.42, 0.33, 0.2), 0.95), _felt, Transform3D(Basis(), Vector3(0, 0.006, a)))
 	back.set_meta("no_dirt", true)
+	var hem := TorusMesh.new()                                ## the felt's turned-over edge, ten-sided like the base it covers, with its stitching
+	hem.inner_radius = a * 0.925
+	hem.outer_radius = a * 1.0
+	hem.rings = 10
+	hem.ring_segments = 4
+	var hem_mat := _mat(Color(0.3, 0.14, 0.09), 0.95)
+	hem_mat.albedo_texture = null
+	var hem_mi := _mesh_node("Hem", hem, hem_mat, _felt, Transform3D(Basis(Vector3.UP, float(GLOBE["turn"])).scaled(Vector3(1, 0.45, 1)), Vector3(0, 0.0, a)))
+	hem_mi.set_meta("no_dirt", true)
+	for k in 10:                                              ## a stitch across the hem at every corner and every side's middle
+		var ang := float(GLOBE["turn"]) + TAU * (float(k) + 0.5) / 10.0
+		var st := _mesh_node("Stitch%d" % k, _box(0.004, 0.003, 0.016), _mat(Color(0.82, 0.7, 0.5), 0.9), _felt,
+			Transform3D(Basis(Vector3.UP, -ang), Vector3(sin(ang) * a * 0.9, 0.003, a + cos(ang) * a * 0.9)))
+		st.set_meta("no_dirt", true)
 	_collide("felt", skin)
 	parts["felt"] = _felt
 	_carry_onto_felt(mid, a)

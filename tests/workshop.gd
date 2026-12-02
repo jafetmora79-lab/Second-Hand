@@ -207,7 +207,7 @@ func run() -> void:
 		button(MOUSE_BUTTON_WHEEL_DOWN, mid, true)
 		button(MOUSE_BUTTON_WHEEL_UP, mid, true)
 	await wait(0.4)
-	check(g.cam.transform.origin.distance_to(cam0.origin) < 0.001 and absf(g.cam.fov - fov0) < 0.01 and (st["node"] as Node3D).scale == sc0, "the wheel changes nothing at the bench")
+	check(g.cam.transform.origin.distance_to(cam0.origin) < 0.001 and absf(g.cam.fov - fov0) < 0.01 and (st["node"] as Node3D).scale == sc0, "the wheel changes nothing at the bench (%.4f %.3f %s %s)" % [g.cam.transform.origin.distance_to(cam0.origin), absf(g.cam.fov - fov0), (st["node"] as Node3D).scale, sc0])
 	# ---- Escape lays the tool down first
 	var esc := InputEventKey.new()
 	esc.keycode = KEY_ESCAPE

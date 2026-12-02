@@ -53,6 +53,14 @@ func face(st: Dictionary, local_dir: Vector3) -> void:
 	var n: Node3D = st["node"]
 	g.bench_q = Quaternion(local_dir.normalized(), (g.cam.global_position - n.global_position).normalized())
 	await frames(14)
+	var calm := 0                                             ## (the piece settles on the mat as it is turned: wait until it has)
+	var last := n.global_position.y
+	for i in 150:
+		await process_frame
+		calm = calm + 1 if absf(n.global_position.y - last) < 0.00015 else 0
+		last = n.global_position.y
+		if calm >= 6:
+			break
 ## Turns target `tn`'s side to the eye; true if the eye's ray through it then meets the piece within reach of it.
 func reach(st: Dictionary, mech: Mechanism, tn: String) -> bool:
 	await face(st, mech.view_of(tn))
@@ -423,6 +431,10 @@ func test_camera(holed: bool) -> void:
 	var v0 := int(it["value"])
 	await start(cp)
 	await do_step(cp)                                        ## clean
+	check(absf(m.parts["front"].position.z - Mechanism.CAM_FOLDED) < 0.001 and not Mechanism.done(it, "unfold"), "%s: it comes folded, the front home against the case" % tag)
+	await do_step(cp)                                        ## open it
+	await wait(1.2)
+	check(absf((m.parts["front"] as Node3D).position.z) < 0.001, "%s: opened, the front is drawn out on its rails to where it works" % tag)
 	await do_step(cp)                                        ## to the light
 	check(("bellows" in it["found"]) == holed and ("patch" in ids(it)) == holed and ("folds" in ids(it)) != holed, "%s: against the lamp, %s" % [tag, "the pinholes show and want a patch" if holed else "they're sound and want brushing"])
 	check(holed or (m._fluff != null and m._fluff.get_child(0).visible), "%s: %s" % [tag, "no dust drawn in holed bellows" if holed else "dust lies in the folds"])
@@ -476,7 +488,10 @@ func test_camera(holed: bool) -> void:
 	await frames(1)
 	check(m._blades.visible, "%s: fired, the shutter blinks shut" % tag)
 	await wait(0.5)
-	check(not m._blades.visible and Mechanism.fixed(it), "%s: ...and opens again: done" % tag)
+	check(not m._blades.visible and not Mechanism.fixed(it), "%s: ...and opens again; still to fold it shut" % tag)
+	await do_step(cp)                                        ## fold it
+	await wait(1.4)
+	check(absf((m.parts["front"] as Node3D).position.z - Mechanism.CAM_FOLDED) < 0.002 and Mechanism.fixed(it), "%s: folded shut, done" % tag)
 	var want: float = Mechanism.FIX_PATCH if holed else Mechanism.FIX["camera"]
 	check(is_equal_approx(Mechanism.worth(it), want) and int(it["value"]) == roundi(float(it["as_found"]) * Condition.gain(it)) and int(it["value"]) > v0, "%s: worth more for it ($%d -> $%d)" % [tag, v0, int(it["value"])])
 	if g.restoring:

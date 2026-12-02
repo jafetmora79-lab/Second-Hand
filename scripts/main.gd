@@ -933,6 +933,34 @@ static func reach_of(n: Node3D) -> float:
 		first = false
 	return box.size.length() * 0.5 if not first else 0.17
 
+## The piece on the bench rests on the mat, however it is turned: its lowest point (the watch's chain, which hangs and has its own floor,
+## aside) sits just on the mat's face, as an object put down would, instead of floating in the air.
+func _rest_on_mat(n: Node3D, delta: float) -> void:
+	var low := INF
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m.mesh == null or m.has_meta("clue") or m.has_meta("marker") or not m.is_visible_in_tree():
+			continue
+		var p: Node = m.get_parent()
+		var chain := false
+		while p != null and p != n:
+			if p is WatchChain:
+				chain = true
+				break
+			p = p.get_parent()
+		if chain:
+			continue
+		var b := m.get_aabb()
+		var xf := m.global_transform
+		for k in 8:
+			low = minf(low, (xf * (b.position + b.size * Vector3(k & 1, (k >> 1) & 1, (k >> 2) & 1))).y)
+	if low == INF:
+		return
+	var dy := (Shop.COUNTER_TOP + 0.008 - low) * clampf(delta * 9.0, 0.0, 1.0)
+	if absf(dy) > 0.00005:
+		var par := n.get_parent() as Node3D
+		n.position += (par.global_transform.basis.inverse() * Vector3(0, dy, 0)) if par != null else Vector3(0, dy, 0)       ## (only its place moves: its turn and size are left exactly as they are)
+
 ## The piece's outline on screen (for checking that nothing is drawn over it).
 func screen_rect_of(n: Node3D) -> Rect2:
 	var r := Rect2()
@@ -1706,6 +1734,7 @@ func _bench_frame() -> void:
 		return
 	if _bench_ready:
 		n.quaternion = n.quaternion.slerp(bench_q, 0.08 if _finishing else 0.5)
+		_rest_on_mat(n, get_process_delta_time())
 	if _finishing:
 		return
 	_check_finished(get_process_delta_time())
