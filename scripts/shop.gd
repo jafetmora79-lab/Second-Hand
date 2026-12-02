@@ -45,10 +45,9 @@ const SCREEN_TOP := 1.7
 ## The restoration workstation, against the right wall. Every place on it is set here; you face +x there, so +z is on your right.
 const WORK_BENCH := Rect2(3.78, -0.33, 0.85, 1.19)      ## its top, seen from above: x, z, width (x), length (z); its back on the wall
 const WORK_EYE := Vector3(3.06, 1.62, 0.35)             ## where you stand to work (the camera leans in from here)
-const WORK_SPOT := Vector3(4.04, 1.17, 0.24)            ## where a piece sits; it turns about a point just above this
+const WORK_SPOT := Vector3(4.09, 1.17, 0.135)           ## where a piece sits: right over the middle of the mat; it turns about a point just above this
 const WORK_TOOL_ROLL := Vector3(4.05, COUNTER_TOP, 0.56)  ## the tool roll's middle, to the right of the piece
 const WORK_TRAY := Vector3(3.9, COUNTER_TOP, -0.2)      ## the tray for screws and small parts, to the left
-const WORK_MAT := Vector3(WORK_BENCH.position.x + 0.31, COUNTER_TOP + 0.03, 0.135)   ## the middle of the restoration mat (the work lamp's pool falls here)
 const WORK_LAMP_BASE := Vector3(4.52, COUNTER_TOP, -0.23)
 const WORK_LAMP_HEAD := Vector3(4.37, 1.43, -0.11)      ## the work lamp's shade: its light falls from here on the piece
 ## The way on foot between the till and the bench: out through the gap behind the right arm of the counter.
@@ -606,7 +605,7 @@ static func _work_lamp(holder: Node3D) -> void:
 	for joint: Vector3 in [foot + Vector3(0, 0.055, 0), elbow, head]:
 		_rod(holder, joint + Vector3(0, 0, -0.02), joint + Vector3(0, 0, 0.02), 0.014, iron)
 		_rod(holder, joint + Vector3(0, 0, 0.02), joint + Vector3(0, 0, 0.032), 0.008, brass)
-	var aim := (WORK_MAT + Vector3(0, 0.1, 0) - head).normalized()
+	var aim := (WORK_SPOT + Vector3(0, 0.0, 0) - head).normalized()
 	aim = (aim + Vector3.DOWN * 1.1).normalized()                      ## the shade hoods the bulb: tipped down, its mouth out of your eye
 	var turn := Basis(Quaternion(Vector3.DOWN, aim))
 	for ring: Array in [[0.0, 0.018, 0.024, 0.022, iron], [0.022, 0.024, 0.044, 0.022, paint], [0.045, 0.044, 0.062, 0.024, paint],
@@ -621,7 +620,7 @@ static func _work_lamp(holder: Node3D) -> void:
 	light.name = "BenchLight"
 	light.set_meta("own", true)
 	light.position = mouth + aim * 0.02
-	light.basis = Basis.looking_at(WORK_MAT - light.position)
+	light.basis = Basis.looking_at(WORK_SPOT + Vector3(0, 0.03, 0) - light.position)         ## on the piece held over the mat, the mat lit round it
 	light.spot_angle = 40.0
 	light.spot_angle_attenuation = 0.55
 	light.spot_range = 1.2

@@ -6,12 +6,15 @@ class_name Restore
 
 const NONE := "Further restoration requires additional equipment."
 const CLEAN_ENOUGH := 0.03
+const HAZE := 0.4                          ## what is left of the dirt when the brush can do no more
 const LAYER_TOOL := {"corrosion": "rust_brush", "tarnish": "cloth", "dirt": "soft_brush"}
 
 ## The layer to clean next with an owned tool, [layer, tool] ([] if none).
 static func cleaning(it: Dictionary, tools: Array) -> Array:
 	for layer: String in ["corrosion", "tarnish", "dirt"]:
 		if layer in Condition.layers(it) and Condition.amount(it, layer) > CLEAN_ENOUGH and LAYER_TOOL[layer] in tools:
+			if layer == "dirt" and "cloth" in tools and Condition.amount(it, "dirt") <= HAZE:
+				return [layer, "cloth"]                      ## the brush takes the loose grime and leaves a haze: the cloth finishes it
 			return [layer, LAYER_TOOL[layer]]
 	return []
 

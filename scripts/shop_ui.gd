@@ -388,11 +388,13 @@ func _frame_bench_cursor() -> void:
 	var pic := ""
 	if game.restoring and game._bench_ready and get_viewport().gui_get_hovered_control() == null:
 		var over: String = game.tool_at(at)
-		if over != "":
+		if game._turning:
+			pic = "mouse_right"                              ## (while the piece is being turned nothing else is offered under the pointer)
+		elif game._scrubbing or game._right_from != Vector2.INF:
+			pass
+		elif over != "":
 			word = String(BenchTools.INFO[over]["name"])
 			pic = "mouse_left"
-		elif game._turning:
-			pic = "mouse_right"
 		elif game.lamp_at(at):
 			word = "Turn lamp off" if game.bench_lamp else "Turn lamp on"
 	elif game.station() == game.Station.BENCH and get_viewport().gui_get_hovered_control() == null and game.lamp_at(at):
@@ -1170,6 +1172,8 @@ func _draw_glints() -> void:
 			var st: Dictionary = game.stock[k]
 			if game.area_of(st["slot"]) == game.browsing and game.restore_state(st) != "":
 				spots.append([st["node"], fposmod(now * 0.35 + k * 0.37, 1.0) * 3.0])
+	elif game._finishing and not game.restore_st.is_empty() and not Restore.unfinished(game.restore_st["item"]):
+		_draw_shine(game.restore_st["node"], now)
 	elif game._finishing and not game.restore_st.is_empty():
 		spots.append([game.restore_st["node"], fposmod(now * 0.9, 1.0)])
 		spots.append([game.restore_st["node"], fposmod(now * 0.9 + 0.5, 1.0)])
@@ -1185,6 +1189,31 @@ func _draw_glints() -> void:
 			var a := sin(PI * life) * 0.95
 			_glints.draw_rect(Rect2(q - Vector2(2, 2), Vector2(8, 8)), Color(0.2, 0.1, 0.02, a * 0.5))
 			_glints.draw_rect(Rect2(q, Vector2(4, 4)), Color(1.0, 0.86, 0.4, a))
+
+## A pristine piece: a warm aura round it and little pixel stars leaping off it.
+func _draw_shine(n: Node3D, now: float) -> void:
+	if n == null or not is_instance_valid(n):
+		return
+	var box: Rect2 = game.screen_rect_of(n)
+	var mid := box.get_center()
+	var rad := maxf(box.size.x, box.size.y) * 0.5
+	var pulse := 0.5 + 0.5 * sin(now * 3.0)
+	for k in 9:                                              ## the aura: layers of soft gold, wider and fainter outward
+		_glints.draw_circle(mid, rad * (0.7 + 0.09 * k) + pulse * 6.0, Color(1.0, 0.9, 0.55, 0.032 * (1.0 - float(k) / 9.0) + 0.008))
+	for i in 18:                                             ## the stars: each lives a second, lifting off the piece and fading
+		var life := fposmod(now * 0.85 + float(i) * 0.337, 1.0)
+		var ang := float(i) * 2.399 + floorf(now * 0.85 + float(i) * 0.337) * 1.7
+		var start := mid + Vector2.from_angle(ang) * rad * (0.45 + 0.4 * fposmod(float(i) * 0.618, 1.0))
+		var at := start + Vector2.from_angle(ang) * (life * 46.0) + Vector2(0, -life * 26.0)
+		var q := (at / 4.0).floor() * 4.0
+		var a := sin(PI * life)
+		var sz := 4.0 if i % 3 != 0 else 8.0
+		var col := Color(1.0, 0.96, 0.7, a)
+		_glints.draw_rect(Rect2(q - Vector2(sz * 0.5, sz * 0.5), Vector2(sz, sz)), col)                       ## a plus-shaped pixel star
+		_glints.draw_rect(Rect2(q - Vector2(sz * 1.5, sz * 0.5), Vector2(sz, sz)), Color(col, a * 0.8))
+		_glints.draw_rect(Rect2(q + Vector2(sz * 0.5, -sz * 0.5), Vector2(sz, sz)), Color(col, a * 0.8))
+		_glints.draw_rect(Rect2(q - Vector2(sz * 0.5, sz * 1.5), Vector2(sz, sz)), Color(col, a * 0.8))
+		_glints.draw_rect(Rect2(q + Vector2(-sz * 0.5, sz * 0.5), Vector2(sz, sz)), Color(col, a * 0.8))
 
 ## The finished piece's worth, in a small card at the left, clear of the piece.
 var _result: PanelContainer
@@ -1545,6 +1574,9 @@ func show_restore_actions() -> void:
 	if not Touch.on:                                         ## (a touch screen has it among its own buttons)
 		_action("Find the dirt (V)", func() -> void: game.set_seek(not game.seeking), "paper")
 	_action("Put it back", func() -> void: game.stop_restore(), "stop")
+	if not Touch.on and game.day <= KEY_DAYS:                 ## the first days: how the bench's two buttons work, along the foot of the screen
+		_hint_label.text = "Hold the left button on the piece: use your tool      Hold the right button and drag: turn the piece      V: show the dirt"
+		_hint.visible = true
 
 var bench_progress := -1.0                 ## 0..1 while a piece is being cleaned, -1 otherwise
 var repair_progress := -1.0                ## 0..1 while there is a repair the tools can carry on, -1 otherwise
@@ -2091,10 +2123,15 @@ func _note_row(badge: Variant, title: String, lines: Array) -> Control:
 		col.add_child(detail)
 	return col
 
+var _keep_offer := false                   ## the card was put away while they answered: when it comes back, the offer you had is still there
+func hide_haggle_card() -> void:
+	_keep_offer = true
+	_haggle.visible = false
+
 func show_haggle(item: Dictionary, ask: int, patience: int) -> void:
 	for c in _actions.get_children():
 		c.queue_free()
-	var again := _haggle.visible                          ## shown again after their counter: keep the offer you had, not a fresh lowball
+	var again := _haggle.visible or _keep_offer                          ## shown again after their counter: keep the offer you had, not a fresh lowball
 	_inspect.visible = false
 	_hint.visible = false
 	_haggle.visible = true
@@ -2915,7 +2952,7 @@ func _draw_overlays(size: Vector2, font: Font) -> void:
 	if bench_progress >= 0.0:
 		var top := _slip_top()
 		_progress_slip(font, top, "Clean", bench_progress, UiStyle.GREEN)
-		if repair_progress >= 0.0:
+		if repair_progress >= 0.0 and game.can_repair():
 			_progress_slip(font, top + 50.0, "Repair", repair_progress, Color(0.62, 0.42, 0.12))
 	for at: Vector2 in game.seek_marks():                    ## the place to mend, ringed while you look closely
 		var beat := 1.0 + 0.18 * sin(Time.get_ticks_msec() * 0.006)

@@ -218,8 +218,9 @@ func flush() -> void:
 
 ## Rubs at `p` (item space, at rest) facing `n`: cells within `radius` lose up to `strength` (0..1) of full grime, less toward the edge
 ## and less on facings the surface doesn't point along. Returns how much grime came off, summed over the cells (0 if it was clean there).
-func rub(p: Vector3, n: Vector3, radius: float, strength: float) -> float:
+func rub(p: Vector3, n: Vector3, radius: float, strength: float, floor_frac: float = 0.0) -> float:
 	_cells_on()
+	var floor_v := roundi(floor_frac * amount * 255.0)       ## the least this tool can leave: a haze only a finer tool clears
 	n = n.normalized()
 	var cell := box.size / float(GRID)
 	var lo := ((p - Vector3.ONE * radius - box.position) / cell).floor()
@@ -241,9 +242,9 @@ func rub(p: Vector3, n: Vector3, radius: float, strength: float) -> float:
 						continue
 					var i := (y + b * GRID) * W + x + z * GRID
 					var v := cells[i]
-					if v == 0:
+					if v == 0 or v <= floor_v:
 						continue
-					var nv := maxi(0, v - maxi(1, roundi(f * bins[b])))
+					var nv := maxi(floor_v, v - maxi(1, roundi(f * bins[b])))
 					cells[i] = nv
 					took += float(v - nv) / 255.0
 	if took > 0.0:

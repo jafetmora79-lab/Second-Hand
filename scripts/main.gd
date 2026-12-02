@@ -904,7 +904,7 @@ const BENCH_SNAP := 0.55                   ## look within this angle (radians) o
 const RESTORE_GAIN := 1.12                 ## a cleaned genuine piece's value
 const BRUSH := 0.108                        ## the brush's radius, as a fraction of the piece's size
 const BRUSH_STEP := 6.0                    ## pixels between brush touches along a stroke
-const BRUSH_STRENGTH := 0.22               ## grime off per touch at the brush's middle (a few passes clean a spot)
+const BRUSH_STRENGTH := 0.19               ## grime off per touch at the brush's middle (a few passes clean a spot)
 const CLEAN_ENOUGH := 0.03                 ## surface grime left when the last specks are wiped and the piece counts as clean
 const TURN_RATE := 0.008                   ## radians the piece turns per pixel of dragging
 const HOLD_LIFT := 0.08                    ## the piece is held this far above the bench spot, so turning it never meets the bench
@@ -1170,14 +1170,15 @@ func start_restore(st: Dictionary) -> void:
 	bench_q0 = bench_q
 	_bench_ready = false
 	var tw := create_tween()
-	tw.tween_property(n, "global_position", BENCH_SPOT + Vector3(0, HOLD_LIFT, 0), 0.6).set_trans(Tween.TRANS_SINE)
+	var held_y := minf(BENCH_SPOT.y + HOLD_LIFT, Shop.COUNTER_TOP + 0.03 + reach_of(n) * bench_scale(n) * 1.0)    ## just clear of the mat: it sits on it, the lamp's pool on it
+	tw.tween_property(n, "global_position", Vector3(BENCH_SPOT.x, held_y, BENCH_SPOT.z), 0.6).set_trans(Tween.TRANS_SINE)
 	FrontierBench.bench_size = bench_scale(n)
 	tw.parallel().tween_property(n, "scale", Vector3.ONE * FrontierBench.bench_size, 0.6)
 	tw.tween_callback(func() -> void:
 		if restoring and restore_st == st:
 			_bench_ready = true)
 	bench_tools.item_body = n.get_node_or_null("Hit") as CollisionObject3D
-	Models.set_floor(n, BENCH_SPOT.y)
+	Models.set_floor(n, Shop.COUNTER_TOP + 0.03)
 	if not tool_kind in tools_owned:
 		tool_kind = String(tools_owned[0])
 	ui.show_restore_actions()
@@ -1311,6 +1312,10 @@ func _finish_session() -> void:
 		if restoring and restore_st == st and _finishing:
 			stop_restore())
 
+## True if the piece in hand could be repaired with what you own (the repair bar is only worth showing then).
+func can_repair() -> bool:
+	return tools_owned.any(func(t: String) -> bool: return t in ["screwdriver", "tweezers", "oiler"])
+
 ## Writes what the bench has done to the piece's grime back into its item (so the shelves, the save and the bench list agree).
 func _keep_dirt(st: Dictionary) -> void:
 	var n: Node3D = st.get("node")
@@ -1350,7 +1355,7 @@ func _scrub(motion: Vector2, at: Vector2) -> float:
 		for layer: String in layers:
 			var kl := float(removes.get(layer, 0.0))
 			if kl > 0.0:
-				took += Dirt.of(n, it, layer).rub(touch[0], touch[1], radius, BRUSH_STRENGTH * kl)
+				took += Dirt.of(n, it, layer).rub(touch[0], touch[1], radius, BRUSH_STRENGTH * kl, 0.3 if (layer == "dirt" and bench_tools.held == "soft_brush") else 0.0)    ## (the soft brush leaves a thin haze: the cloth is what finishes it)
 	if took > 0.0:
 		_rubbed = true
 	return took
@@ -1449,7 +1454,7 @@ func _facing(side: Vector3) -> Quaternion:
 	return (seen * own.transposed()).get_rotation_quaternion()
 
 const LAYER_TOOL := {"corrosion": "rust_brush", "tarnish": "cloth", "dirt": "soft_brush"}
-const ALL_BUT_DONE := 0.12                 ## with this little of a layer left, it finishes itself
+const ALL_BUT_DONE := 0.10                 ## with this little of a layer left, it finishes itself
 
 ## The layer to clean next with a tool that's here, [layer, tool]: rust first, then tarnish, then dirt. [] if there's none.
 func _cleaning_job(it: Dictionary) -> Array:
@@ -1503,6 +1508,8 @@ func _bench_next() -> String:
 	var what: String = {"dirt": "dirt", "tarnish": "tarnish", "corrosion": "verdigris" if Condition.info(String(it["kind"])).get("verdigris", false) else "rust"}[layer]
 	var head := String(s.get("text", "Clean it"))
 	var left := "%d%% %s left." % [ceili(Condition.amount(it, layer) * 100.0), what]
+	if layer == "dirt" and tool2 == "cloth":
+		left += " The brush leaves a haze: the cloth finishes it."
 	if tool_down or tool_kind != tool2:
 		return "%s: pick up the %s. %s" % [head, _tool_name(tool2), left]
 	return "%s: with the %s, hold the left button on the piece and rub. %s\nHold the right button and drag to turn it. V shows where the dirt is; H turns that side to you." % [head, String(BenchTools.INFO[tool2]["name"]).to_lower(), left]
@@ -3145,7 +3152,20 @@ func _process(delta: float) -> void:
 	if amber != null:
 		var k: float = amber.get_shader_parameter("inspection")
 		amber.set_shader_parameter("inspection", move_toward(k, 1.0 if state in ["inspect", "haggle"] else 0.0, delta * 2.5))
-	if state == "inspect" or state == "haggle":
+	if _reply and (state != "haggle" or not ui._speech.visible):
+		_reply = false
+		if state == "haggle":
+			ui.show_haggle(item, ask, patience)
+	if _reply and figure != null and is_instance_valid(figure):
+		var info: Dictionary = visitor.get("info", {})
+		var face := figure.global_position + Vector3(0, float(info.get("height", 1.7)) * 0.9 - 0.08, 0)
+		if Touch.phone:
+			face.y -= 0.3
+		var k := 1.0 - exp(-TALK_EASE * delta)
+		var look := Basis.looking_at(face - SHOP_EYE).orthonormalized()
+		cam.transform = Transform3D(cam.transform.basis.slerp(look, k).orthonormalized(), cam.position.lerp(SHOP_EYE, k))
+		cam.fov = lerpf(cam.fov, SHOP_FOV * TALK_FOV_SCALE * (1.1 if Touch.phone else 1.0), k)
+	elif state == "inspect" or state == "haggle":
 		var dir := Vector3(0, 0.55, 0.85).normalized()
 		var target := pivot.global_position
 		if state == "inspect":                                ## framed to its size, lids and all
@@ -4369,7 +4389,7 @@ func make_offer(offer: int) -> void:
 		var moment := "final" if ask <= floor_p else "counter"
 		var grumble := _haggle_line(id) if moment == "counter" else ""
 		_say(info["name"], ("\"%s\"\n" % grumble if grumble != "" else "") + "\"%s\"" % _line(id, moment))
-	ui.show_haggle(item, ask, patience)
+	_haggle_card_after_reply()
 
 ## A found detail that doesn't fit the piece (a copy's tell or a wrong mark), and found damage: what you can honestly argue from.
 func _telling(it: Dictionary) -> Dictionary:
@@ -4448,16 +4468,6 @@ func use_tactic(kind: String) -> void:
 	if kind == "mechanism" and not DialogueManager.has_lines(id, "tactic_mechanism"):
 		spoken = "damage"                                        ## (a caller with no words of their own for it answers as they do damage)
 	var how := DialogueManager.tactic(id, spoken)
-	var yours := ""
-	if kind in ["damage", "evidence"] and visitor["type"] == "seller":
-		var c := _telling(item) if kind == "evidence" else _damage_found(item)
-		if not c.is_empty():
-			if kind == "damage" and String(c["id"]).ends_with("cap_fault"):
-				yours = "You: \"The closure is damaged. That affects what I can offer.\"\n"
-			else:
-				yours = "You: \"I noticed %s. That affects what I can offer.\"\n" % Expert.noticed(c)
-	elif kind == "mechanism":
-		yours = "You: %s\n" % _mech_line(_mech_fault(item))
 	_trust(id, int(how.get("trust", 0)))
 	patience += int(how.get("patience", 0))
 	if visitor["type"] == "seller":
@@ -4466,8 +4476,8 @@ func use_tactic(kind: String) -> void:
 			visitor["tx"] = "walked"
 			_leave(_line(id, "leave"))
 			return
-		_say(info["name"], "%s\"%s\"\nAsking $%d." % [yours, _line(id, "tactic_" + spoken), ask])
-		ui.show_haggle(item, ask, patience)
+		_say(info["name"], "\"%s\"\nAsking $%d." % [_line(id, "tactic_" + spoken), ask])
+		_haggle_card_after_reply()
 	else:
 		if patience <= 0:
 			visitor["tx"] = "walked"
@@ -4476,6 +4486,16 @@ func use_tactic(kind: String) -> void:
 		ask = roundi(ask * (1.0 + float(how.get("raise", 0.0))) / 5.0) * 5
 		_say(info["name"], "\"%s\"" % _line(id, "tactic_" + kind))
 		ui.show_buyer_actions(ask)
+
+var _reply := false                        ## the caller is answering: the view is on their face and the sheet waits until it is read
+## Their answer to an offer or an argument: the view goes to their face and the words are read; only then does the sheet come back
+## (so the arguments can't be pressed one after another over the words).
+func _haggle_card_after_reply() -> void:
+	if ui._speech.visible:
+		_reply = true
+		ui.hide_haggle_card()
+	else:
+		ui.show_haggle(item, ask, patience)
 
 func accept_ask() -> void:
 	if not tutor.allows("negotiate"):
