@@ -753,7 +753,7 @@ func run() -> void:
 	var wp: Dictionary = await buy("pocket_watch")
 	var wn: Node3D = wp["node"]
 	var wm := Mechanism.of(wn)
-	check(wm != null and wm.parts.has("back") and wm.parts.has("movement") and wm._gears.size() == 4 and wm._balance != null, "watch: a hinged back and a movement behind it (four wheels, a balance)")
+	check(wm != null and wm.parts.has("back") and wm.parts.has("movement") and wm._gears.size() == 5 and wm._balance != null and wm._pallet != null, "watch: a hinged back and a movement behind it (barrel, three train wheels and the escape wheel, a pallet fork, a balance)")
 	var hall := false
 	for mi in (wm.parts["back"] as Node3D).find_children("*", "MeshInstance3D", true, false):
 		if mi.has_meta("clue"):
