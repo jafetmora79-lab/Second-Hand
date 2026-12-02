@@ -59,9 +59,9 @@ const STEPS := {
 	"compass": [
 		{"id": "dial", "text": "Clean the dial", "kind": "clean", "meshes": ["Dial", "Card"], "below": 0.12},
 		{"id": "case", "text": "Clean the case", "kind": "clean", "below": 0.15},
-		{"id": "pin_out", "text": "Draw the hinge pin out with the pliers", "kind": "tool", "tool": "pliers", "target": "pin", "hold": 1.0},
+		{"id": "pin_out", "text": "Unscrew the hinge screw", "kind": "tool", "tool": "screwdriver", "target": "pin", "hold": 1.0},
 		{"id": "oil_hinge", "text": "Oil the hinge", "kind": "tool", "tool": "oiler", "target": "hinge", "hold": 0.0, "cost": 3, "uses": "clock oil"},
-		{"id": "pin_in", "text": "Seat the pin again with the pliers", "kind": "tool", "tool": "pliers", "target": "pin", "hold": 1.0},
+		{"id": "pin_in", "text": "Screw the hinge screw back in", "kind": "tool", "tool": "screwdriver", "target": "pin", "hold": 1.0},
 		{"id": "lid", "text": "Work the lid", "kind": "button", "button": "Work the lid"},
 		{"id": "needle", "text": "Turn it: the needle should settle on north", "kind": "test"},
 	],
@@ -429,7 +429,7 @@ func _recollide(mi: MeshInstance3D) -> void:
 
 ## Cuts the triangles `pick` chooses (it gets each triangle's centroid and normal in root space) out of `mi`'s mesh: `mi` keeps the
 ## rest, and the cut ones come back as a mesh in `mi`'s own space (null if none were picked).
-func _cut(mi: MeshInstance3D, pick: Callable) -> ArrayMesh:
+func _cut(mi: MeshInstance3D, pick: Callable, corners := false) -> ArrayMesh:   ## (corners: a triangle also goes when all three of its corners pass `pick`)
 	var xf := _rel(root, mi)
 	var keep := ArrayMesh.new()
 	var cut := ArrayMesh.new()
@@ -453,6 +453,8 @@ func _cut(mi: MeshInstance3D, pick: Callable) -> ArrayMesh:
 			if nrm is PackedVector3Array and (nrm as PackedVector3Array).size() == v.size():
 				n = (nrm[idx[k]] as Vector3) + (nrm[idx[k + 1]] as Vector3) + (nrm[idx[k + 2]] as Vector3)
 			var take: bool = pick.call(xf * ((a + b + c) / 3.0), (xf.basis * n).normalized())
+			if corners and not take:
+				take = pick.call(xf * a, Vector3.UP) and pick.call(xf * b, Vector3.UP) and pick.call(xf * c, Vector3.UP)
 			(ic if take else ik).append_array([idx[k], idx[k + 1], idx[k + 2]])
 		var mat := mi.get_surface_override_material(si)
 		if mat == null:
@@ -795,11 +797,17 @@ func _build_watch() -> void:
 	# A going-barrel lever watch as it is: a gilt main plate sunk in the case's rim; the mainspring barrel (the great wheel) under a
 	# barrel bridge with the ratchet wheel and its click on top; the train (centre, third, fourth wheel) under a train bridge; the escape
 	# wheel and the pallet fork under their own small bridge; and, on the outside, the balance with its hairspring under the balance cock.
-	var brass := Color(0.92, 0.74, 0.32)
+	var brass := Color(1.0, 0.82, 0.4)
 	var steel := Color(0.8, 0.82, 0.85)
-	var gilt := _mat(Color(0.5, 0.4, 0.22), 0.7, 0.3)
+	var gilt := _mat(Color(1.0, 0.78, 0.32), 0.4, 0.25)       ## the main plate: gilt brass, as in a real movement
 	var bright := _mat(brass, 0.35, 0.4)
 	var blued := _mat(steel, 0.35, 0.4)
+	var dark_steel := _mat(Color(0.3, 0.31, 0.34), 0.4, 0.6)   ## the great wheels are dark steel with a polished cap
+	var polished := _mat(Color(0.88, 0.9, 0.93), 0.2, 0.7)
+	var slot_dark := _mat(Color(0.08, 0.08, 0.1), 0.5, 0.2)
+	var screw := func(at: Vector3, r: float, turn: float) -> void:   ## a slotted screw head on the plate or a bridge
+		var sc := _mesh_node("Screw", _cyl(r, rr * 0.03, 10), blued, mv, Transform3D(Basis(), at))
+		_mesh_node("Slot", _box(r * 1.7, rr * 0.012, r * 0.28), slot_dark, sc, Transform3D(Basis(Vector3.UP, turn), Vector3(0, rr * 0.016, 0)))
 	var plate := _mesh_node("Plate", _cyl(rr * 0.99, rr * 0.06, 28), gilt, mv, Transform3D(Basis(), Vector3(0, -rr * 0.03, 0)))
 	_collide("movement", plate)
 	var rim := TorusMesh.new()                               ## the case's middle: a wall round the movement, so it sits down in the case
@@ -811,20 +819,22 @@ func _build_watch() -> void:
 	var mk := func(pname: String, at: Vector2, h: float, mesh: Mesh, m: Material, turn := 0.0) -> Node3D:
 		var piece := _mesh_node(pname, mesh, m, mv, Transform3D(Basis(Vector3.UP, turn), Vector3(at.x * rr, h * rr, at.y * rr)))
 		return piece
-	var wheel := func(pname: String, at: Vector2, r: float, teeth: int, h: float, speed: float, m: Material) -> Node3D:
+	var wheel := func(pname: String, at: Vector2, r: float, teeth: int, h: float, speed: float, m: Material, tall := 0.0) -> Node3D:
 		var gn := Node3D.new()
 		gn.name = pname
 		gn.position = Vector3(at.x * rr, h * rr, at.y * rr)
 		mv.add_child(gn)
 		_mesh_node("Wheel", gear_mesh(r * rr, teeth, rr * 0.035), m, gn)
-		_mesh_node("Arbor", _cyl(rr * 0.025, rr * 0.14, 8), blued, gn, Transform3D(Basis(), Vector3(0, rr * 0.04, 0)))
+		var arbor_len := rr * 0.14 + tall * rr                  ## (a tall arbor stands up through the back lid)
+		_mesh_node("Arbor", _cyl(rr * 0.025, arbor_len, 8), polished, gn, Transform3D(Basis(), Vector3(0, arbor_len * 0.5 - rr * 0.03, 0)))
 		if speed != 0.0:
 			_gears.append([gn, speed])                       ## (the ratchet wheel stands still while it runs: only the click lets it go)
 		return gn
 	# the barrel: the great wheel, the mainspring's drum, with its bridge screwed on top and the ratchet wheel and click above that
 	var barrel_at := Vector2(-0.36, -0.2)
-	wheel.call("Barrel", barrel_at, 0.4, 36, 0.035, 0.12, bright)
-	mk.call("BarrelBridge", barrel_at + Vector2(0.0, 0.0), 0.095, _cyl(rr * 0.27, rr * 0.035, 20), blued)
+	wheel.call("Barrel", barrel_at, 0.4, 36, 0.035, 0.12, dark_steel)
+	mk.call("BarrelBridge", barrel_at + Vector2(0.0, 0.0), 0.095, _cyl(rr * 0.27, rr * 0.035, 20), polished)
+	screw.call(Vector3(barrel_at.x * rr, 0.13 * rr, barrel_at.y * rr), rr * 0.05, 0.3)
 	for k in 3:
 		var sa := Vector2.from_angle(TAU * float(k) / 3.0 + 0.4) * 0.19
 		mk.call("BarrelScrew%d" % k, barrel_at + sa, 0.12, _cyl(rr * 0.028, rr * 0.03, 8), _mat(Color(0.25, 0.25, 0.3), 0.3, 0.6))
@@ -832,12 +842,17 @@ func _build_watch() -> void:
 	mk.call("Click", barrel_at + Vector2(0.12, 0.1), 0.135, _box(rr * 0.13, rr * 0.03, rr * 0.035), blued, 0.6)
 	mk.call("ClickSpring", barrel_at + Vector2(0.17, 0.2), 0.12, _box(rr * 0.2, rr * 0.012, rr * 0.016), _mat(Color(0.3, 0.3, 0.34), 0.3, 0.6), -0.4)
 	# the train, from the barrel to the escape wheel: centre, third, fourth, each smaller and faster than the one before
-	wheel.call("Centre", Vector2(0.1, 0.1), 0.27, 30, 0.07, -0.5, bright)
+	wheel.call("Centre", Vector2(0.1, 0.1), 0.27, 30, 0.07, -0.5, dark_steel, 0.2)
+	mk.call("CentreCap", Vector2(0.1, 0.1), 0.1, _cyl(rr * 0.17, rr * 0.03, 16), polished)
+	screw.call(Vector3(0.1 * rr, 0.12 * rr, 0.1 * rr), rr * 0.04, 1.1)
 	wheel.call("Third", Vector2(0.42, -0.14), 0.19, 24, 0.09, 2.0, bright)
 	wheel.call("Fourth", Vector2(0.3, -0.5), 0.14, 18, 0.11, -9.0, _mat(steel, 0.35, 0.4))
-	mk.call("TrainBridge", Vector2(0.27, -0.18), 0.17, _box(rr * 1.0, rr * 0.035, rr * 0.2), blued, -0.55)
+	mk.call("TrainBridge", Vector2(0.27, -0.18), 0.17, _box(rr * 1.0, rr * 0.035, rr * 0.2), bright, -0.55)
+	for end: float in [-1.0, 1.0]:
+		var ep := Vector2(0.27, -0.18) + Vector2.from_angle(-0.55) * 0.4 * end
+		screw.call(Vector3(ep.x * rr, 0.2 * rr, ep.y * rr), rr * 0.035, 0.6 * end)
 	# the escape wheel (sharp teeth) and the pallet fork that lets it go a tooth at a time: its two ruby pallets
-	var esc := wheel.call("Escape", Vector2(0.02, -0.6), 0.1, 15, 0.13, -16.0, _mat(steel, 0.3, 0.5)) as Node3D
+	var esc := wheel.call("Escape", Vector2(0.02, -0.6), 0.1, 15, 0.13, -16.0, _mat(steel, 0.3, 0.5), 0.12) as Node3D
 	_pallet = Node3D.new()
 	_pallet.name = "PalletFork"
 	_pallet.position = Vector3(-0.2 * rr, 0.13 * rr, -0.64 * rr)
@@ -849,11 +864,13 @@ func _build_watch() -> void:
 		_mesh_node("Pallet", _box(rr * 0.04, rr * 0.03, rr * 0.05), _mat(Color(0.75, 0.08, 0.12), 0.15, 0.2), _pallet,
 			Transform3D(Basis(), Vector3(side * 0.15 * rr, rr * 0.005, 0.13 * rr)))
 	_mesh_node("Lever", _box(rr * 0.025, rr * 0.02, rr * 0.18), blued, _pallet, Transform3D(Basis(), Vector3(0.0, rr * 0.01, -0.34 * rr)))
-	mk.call("PalletBridge", Vector2(-0.16, -0.72), 0.17, _box(rr * 0.34, rr * 0.03, rr * 0.14), blued, 0.5)
+	mk.call("PalletBridge", Vector2(-0.16, -0.72), 0.17, _box(rr * 0.34, rr * 0.03, rr * 0.14), bright, 0.5)
+	screw.call(Vector3(-0.3 * rr, 0.2 * rr, -0.8 * rr), rr * 0.03, 0.2)
+	screw.call(Vector3(-0.02 * rr, 0.2 * rr, -0.64 * rr), rr * 0.03, 1.4)
 	# the balance: rim with its weight screws, three arms, the roller, the hairspring coiled on its staff; under the balance cock
 	_balance = Node3D.new()
 	_balance.name = "Balance"
-	_balance.position = Vector3(-0.28 * rr, rr * 0.1, 0.5 * rr)
+	_balance.position = Vector3(-0.28 * rr, rr * 0.22, 0.5 * rr)
 	mv.add_child(_balance)
 	var ring := TorusMesh.new()
 	ring.inner_radius = rr * 0.3
@@ -867,14 +884,23 @@ func _build_watch() -> void:
 	for k in 8:
 		_mesh_node("Weight%d" % k, _cyl(rr * 0.022, rr * 0.03, 6), _mat(Color(0.7, 0.55, 0.2), 0.3, 0.6), _balance,
 			Transform3D(Basis(), Vector3(cos(TAU * float(k) / 8.0), 0.0, sin(TAU * float(k) / 8.0)) * rr * 0.325 + Vector3(0, rr * 0.03, 0)))
-	_mesh_node("Hairspring", spiral_mesh(rr * 0.035, rr * 0.25, 4.0, rr * 0.012, rr * 0.012), _mat(Color(0.35, 0.45, 0.7), 0.25, 0.7), _balance, Transform3D(Basis(), Vector3(0, rr * 0.045, 0)))
+	_mesh_node("Hairspring", spiral_mesh(rr * 0.035, rr * 0.25, 4.0, rr * 0.012, rr * 0.012), _mat(Color(0.8, 0.42, 0.16), 0.3, 0.7), _balance, Transform3D(Basis(), Vector3(0, rr * 0.045, 0)))
 	_mesh_node("Roller", _cyl(rr * 0.07, rr * 0.03, 10), blued, _balance, Transform3D(Basis(), Vector3(0, -rr * 0.02, 0)))
-	_mesh_node("Cock", _box(rr * 0.75, rr * 0.03, rr * 0.2), blued, mv, Transform3D(Basis(Vector3.UP, 0.62), Vector3(-0.1 * rr, rr * 0.2, 0.5 * rr)))
-	_mesh_node("Regulator", _box(rr * 0.2, rr * 0.016, rr * 0.03), _mat(Color(0.9, 0.9, 0.95), 0.3, 0.6), mv, Transform3D(Basis(Vector3.UP, 0.1), Vector3(-0.5 * rr, rr * 0.225, 0.6 * rr)))
+	_mesh_node("Cock", _box(rr * 0.75, rr * 0.03, rr * 0.2), bright, mv, Transform3D(Basis(Vector3.UP, 0.62), Vector3(-0.1 * rr, rr * 0.32, 0.5 * rr)))
+	var reg := _mesh_node("Regulator", _box(rr * 0.5, rr * 0.016, rr * 0.16), bright, mv, Transform3D(Basis(), Vector3(0.15 * rr, rr * 0.32, 0.8 * rr)))
+	for wi in 2:                                             ## RETARD and AVANCE, engraved on it
+		var word := Label3D.new()
+		word.text = ["RETARD", "AVANCE"][wi]
+		word.pixel_size = rr * 0.0016
+		word.modulate = Color(0.12, 0.09, 0.05)
+		word.rotation = Vector3(-PI * 0.5, 0.0, 0.0)
+		word.position = Vector3(0.0, rr * 0.012, (-0.045 + 0.09 * float(wi)) * rr)
+		word.no_depth_test = false
+		reg.add_child(word)
 	for k in 2:
-		mk.call("CockScrew%d" % k, Vector2(-0.38 + 0.42 * float(k), 0.38 + 0.16 * float(k)), 0.225, _cyl(rr * 0.028, rr * 0.03, 8), _mat(Color(0.25, 0.25, 0.3), 0.3, 0.6))
+		mk.call("CockScrew%d" % k, Vector2(-0.38 + 0.42 * float(k), 0.38 + 0.16 * float(k)), 0.335, _cyl(rr * 0.028, rr * 0.03, 8), _mat(Color(0.25, 0.25, 0.3), 0.3, 0.6))
 	# three jewels in their gilt settings (the oil goes here): on the train bridge, the pallet bridge, the balance cock
-	var jewels := [Vector3(0.43 * rr, rr * 0.2, -0.28 * rr), Vector3(-0.3 * rr, rr * 0.2, -0.72 * rr), Vector3(-0.28 * rr, rr * 0.24, 0.5 * rr)]
+	var jewels := [Vector3(0.43 * rr, rr * 0.2, -0.28 * rr), Vector3(-0.3 * rr, rr * 0.2, -0.72 * rr), Vector3(-0.28 * rr, rr * 0.35, 0.5 * rr)]
 	for k in jewels.size():
 		_mesh_node("Chaton%d" % k, _cyl(rr * 0.065, rr * 0.02, 10), _mat(Color(0.9, 0.72, 0.3), 0.3, 0.5), mv, Transform3D(Basis(), (jewels[k] as Vector3) - Vector3(0, rr * 0.012, 0)))
 		var jw := _mesh_node("Jewel%d" % k, _cyl(rr * 0.045, rr * 0.03, 8), _mat(Color(0.75, 0.08, 0.12), 0.15, 0.2), mv, Transform3D(Basis(), jewels[k]))

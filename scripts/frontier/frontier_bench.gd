@@ -91,6 +91,8 @@ var _rev_cocked := false
 var _rev_pull := 0.0                       ## how far the trigger is drawn (0..1) and, with it, the hammer
 var _rev_pull_t := -1.0
 var _rev_jig := 0.0                        ## a seized cylinder's shudder
+var _rev_held := false                      ## the cylinder is in the player's hand (being spun)
+var _rev_vel := 0.0                        ## how fast it is spinning on its own, radians a second
 var _new_stitches: Array = []              ## the new stitches, laid one by one along the seam as the needle works
 var _stitch_props: Array = []
 var _tray: Node3D                          ## what lies in the bench's parts tray while this piece is worked on
@@ -263,6 +265,11 @@ func _build_part(f: String) -> void:
 				worn.metallic = worn.metallic * 0.4
 				old.set_surface_override_material(si, worn)
 		old.transform = good.transform * _broken(f, good.mesh)
+		if f == "cap":
+			var cracks := MeshInstance3D.new()                  ## the whole cap shows its cracks, on top and down its sides
+			cracks.name = "Cracks"
+			cracks.mesh = _crack_mesh(good.mesh)
+			old.add_child(cracks)
 		_old[f] = old
 		_worn_seat[f] = old.transform
 		_collide("old_" + f, old)
@@ -276,8 +283,7 @@ func _broken(f: String, mesh: Mesh) -> Transform3D:
 	var turn := Basis.IDENTITY
 	match f:
 		"cap":
-			pivot = Vector3(c.x, b.position.y, c.z)
-			turn = Basis(Vector3.BACK, 0.2) * Basis.from_scale(Vector3(1.06, 0.8, 0.94))
+			return Transform3D.IDENTITY                       ## (the old cap sits where it always did: whole, upright, cracked through)
 		"stud":
 			pivot = Vector3(c.x, b.end.y, c.z)                ## (its foot, against the back plate)
 			turn = Basis(Vector3.BACK, 0.62)
@@ -287,6 +293,62 @@ func _broken(f: String, mesh: Mesh) -> Transform3D:
 		_:
 			return Transform3D.IDENTITY
 	return Transform3D(turn, pivot - turn * pivot)
+
+## Dark cracks laid on a cap's outside: five forking from the middle of its top to the rim, five running down its side.
+func _crack_mesh(src: Mesh) -> ArrayMesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 41
+	var b := src.get_aabb()
+	var r := minf(b.size.x, b.size.z) * 0.5                    ## (a round cap, its lug or chain ring sticking out one side of the box)
+	var c := b.get_center()
+	if b.size.x > b.size.z * 1.1:
+		c.x = b.position.x + r
+	elif b.size.z > b.size.x * 1.1:
+		c.z = b.position.z + r
+	var cap_top := b.position.y                                ## (the cap's own top: the highest point over its middle, not the lug's)
+	for v: Vector3 in src.get_faces():
+		if Vector2(v.x - c.x, v.z - c.z).length() < r * 0.7:
+			cap_top = maxf(cap_top, v.y)
+	var w := r * 0.075
+	var top := cap_top + r * 0.012
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in 5:                                                ## across the top
+		var a0 := TAU * float(k) / 5.0 + rng.randf_range(-0.3, 0.3)
+		var prev := Vector3(c.x, top, c.z)
+		for seg in 5:
+			var rad := r * 0.88 * float(seg + 1) / 5.0
+			var ang := a0 + rng.randf_range(-0.28, 0.28)
+			var p := Vector3(c.x + cos(ang) * rad, top, c.z + sin(ang) * rad)
+			var d := (p - prev).normalized()
+			var sd := Vector3(-d.z, 0.0, d.x) * w * (1.0 - 0.12 * float(seg))
+			st.add_vertex(prev - sd)
+			st.add_vertex(prev + sd)
+			st.add_vertex(p + sd)
+			st.add_vertex(prev - sd)
+			st.add_vertex(p + sd)
+			st.add_vertex(p - sd)
+			prev = p
+	for k in 5:                                                ## down the side, from the rim
+		var ang := TAU * (float(k) + 0.5) / 5.0 + rng.randf_range(-0.2, 0.2)
+		var prev := Vector3(c.x + cos(ang) * r * 1.01, cap_top, c.z + sin(ang) * r * 1.01)
+		for seg in 4:
+			ang += rng.randf_range(-0.12, 0.12)
+			var p := Vector3(c.x + cos(ang) * r * 1.01, cap_top - b.size.y * 0.7 * float(seg + 1) / 4.0, c.z + sin(ang) * r * 1.01)
+			var tang := Vector3(-sin(ang), 0.0, cos(ang)) * w
+			st.add_vertex(prev - tang)
+			st.add_vertex(prev + tang)
+			st.add_vertex(p + tang)
+			st.add_vertex(prev - tang)
+			st.add_vertex(p + tang)
+			st.add_vertex(p - tang)
+			prev = p
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.05, 0.035, 0.03)
+	m.roughness = 1.0
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	st.set_material(m)
+	return st.commit()
 
 ## Takes away the loupe's shape that Models.build made for `mi` (the bench keeps its own, which follows the part).
 func _drop_shape(mi: MeshInstance3D) -> void:
@@ -466,9 +528,9 @@ func _show_tray() -> void:
 
 # ---------------------------------------------------------------- the revolver: a cylinder, a hammer and a trigger that work
 
-const REV_CYL := Vector3(0.06, 0.0, -0.132)      ## the cylinder's axis (along x) in the model's own units, and its size
-const REV_CYL_R := 0.064
-const REV_CYL_X := Vector2(-0.018, 0.142)
+const REV_CYL := Vector3(0.07, 0.006, -0.115)      ## the cylinder's axis (along x) in the model's own units, and its size
+const REV_CYL_R := 0.077
+const REV_CYL_X := Vector2(-0.03, 0.17)
 const REV_HAMMER := Vector3(0.285, 0.0, -0.148)  ## the hammer's pivot (it turns in the profile's plane: about y)
 const REV_TRIGGER := Vector3(0.135, 0.0, -0.01)
 
@@ -500,8 +562,26 @@ func _build_revolver() -> void:
 		_collide(pname.to_lower(), part)
 		(_shapes[pname.to_lower()][0] as CollisionShape3D).set_meta("living_part", pname.to_lower())
 		return holder
-	_rev_cyl = make.call("Cylinder", REV_CYL, func(u: Vector3) -> bool:
-		return u.x > REV_CYL_X.x and u.x < REV_CYL_X.y and Vector2(u.y, u.z - REV_CYL.z).length() < REV_CYL_R)
+	_cut(mi, func(p: Vector3, _n: Vector3) -> bool:              ## the model's own fused cylinder goes (every triangle in it, big or small); a clean one is built in its place
+		var u: Vector3 = inv * p
+		return u.x > REV_CYL_X.x - 0.004 and u.x < REV_CYL_X.y + 0.004 and Vector2(u.y - REV_CYL.y, u.z - REV_CYL.z).length() < REV_CYL_R * 1.04, true)
+	for tid: String in ["cyl_oil", "cyl_on"]:                  ## (with the cylinder out, these are worked on the bay's floor, not on the cylinder's top)
+		if targets.has(tid):
+			var pl: Array = (PLACES["revolver"] as Dictionary)[tid]
+			targets[tid] = [_model, _model.transform.affine_inverse() * _surface(String(pl[0]), pl[1], ""), float(pl[2])]
+	_rev_cyl = Node3D.new()
+	_rev_cyl.name = "Cylinder"
+	_rev_cyl.position = REV_CYL
+	mi.add_child(_rev_cyl)
+	var body := _mesh_node("CylinderMesh", _cylinder_mesh(), _mat(Color(0.5, 0.47, 0.44), 0.55, 0.6), _rev_cyl)
+	var holes := _mat(Color(0.03, 0.03, 0.035), 0.9)
+	for end: float in [-1.0, 1.0]:                             ## the six chambers, bored through from both ends
+		for k in 6:
+			var a := TAU * float(k) / 6.0
+			_mesh_node("Chamber", _cyl(REV_CYL_R * 0.27, 0.004, 10), holes, _rev_cyl,
+				Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(end * ((REV_CYL_X.y - REV_CYL_X.x) * 0.5 + 0.0002), sin(a) * REV_CYL_R * 0.62, cos(a) * REV_CYL_R * 0.62)))
+	_collide("cylinder", body)
+	(_shapes["cylinder"][0] as CollisionShape3D).set_meta("living_part", "cylinder")
 	_rev_hammer = make.call("Hammer", REV_HAMMER, func(u: Vector3) -> bool:
 		return u.x > 0.245 and u.x < 0.43 and u.z > -0.23 and u.z < -0.13)
 	_rev_trigger = make.call("Trigger", REV_TRIGGER, func(u: Vector3) -> bool:
@@ -509,15 +589,49 @@ func _build_revolver() -> void:
 	if _rev_cyl != null:                                       ## what lies behind it: the bolt window's dark, the base pin it turns on and its ratchet star
 		var steel := _mat(Color(0.5, 0.5, 0.54), 0.35, 0.8)
 		var dark := _mat(Color(0.04, 0.04, 0.05), 0.9)
-		var win := _mesh_node("Window", _box(REV_CYL_X.y - REV_CYL_X.x, REV_CYL_R * 1.5, REV_CYL_R * 1.5), dark, mi,
-			Transform3D(Basis(), Vector3((REV_CYL_X.x + REV_CYL_X.y) * 0.5, 0.0, REV_CYL.z)))
+		var win := _mesh_node("Window", _box(REV_CYL_X.y - REV_CYL_X.x, REV_CYL_R * 1.2, REV_CYL_R * 1.2), dark, mi,
+			Transform3D(Basis(), Vector3((REV_CYL_X.x + REV_CYL_X.y) * 0.5, REV_CYL.y, REV_CYL.z)))
 		win.set_meta("no_dirt", true)
 		var pin := _mesh_node("BasePin", _cyl(0.008, REV_CYL_X.y - REV_CYL_X.x + 0.04, 8), steel, mi,
-			Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(REV_CYL.x, 0.0, REV_CYL.z)))
+			Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(REV_CYL.x, REV_CYL.y, REV_CYL.z)))
 		pin.set_meta("no_dirt", true)
-		var star := _mesh_node("Ratchet", gear_mesh(0.03, 6, 0.012), steel, _rev_cyl, Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(0.082, 0.0, 0.0)))
+		var star := _mesh_node("Ratchet", gear_mesh(0.03, 6, 0.012), steel, _rev_cyl, Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3((REV_CYL_X.y - REV_CYL_X.x) * 0.5 + 0.002, 0.0, 0.0)))
 		star.set_meta("no_dirt", true)
 		targets["cylinder"] = [mi, REV_CYL + Vector3(0, 0.06, 0), 0.06]
+
+## The cylinder: a round drum along x with six flutes between the chambers, a groove round it for the bolt, a little step at each end.
+func _cylinder_mesh() -> ArrayMesh:
+	var half := (REV_CYL_X.y - REV_CYL_X.x) * 0.5
+	var R := REV_CYL_R
+	var rings: Array = [[-half, R * 0.9], [-half * 0.9, R], [-half * 0.15, R], [half * 0.9, R], [half, R * 0.9]]   ## (x, radius scale) along it
+	var n := 36
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var ring_pts := func(x: float, rad: float, flute: float) -> Array:
+		var out: Array = []
+		for i in n:
+			var a := TAU * float(i) / float(n)
+			var d := absf(fposmod(a - TAU / 12.0, TAU / 6.0) - TAU / 12.0)   ## angle from the middle of a flute (between two chambers)
+			var dip := 1.0 - flute * exp(-pow(d / 0.2, 2.0))
+			out.append(Vector3(x, sin(a) * rad * dip, cos(a) * rad * dip))
+		return out
+	var prev: Array = []
+	for r: Array in rings:
+		var cur: Array = ring_pts.call(float(r[0]), float(r[1]), 0.0 if absf(float(r[0])) > half * 0.95 else 0.14)
+		if not prev.is_empty():
+			for i in n:
+				var j := (i + 1) % n
+				for v: Vector3 in [prev[i], cur[j], cur[i], prev[i], prev[j], cur[j]]:
+					st.add_vertex(v)
+		prev = cur
+	for sgn: float in [-1.0, 1.0]:                             ## the two flat ends
+		var edge: Array = ring_pts.call(sgn * half, R * 0.9, 0.0)
+		for i in n:
+			var j := (i + 1) % n
+			for v: Vector3 in ([Vector3(sgn * half, 0, 0), edge[i], edge[j]] if sgn > 0.0 else [Vector3(sgn * half, 0, 0), edge[j], edge[i]]):
+				st.add_vertex(v)
+	st.generate_normals()
+	return st.commit()
 
 ## True for a piece with moving works (the revolver): what a right-click on a part does.
 func has_fidget() -> bool:
@@ -565,6 +679,28 @@ func fidget(part: String) -> void:
 				_advance()
 				Sound.play("mech_ratchet", -9.0, 1.2)
 
+## The cylinder spun by hand, as in the westerns: dragged round with the pointer (`d` radians), a click at each chamber it passes; let go, it
+## spins on and slows to the nearest chamber. Seized, it will only rock a little and creak.
+func spin_by(d: float) -> void:
+	if _rev_cyl == null or (Mechanism.done(item, "cyl_off") and not Mechanism.done(item, "cyl_on")):
+		return
+	_rev_held = true
+	if not _cylinder_free():
+		_rev_jig = 0.3
+		_rev_angle = clampf(_rev_angle + d * 0.15, _rev_want - 0.12, _rev_want + 0.12)
+		return
+	var before := floorf(_rev_angle / (TAU / 6.0))
+	_rev_angle += d
+	_rev_vel = lerpf(_rev_vel, d / maxf(get_process_delta_time(), 0.004), 0.5)
+	_rev_want = _rev_angle
+	if floorf(_rev_angle / (TAU / 6.0)) != before:
+		Sound.play("mech_ratchet", -12.0, 1.5)
+
+## The pointer let go of the cylinder: whatever speed it was given carries it on.
+func spin_end() -> void:
+	_rev_held = false
+	_rev_vel = clampf(_rev_vel, -40.0, 40.0)
+
 func _advance() -> void:
 	if _cylinder_free():
 		_rev_want += TAU / 6.0
@@ -586,7 +722,20 @@ func _revolver_frame(delta: float) -> void:
 	elif Mechanism.done(item, "cyl_off") and not Mechanism.done(item, "cyl_on"):
 		out = 1.0
 	_rev_cyl.position = REV_CYL + Vector3(0.0, 0.12, 0.23) * (out * out * (3.0 - 2.0 * out))
-	_rev_angle = move_toward(_rev_angle, _rev_want, delta * 11.0)
+	if _rev_held:
+		pass                                                   ## (in the hand: spin_by moves it)
+	elif absf(_rev_vel) > 1.2 and _cylinder_free():            ## spinning on by itself, slowing as it goes
+		var before := floorf(_rev_angle / (TAU / 6.0))
+		_rev_angle += _rev_vel * delta
+		_rev_vel *= pow(0.2, delta)
+		if floorf(_rev_angle / (TAU / 6.0)) != before:
+			Sound.play("mech_ratchet", -14.0, 1.5)
+		_rev_want = _rev_angle
+	else:
+		if _rev_vel != 0.0:
+			_rev_vel = 0.0
+			_rev_want = roundf(_rev_angle / (TAU / 6.0)) * (TAU / 6.0)         ## (it comes to rest in a chamber)
+		_rev_angle = move_toward(_rev_angle, _rev_want, delta * 11.0)
 	var jig := 0.0
 	if _rev_jig > 0.0:
 		_rev_jig = maxf(0.0, _rev_jig - delta)
@@ -661,7 +810,7 @@ func _visuals() -> void:
 func _away(f: String, seat: Transform3D, k: float) -> Transform3D:
 	if k <= 0.0:
 		return seat
-	var move: Vector3 = {"cap": Vector3(0, 0.16, 0), "stud": Vector3(0, -0.14, 0), "strap": Vector3(-0.14, 0.03, 0), "pin": Vector3(0, -0.13, 0),
+	var move: Vector3 = {"cap": Vector3(0, 0.28, 0), "stud": Vector3(0, -0.14, 0), "strap": Vector3(-0.14, 0.03, 0), "pin": Vector3(0, -0.13, 0),
 		"stone": Vector3(0, 0.15, 0)}[f]
 	var t := seat
 	t.origin += move * k

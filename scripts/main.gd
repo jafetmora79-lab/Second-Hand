@@ -3893,7 +3893,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			if rb.pressed:
 				if not _scrubbing and _on_piece(rb.position):
 					_right_from = rb.position
+					_spinning = _cylinder_at(rb.position)       ## (a revolver's cylinder: dragged, it spins round instead of turning the piece)
 			else:
+				if _spinning != null:
+					_spinning.spin_end()
+					_spinning = null
 				if _right_from != Vector2.INF and not _turning:
 					_operate_part(rb.position)
 				_right_from = Vector2.INF
@@ -3906,8 +3910,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif _turning or mm.position.distance_to(_right_from) >= CLICK_SLIP:
 				_turning = true
 				_scrubbing = false
-				turned_bench += mm.relative.length()
-				_turn_bench(mm.relative)
+				if _spinning != null:
+					_spinning.spin_by((mm.relative.x + mm.relative.y) * 0.035)
+				else:
+					turned_bench += mm.relative.length()
+					_turn_bench(mm.relative)
 		elif event is InputEventMouseMotion and _scrubbing:
 			_scrub((event as InputEventMouseMotion).relative, (event as InputEventMouseMotion).position)
 		return
@@ -4102,6 +4109,22 @@ func _operate_part(mp: Vector2) -> void:
 				_show_repair()
 				return
 	lv.toggle(pname)
+
+var _spinning: FrontierBench = null          ## the revolver whose cylinder the pointer has hold of
+
+## The bench piece's works, if the pointer is on its cylinder.
+func _cylinder_at(mp: Vector2) -> FrontierBench:
+	if not restoring or not _bench_ready:
+		return null
+	var fb := Mechanism.of(restore_st["node"]) as FrontierBench
+	if fb == null or not fb.has_fidget():
+		return null
+	var from := cam.project_ray_origin(mp)
+	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + cam.project_ray_normal(mp) * 3.0))
+	if hit.is_empty() or hit.get("collider") != bench_tools.item_body:
+		return null
+	var body := hit["collider"] as CollisionObject3D
+	return fb if Living.part_of(body.shape_owner_get_owner(body.shape_find_owner(int(hit["shape"]))) as Node) == "cylinder" else null
 
 ## A right click on a frontier piece with working parts (the revolver's trigger, hammer and cylinder): works that part.
 func _fidget_at(mp: Vector2, fb: FrontierBench) -> void:

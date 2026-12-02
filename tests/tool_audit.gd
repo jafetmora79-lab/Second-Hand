@@ -22,7 +22,7 @@ func run() -> void:
 	check(Craft.kit("mechanical")["tools"] == ["screwdriver", "oiler", "pliers"] and Craft.kit("advanced")["tools"] == ["rust_brush", "needle_thread", "adhesive"] \
 		and Craft.kit("precision")["tools"] == ["tweezers", "case_opener"] and Craft.kit("cleaning")["tools"] == ["soft_brush", "cloth"], "the four kits hold the approved tools")
 	check(Craft.kit("cleaning")["price"] == 45 and Craft.kit("mechanical")["price"] == 85 and Craft.kit("advanced")["price"] == 150 and Craft.kit("precision")["price"] == 250, "prices unchanged")
-	var screw_ok := ["click", "new_cord"]                          ## real screws and terminal screws
+	var screw_ok := ["click", "new_cord", "pin_out", "pin_in"]                          ## real screws and terminal screws
 	var hand_only := ["cap", "cap_on", "cap_off", "uncork", "felt", "stopper", "plug", "refit", "fill", "old_cord", "strap_off", "strap_on", "cyl_off", "cyl_on"]
 	var steps: Array = []
 	for kind: String in Mechanism.STEPS.keys():

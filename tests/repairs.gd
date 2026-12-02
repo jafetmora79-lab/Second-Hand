@@ -725,7 +725,7 @@ func run() -> void:
 	await hold_on(cm, "hinge", 0.4)
 	check(not Mechanism.done(cp["item"], "oil_hinge"), "compass: oiling the hinge before the pin is out counts for nothing")
 	# the pin, half out: on the hinge's axis all the way
-	await take("pliers")
+	await take("screwdriver")
 	await reach(cp, cm, "pin")
 	var pin := cm.parts["pin"] as Node3D
 	var rest_o: Vector3 = cn.global_transform * cm._pin_rest.origin
