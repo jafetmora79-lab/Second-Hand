@@ -92,6 +92,13 @@ var _rev_pull := 0.0                       ## how far the trigger is drawn (0..1
 var _rev_pull_t := -1.0
 var _rev_jig := 0.0                        ## a seized cylinder's shudder
 var _rev_held := false                      ## the cylinder is in the player's hand (being spun)
+var _rev_cv := 0.0                          ## the cylinder's own spring: it overshoots a hair and settles, as the bolt drops into its notch
+var _rev_err := 0.0
+var _ham := 0.0                             ## the hammer's angle (0 down .. 0.55 full cock)
+var _ham_t := 9.0                           ## seconds since the hammer last landed (it rebounds a little)
+var _rev_drop := false                      ## this trigger pull only lets a cocked hammer fall
+var _rev_fired := false
+var _rev_ticks := 0
 var _rev_vel := 0.0                        ## how fast it is spinning on its own, radians a second
 var _new_stitches: Array = []              ## the new stitches, laid one by one along the seam as the needle works
 var _stitch_props: Array = []
@@ -892,21 +899,26 @@ func fidget(part: String) -> void:
 		"cylinder":
 			_advance()
 		"trigger":
+			if _rev_pull_t >= 0.0:
+				return                                         ## (still being drawn)
 			_rev_pull_t = 0.0
+			_rev_fired = false
+			_rev_ticks = 0
+			_rev_drop = _rev_cocked
+			if not _trigger_free():
+				Sound.play("mech_creak", -8.0, 1.0)            ## (gummed: slow, and it gives only part of its travel)
 			if _rev_cocked:
 				_rev_cocked = false                            ## (already cocked: the trigger only lets it fall)
-				Sound.play("click", -6.0, 1.3)
 			else:
-				_advance()                                     ## (not cocked: drawn right through, it cocks and drops the hammer, and turns the cylinder)
-				Sound.play("click", -6.0, 1.3)
+				_advance(true)                                 ## (not cocked: drawn right through, it cocks, turns the cylinder and drops the hammer)
 		"hammer":
+			if _rev_pull_t >= 0.0:
+				return
 			if _rev_cocked:
-				_rev_cocked = false
-				Sound.play("click", -6.0, 1.3)
+				_rev_cocked = false                            ## (eased down: it falls and lands with a click, frame by frame below)
 			else:
 				_rev_cocked = true
-				_advance()
-				Sound.play("mech_ratchet", -9.0, 1.2)
+				_advance(true)                                 ## (the cylinder comes round as the hammer goes back, each click a tooth of the ratchet)
 
 ## The cylinder spun by hand, as in the westerns: dragged round with the pointer (`d` radians), a click at each chamber it passes; let go, it
 ## spins on and slows to the nearest chamber. Seized, it will only rock a little and creak.
@@ -930,10 +942,11 @@ func spin_end() -> void:
 	_rev_held = false
 	_rev_vel = clampf(_rev_vel, -40.0, 40.0)
 
-func _advance() -> void:
+func _advance(quiet := false) -> void:
 	if _cylinder_free():
 		_rev_want += TAU / 6.0
-		Sound.play("mech_ratchet", -10.0, 1.4)
+		if not quiet:
+			Sound.play("mech_ratchet", -10.0, 1.4)
 	else:
 		_rev_jig = 0.3                                         ## seized: it shudders and creaks, and goes nowhere
 		Sound.play("mech_creak", -8.0, 0.9)
@@ -963,26 +976,77 @@ func _revolver_frame(delta: float) -> void:
 	else:
 		if _rev_vel != 0.0:
 			_rev_vel = 0.0
+			_rev_cv = 0.0
 			_rev_want = roundf(_rev_angle / (TAU / 6.0)) * (TAU / 6.0)         ## (it comes to rest in a chamber)
-		_rev_angle = move_toward(_rev_angle, _rev_want, delta * 11.0)
+		if not _cylinder_free():
+			_rev_angle = move_toward(_rev_angle, _rev_want, delta * 11.0)
+		else:                                                  ## a spring, a little under-damped: it rolls round, overshoots a hair and drops into its notch
+			var before_tick := floorf(_rev_angle / (TAU / 6.0))
+			_rev_cv += ((_rev_want - _rev_angle) * 360.0 - _rev_cv * 24.0) * delta
+			_rev_angle += _rev_cv * delta
+			var err := _rev_want - _rev_angle
+			if floorf(_rev_angle / (TAU / 6.0)) != before_tick and absf(_rev_cv) > 1.5:
+				Sound.play("mech_ratchet", -15.0, 1.7)
+			if err * _rev_err < 0.0 and absf(_rev_cv) > 0.8:
+				Sound.play("click", -13.0, 1.9)                ## (the bolt drops in)
+			_rev_err = err
 	var jig := 0.0
 	if _rev_jig > 0.0:
 		_rev_jig = maxf(0.0, _rev_jig - delta)
 		jig = sin(_rev_jig * 70.0) * 0.07 * (_rev_jig / 0.3)
 	_rev_cyl.rotation = Vector3(_rev_angle + jig, 0.0, 0.0)
-	var drag := 1.0 if _trigger_free() else 0.4                ## a gummed trigger is slow and gives only part of its travel
-	if _rev_pull_t >= 0.0:
-		_rev_pull_t += delta * (1.0 if _trigger_free() else 0.45)
-		var t := _rev_pull_t / 0.35
-		_rev_pull = sin(clampf(t, 0.0, 1.0) * PI) * drag
+	var drag := 1.0 if _trigger_free() else 0.45                ## a gummed trigger is slow and gives only part of its travel
+	var cock := 0.55
+	var h := _ham
+	if _rev_pull_t >= 0.0:                                     ## the trigger drawn: back (the hammer rising, the ratchet ticking), the hammer let go, the trigger snapping home
+		_rev_pull_t += delta * (1.0 if _trigger_free() else 0.5)
+		var t := clampf(_rev_pull_t / 0.55, 0.0, 1.0)
+		var back := 0.45 if _rev_drop else 0.6
+		var go := back + 0.04
+		var draw := smoothstep(0.0, back, t)
+		var snap := 1.0 - pow(1.0 - clampf((t - go) / 0.2, 0.0, 1.0), 2.0)
+		_rev_pull = draw * (1.0 - snap) * drag
+		var up := 1.0 if _rev_drop else draw
+		var fall := clampf((t - go) / 0.07, 0.0, 1.0)
+		h = cock * drag * up * (1.0 - fall * fall)
+		if not _rev_drop:
+			for i in 3:
+				if _rev_ticks == i and h > cock * drag * (0.25 + 0.25 * float(i)):
+					_rev_ticks += 1
+					Sound.play("mech_ratchet", -13.0, 1.5 + 0.15 * float(i))
+		if t >= go and not _rev_fired:
+			_rev_fired = true
+			_ham_t = 0.0
+			if drag >= 1.0:
+				Sound.play("click", -4.0, 1.15)
+				_rev_jig = 0.1
 		if t >= 1.0:
 			_rev_pull_t = -1.0
 			_rev_pull = 0.0
-	var cocked := 1.0 if _rev_cocked else 0.0
+			h = 0.0
+		_ham = h
+	else:                                                      ## by hand: the hammer rises tooth by tooth, or falls and lands
+		var target := cock if _rev_cocked else 0.0
+		if _ham < target - 0.001:
+			var before := _ham
+			_ham = minf(target, _ham + delta * 1.9)
+			for th: float in [0.14, 0.30, 0.46, 0.55]:
+				if before < th and _ham >= th:
+					Sound.play("mech_ratchet", -12.0, 1.4 + th)
+		elif _ham > target + 0.001:
+			_ham = maxf(target, _ham - delta * 9.0)
+			if _ham <= 0.001:
+				_ham_t = 0.0
+				Sound.play("click", -5.0, 1.15)
+				_rev_jig = 0.08
+		h = _ham
+		_rev_pull = 0.0
+	_ham_t += delta
+	var rebound := 0.045 * exp(-_ham_t * 16.0) * sin(_ham_t * 55.0) if _ham_t < 0.5 and h < 0.05 else 0.0     ## (a little bounce as it lands)
 	if _rev_trigger != null:
 		_rev_trigger.rotation = Vector3(0.0, _rev_pull * 0.5, 0.0)
 	if _rev_hammer != null:
-		_rev_hammer.rotation = Vector3(0.0, -(cocked * 0.55 + _rev_pull * (0.55 if not _rev_cocked else 0.0)), 0.0)
+		_rev_hammer.rotation = Vector3(0.0, -(h + maxf(rebound, 0.0)), 0.0)
 
 # ---------------------------------------------------------------- each frame
 

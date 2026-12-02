@@ -107,13 +107,13 @@ def scrollwork(inner, dist, rng, scale=1.0, skip=None, density=1.0):
             continue
         taken.append((x, y, r))
         taken.append((x + ox, y + oy, r))
-        a = spiral(d, x, y, r, 1.6, 1, th + math.pi, 3)
-        b = spiral(d, x + ox, y + oy, r * 0.85, 1.5, -1, th, 3)
-        d.line([a[0], ((x + x + ox) / 2 + math.cos(th + 1.57) * r * 0.45, (y + y + oy) / 2 + math.sin(th + 1.57) * r * 0.45), b[0]], fill=255, width=3)
+        a = spiral(d, x, y, r, 1.6, 1, th + math.pi, 2)
+        b = spiral(d, x + ox, y + oy, r * 0.85, 1.5, -1, th, 2)
+        d.line([a[0], ((x + x + ox) / 2 + math.cos(th + 1.57) * r * 0.45, (y + y + oy) / 2 + math.sin(th + 1.57) * r * 0.45), b[0]], fill=255, width=2)
         for j in range(3):
             q = a[int(len(a) * (0.15 + 0.25 * j))]
-            leaf(d, q[0], q[1], th + j * 2.1, r * 0.9, r * 0.22)
-        leaf(d, b[0][0], b[0][1], th - 0.6, r * 0.8, r * 0.2)
+            leaf(d, q[0], q[1], th + j * 2.1, r * 0.75, r * 0.15)
+        leaf(d, b[0][0], b[0][1], th - 0.6, r * 0.65, r * 0.14)
     cut = np.asarray(im) > 128
     # a ring of punched dots in the ground around the scrolls: the engraver's shading
     ring = ndimage.binary_dilation(cut, iterations=7) & ~ndimage.binary_dilation(cut, iterations=4)
@@ -323,7 +323,7 @@ def paint_variant(k, variant, masks):
         wide_cut &= sil
         depth = np.zeros((S, S), np.float32)
         depth[cut] = 0.8 if not replica else 0.35
-        depth[dots] = np.maximum(depth[dots], 0.45)
+        depth[dots] = np.maximum(depth[dots], 0.3)
         depth[wide_cut] = 1.0 if not replica else 0.5
         sh, rec = relief(depth, 2.6 if not replica else 1.2, 0.85)
         if variant == "ranchers_companion":
@@ -337,7 +337,7 @@ def paint_variant(k, variant, masks):
         pf = pick(flat.astype(np.float32)) > 0.5
         v[hit] += (rs * (0.26 if not replica else 0.12))[hit]
         rec_amt[hit] = np.maximum(rec_amt[hit], rr[hit])
-        mul[hit] *= (1 - 0.46 * rr[hit] * (1.0 if not replica else 0.5))
+        mul[hit] *= (1 - (0.34 if variant == "collectors_edition" else 0.46) * rr[hit] * (1.0 if not replica else 0.5))
         tx = pick(wide_cut.astype(np.float32)) > 0.5
         a = hit & tx
         inlay_rgb[a] = np.array(ink, np.float32)
@@ -400,6 +400,14 @@ def paint_variant(k, variant, masks):
         green = np.clip((smooth3(P, 0.03, seed + 93) - 0.6) * 5, 0, 1) * np.clip(rec_amt * 1.4, 0, 1) * steel
         rgb = rgb * (1 - green[..., None] * 0.55) + np.array((48, 84, 66), np.float32) * green[..., None] * 0.55
     rgb = rgb * (1 - pat[..., None]) + pc * pat[..., None] * (rgb.mean(-1, keepdims=True) / 110.0).clip(0.25, 1.1)
+    if variant == "collectors_edition":
+        # two-toned like an old brass-framed piece: the barrel has gone a coppery brown in long streaks, the frame stays bright
+        barrel = steel & (P[..., 0] < -0.035) & (P[..., 2] > 0.075)
+        streak = smooth3(np.stack([P[..., 0] / 0.12, P[..., 2] / 0.012, P[..., 1] / 0.03], -1), 1.0, seed + 95)
+        a_ = np.clip(0.55 + (streak - 0.5) * 1.6, 0, 1) * barrel
+        a_ = np.where(a_ + dab * 0.3 > 0.5, 0.85, 0.35) * barrel
+        lum = (rgb.mean(-1, keepdims=True) / 150.0).clip(0.3, 1.3)
+        rgb = rgb * (1 - a_[..., None]) + np.array((168, 98, 52), np.float32) * lum * a_[..., None]
     # grip wear: darker oil in the grain, bright where worn
     rgb = rgb * mul[..., None]
     rgb = rgb * (1 - inlay_a[..., None]) + inlay_rgb * inlay_a[..., None] * np.clip(0.55 + (v[..., None] - 0.4), 0.55, 1.15)

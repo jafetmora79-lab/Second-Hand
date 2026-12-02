@@ -13,7 +13,7 @@ class_name FrontierItems
 ## Each kind's model bounds [min, max] (assets/frontier/<kind>/<kind>.glb), for the spots.
 const BOUNDS := {
 	"belt_buckle": [Vector3(-0.4448, -0.0615, -0.343), Vector3(0.5123, 0.0632, 0.3445)],
-	"revolver": [Vector3(-0.4791, -0.0702, -0.2237), Vector3(0.4784, 0.0827, 0.2235)],
+	"revolver": [Vector3(-0.4791, -0.0561, -0.2237), Vector3(0.4784, 0.0662, 0.2235)],
 	"canteen": [Vector3(-0.4421, -0.4763, -0.2927), Vector3(0.4431, 0.4763, 0.2966)],
 	"flask": [Vector3(-0.4089, -0.4758, -0.1443), Vector3(0.4089, 0.4758, 0.1526)],
 	"sheriff_badge": [Vector3(-0.429, -0.0627, -0.4758), Vector3(0.4275, 0.0828, 0.4753)],

@@ -462,8 +462,8 @@
 			"appraisal": "the stone replaced"
 		},
 		"cap": {
-			"clue": "The cap is crushed and sits crooked: it would never seal.",
-			"noticed": "the crushed cap",
+			"clue": "The cap is cracked right through: it would never seal.",
+			"noticed": "the cracked cap",
 			"after_repair": "A replacement cap that seats squarely.",
 			"appraisal": "a replacement cap"
 		},
@@ -531,10 +531,10 @@
 			"uses": "a hook stud"
 		},
 		"cap_off": {
-			"text": "Take off the damaged cap"
+			"text": "Take off the cracked cap"
 		},
 		"cap_on": {
-			"text": "Fit a replacement cap",
+			"text": "Fit a new cap",
 			"uses": "a replacement cap"
 		},
 		"rust": {
