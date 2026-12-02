@@ -192,6 +192,7 @@ func _card(width: float) -> PanelContainer:
 	p.add_theme_stylebox_override("panel", UiStyle.parchment_box(20.0, "parch_tall"))
 	p.anchor_left = 1.0
 	p.anchor_right = 1.0
+	p.grow_horizontal = Control.GROW_DIRECTION_BEGIN         ## a long word widens the card to the left, never off the right edge of the screen
 	p.offset_left = -width - 24
 	p.offset_right = -24
 	p.offset_top = 74
@@ -2110,6 +2111,9 @@ func show_haggle(item: Dictionary, ask: int, patience: int) -> void:
 		b.text = String(t[1])
 		b.focus_mode = Control.FOCUS_NONE
 		UiStyle.style_button(b, "paper", 13)
+		if b.text.length() > 26:                             ## a long line wraps inside the card instead of pushing it wider
+			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			b.custom_minimum_size.x = 420.0 if Touch.small_screen() else 330.0
 		b.pressed.connect(func() -> void: game.use_tactic(kind))
 		_tactic_row.add_child(b)
 	_tactic_row.visible = _tactic_row.get_child_count() > 0

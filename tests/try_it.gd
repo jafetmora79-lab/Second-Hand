@@ -43,6 +43,12 @@ func run() -> void:
 		else:
 			check(button() == null and not g.ui._clues.find_children("*", "Button", true, false).any(func(b: Button) -> bool: return b.text == "Try it") and Condition.working(g.item)[1] == "Not tested.", "%s: no Try it button; not tested" % kind)
 			if kind == "music_box":
+				var lid0: String = g.part_label("Lid")
+				g._living().toggle("Lid")
+				await wait(0.1)
+				var lid1: String = g.part_label("Lid")
+				check(lid0 != "" and lid1 != "" and lid0 != lid1 and (lid0 == "Close lid") == (float(g._living().parts[0]["target"]) < 0.5 or lid1 == "Open lid"), "the lid says what a click will do, and flips with it (%s, %s)" % [lid0, lid1])
+				g._living().toggle("Lid")
 				await snap("1_untried")
 			g.try_mechanism()
 			var t0 := Time.get_ticks_msec()

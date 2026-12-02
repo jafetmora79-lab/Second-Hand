@@ -4223,12 +4223,12 @@ func part_label(pname: String) -> String:
 					return "Turn the crown"
 			return "Turn handle" if "handle" in n or "crank" in n else ""
 		if p["type"] == "hinge":
-			var open: bool = float(p["target"]) > 0.5
+			var shut: bool = float(p["target"]) > 0.5            ## (0 is how the model stands: open; 1 is turned shut: for every piece alike)
 			if "shutter" in n:
 				return "Press shutter"
 			if "cap" in n:
-				return "Tighten cap" if open else "Unscrew cap"
-			return "Close lid" if open else "Open lid"
+				return "Unscrew cap" if shut else "Tighten cap"
+			return "Open lid" if shut else "Close lid"
 	return ""
 
 ## "Try it", while appraising: the key is wound, or the piece is worked by hand. What its working shows goes into the notes.
