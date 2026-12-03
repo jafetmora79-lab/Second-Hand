@@ -3,7 +3,7 @@ class_name Perf
 ## Start-up and preparation timing, off unless the game is run with `-- --perf` (godot --path . -- --perf [--perf-quit]).
 ## Prints "[perf]" lines and keeps per-stage totals, so a change to the loading pipeline is judged on measured time.
 
-static var on := OS.get_cmdline_user_args().has("--perf")
+static var on := OS.get_cmdline_user_args().has("--perf") or (OS.has_feature("web") and bool(JavaScriptBridge.eval("location.search.indexOf('perf') >= 0")))   ## (on the web: add ?perf to the address)
 static var sums := {}
 static var menu_ready := -1                 ## when the menu became usable (ms since the engine started)
 
