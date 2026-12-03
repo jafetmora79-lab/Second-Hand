@@ -1402,7 +1402,7 @@ func _build_supplies() -> void:
 	var vw := get_viewport_rect().size.x
 	var wide := minf(820.0, vw - 40.0)
 	if game.tutor.active() and game.tutor.tag == "tour":
-		wide = clampf(vw - 2.0 * (game.tutor.note_rect().end.x + 8.0), 520.0, wide)      ## always centred: during the tour it is only a little narrower, clear of the note
+		wide = clampf(vw - 2.0 * (game.tutor.left_rect().end.x + 8.0), 520.0, wide)      ## always centred: during the tour it is only a little narrower, clear of the note
 	center.offset_left = left
 	dim.add_child(center)
 	var page := PanelContainer.new()

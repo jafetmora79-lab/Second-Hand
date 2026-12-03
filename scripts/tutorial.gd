@@ -418,18 +418,32 @@ const NOTE_TOP := 100.0
 const CENTRE_TOP := 84.0
 const CENTRE_STEPS := ["look", "monitor", "to_bench", "catalogue", "back"]      ## (not while the catalogue is open: it fills the middle, so its two steps keep the left)
 func _centred() -> bool:
-	return active() and tag == "tour" and at >= 0 and at < steps.size() and String(steps[at].get("id", "")) in CENTRE_STEPS
+	if not (active() and tag == "tour" and at >= 0 and at < steps.size() and String(steps[at].get("id", "")) in CENTRE_STEPS):
+		return false
+	if game.ui._supplies != null:
+		return false                                             ## the catalogue is up (or opening): the note is already where its layout leaves room
+	if _done_for >= 0.0 and at + 1 < steps.size() and not String(steps[at + 1].get("id", "")) in CENTRE_STEPS:
+		return false                                             ## done, and what comes next keeps the left: go there now, not when the next one arrives
+	return true
 ## Is there a note to keep clear of (a step with words is showing)?
 func note_shown() -> bool:
 	return _note != null and _note.visible
 func note_rect() -> Rect2:
+	if not Touch.phone and _centred():
+		var w := NOTE_W
+		_note.size = Vector2(w, 0.0)
+		var h := maxf(_note.get_combined_minimum_size().y, 40.0)
+		return Rect2(Vector2(roundf((size.x - w) * 0.5), CENTRE_TOP), Vector2(w, h))
+	return left_rect()
+
+## Where the note sits on the left, under the top plaques. Pages that lay themselves out round the note (the catalogue) use this, not
+## note_rect(), so they don't depend on where the note happens to be at the moment they open.
+func left_rect() -> Rect2:
 	var phone := Touch.phone
 	var w := 290.0 if phone else NOTE_W
 	var x := 128.0 if phone else 24.0
 	_note.size = Vector2(w, 0.0)
 	var h := maxf(_note.get_combined_minimum_size().y, 40.0)
-	if not phone and _centred():
-		return Rect2(Vector2(roundf((size.x - w) * 0.5), CENTRE_TOP), Vector2(w, h))
 	return Rect2(Vector2(x, NOTE_TOP), Vector2(w, h))
 
 func _place_note() -> void:

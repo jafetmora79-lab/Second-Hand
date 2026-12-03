@@ -2533,7 +2533,8 @@ func _warm_up(report: Callable = Callable()) -> void:
 				var n := Models.build(it)
 				Mechanism.attach(n, it)
 				Dirt.prepare(n)
-				n.position = Shop.MAT + Vector3(0, 0.1, 0)
+				n.position = Shop.MAT + Vector3(0, -0.02, 0)         ## inside the counter's top (as _warm): drawn, never seen, even if the
+				n.scale = Vector3.ONE * 0.02                         ## player is already in the shop on a slow machine while this runs
 				add_child(n)
 				Dirt.show(n, it)
 				await get_tree().process_frame

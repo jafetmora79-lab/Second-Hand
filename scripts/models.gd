@@ -61,6 +61,7 @@ static func build(item: Dictionary) -> Node3D:
 		if frontier:
 			FrontierSkins.apply(model, item["kind"], item["skin"])
 		_hollows(model)
+		_straighten(model, String(item["kind"]))
 		_tint(model, item.get("tint", Color.WHITE), float(item.get("gloss", -1.0)))
 		if item["kind"] == "snow_globe":
 			SnowGlobe.build(model)                               ## glass dome, a scene inside and moving snow on the Meshy base
@@ -217,6 +218,26 @@ static func _tint(model: Node3D, tint: Color, gloss: float = -1.0) -> void:
 					t.roughness = gloss
 					t.metallic_specular = 0.8
 				m.set_surface_override_material(s, t)
+
+## Meshy baked the music box's inlay and lock crooked against its edges: its atlas with that one island straightened
+## (tools/straighten_music_box.py) takes the place of the baked one, same layout.
+const STRAIGHT := {"music_box": "res://assets/items/music_box_atlas.png"}
+static func _straighten(model: Node3D, kind: String) -> void:
+	if not STRAIGHT.has(kind) or not ResourceLoader.exists(STRAIGHT[kind]):
+		return
+	var tex := load(STRAIGHT[kind]) as Texture2D
+	var swapped := {}
+	for mi in model.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m.mesh == null:
+			continue
+		for s in m.mesh.get_surface_count():
+			var mat := m.get_active_material(s)
+			if mat is BaseMaterial3D and (mat as BaseMaterial3D).albedo_texture != null and (mat as BaseMaterial3D).albedo_texture.get_size() == tex.get_size():
+				if not swapped.has(mat):
+					swapped[mat] = (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
+					(swapped[mat] as BaseMaterial3D).albedo_texture = tex
+				m.set_surface_override_material(s, swapped[mat])
 
 ## The inside of an opening (materials named "Hollow...", like the dog bank's coin slot, tools/repair_antiques.py) takes no shine:
 ## even at full roughness a little of the lit room reflects off a surface, and on near-black that reads as a grey floor, not a hole.
