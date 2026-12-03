@@ -85,8 +85,11 @@ const IN_TRAY := ["needle_thread"]
 func setup(at: Vector3, along: Vector3, across: Vector3) -> void:
 	along = along.normalized()
 	across = across.normalized()
-	_make_roll("ToolRoll", "tool_mat", Vector2(0.30, ROLL_GAP * ROLL_KINDS.size() + 0.03), at, along, across, true)
-	_make_roll("ToolRoll2", "tool_mat2", Vector2(ROLL2_LEN, ROLL2_GAP * ROLL2_KINDS.size() + 0.03), at + along * ROLL2_AHEAD, along, across, false)
+	_at = at
+	_along = along
+	_across = across
+	_make_roll("ToolRoll", "tool_mat_4", Vector2(0.30, ROLL_GAP * ROLL_KINDS.size() + 0.03), at, along, across, true)
+	_make_roll("ToolRoll2", "tool_mat2_5", Vector2(ROLL2_LEN, ROLL2_GAP * ROLL2_KINDS.size() + 0.03), at + along * ROLL2_AHEAD, along, across, false)
 	for i in KINDS.size():
 		var kind := KINDS[i]
 		var m := _build(kind)
@@ -119,29 +122,10 @@ func setup(at: Vector3, along: Vector3, across: Vector3) -> void:
 			rests[kind] = Transform3D(Basis(tx, ty, tz), Shop.WORK_TRAY + Vector3(0.0, 0.0, -0.055) + along * 0.095 + Vector3(0, 0.014 + lie, 0))
 			m.global_transform = rests[kind]
 			continue
-		if kind in ROLL2_KINDS:                              ## in its own pocket on the second roll, the handle poking out toward you
-			var s2 := ROLL2_KINDS.find(kind)
-			var y2 := -along
-			var x2 := across
-			var z2 := x2.cross(y2)
-			if z2.y < 0.0:
-				x2 = -x2
-				z2 = -z2
-			var c2 := at + along * ROLL2_AHEAD + across * ((float(s2) - (ROLL2_KINDS.size() - 1) * 0.5) * ROLL2_GAP)
-			rests[kind] = Transform3D(Basis(x2, y2, z2), c2 + along * 0.065 + Vector3(0, 0.004 + lie, 0))
-			m.global_transform = rests[kind]
-			continue
-		var spot := at + across * ((float(slot) - (ROLL_KINDS.size() - 1) * 0.5) * ROLL_GAP) + along * 0.1 + Vector3(0, 0.004 + lie, 0)
-		# lying flat: the handle toward you (-along), its working face to the side
-		var y := -along
-		var x := across
-		var z := x.cross(y)
-		if z.y < 0.0:
-			x = -x
-			z = -z
-		rests[kind] = Transform3D(Basis(x, y, z), spot)
-		if kind == "cloth":                                  ## the cloth lies flat, as folded
-			rests[kind] = Transform3D(Basis(), at + across * ((float(slot) - (ROLL_KINDS.size() - 1) * 0.5) * ROLL_GAP) + along * 0.085 + Vector3(0, 0.0045, 0))
+		if kind in ROLL2_KINDS:
+			rests[kind] = _rest(kind, ROLL2_KINDS.find(kind), ROLL2_KINDS.size())
+		else:
+			rests[kind] = _rest(kind, slot, ROLL_KINDS.size())
 		m.global_transform = rests[kind]
 	fx = CPUParticles3D.new()
 	fx.emitting = false
@@ -215,11 +199,51 @@ func _make_roll(nm: String, tex: String, size: Vector2, at: Vector3, along: Vect
 	roll.add_child(strap)
 	strap.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(rb.size.x * 0.5 + 0.014, 0.017, 0.05))
 
+var _at := Vector3.ZERO
+var _along := Vector3.RIGHT
+var _across := Vector3.BACK
+## Where `kind` lies in pocket `slot` of `n` on its roll: the pockets stand about the roll's middle, handles toward you.
+func _rest(kind: String, slot: int, n: int) -> Transform3D:
+	var lie: float = (models[kind] as Node3D).get_meta("lie")
+	var y := -_along
+	var x := _across
+	var z := x.cross(y)
+	if z.y < 0.0:
+		x = -x
+		z = -z
+	if kind in ROLL2_KINDS:
+		var c := _at + _along * ROLL2_AHEAD + _across * ((float(slot) - (n - 1) * 0.5) * ROLL2_GAP)
+		return Transform3D(Basis(x, y, z), c + _along * 0.065 + Vector3(0, 0.004 + lie, 0))
+	var side := _across * ((float(slot) - (n - 1) * 0.5) * ROLL_GAP)
+	if kind == "cloth":                                      ## the cloth lies flat, as folded
+		return Transform3D(Basis(), _at + side + _along * 0.085 + Vector3(0, 0.0045, 0))
+	return Transform3D(Basis(x, y, z), _at + side + _along * 0.1 + Vector3(0, 0.004 + lie, 0))
+
+## Each roll is only as big as the tools that have arrived for it, packed side by side.
+func _refit(owned: Array) -> void:
+	for cfg: Array in [["ToolRoll", "tool_mat_%d", ROLL_KINDS, ROLL_GAP], ["ToolRoll2", "tool_mat2_%d", ROLL2_KINDS, ROLL2_GAP]]:
+		var roll := get_node_or_null(cfg[0] as String) as MeshInstance3D
+		if roll == null:
+			continue
+		var have: Array = (cfg[2] as Array).filter(func(k: String) -> bool: return k in owned)
+		var n: int = maxi(have.size(), 1)
+		(roll.mesh as PlaneMesh).size.y = n * float(cfg[3]) + 0.03
+		(roll.material_override as StandardMaterial3D).albedo_texture = load("res://assets/shop/%s.png" % (cfg[1] as String % n)) as Texture2D
+		var curl := roll.get_node_or_null("Curl") as MeshInstance3D
+		if curl != null:
+			(curl.mesh as CylinderMesh).height = n * float(cfg[3]) + 0.02
+		for i in have.size():
+			var k: String = have[i]
+			rests[k] = _rest(k, i, n)
+			if k != held:
+				(models[k] as Node3D).global_transform = rests[k]
+
 func _flat(along: Vector3, across: Vector3) -> Basis:
 	return Basis(along, Vector3.UP, along.cross(Vector3.UP)).orthonormalized() if absf(along.dot(Vector3.UP)) < 0.9 else Basis()
 
 ## Only the tools that have arrived lie on the roll, and with none there's no roll.
 func set_owned(owned: Array) -> void:
+	_refit(owned)
 	for k: String in KINDS:
 		if models.has(k):
 			(models[k] as Node3D).visible = k in owned

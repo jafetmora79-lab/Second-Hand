@@ -53,8 +53,10 @@ def make(name, W, H, n, pitch, mouth):
     im = im.transpose(Image.FLIP_LEFT_RIGHT)                   # the pockets open at the far end, away from you, the tools' working ends poking out
     im.save("assets/shop/%s.png" % name)
 
-make("tool_mat", 120, 108, 4, 24, 20)
-make("tool_mat2", 104, 102, 5, 18, 20)
+for n in range(1, 5):                                       # a roll for however many of its tools have arrived
+    make("tool_mat_%d" % n, 120, 24 * n + 12, n, 24, 20)
+for n in range(1, 6):
+    make("tool_mat2_%d" % n, 104, 18 * n + 12, n, 18, 20)
 # the rolled end: bands of felt, wound round, with a darker strap
 r = Image.new("RGB", (32, 16), base)
 rp = r.load()
