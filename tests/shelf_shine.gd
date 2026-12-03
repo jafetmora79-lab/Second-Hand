@@ -20,7 +20,7 @@ func run() -> void:
 	g.ui.set_process_input(false)
 	g.skip_tutorial()
 	g.queue = [{"type": "buyer", "id": "decorator"}]
-	g.tools_owned = ["soft_brush", "cloth", "screwdriver", "rust_brush", "tweezers", "oiler"]
+	g.tools_owned = ["soft_brush", "cloth", "screwdriver", "rust_brush", "tweezers", "oiler", "adhesive", "pliers"]
 	g.bench_tools.set_owned(g.tools_owned)
 	for k in ["pocket_watch", "canteen"]:
 		g.visitor = {"type": "seller", "id": "widow", "info": People.FOLK["widow"]}

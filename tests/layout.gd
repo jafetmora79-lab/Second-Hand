@@ -69,7 +69,7 @@ func run() -> void:
 	var b := Shop.WORK_BENCH
 	check(b.end.x <= Shop.ROOM_R - LogWall.HALF_D + 0.005 and b.end.x > Shop.ROOM_R - LogWall.HALF_D - 0.05, "the bench stands against the right wall (%.3f)" % b.end.x)
 	check(b.position.y >= Shop.BARRIER_Z + 0.11 and b.end.y <= 1.0 - LogWall.HALF_D + 0.005, "...between the security line and the wall behind you")
-	check((g.shelf_slots as Array).size() == 24, "24 shelf places")
+	check((g.shelf_slots as Array).size() == 48, "48 shelf places (six to a shelf, three behind each door)")
 	var inside := true
 	for s: Vector3 in g.shelf_slots:
 		inside = inside and s.x > Shop.ROOM_L + LogWall.HALF_D and s.x < Shop.ROOM_R - LogWall.HALF_D and s.z > -3.9 and s.z < Shop.BARRIER_Z - 0.5

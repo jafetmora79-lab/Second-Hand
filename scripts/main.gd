@@ -103,6 +103,7 @@ const RENT_DAY_PIECES := 4                 ## how many pieces each rent-day buye
 var ending := ""                           ## set on day 21 ("A Place in Town" or "Open for Business"), or "The Last Customer" on any rent
                                            ## day you can't pay
 var shelf_slots: Array = []
+var shelf_meta: Dictionary = {}            ## (see Shop.build) each shelf place: its group, middle, direction and number
 var rep := {}                              ## what the shop remembers about each caller: {"visits", "fakes", "robbed"}
 var feed: SubViewport                      ## the porch camera
 var day_total := 1                         ## callers today, for the time of day: morning at the first, night after the last
@@ -134,6 +135,7 @@ func _ready() -> void:
 	shop = Shop.build(self)
 	Finish.both_sides.call_deferred(self)               ## fewer graphics programs to compile as the page loads
 	shelf_slots = shop["shelves"]
+	shelf_meta = shop["shelf_meta"]
 	_build_feed()
 	_animal_loop()
 	cam = Camera3D.new()
@@ -1313,10 +1315,14 @@ func stop_restore(keep_open: bool = false) -> void:
 
 var _session := {}                         ## this sitting at the piece: what it was worth before, and whether anything was done
 var _finishing := false                    ## the finished piece is being shown
+var _stocking: Tween                       ## the last bought piece's way into its shelf
 var _returning: Tween                      ## the last piece's way back to its display
 
 ## A piece still on its way back arrives at once (before anything else takes hold of it or its doors).
 func _settle_return() -> void:
+	if _stocking != null and _stocking.is_valid() and _stocking.is_running():
+		_stocking.custom_step(5.0)                           ## (and one still going into its shelf, doors and all)
+	_stocking = null
 	if _returning != null and _returning.is_valid() and _returning.is_running():
 		_returning.custom_step(5.0)
 	_returning = null
@@ -1371,9 +1377,12 @@ func _finish_session() -> void:
 		if restoring and restore_st == st and _finishing:
 			stop_restore())
 
-## How a finished piece is shown: its front to you, or, if it is longer front to back than across (a gun, a car), turned a quarter so
-## its length runs across the view; and always a touch off square, so it reads as a solid thing.
+## How a finished piece is shown to the camera looking down at it: the face that matters tipped up toward it. That is its front, or, if it
+## is longer front to back than across (a gun, a car), its side (turned a quarter so its length runs across the view); a flat piece is left
+## lying. Always a touch off square, so it reads as a solid thing.
 func showcase_q(n: Node3D) -> Quaternion:
+	var ylo := INF
+	var yhi := -INF
 	var lo := Vector2(INF, INF)                          ## its extent toward you (x) and across the view (z), as it lay when it came
 	var hi := Vector2(-INF, -INF)
 	var inv := n.global_transform.affine_inverse()
@@ -1385,11 +1394,17 @@ func showcase_q(n: Node3D) -> Quaternion:
 		var b := m.get_aabb()
 		for i in 8:
 			var pt: Vector3 = basis * (inv * (m.global_transform * b.get_endpoint(i)))
+			ylo = minf(ylo, pt.y)
+			yhi = maxf(yhi, pt.y)
 			lo = Vector2(minf(lo.x, pt.x), minf(lo.y, pt.z))
 			hi = Vector2(maxf(hi.x, pt.x), maxf(hi.y, pt.z))
 	var ext := hi - lo
 	var side := ext.x > ext.y * 1.25                      ## deeper than wide: show it from the side
-	return Quaternion(Vector3.UP, (PI * 0.5 if side else 0.0) + 0.14) * bench_q0
+	var turned := Quaternion(Vector3.UP, (PI * 0.5 if side else 0.0) + 0.14) * bench_q0
+	var lying := (bench_q0 * Vector3.UP).angle_to(Vector3.UP) > 0.6 or yhi - ylo < 0.1     ## a flat piece (a badge, a revolver) already shows its face to a camera above
+	if lying:
+		return turned
+	return Quaternion(Vector3.BACK, -deg_to_rad(BENCH_PITCH)) * turned    ## an upright one tips back, its front face up to the camera looking down
 
 ## True if the piece in hand could be repaired with what you own (the repair bar is only worth showing then).
 func can_repair() -> bool:
@@ -2731,6 +2746,7 @@ func rob_alarm() -> void:
 	if best["node"] != null and is_instance_valid(best["node"]):
 		(best["node"] as Node3D).queue_free()
 	stock.erase(best)
+	_relayout_shelves()
 	var lost: Dictionary = best.get("record", {})
 	lost["status"] = "stolen"
 	if best["item"].has("story"):
@@ -3016,6 +3032,7 @@ func load_game() -> bool:
 		stock.append({"item": e["item"], "paid": int(e["paid"]), "node": node, "slot": slot, "record": purchases[ri] if ri >= 0 and ri < purchases.size() else {}})
 		Condition.ensure(e["item"])
 		_grime(node, e["item"])
+	_relayout_shelves(false)
 	var si := int(d.get("suspended", -1))
 	suspended = stock[si] if si >= 0 and si < stock.size() else {}
 	return true
@@ -4719,11 +4736,16 @@ func _buy(price: int) -> void:
 		n.get_parent().remove_child(n)
 		add_child(n)
 		n.global_transform = g
-		create_tween().tween_property(n, "global_transform", _seat(n, slot), 0.6).set_trans(Tween.TRANS_SINE)
+		var tw := create_tween()                             ## the door opens, it goes in, the door shuts
+		_stocking = tw
+		_doors(slot, 0.0, 1.0, 0.3, tw)
+		tw.tween_property(n, "global_transform", _seat(n, slot), 0.7).set_trans(Tween.TRANS_SINE)
+		_doors(slot, 1.0, 0.0, 0.3, tw)
 	if not item.has("grime"):
 		item["grime"] = 1.0                                  ## straight out of an attic: it wants a clean
 	var it := item
 	stock.append({"item": it, "paid": price, "node": n, "slot": slot, "record": bought})
+	_relayout_shelves(true, n)                            ## (the new one is on its way: the rest make room)
 	_after_frames(3, func() -> void:
 		Condition.ensure(it)                             ## ...and tarnish or rust, if it's that kind of piece (scripts/condition.gd)
 		if n != null and is_instance_valid(n):
@@ -4778,7 +4800,40 @@ func _seat(n: Node3D, slot: Vector3) -> Transform3D:
 	var low := Models.lowest(n)                           ## (its real underside: a tilted part's box reaches lower than it does)
 	var centre := basis * Vector3(box.get_center().x, low if low != INF else box.position.y, box.get_center().z)
 	Models.set_floor(n, slot.y)
-	return Transform3D(basis, slot + Vector3(0, 0.004, 0) - centre)
+	return Transform3D(basis, slot_world(slot) + Vector3(0, 0.004, 0) - centre)
+
+## Where a shelf place really is. A shelf has two bays, one behind each door, and the places take turns between them; the pieces in a bay
+## stand evenly about its middle, closer together the more there are, and never out at its ends nor behind the stile in the middle.
+## (The case's places are as they are.)
+func slot_world(slot: Vector3) -> Vector3:
+	var m: Dictionary = shelf_meta.get(slot, {})
+	if m.is_empty():
+		return slot
+	var bay := int(m["idx"]) % 2
+	var mates: Array = [int(m["idx"])]
+	for st: Dictionary in stock:
+		var m2: Dictionary = shelf_meta.get(st["slot"], {})
+		if not m2.is_empty() and m2["group"] == m["group"] and int(m2["idx"]) % 2 == bay and not int(m2["idx"]) in mates:
+			mates.append(int(m2["idx"]))
+	mates.sort()
+	var count := mates.size()
+	var gap := lerpf(0.22, 0.15, clampf(float(count - 1) / 2.0, 0.0, 1.0))
+	var along := (-0.31 if bay == 0 else 0.31) + (float(mates.find(int(m["idx"]))) - float(count - 1) * 0.5) * gap
+	return (m["base"] as Vector3) + (m["axis"] as Vector3) * along * float(m["k"])
+
+## Shifts the pieces on the shelves to where they now belong (one came or went).
+func _relayout_shelves(animate := true, except: Node3D = null) -> void:
+	for st: Dictionary in stock:
+		var n: Node3D = st["node"]
+		if n == null or not is_instance_valid(n) or not shelf_meta.has(st["slot"]) or st == restore_st or n == except:
+			continue
+		var home := _seat(n, st["slot"])
+		if n.global_position.distance_to(home.origin) < 0.004:
+			continue
+		if animate:
+			create_tween().tween_property(n, "global_transform", home, 0.45).set_trans(Tween.TRANS_SINE)
+		else:
+			n.global_transform = home
 
 func _free_shelf() -> Vector3:
 	for s: Vector3 in shelf_slots:
@@ -4897,6 +4952,7 @@ func offer_accept() -> void:
 	if deal["node"] != null and is_instance_valid(deal["node"]):
 		(deal["node"] as Node3D).queue_free()
 	stock.erase(deal)
+	_relayout_shelves()
 	visitor.erase("deal")
 	_leave("(Sold. They tuck it under their arm.)")
 
@@ -5011,6 +5067,7 @@ func sell_accept() -> void:
 	if deal["node"] != null and is_instance_valid(deal["node"]):
 		(deal["node"] as Node3D).queue_free()
 	stock.erase(deal)
+	_relayout_shelves()
 	visitor.erase("deal")
 	visitor.erase("tactics")                             ## each piece is its own argument
 	visitor["bought"] = int(visitor.get("bought", 0)) + 1
@@ -5387,6 +5444,7 @@ func _hand_over(st: Dictionary, price: int, to: String) -> void:
 	if suspended == st:
 		suspended = {}
 	stock.erase(st)
+	_relayout_shelves()
 
 ## Evidence is written down the moment the detail it rests on has been seen, on the mat or on a piece of your own.
 func _case_frame() -> void:

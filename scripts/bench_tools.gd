@@ -73,8 +73,8 @@ var fx: CPUParticles3D
 ## row `across`.
 ## Where each tool lives: on the roll beside the mat (the things that lie flat), on the pegboard hooks (the long metal ones), or in the
 ## parts tray (the needle). The same everywhere, whoever owns what: only what has arrived is shown.
-const ROLL_KINDS := ["soft_brush", "cloth"]
-const BACK_ROW := {"oiler": 0.33, "adhesive": 0.41}             ## lying at the back of the bench, right of the manuals (z)
+const ROLL_KINDS := ["soft_brush", "cloth", "oiler", "adhesive"]
+const BACK_ROW := {}                                       ## (the oil can and the adhesive now lie in their lanes on the tool mat)
 const PEGGED := {"screwdriver": -0.15, "pliers": -0.06, "case_opener": 0.03, "tweezers": 0.12, "rust_brush": 0.21}    ## (z along the board)
 const IN_TRAY := ["needle_thread"]
 
@@ -85,7 +85,11 @@ func setup(at: Vector3, along: Vector3, across: Vector3) -> void:
 	var rb := BoxMesh.new()
 	rb.size = Vector3(0.27, 0.004, ROLL_GAP * ROLL_KINDS.size() + 0.03)
 	roll.mesh = rb
-	roll.material_override = _mat(Color(0.32, 0.17, 0.09), 0.9)
+	var skin := StandardMaterial3D.new()                     ## dark stitched leather with a lane to each tool (tools/make_toolmat.py)
+	skin.albedo_texture = load("res://assets/shop/tool_mat.png") as Texture2D
+	skin.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	skin.roughness = 0.95
+	roll.material_override = skin
 	roll.name = "ToolRoll"
 	add_child(roll)
 	roll.global_transform = Transform3D(_flat(along, across), at + Vector3(0, 0.002, 0))

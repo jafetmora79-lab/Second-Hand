@@ -382,7 +382,7 @@ func run() -> void:
 	g.answer_door()
 	check(g.door_engaged and not g.restoring and g.suspended == real, "checking the door sets the job aside")
 	await wait(1.8)                                       ## (the doors, and back in)
-	check((real["node"] as Node3D).global_position.distance_to(real["slot"] + Vector3(0, 0.12, 0)) < 0.05, "put back: it's on its shelf again")
+	check((real["node"] as Node3D).global_position.distance_to(g.slot_world(real["slot"]) + Vector3(0, 0.12, 0)) < 0.05, "put back: it's on its shelf again")
 	check(absf(float(real["item"]["grime"]) - part) < 0.002 and real["item"].get("dirt") is PackedByteArray, "the piece keeps what was cleaned (%.3f)" % float(real["item"]["grime"]))
 	check(d.at(front[0], front[1]) < 0.36 and d.at(back[0], back[1]) < 0.36, "its clean spots still show on the shelf")
 	# the caller goes; back to the bench later

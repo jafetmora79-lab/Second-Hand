@@ -45,9 +45,9 @@ const SCREEN_TOP := 1.7
 ## The restoration workstation, against the right wall. Every place on it is set here; you face +x there, so +z is on your right.
 const WORK_BENCH := Rect2(3.78, -0.33, 0.85, 1.19)      ## its top, seen from above: x, z, width (x), length (z); its back on the wall
 const WORK_EYE := Vector3(3.06, 1.62, 0.35)             ## where you stand to work (the camera leans in from here)
-const WORK_SPOT := Vector3(4.09, 1.17, 0.135)           ## where a piece sits: right over the middle of the mat; it turns about a point just above this
-const WORK_TOOL_ROLL := Vector3(4.05, COUNTER_TOP, 0.44)  ## the tool roll's middle, to the right of the piece
-const WORK_TRAY := Vector3(3.98, COUNTER_TOP + 0.04, -0.215)      ## the parts tray, to the left of the mat, raised on its little crate: six squares
+const WORK_SPOT := Vector3(4.2, 1.17, 0.265)           ## where a piece sits: right over the middle of the mat; it turns about a point just above this
+const WORK_TOOL_ROLL := Vector3(4.17, COUNTER_TOP, 0.665)  ## the tool roll's middle, to the right of the piece
+const WORK_TRAY := Vector3(4.09, COUNTER_TOP + 0.04, -0.135)      ## the parts tray, to the left of the mat, raised on its little crate: six squares
 const TRAY_CELLS := [Vector2(-0.1, 0.055), Vector2(0.0, 0.055), Vector2(0.1, 0.055), Vector2(-0.1, -0.055), Vector2(0.0, -0.055), Vector2(0.1, -0.055)]   ## (x, z) of each square from the tray's middle: the top row holds what the repair at hand needs
 const PEG_X := ROOM_R - 0.1 - 0.065                   ## where the tools hang on the pegboard, just off the board (LogWall.HALF_D is 0.1)
 const WORK_LAMP_BASE := Vector3(4.52, COUNTER_TOP, -0.23)
@@ -249,10 +249,17 @@ static func build(root: Node3D) -> Dictionary:
 	cabinet_light.light_color = Color(1.0, 0.88, 0.72)
 	shop.add_child(cabinet_light)
 	var k := SHELF_FRONT_H / 2.3
+	var shelf_meta := {}                                     ## each place: its shelf, where that shelf's middle is, which way it runs, and the place's number on it
 	for y: float in [0.81, 1.28, 1.73, 0.29]:                ## eye level first, then the top, then the bottom
-		for d: float in [-0.55, 0.55, 0.0]:                  ## the sides first: the doors meet over the middle
-			shelves.append(Vector3(-SHELF_X + 0.02, y, -2.1 + d))      ## left and right in turn
-			shelves.append(SHELF_FRONT + Vector3(d * k, y * k, 0.02))
+		for idx in 6:                                        ## six places to a shelf, three behind each door: where in its bay each really is depends on how many are taken (Main.slot_world)
+			var lbase := Vector3(-SHELF_X + 0.02, y, -2.1)
+			var lkey := lbase + Vector3(0, 0, idx * 0.001)
+			shelves.append(lkey)                             ## left and right units in turn
+			shelf_meta[lkey] = {"group": "L%.2f" % y, "base": lbase, "axis": Vector3(0, 0, 1), "idx": idx, "k": 1.0}
+			var fbase := SHELF_FRONT + Vector3(0, y * k, 0.02)
+			var fkey := fbase + Vector3(idx * 0.001, 0, 0)
+			shelves.append(fkey)
+			shelf_meta[fkey] = {"group": "F%.2f" % y, "base": fbase, "axis": Vector3(1, 0, 0), "idx": idx, "k": k}
 	# a wood stove in the corner (Timberline's), glowing, a log pile by it
 	if _prop(shop, "shop/FURN_stove", Vector3(-0.77, 0, -3.55), 1.0, STOVE_YAW) == null:
 		_box(shop, Vector3(-0.77, 0.45, -3.55), Vector3(0.6, 0.9, 0.6), _mat(Color(0.1, 0.1, 0.11), 0.6, 0.4))
@@ -280,7 +287,7 @@ static func build(root: Node3D) -> Dictionary:
 	_barrier(shop)
 	_workstation(shop)
 	var props := _furnish(shop)
-	return {"node": shop, "shelves": shelves, "decor": case_spots, "lamp": lamp, "door": hinge, "lock_led": lock_led, "sign": sign,
+	return {"node": shop, "shelves": shelves, "shelf_meta": shelf_meta, "decor": case_spots, "lamp": lamp, "door": hinge, "lock_led": lock_led, "sign": sign,
 		"desk_lamp": props["desk_lamp"], "clock_hands": props["clock_hands"]}
 
 static func _wood(tone: Color) -> StandardMaterial3D:
@@ -513,7 +520,7 @@ static func _workstation(shop: Node3D) -> void:
 			b.call(Vector3(fx - 0.004, hy, hinge - 0.007), Vector3(fx + 0.004, hy + 0.05, hinge + 0.007), brass)
 	for kz: float in [dm - 0.028, dm + 0.028]:
 		_cyl(holder, Vector3(fx - 0.006, 0.6, kz), 0.011, 0.014, 0.018, brass).rotation.z = PI * 0.5
-	_felt(holder, "bench", Vector3(x0 + 0.31, top + 0.0002, 0.135))      ## the restoration mat (tools/make_mats.py)
+	_felt(holder, "bench", Vector3(WORK_SPOT.x, top + 0.0002, WORK_SPOT.z))      ## the restoration mat (tools/make_mats.py)
 	_parts_tray(holder, WORK_TRAY)
 	_work_lamp(holder)
 	_tool_board(holder, z0, z1)
