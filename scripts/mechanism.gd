@@ -927,8 +927,9 @@ func _watch_frame(delta: float) -> void:
 		_back = move_toward(_back, _back_want, delta / 0.5)
 	var e := _back * _back * (3.0 - 2.0 * _back)
 	back.transform = Transform3D(Basis(_w_axis, _w_sign * 1.9 * e), _w_back_rest.origin)
-	if _shapes.has("back"):
-		pass
+	var mvt := parts.get("movement") as Node3D
+	if mvt != null:
+		mvt.visible = e > 0.04                               ## (shut, the case hides it: its pins and bridges must not show through the back)
 	var lv := root.get_node_or_null("Living") as Living
 	if lv != null:
 		lv.ticking = fixed(item) or done(item, "wind")
