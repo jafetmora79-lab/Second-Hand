@@ -2554,9 +2554,12 @@ func _warm_up(report: Callable = Callable()) -> void:
 			People.set_layers(f, 2)
 			if feed != null:
 				feed.render_target_update_mode = SubViewport.UPDATE_ONCE
+		var t_pf := Time.get_ticks_usec()
 		await get_tree().process_frame
 		if outside:
 			await get_tree().process_frame                       ## (the porch picture takes a frame more)
+		if Perf.on:
+			print("[perf]     draw person %s: %.0f ms" % [p[1], float(Time.get_ticks_usec() - t_pf) / 1000.0])
 		Perf.add("person total (figure+frames)", t_p)
 		f.queue_free()
 		done += 1.0
@@ -2593,6 +2596,8 @@ func _warm_up(report: Callable = Callable()) -> void:
 				var t_f := Perf.now()
 				await get_tree().process_frame
 				Perf.add("item first-draw frame", t_f)
+				if Perf.on:
+					print("[perf]     draw %s v%d copy%d: %.0f ms" % [kind, v, int(copy), float(Time.get_ticks_usec() - t_f) / 1000.0])
 				Perf.add("item total", t_i)
 				n.queue_free()
 				done += 1.0
