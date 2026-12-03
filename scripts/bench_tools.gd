@@ -82,8 +82,8 @@ func setup(at: Vector3, along: Vector3, across: Vector3) -> void:
 	along = along.normalized()
 	across = across.normalized()
 	var roll := MeshInstance3D.new()
-	var rb := BoxMesh.new()
-	rb.size = Vector3(0.30, 0.004, ROLL_GAP * ROLL_KINDS.size() + 0.03)
+	var rb := PlaneMesh.new()                                ## (a plane, so the whole texture lies on it; a box would show only a slice)
+	rb.size = Vector2(0.30, ROLL_GAP * ROLL_KINDS.size() + 0.03)
 	roll.mesh = rb
 	var skin := StandardMaterial3D.new()                     ## a tan canvas tool roll, a stitched pocket to each tool (tools/make_toolmat.py)
 	skin.albedo_texture = load("res://assets/shop/tool_mat.png") as Texture2D
@@ -100,7 +100,7 @@ func setup(at: Vector3, along: Vector3, across: Vector3) -> void:
 	var cm := CylinderMesh.new()
 	cm.top_radius = 0.019
 	cm.bottom_radius = 0.019
-	cm.height = rb.size.z - 0.01
+	cm.height = rb.size.y - 0.01
 	cm.radial_segments = 14
 	curl.mesh = cm
 	var roll_skin := StandardMaterial3D.new()

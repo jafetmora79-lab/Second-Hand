@@ -1937,9 +1937,11 @@ func _build_guide() -> void:
 	_guide.add_child(col)
 	var title := UiStyle.read_label("To do", 13, UiStyle.INK_SOFT)
 	title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	title.visible = false                                    ## (no check list: Expert Insight shows what is left, and the percentages say there is more to do)
 	col.add_child(title)
 	_guide_rows = VBoxContainer.new()
 	_guide_rows.add_theme_constant_override("separation", 5)
+	_guide_rows.visible = false
 	col.add_child(_guide_rows)
 	_guide_task = _guide_label(col, 13, UiStyle.INK)         ## (the one-line instruction is kept for tests and screen readers, but the list says it)
 	_guide_task.visible = false
@@ -1968,7 +1970,13 @@ var _guide_sig := ""
 func _frame_checklist() -> void:
 	if _guide == null or not _guide.visible or _guide_rows == null:
 		return
-	_guide.offset_top = _guide.offset_bottom - _guide.get_combined_minimum_size().y      ## (it stands on the corner and grows upward as the list does)
+	## The card shows only what needs a button or a cost note; with neither it is not there at all.
+	var used: bool = _guide_button.visible or _guide_shop.visible or _guide_show.visible or _guide_note.visible
+	_guide.modulate.a = 1.0 if used else 0.0
+	_guide.mouse_filter = Control.MOUSE_FILTER_STOP if used else Control.MOUSE_FILTER_IGNORE
+	_guide.offset_top = _guide.offset_bottom - _guide.get_combined_minimum_size().y      ## (it stands on the corner and grows upward)
+	if true:
+		return
 	var rows: Array = game.bench_checklist()
 	var sig := str(rows)
 	if sig == _guide_sig:

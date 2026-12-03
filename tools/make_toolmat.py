@@ -31,16 +31,25 @@ for k in range(8, W - 8, 4):                                # stitching round th
     dot(k, 6); dot(k + 1, 6); dot(k, H - 7); dot(k + 1, H - 7)
 for k in range(8, H - 8, 4):
     dot(6, k); dot(6, k + 1); dot(W - 7, k); dot(W - 7, k + 1)
-for i in range(4):                                          # a sleeve for each tool: a band the tool slides into, stitched at both sides
+pocket, pocket_hi, shadow = (168, 130, 84), (196, 160, 108), (58, 40, 22)
+x0, x1 = 44, W - 8                                          # the pockets: the mouth faces the handles, which poke out beyond it
+for i in range(4):
     cz = H / 2 + (i - 1.5) * 24
-    y0, y1 = int(cz - 10), int(cz + 10)
-    x0, x1 = 46, W - 10                                        # the pocket covers the tool's far half: the handle pokes out
-    d.rectangle([x0, y0, x1, y1], fill=sleeve + (255,))
-    d.line([x0, y0, x1, y0], fill=sleeve_lip + (255,))
-    d.line([x0, y1, x1, y1], fill=edge + (255,))
-    for k in range(x0, x1, 4):
-        dot(k, y0 - 2); dot(k, y1 + 2)
-    d.line([x0, y0, x0, y1], fill=edge + (255,))
+    y0, y1 = int(cz - 11), int(cz + 11)
+    d.rectangle([x0, y0, x1, y1], fill=pocket + (255,))
+    for k in range(y0, y1 + 1):                             # a little shading across the pocket, darker at the sides
+        edge_d = min(k - y0, y1 - k)
+        if edge_d < 3:
+            d.line([x0, k, x1, k], fill=(pocket[0] - 26 + edge_d * 8, pocket[1] - 26 + edge_d * 8, pocket[2] - 20 + edge_d * 6, 255))
+    d.rectangle([x0 - 7, y0 + 1, x0 - 1, y1 - 1], fill=shadow + (255,))      # the dark mouth: the tool goes in here
+    d.line([x0, y0, x0, y1], fill=pocket_hi + (255,), width=2)               # the lip, lit
+    d.line([x0 - 1, y0, x0 - 1, y1], fill=edge + (255,))
+    d.line([x0, y0, x1, y0], fill=edge + (255,)); d.line([x0, y1, x1, y1], fill=edge + (255,))
+    for k in range(x0 + 3, x1, 4):                          # stitched along both sides of the pocket
+        dot(k, y0 + 3); dot(k, y1 - 3)
+    d.line([x1, y0, x1, y1], fill=edge + (255,))
+    for k in range(y0 + 2, y1, 3):
+        dot(x0 + 3, k)                                      # and across the mouth
 im.save("assets/shop/tool_mat.png")
 # the rolled end: bands of felt, wound round, with a darker strap
 r = Image.new("RGB", (32, 16), base)
