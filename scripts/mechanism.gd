@@ -228,6 +228,8 @@ signal step_done(id: String, text: String)
 static func attach(item_root: Node3D, it: Dictionary) -> Mechanism:
 	var m := _attach(item_root, it)
 	ClueMount.mount(item_root, it)                          ## each detail goes with the part it is on
+	if m != null:
+		m.shut_lid()
 	return m
 
 static func _attach(item_root: Node3D, it: Dictionary) -> Mechanism:
@@ -3062,14 +3064,6 @@ func _apply_state() -> void:
 	var open_back := kind == "pocket_watch" and done(item, "open") and not done(item, "close")      ## (set aside open)
 	_back = 1.0 if open_back else 0.0
 	_back_want = _back
-	if kind == "music_box":                                  ## it comes in with its lid shut, until the lid has been opened
-		var lv := root.get_node_or_null("Living") as Living
-		if lv != null:
-			for hp: Dictionary in lv.parts:
-				if hp["type"] == "hinge":
-					hp["t"] = 0.0 if done(item, "lid") else 1.0
-					hp["target"] = hp["t"]
-					lv._pose(hp)
 	_marker = MeshInstance3D.new()
 	_marker.name = "Marker"
 	var sm := SphereMesh.new()
@@ -3090,6 +3084,19 @@ func _apply_state() -> void:
 	_marker.set_meta("no_dirt", true)                       ## (no grime on it; it isn't a mark on the piece either)
 	_marker.set_meta("marker", true)                        ## ...nor part of its size: it mustn't count when the piece is stood on a shelf
 	add_child(_marker)
+
+## A music box comes in with its lid shut, until the lid has been opened. Called by attach AFTER the details are mounted on their parts
+## (ClueMount works from the parts as modelled: a lid already shut would take none of its details, and they'd float when it opened).
+func shut_lid() -> void:
+	if kind != "music_box":
+		return
+	var lv := root.get_node_or_null("Living") as Living
+	if lv != null:
+		for hp: Dictionary in lv.parts:
+			if hp["type"] == "hinge":
+				hp["t"] = 0.0 if done(item, "lid") else 1.0
+				hp["target"] = hp["t"]
+				lv._pose(hp)
 
 ## The faint ring of light at where the next step wants a tool (only on the bench).
 func _mark_target() -> void:

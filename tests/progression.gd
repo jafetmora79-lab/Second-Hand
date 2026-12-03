@@ -87,7 +87,7 @@ func run() -> void:
 	g._deliveries()
 	await frames(2)
 	check(g.tools_owned == ["soft_brush", "cloth"] and shown.call() == ["soft_brush", "cloth"] and g.craft.status("cleaning", g.money) == "delivered" and g.craft.orders.is_empty(), "day 2: the brush and cloth are on the bench")
-	check((g.shop["node"].find_child("Parcel", true, false) as Node3D).visible and not board.call("mechanical"), "in a parcel; the board still bare")
+	check(g.shop["node"].find_child("Parcel", true, false) == null and not board.call("mechanical"), "no parcel left on the bench; the board still bare")
 	g._deliveries()
 	check(g.tools_owned.size() == 2, "delivered once")
 	check(g.order_kit("mechanical") and g.craft.order_of("mechanical")["arrives"] == 4, "the repair kit, ordered day 2, is due day 4")

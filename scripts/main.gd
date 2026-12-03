@@ -4178,9 +4178,15 @@ func set_seek(on: bool) -> void:
 	seeking = on and restoring and not _finishing
 	Mechanism.seeking = seeking
 	if restoring and restore_st.get("node") != null:
-		Dirt.reveal(restore_st["node"], restore_st["item"], seeking)
+		Dirt.reveal(restore_st["node"], restore_st["item"], seeking, tools_owned)
 	if seeking:
 		Sound.play("concentrate", -8.0)
+		if restoring and restore_st.get("item") != null:
+			var it: Dictionary = restore_st["item"]
+			for l: String in Condition.layers(it):
+				if Condition.amount(it, l) > CLEAN_ENOUGH and not String(Restore.LAYER_TOOL.get(l, "")) in tools_owned:
+					ui.toast("What's left needs the %s, which the bench doesn't have yet." % BenchTools.INFO[Restore.LAYER_TOOL[l]]["name"].to_lower())
+					break
 
 ## Where on screen the next repair wants a tool (while looking closely).
 func seek_marks() -> Array:

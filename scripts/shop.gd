@@ -752,7 +752,6 @@ static func _tool_board(holder: Node3D, z0: float, z1: float) -> void:
 		_box(holder, at + Vector3(-0.002, 0, 0), Vector3(0.1, th - 0.006, 0.142), _mat(Color(0.82, 0.76, 0.6), 0.95))
 		y += th
 	_kit_group(holder, mark, "precision")
-	_parcel(holder, Vector3(wall - 0.16, COUNTER_TOP, 0.7))
 
 ## Moves what was added to `holder` since it had `from` children into a group shown only when kit `id` has arrived.
 static func _kit_group(holder: Node3D, from: int, id: String) -> void:
@@ -771,7 +770,7 @@ static func show_equipment(shop: Node3D, delivered: Array) -> void:
 	for n in shop.find_children("Kit_*", "Node3D", true, false):
 		(n as Node3D).visible = String(n.name).get_slice("_", 1) in delivered
 
-## A cardboard parcel, taped and labelled: on the bench the day a delivery comes.
+## A cardboard parcel, taped and labelled. No longer placed on the bench (it sat over the second tool roll); the delivery card says what came.
 static func _parcel(holder: Node3D, at: Vector3) -> void:
 	var p := Node3D.new()
 	p.name = "Parcel"

@@ -421,10 +421,12 @@ func _reachable(space: PhysicsDirectSpaceState3D, body: Node, p: Vector3, n: Vec
 	return out * 3 >= tried * 2
 
 ## Lights up what is left of this layer (the bench's close look), or puts it out.
-static func reveal(item_root: Node3D, item: Dictionary, on: bool) -> void:
+## `tools` is what the bench owns: a layer no owned tool can take off (rust with no rust brush) doesn't glow, or it would never go out.
+static func reveal(item_root: Node3D, item: Dictionary, on: bool, tools: Array = []) -> void:
 	for d: Dirt in all(item_root, item):
+		var lit := on and (tools.is_empty() or String(Restore.LAYER_TOOL.get(d.layer, "")) in tools)
 		for mat in d.mats:
-			mat.set_shader_parameter("reveal", 1.0 if on else 0.0)
+			mat.set_shader_parameter("reveal", 1.0 if lit else 0.0)
 
 ## Where a ray hit the piece's "Hit" body (a dictionary from intersect_ray), in item space at rest: [point, normal], or [] if it hit
 ## something else. The normal faces back toward `ray_dir`'s origin.
