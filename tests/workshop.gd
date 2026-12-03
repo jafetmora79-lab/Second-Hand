@@ -222,9 +222,15 @@ func run() -> void:
 	# ---- finishing by itself
 	await step("clean")
 	var value0: int = int(st["item"]["value"])
+	(st["item"]["repair"]["done"] as Array).erase("lid")             ## (the lid was opened above, for that test: shut it again, so it is still to do)
+	var lv0 := st["node"].get_node("Living") as Living
+	for hp: Dictionary in lv0.parts:
+		if hp["type"] == "hinge" and float(hp["target"]) < 0.5:
+			lv0.toggle(String(hp["name"]))
+	await wait(0.8)
 	scrub_clean()
 	await wait(1.2)
-	check(not g._finishing and Mechanism.next_step(st["item"])["id"] == "lid", "cleaned, the lid is still to be opened: not finished yet")
+	check(not g._finishing and Mechanism.next_step(st["item"])["id"] == "lid", "cleaned, the lid is still to be opened: not finished yet (%s %s)" % [g._finishing, Mechanism.next_step(st["item"])])
 	g.bench_turn("reset")
 	await wait(0.6)
 	living.toggle(String(lid["name"])) if float(lid["target"]) > 0.5 else null
