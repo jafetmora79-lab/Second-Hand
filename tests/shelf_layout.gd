@@ -46,14 +46,15 @@ func run() -> void:
 				if leaf != null and absf(leaf.rotation.y) > 0.3:
 					seen_open = true
 		g.state = "idle"
-		if i == 3 or i == 7 or i == 11:
+		if i == 3 or i == 4 or i == 7 or i == 11:
 			var slot: Vector3 = g.stock[0]["slot"]
 			var at: Vector3 = g.slot_world(slot)
 			var from := at + (Vector3(1.4, 0.1, 0) if slot.x < -2.0 else Vector3(0, 0.1, 1.4))
 			look(g, at, from)
 			g.ui.hide_speech()
+			g.ui.visible = false                                ## (the end-of-day page would cover the shelf)
 			await wait(0.8)
-			await snap("%d_items" % [1, 2, 3][[3, 7, 11].find(i)])
+			await snap("%d_items" % [1, 5, 2, 3][[3, 4, 7, 11].find(i)])
 	check(seen_open, "a shelf door opened while a piece went in")
 	for st: Dictionary in g.stock:
 		var n: Node3D = st["node"]

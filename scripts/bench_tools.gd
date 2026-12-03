@@ -74,53 +74,19 @@ var fx: CPUParticles3D
 ## Where each tool lives: on the roll beside the mat (the things that lie flat), on the pegboard hooks (the long metal ones), or in the
 ## parts tray (the needle). The same everywhere, whoever owns what: only what has arrived is shown.
 const ROLL_KINDS := ["soft_brush", "cloth", "oiler", "adhesive"]
+const ROLL2_KINDS := ["screwdriver", "pliers", "case_opener", "tweezers", "rust_brush"]     ## the second roll, behind the first
+const ROLL2_GAP := 0.05
+const ROLL2_LEN := 0.26
+const ROLL2_AHEAD := 0.34                 ## its middle, this far beyond the first roll's (away from you)
 const BACK_ROW := {}                                       ## (the oil can and the adhesive now lie in their lanes on the tool mat)
-const PEGGED := {"screwdriver": -0.15, "pliers": -0.06, "case_opener": 0.03, "tweezers": 0.12, "rust_brush": 0.21}    ## (z along the board)
+const PEGGED := {}    ## (z along the board)
 const IN_TRAY := ["needle_thread"]
 
 func setup(at: Vector3, along: Vector3, across: Vector3) -> void:
 	along = along.normalized()
 	across = across.normalized()
-	var roll := MeshInstance3D.new()
-	var rb := PlaneMesh.new()                                ## (a plane, so the whole texture lies on it; a box would show only a slice)
-	rb.size = Vector2(0.30, ROLL_GAP * ROLL_KINDS.size() + 0.03)
-	roll.mesh = rb
-	var skin := StandardMaterial3D.new()                     ## a tan canvas tool roll, a stitched pocket to each tool (tools/make_toolmat.py)
-	skin.albedo_texture = load("res://assets/shop/tool_mat.png") as Texture2D
-	skin.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	skin.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	skin.alpha_scissor_threshold = 0.5
-	skin.roughness = 1.0
-	skin.metallic_specular = 0.15
-	roll.material_override = skin
-	roll.name = "ToolRoll"
-	add_child(roll)
-	roll.global_transform = Transform3D(_flat(along, across), at + Vector3(0, 0.002, 0))
-	var curl := MeshInstance3D.new()                         ## the mat's far end, rolled up along its edge, with a strap round it
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.019
-	cm.bottom_radius = 0.019
-	cm.height = rb.size.y - 0.01
-	cm.radial_segments = 14
-	curl.mesh = cm
-	var roll_skin := StandardMaterial3D.new()
-	roll_skin.albedo_texture = load("res://assets/shop/tool_mat_roll.png") as Texture2D
-	roll_skin.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	roll_skin.roughness = 1.0
-	curl.material_override = roll_skin
-	curl.name = "Curl"
-	roll.add_child(curl)
-	curl.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(rb.size.x * 0.5 + 0.014, 0.017, 0.0))
-	var strap := MeshInstance3D.new()
-	var sm := CylinderMesh.new()
-	sm.top_radius = 0.0205
-	sm.bottom_radius = 0.0205
-	sm.height = 0.012
-	sm.radial_segments = 14
-	strap.mesh = sm
-	strap.material_override = _mat(Color(0.30, 0.19, 0.10), 0.8)
-	roll.add_child(strap)
-	strap.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(rb.size.x * 0.5 + 0.014, 0.017, 0.05))
+	_make_roll("ToolRoll", "tool_mat", Vector2(0.30, ROLL_GAP * ROLL_KINDS.size() + 0.03), at, along, across, true)
+	_make_roll("ToolRoll2", "tool_mat2", Vector2(ROLL2_LEN, ROLL2_GAP * ROLL2_KINDS.size() + 0.03), at + along * ROLL2_AHEAD, along, across, false)
 	for i in KINDS.size():
 		var kind := KINDS[i]
 		var m := _build(kind)
@@ -151,6 +117,18 @@ func setup(at: Vector3, along: Vector3, across: Vector3) -> void:
 				tx = -tx
 				tz = -tz
 			rests[kind] = Transform3D(Basis(tx, ty, tz), Shop.WORK_TRAY + Vector3(0.0, 0.0, -0.055) + along * 0.095 + Vector3(0, 0.014 + lie, 0))
+			m.global_transform = rests[kind]
+			continue
+		if kind in ROLL2_KINDS:                              ## in its own pocket on the second roll, the handle poking out toward you
+			var s2 := ROLL2_KINDS.find(kind)
+			var y2 := -along
+			var x2 := across
+			var z2 := x2.cross(y2)
+			if z2.y < 0.0:
+				x2 = -x2
+				z2 = -z2
+			var c2 := at + along * ROLL2_AHEAD + across * ((float(s2) - (ROLL2_KINDS.size() - 1) * 0.5) * ROLL2_GAP)
+			rests[kind] = Transform3D(Basis(x2, y2, z2), c2 + along * 0.065 + Vector3(0, 0.004 + lie, 0))
 			m.global_transform = rests[kind]
 			continue
 		var spot := at + across * ((float(slot) - (ROLL_KINDS.size() - 1) * 0.5) * ROLL_GAP) + along * 0.1 + Vector3(0, 0.004 + lie, 0)
@@ -193,6 +171,50 @@ func setup(at: Vector3, along: Vector3, across: Vector3) -> void:
 	fx.name = "ToolFx"
 	add_child(fx)
 
+func _make_roll(nm: String, tex: String, size: Vector2, at: Vector3, along: Vector3, across: Vector3, with_curl: bool) -> void:
+	var roll := MeshInstance3D.new()
+	var rb := PlaneMesh.new()                                ## (a plane, so the whole texture lies on it; a box would show only a slice)
+	rb.size = size
+	roll.mesh = rb
+	var skin := StandardMaterial3D.new()                     ## a tan canvas tool roll, a stitched pocket to each tool (tools/make_toolmat.py)
+	skin.albedo_texture = load("res://assets/shop/%s.png" % tex) as Texture2D
+	skin.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	skin.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	skin.alpha_scissor_threshold = 0.5
+	skin.roughness = 1.0
+	skin.metallic_specular = 0.15
+	roll.material_override = skin
+	roll.name = nm
+	add_child(roll)
+	roll.global_transform = Transform3D(_flat(along, across), at + Vector3(0, 0.002, 0))
+	if not with_curl:
+		return
+	var curl := MeshInstance3D.new()                         ## the mat's far end, rolled up along its edge, with a strap round it
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.019
+	cm.bottom_radius = 0.019
+	cm.height = rb.size.y - 0.01
+	cm.radial_segments = 14
+	curl.mesh = cm
+	var roll_skin := StandardMaterial3D.new()
+	roll_skin.albedo_texture = load("res://assets/shop/tool_mat_roll.png") as Texture2D
+	roll_skin.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	roll_skin.roughness = 1.0
+	curl.material_override = roll_skin
+	curl.name = "Curl"
+	roll.add_child(curl)
+	curl.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(rb.size.x * 0.5 + 0.014, 0.017, 0.0))
+	var strap := MeshInstance3D.new()
+	var sm := CylinderMesh.new()
+	sm.top_radius = 0.0205
+	sm.bottom_radius = 0.0205
+	sm.height = 0.012
+	sm.radial_segments = 14
+	strap.mesh = sm
+	strap.material_override = _mat(Color(0.30, 0.19, 0.10), 0.8)
+	roll.add_child(strap)
+	strap.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(rb.size.x * 0.5 + 0.014, 0.017, 0.05))
+
 func _flat(along: Vector3, across: Vector3) -> Basis:
 	return Basis(along, Vector3.UP, along.cross(Vector3.UP)).orthonormalized() if absf(along.dot(Vector3.UP)) < 0.9 else Basis()
 
@@ -204,6 +226,9 @@ func set_owned(owned: Array) -> void:
 	var roll := get_node_or_null("ToolRoll") as Node3D
 	if roll != null:
 		roll.visible = not owned.is_empty()
+	var roll2 := get_node_or_null("ToolRoll2") as Node3D
+	if roll2 != null:
+		roll2.visible = ROLL2_KINDS.any(func(k: String) -> bool: return k in owned)
 
 ## Takes `kind` in hand (putting down whatever is held first).
 func pick(kind: String) -> void:
