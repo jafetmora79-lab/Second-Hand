@@ -1221,7 +1221,7 @@ func _frame_selection() -> void:
 		_tag_state.autowrap_mode = TextServer.AUTOWRAP_OFF
 		v.add_child(_tag_state)
 		add_child(_tag)
-	_glints.visible = game.browsing != "" or game._finishing or Time.get_ticks_msec() * 0.001 < shine_until
+	_glints.visible = game._finishing or Time.get_ticks_msec() * 0.001 < shine_until or not _shelf_shiners().is_empty()
 	if _glints.visible:
 		_glints.queue_redraw()
 	var st: Dictionary = game.browse_over
@@ -1239,37 +1239,33 @@ var shine_until := 0.0                     ## a piece has just come clean: its a
 func start_shine() -> void:
 	shine_until = Time.get_ticks_msec() * 0.001 + 3.2
 
+## The restored pieces on the shelves that are in sight (they keep their shine, so a clean one can always be told).
+func _shelf_shiners() -> Array:
+	var out: Array = []
+	if game.restoring:
+		return out
+	for st: Dictionary in game.stock:
+		var n: Node3D = st["node"]
+		var it: Dictionary = st["item"]
+		if n != null and is_instance_valid(n) and it.get("restored", false) and Condition.clean(it, game.CLEAN_ENOUGH) and n.is_visible_in_tree() and not game.cam.is_position_behind(n.global_position):
+			out.append(n)
+	return out
+
 func _draw_glints() -> void:
 	var now := Time.get_ticks_msec() * 0.001
-	if now < shine_until and game.restoring and not game.restore_st.is_empty():
-		_draw_shine(game.restore_st["node"], now, clampf(minf(shine_until - now, (now - (shine_until - 3.2)) * 2.5), 0.0, 1.0))
+	if game.restoring and not game.restore_st.is_empty():
+		if now < shine_until:
+			_draw_shine(game.restore_st["node"], now, clampf(minf(shine_until - now, (now - (shine_until - 3.2)) * 2.5), 0.0, 1.0))
+		elif game._finishing and not Restore.unfinished(game.restore_st["item"]):
+			_draw_shine(game.restore_st["node"], now)
 		return
-	var spots: Array = []                    ## [node, how much of the time it glints]
-	if game.browsing != "":
-		for k in game.stock.size():
-			var st: Dictionary = game.stock[k]
-			if game.area_of(st["slot"]) == game.browsing and game.restore_state(st) != "":
-				spots.append([st["node"], fposmod(now * 0.35 + k * 0.37, 1.0) * 3.0])
-	elif game._finishing and not game.restore_st.is_empty() and not Restore.unfinished(game.restore_st["item"]):
-		_draw_shine(game.restore_st["node"], now)
-	elif game._finishing and not game.restore_st.is_empty():
-		spots.append([game.restore_st["node"], fposmod(now * 0.9, 1.0)])
-		spots.append([game.restore_st["node"], fposmod(now * 0.9 + 0.5, 1.0)])
-	for s: Array in spots:
-		var n: Node3D = s[0]
-		var life: float = s[1]
-		if n == null or not is_instance_valid(n) or life >= 1.0:
-			continue
-		var box: Rect2 = game.screen_rect_of(n)
-		for j in 5:
-			var at := box.position + box.size * Vector2(fposmod(j * 0.618 + floorf(now * 0.9) * 0.23, 1.0), fposmod(j * 0.377 + 0.2, 1.0))
-			var q := ((at - Vector2(0, life * 18.0)) / 2.0).floor() * 2.0
-			var a := sin(PI * life) * 0.95
-			_glints.draw_rect(Rect2(q - Vector2(2, 2), Vector2(8, 8)), Color(0.2, 0.1, 0.02, a * 0.5))
-			_glints.draw_rect(Rect2(q, Vector2(4, 4)), Color(1.0, 0.86, 0.4, a))
+	var k := 0
+	for n: Node3D in _shelf_shiners():
+		_draw_shine(n, now + float(k) * 0.73, 0.9, 7)
+		k += 1
 
 ## A pristine piece: a warm aura round it and little pixel stars leaping off it.
-func _draw_shine(n: Node3D, now: float, fade: float = 1.0) -> void:
+func _draw_shine(n: Node3D, now: float, fade: float = 1.0, stars: int = 18) -> void:
 	if n == null or not is_instance_valid(n):
 		return
 	var box: Rect2 = game.screen_rect_of(n)
@@ -1278,7 +1274,7 @@ func _draw_shine(n: Node3D, now: float, fade: float = 1.0) -> void:
 	var pulse := 0.5 + 0.5 * sin(now * 3.0)
 	for k in 9:                                              ## the aura: layers of soft gold, wider and fainter outward
 		_glints.draw_circle(mid, rad * (0.7 + 0.09 * k) + pulse * 6.0, Color(1.0, 0.9, 0.55, (0.032 * (1.0 - float(k) / 9.0) + 0.008) * fade))
-	for i in 18:                                             ## the stars: each lives a second, lifting off the piece and fading
+	for i in stars:                                          ## the stars: each lives a second, lifting off the piece and fading
 		var life := fposmod(now * 0.85 + float(i) * 0.337, 1.0)
 		var ang := float(i) * 2.399 + floorf(now * 0.85 + float(i) * 0.337) * 1.7
 		var start := mid + Vector2.from_angle(ang) * rad * (0.45 + 0.4 * fposmod(float(i) * 0.618, 1.0))

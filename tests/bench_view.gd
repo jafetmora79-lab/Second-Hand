@@ -57,7 +57,7 @@ func run() -> void:
 		g.set_seek(true)
 		await wait(0.6)
 		await snap("%s_seek" % kinds[i])
-		if i == 0:
+		if true:
 			var n: Node3D = st["node"]
 			for d: Dirt in Dirt.all(n, st["item"]):
 				d.set_all(0.0)
@@ -67,6 +67,10 @@ func run() -> void:
 			await snap("%s_done" % kinds[i])
 			await wait(2.0)
 			await snap("%s_done2" % kinds[i])
+			if not g._finishing:
+				g.bench_q = g.showcase_q(n)
+				await wait(1.5)
+				await snap("%s_show" % kinds[i])
 		g.set_seek(false)
 		g.queue.clear()
 		g.stop_restore()

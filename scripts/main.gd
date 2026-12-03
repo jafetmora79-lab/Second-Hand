@@ -932,13 +932,14 @@ const BENCH_FOV := 48.0                    ## its lens,
 const BENCH_AIM := 0.07                    ## and the height above the spot it looks at
 const BENCH_FILL := 0.34                   ## a piece's reach (its radius) as a share of the screen's height: clear of the panels
 const BENCH_PITCH := 60.0                  ## working on a piece: the camera looks down on it at this angle (degrees below level),
-const BENCH_DIST := 0.72                   ## this far from it, on the side you stand
-## Where the camera is while a piece is being worked on: over the mat on the side you stand, looking steeply down at it.
+const BENCH_WORK_AIM := 0.11               ## ...at this height above the spot (the mat's face, with the piece standing a little over it)
+const BENCH_DIST := 0.85                   ## this far from it, on the side you stand
+## Where the camera is while a piece is being worked on: where you stand at the bench (the -x side, tools to the right and the tray to the
+## left), square in front of the mat's middle, above it, looking straight along +x and down at BENCH_PITCH degrees: no sideways offset
+## and no roll, so the mat's edges run level across the screen.
 func bench_work_eye() -> Vector3:
-	var aim := BENCH_SPOT + Vector3(0, BENCH_AIM, 0)
-	var side := Vector3(Shop.WORK_EYE.x - BENCH_SPOT.x, 0.0, Shop.WORK_EYE.z - BENCH_SPOT.z).normalized()
 	var p := deg_to_rad(BENCH_PITCH)
-	return aim + side * cos(p) * BENCH_DIST + Vector3.UP * sin(p) * BENCH_DIST
+	return BENCH_SPOT + Vector3(0, BENCH_WORK_AIM, 0) + Vector3(-cos(p), sin(p), 0) * BENCH_DIST
 
 ## How large to hold `n` on the bench so that however it is turned, lid open or chain hanging, it stays inside the open middle of
 ## the view, whatever its own size.
@@ -1354,7 +1355,7 @@ func _finish_session() -> void:
 	var it: Dictionary = st["item"]
 	put_tool_down()
 	_scrubbing = false
-	bench_q = Quaternion(Vector3.UP, 0.55) * bench_q0       ## turned a little, to be admired
+	bench_q = showcase_q(st["node"])                      ## turned to show its best side, to be admired
 	var before: Vector2i = _session["before"]
 	var after := value_range(it)
 	var gain := roundi((after.x + after.y) * 0.5 - (before.x + before.y) * 0.5)
@@ -1369,6 +1370,26 @@ func _finish_session() -> void:
 	get_tree().create_timer(3.4, false).timeout.connect(func() -> void:
 		if restoring and restore_st == st and _finishing:
 			stop_restore())
+
+## How a finished piece is shown: its front to you, or, if it is longer front to back than across (a gun, a car), turned a quarter so
+## its length runs across the view; and always a touch off square, so it reads as a solid thing.
+func showcase_q(n: Node3D) -> Quaternion:
+	var lo := Vector2(INF, INF)                          ## its extent toward you (x) and across the view (z), as it lay when it came
+	var hi := Vector2(-INF, -INF)
+	var inv := n.global_transform.affine_inverse()
+	var basis := Basis(bench_q0)
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m.mesh == null or m.has_meta("clue") or m.has_meta("marker"):
+			continue
+		var b := m.get_aabb()
+		for i in 8:
+			var pt: Vector3 = basis * (inv * (m.global_transform * b.get_endpoint(i)))
+			lo = Vector2(minf(lo.x, pt.x), minf(lo.y, pt.z))
+			hi = Vector2(maxf(hi.x, pt.x), maxf(hi.y, pt.z))
+	var ext := hi - lo
+	var side := ext.x > ext.y * 1.25                      ## deeper than wide: show it from the side
+	return Quaternion(Vector3.UP, (PI * 0.5 if side else 0.0) + 0.14) * bench_q0
 
 ## True if the piece in hand could be repaired with what you own (the repair bar is only worth showing then).
 func can_repair() -> bool:
