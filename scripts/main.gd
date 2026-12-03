@@ -124,6 +124,7 @@ const FRONTIER_DEV := "res://scripts/frontier/dev/frontier_dev.gd"
 var test_session := false                  ## a testing session: nothing is saved and the day never ends
 
 func _ready() -> void:
+	Perf.mark("_ready begin")
 	var dev: GDScript = load(FRONTIER_DEV) as GDScript if OS.is_debug_build() and ResourceLoader.exists(FRONTIER_DEV) else null
 	if dev != null:
 		dev.call("prepare", self)
@@ -132,7 +133,9 @@ func _ready() -> void:
 	fx_rng.seed = game_seed + 1
 	events = TownEvents.new(game_seed)
 	visits = Visits.new(game_seed)
+	var t_shop := Perf.now()
 	shop = Shop.build(self)
+	Perf.add("Shop.build", t_shop)
 	Finish.both_sides.call_deferred(self)               ## fewer graphics programs to compile as the page loads
 	shelf_slots = shop["shelves"]
 	shelf_meta = shop["shelf_meta"]
@@ -177,6 +180,9 @@ func _ready() -> void:
 	cine_cam = Camera3D.new()
 	cine_cam.fov = 50.0
 	add_child(cine_cam)
+	prep = Prep.new()
+	prep.game = self
+	add_child(prep)
 	menus = Menus.new()
 	menus.game = self
 	add_child(menus)
@@ -197,6 +203,7 @@ func _ready() -> void:
 		if title_menu:
 			_title_view()
 			if DisplayServer.get_name() != "headless":
+				prep_on = true
 				_warm_behind_curtain()
 		else:
 			_open_day()
@@ -379,6 +386,8 @@ func _start_day() -> void:
 	_show_sign()
 	_deliveries()
 	_morning_post(told)
+	if prep_on:
+		prep.plan(queue)                                      ## and the first callers of the day, ahead of the doorbell
 
 ## Passers-by with something to sell, over and above the townsfolk: one on the first day, two after it (one fewer in a snowstorm).
 ## Their own dice, so the week's other callers and goods are what they would have been; never ahead of the day's first caller, nor
@@ -444,6 +453,8 @@ func _next_visitor() -> void:
 				at += 1
 			queue.insert(at + 1, visitor)
 			visitor = queue.pop_front()
+	if prep_on:
+		prep.plan(queue)                                      ## the callers after this one, got ready while this one walks in
 	var info: Dictionary
 	match String(visitor["type"]):
 		"seller":
@@ -2413,7 +2424,26 @@ func _door(open: bool) -> void:
 		Sound.play("door_close", -3.0)
 
 ## The porch camera: a camera over the door looking down at the step, drawn into a small picture for the UI.
-var _warm_keep: Array = []                 ## the callers' and antiques' scenes, kept loaded
+var _warm_keep: Array = []                 ## (the old whole-cast warm-up's, see _warm_up)
+var prep: Prep                             ## prepares the callers and pieces about to be needed (scripts/prep.gd)
+var prep_on := false                       ## the real game, not a test: tests build what they need themselves
+
+## What the menu needs, and nothing more: the shop drawn once from the lane (its shaders and meshes) behind the curtain. The cast and the
+## antiques are prepared after it, a stage at a time (Prep), the first caller and the tutorial's piece first. `--full-warmup` brings
+## back the old way (every caller and every piece before the menu) for comparison.
+func _start_up(report: Callable) -> void:
+	Perf.mark("start-up: menu view")
+	if OS.get_cmdline_user_args().has("--full-warmup"):
+		prep_on = false                                      ## (the old way prepared everything itself)
+		await _warm_up(report)
+		Perf.mark("start-up: menu ready (full warm-up)")
+		return
+	for i in 3:
+		await get_tree().process_frame
+		if report.is_valid():
+			report.call(float(i + 1) / 3.0)
+	Perf.mark("start-up: menu ready")
+	prep.boot()
 
 ## Each caller and each kind of antique drawn once in a small hidden view under the shop's own lights, one a frame, so the first time
 ## one walks in nothing has to be prepared for the screen (that was the hitch at the door and on the mat).
@@ -2423,7 +2453,7 @@ var _warm_keep: Array = []                 ## the callers' and antiques' scenes,
 func _warm_behind_curtain() -> void:
 	if OS.has_feature("web"):                                  ## the page's own loading screen stays up, its bar run on from the download by this
 		var report := func(f: float) -> void: JavaScriptBridge.eval("window.gameLoadProgress && window.gameLoadProgress(%f)" % f)
-		await _warm_up(report)
+		await _start_up(report)
 		if not is_inside_tree():
 			return
 		await get_tree().process_frame
@@ -2466,7 +2496,7 @@ func _warm_behind_curtain() -> void:
 	fill.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
 	fill.offset_right = 0
 	track.add_child(fill)
-	await _warm_up(func(f: float) -> void:
+	await _start_up(func(f: float) -> void:
 		fill.offset_right = 440.0 * f
 		word.text = "Loading %d%%" % roundi(f * 100.0))
 	if not is_inside_tree():
@@ -2497,6 +2527,7 @@ func _warm_up(report: Callable = Callable()) -> void:
 	for kind: String in Items.KINDS:
 		total += float(maxi(1, (Items.kind_info(kind).get("variants", []) as Array).size())) * 2.0
 	var done := 0.0
+	Perf.mark("warm-up: people start")
 	for p: Array in people:
 		if not is_inside_tree():
 			return
@@ -2506,7 +2537,9 @@ func _warm_up(report: Callable = Callable()) -> void:
 		var portrait := "res://assets/ui/portraits/%s.png" % String(p[1])
 		if ResourceLoader.exists(portrait):
 			_warm_keep.append(load(portrait))
+		var t_p := Perf.now()
 		var f := People.figure(p[0], p[1])
+		Perf.add("People.figure", t_p)
 		var outside := people.find(p) % 2 == 0                 ## (and through the porch camera, as at the door)
 		f.position = PORCH if outside else Vector3(0, 0, -1.5)
 		add_child(f)
@@ -2517,11 +2550,13 @@ func _warm_up(report: Callable = Callable()) -> void:
 		await get_tree().process_frame
 		if outside:
 			await get_tree().process_frame                       ## (the porch picture takes a frame more)
+		Perf.add("person total (figure+frames)", t_p)
 		f.queue_free()
 		done += 1.0
 		if report.is_valid():
 			report.call(done / total)
 	porch.free()
+	Perf.mark("warm-up: people done, items start")
 	var dice := RandomNumberGenerator.new()
 	for kind: String in Items.KINDS:
 		var variants := maxi(1, (Items.kind_info(kind).get("variants", []) as Array).size())
@@ -2530,14 +2565,25 @@ func _warm_up(report: Callable = Callable()) -> void:
 				if not is_inside_tree():
 					return
 				var it := Items.make(kind, dice, copy, v)
+				var t_i := Perf.now()
 				var n := Models.build(it)
+				Perf.add("Models.build", t_i)
+				var t_a := Perf.now()
 				Mechanism.attach(n, it)
+				Perf.add("Mechanism.attach", t_a)
+				var t_d := Perf.now()
 				Dirt.prepare(n)
+				Perf.add("Dirt.prepare", t_d)
 				n.position = Shop.MAT + Vector3(0, -0.02, 0)         ## inside the counter's top (as _warm): drawn, never seen, even if the
 				n.scale = Vector3.ONE * 0.02                         ## player is already in the shop on a slow machine while this runs
 				add_child(n)
+				var t_s := Perf.now()
 				Dirt.show(n, it)
+				Perf.add("Dirt.show", t_s)
+				var t_f := Perf.now()
 				await get_tree().process_frame
+				Perf.add("item first-draw frame", t_f)
+				Perf.add("item total", t_i)
 				n.queue_free()
 				done += 1.0
 				if report.is_valid():
@@ -2546,6 +2592,10 @@ func _warm_up(report: Callable = Callable()) -> void:
 			if ResourceLoader.exists(path):
 				_warm_keep.append(load(path))
 	view.queue_free()
+	Perf.mark("warm-up: items done")
+	Perf.report()
+	if Perf.on and OS.get_cmdline_user_args().has("--perf-quit"):
+		get_tree().quit()
 
 func _build_feed() -> void:
 	feed = SubViewport.new()

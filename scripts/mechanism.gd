@@ -226,8 +226,12 @@ signal step_done(id: String, text: String)
 
 ## Gives a freshly built piece its working parts (and fixes the model so they can move). Call right after Models.build.
 static func attach(item_root: Node3D, it: Dictionary) -> Mechanism:
+	var t0 := Perf.now()
 	var m := _attach(item_root, it)
+	Perf.add("  attach: _attach (build parts)", t0)
+	t0 = Perf.now()
 	ClueMount.mount(item_root, it)                          ## each detail goes with the part it is on
+	Perf.add("  attach: ClueMount.mount", t0)
 	if m != null:
 		m.shut_lid()
 	return m

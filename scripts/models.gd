@@ -43,6 +43,15 @@ static func _sphere(r: float, h: float = -1.0) -> SphereMesh:
 	return s
 
 static func build(item: Dictionary) -> Node3D:
+	var st := build_begin(item)
+	while not build_step(st):
+		pass
+	return st["root"]
+
+## The same build in pieces, so the preparer (scripts/prep.gd) can spread it over frames: `build_begin` does the model and its working
+## parts and finds where each clue goes; each `build_step` lays one clue (the first of a mark's kind casts hundreds of rays), the last
+## adds the collider; true once the piece is finished (`state["root"]`).
+static func build_begin(item: Dictionary) -> Dictionary:
 	var root := Node3D.new()
 	root.name = "Item"
 	var path := "res://assets/items/%s.glb" % item["kind"]
@@ -55,33 +64,60 @@ static func build(item: Dictionary) -> Node3D:
 		path = parts_path
 	var tris := PackedVector3Array()
 	if ResourceLoader.exists(path):
-		var model := (load(path) as PackedScene).instantiate() as Node3D
+		var t0 := Perf.now()
+		var packed := load(path) as PackedScene
+		Perf.add("  build: load glb", t0)
+		t0 = Perf.now()
+		var model := packed.instantiate() as Node3D
+		Perf.add("  build: instantiate", t0)
 		root.add_child(model)
+		t0 = Perf.now()
 		_fit(model)
+		Perf.add("  build: _fit", t0)
 		if frontier:
 			FrontierSkins.apply(model, item["kind"], item["skin"])
+		t0 = Perf.now()
 		_hollows(model)
 		_straighten(model, String(item["kind"]))
 		_tint(model, item.get("tint", Color.WHITE), float(item.get("gloss", -1.0)))
+		Perf.add("  build: hollows/straighten/tint", t0)
 		if item["kind"] == "snow_globe":
 			SnowGlobe.build(model)                               ## glass dome, a scene inside and moving snow on the Meshy base
 		var data_path := "res://assets/items/%s_parts.json" % item["kind"]
 		if path == parts_path and ResourceLoader.exists(data_path):
 			var data = (load(data_path) as JSON).data
 			if data is Dictionary:
+				var t_l := Perf.now()
 				living = Living.new()
 				living.name = "Living"
 				root.add_child(living)
 				living.setup(root, model, data)
 				if living.chain != null:
 					living.chain.item = item
+				Perf.add("  build: Living.setup", t_l)
+		t0 = Perf.now()
 		tris = _aim_clues(root, model, item["clues"])
+		Perf.add("  build: _aim_clues", t0)
+		t0 = Perf.now()
 		if item.has("wear_seed"):
 			_wear(root, tris, int(item["wear_seed"]))
+		Perf.add("  build: _wear", t0)
 	else:
 		_stand_in(root, String(item["kind"]))
-	for c: Dictionary in item["clues"]:
-		_draw_clue(root, c, tris)
+	return {"root": root, "item": item, "tris": tris, "living": living, "at": 0}
+
+static func build_step(st: Dictionary) -> bool:
+	var root: Node3D = st["root"]
+	var clues: Array = st["item"]["clues"]
+	var at: int = st["at"]
+	if at < clues.size():
+		var t_c := Perf.now()
+		_draw_clue(root, clues[at], st["tris"])
+		Perf.add("  build: _draw_clue", t_c)
+		st["at"] = at + 1
+		return false
+	var living: Living = st["living"]
+	var t_h := Perf.now()
 	var body := StaticBody3D.new()
 	body.name = "Hit"
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
@@ -98,7 +134,8 @@ static func build(item: Dictionary) -> Node3D:
 				if p["node"] == m:
 					p["shape"] = cs
 	root.add_child(body)
-	return root
+	Perf.add("  build: trimesh colliders", t_h)
+	return true
 
 ## How high the piece's own centre must be for its underside to rest on a surface `above` the reference height (turned only about
 ## the vertical, as it lies on the mat).
