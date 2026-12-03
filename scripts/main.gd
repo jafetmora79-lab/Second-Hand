@@ -2433,8 +2433,9 @@ var prep_on := false                       ## the real game, not a test: tests b
 ## back the old way (every caller and every piece before the menu) for comparison.
 func _start_up(report: Callable) -> void:
 	Perf.mark("start-up: menu view")
-	if OS.get_cmdline_user_args().has("--full-warmup"):
-		prep_on = false                                      ## (the old way prepared everything itself)
+	if not OS.get_cmdline_user_args().has("--lazy-warmup"):
+		prep_on = false                                      ## (the default: everything prepared here, behind the loading screen, so
+		                                                     ## nothing is built or drawn for the first time while the player plays)
 		await _warm_up(report)
 		Perf.mark("start-up: menu ready (full warm-up)")
 		return
@@ -2528,6 +2529,12 @@ func _warm_up(report: Callable = Callable()) -> void:
 		total += float(maxi(1, (Items.kind_info(kind).get("variants", []) as Array).size())) * 2.0
 	var done := 0.0
 	Perf.mark("warm-up: people start")
+	for p: Array in people:                                  ## (every file asked for at once, read on worker threads where there are any)
+		Prep._request("res://assets/people/%s.glb" % String(p[0].get("model", p[1])))
+		Prep._request("res://assets/ui/portraits/%s.png" % String(p[1]))
+	for kind: String in Items.KINDS:
+		for path: String in ["res://assets/items/%s.glb" % kind, "res://assets/items/%s_parts.glb" % kind]:
+			Prep._request(path)
 	for p: Array in people:
 		if not is_inside_tree():
 			return
@@ -2569,16 +2576,19 @@ func _warm_up(report: Callable = Callable()) -> void:
 				var n := Models.build(it)
 				Perf.add("Models.build", t_i)
 				var t_a := Perf.now()
-				Mechanism.attach(n, it)
+				if copy == 0.0:                                  ## (a copy shares the real piece's parts and shaders: its marks are all it adds)
+					Mechanism.attach(n, it)
 				Perf.add("Mechanism.attach", t_a)
 				var t_d := Perf.now()
-				Dirt.prepare(n)
+				if copy == 0.0:
+					Dirt.prepare(n)
 				Perf.add("Dirt.prepare", t_d)
 				n.position = Shop.MAT + Vector3(0, -0.02, 0)         ## inside the counter's top (as _warm): drawn, never seen, even if the
 				n.scale = Vector3.ONE * 0.02                         ## player is already in the shop on a slow machine while this runs
 				add_child(n)
 				var t_s := Perf.now()
-				Dirt.show(n, it)
+				if copy == 0.0:
+					Dirt.show(n, it)
 				Perf.add("Dirt.show", t_s)
 				var t_f := Perf.now()
 				await get_tree().process_frame
