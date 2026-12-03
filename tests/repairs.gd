@@ -49,9 +49,9 @@ func buy(kind: String) -> Dictionary:
 	g._buy(50)
 	await frames(3)
 	return g.stock[-1]
-func face(st: Dictionary, local_dir: Vector3) -> void:
+func face(st: Dictionary, local_dir: Vector3, about := Vector3.INF) -> void:
 	var n: Node3D = st["node"]
-	g.bench_q = Quaternion(local_dir.normalized(), (g.cam.global_position - n.global_position).normalized())
+	g.bench_q = Quaternion(local_dir.normalized(), (g.cam.global_position - (n.global_position if about == Vector3.INF else about)).normalized())
 	await frames(14)
 	var calm := 0                                             ## (the piece settles on the mat as it is turned: wait until it has)
 	var last := n.global_position.y
@@ -64,6 +64,12 @@ func face(st: Dictionary, local_dir: Vector3) -> void:
 ## Turns target `tn`'s side to the eye; true if the eye's ray through it then meets the piece within reach of it.
 func reach(st: Dictionary, mech: Mechanism, tn: String) -> bool:
 	await face(st, mech.view_of(tn))
+	if _sees(st, mech, tn):
+		return true
+	var tw: Array = mech.target_world(tn)
+	await face(st, mech.view_of(tn), tw[0])                   ## (the eye is close: look at the part itself, not the piece's middle)
+	return _sees(st, mech, tn)
+func _sees(st: Dictionary, mech: Mechanism, tn: String) -> bool:
 	var tw: Array = mech.target_world(tn)
 	var sp: Vector2 = g.cam.unproject_position(tw[0])
 	var from: Vector3 = g.cam.project_ray_origin(sp)

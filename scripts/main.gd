@@ -1557,6 +1557,36 @@ func _cleaning_job(it: Dictionary) -> Array:
 static func _tool_name(kind: String) -> String:
 	return String(BenchTools.INFO[kind]["name"]).to_lower()
 
+## The bench's check list for the piece in hand: [what, 0 to do / 1 next / 2 done] for each cleaning to be done and each repair its tools allow.
+func bench_checklist() -> Array:
+	var out: Array = []
+	if not restoring or restore_st.is_empty():
+		return out
+	var it: Dictionary = restore_st["item"]
+	var names := {"dirt": "Brush off the dirt", "tarnish": "Polish off the tarnish",
+		"corrosion": "Scrub off the verdigris" if Condition.info(String(it["kind"])).get("verdigris", false) else "Scrub off the rust"}
+	var layers: Array = _session.get("layers", [])
+	for l: String in layers:
+		if LAYER_TOOL.has(l) and LAYER_TOOL[l] in tools_owned:
+			out.append([names[l], 2 if Condition.amount(it, l) <= CLEAN_ENOUGH else 0])
+	var can := Restore.doable(it, tools_owned, craft)
+	var open := 0
+	for s: Dictionary in Mechanism.steps_of(it):
+		if String(s.get("kind", "")) == "clean":
+			continue
+		if Mechanism.done(it, String(s["id"])):
+			out.append([String(s["text"]), 2])
+		elif open < can:
+			out.append([String(s["text"]), 0])
+			open += 1
+		else:
+			break
+	for r: Array in out:                                   ## the first thing not yet done is the next
+		if int(r[1]) == 0:
+			r[1] = 1
+			break
+	return out
+
 ## What to do now with the piece on the bench, in a sentence or two (the guide card).
 func bench_guide() -> String:
 	if not restoring:

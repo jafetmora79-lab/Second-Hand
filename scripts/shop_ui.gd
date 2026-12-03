@@ -1918,29 +1918,35 @@ var _guide_shop: Button
 var _guide_cb: Callable
 func _build_guide() -> void:
 	_guide = PanelContainer.new()
-	_guide.add_theme_stylebox_override("panel", UiStyle.wood_box(10.0, "dark_long"))
-	_guide.anchor_left = 0.5
-	_guide.anchor_right = 0.5
+	_guide.add_theme_stylebox_override("panel", UiStyle.parchment_box(16.0))
+	_guide.anchor_left = 0.0
+	_guide.anchor_right = 0.0
 	_guide.anchor_top = 1.0
 	_guide.anchor_bottom = 1.0
-	_guide.offset_left = -410
-	_guide.offset_right = 322
-	_guide.offset_bottom = -14
-	if Touch.small_screen():                                ## a phone: above its row of buttons and clear of "Put it back"
-		_guide.offset_left = -400
-		_guide.offset_right = 225
+	_guide.offset_left = 24
+	_guide.offset_right = 24 + 300
+	_guide.offset_bottom = -24
+	if Touch.small_screen():                                ## a phone: above its row of buttons, small
+		_guide.offset_left = 12
+		_guide.offset_right = 12 + 250
 		_guide.offset_bottom = -58
 	_guide.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_guide.visible = false
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	_guide.add_child(col)
+	var title := UiStyle.read_label("To do", 13, UiStyle.INK_SOFT)
+	title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	col.add_child(title)
+	_guide_rows = VBoxContainer.new()
+	_guide_rows.add_theme_constant_override("separation", 5)
+	col.add_child(_guide_rows)
+	_guide_task = _guide_label(col, 13, UiStyle.INK)         ## (the one-line instruction is kept for tests and screen readers, but the list says it)
+	_guide_task.visible = false
+	_guide_note = _guide_label(col, 11, UiStyle.INK_SOFT)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	_guide.add_child(row)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 2)
-	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(box)
-	_guide_task = _guide_label(box, 13, UiStyle.CREAM)
-	_guide_note = _guide_label(box, 11, Color(UiStyle.CREAM, 0.65))
+	row.add_theme_constant_override("separation", 8)
+	col.add_child(row)
 	_guide_button = _status_button(row, "go")
 	_guide_button.pressed.connect(func() -> void:
 		if _guide_cb.is_valid():
@@ -1956,6 +1962,41 @@ func _build_guide() -> void:
 		b.visible = false
 	add_child(_guide)
 
+var _guide_rows: VBoxContainer
+var _guide_sig := ""
+## The check list: a square to tick and a line for each thing to do, the next one in dark ink.
+func _frame_checklist() -> void:
+	if _guide == null or not _guide.visible or _guide_rows == null:
+		return
+	_guide.offset_top = _guide.offset_bottom - _guide.get_combined_minimum_size().y      ## (it stands on the corner and grows upward as the list does)
+	var rows: Array = game.bench_checklist()
+	var sig := str(rows)
+	if sig == _guide_sig:
+		return
+	_guide_sig = sig
+	for c in _guide_rows.get_children():
+		c.queue_free()
+		_guide_rows.remove_child(c)
+	for r: Array in rows:
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 8)
+		var box := Panel.new()
+		box.custom_minimum_size = Vector2(14, 14)
+		box.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.3, 0.55, 0.28) if int(r[1]) == 2 else Color(0.98, 0.94, 0.86, 0.6)
+		sb.border_color = UiStyle.INK
+		sb.set_border_width_all(2)
+		box.add_theme_stylebox_override("panel", sb)
+		line.add_child(box)
+		var t := UiStyle.read_label(String(r[0]), 13, UiStyle.INK if int(r[1]) == 1 else UiStyle.INK_SOFT)
+		t.custom_minimum_size = Vector2(240, 0)
+		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if int(r[1]) == 2:
+			t.modulate = Color(1, 1, 1, 0.6)
+		line.add_child(t)
+		_guide_rows.add_child(line)
+
 func show_repair(note: String, button_text: String, cb: Callable, stuck := false) -> void:
 	if _guide == null:
 		_build_guide()
@@ -1965,7 +2006,7 @@ func show_repair(note: String, button_text: String, cb: Callable, stuck := false
 	_guide_shop.visible = stuck
 	_guide_show.visible = false
 	_guide_note.text = note
-	_guide_note.visible = note != ""
+	_guide_note.visible = note.contains("Next uses")          ## (the list shows what is done: only the cost is said here)
 	_guide.offset_top = _guide.offset_bottom
 
 func hide_repair() -> void:
@@ -1982,6 +2023,7 @@ func show_guide(task: String) -> void:
 	if _guide_task.text != task or not _guide.visible:
 		_guide_task.text = task
 		_guide.visible = true
+		_guide_sig = ""
 		_guide.offset_top = _guide.offset_bottom             ## (it grows upward to fit)
 
 func _guide_label(box: VBoxContainer, px: int, col: Color) -> Label:
@@ -2665,6 +2707,7 @@ func _process(delta: float) -> void:
 	_stack_right()
 	_frame_insight(delta)
 	_frame_look_tools()
+	_frame_checklist()
 	_frame_bench_cursor()
 	_frame_selection()
 	_frame_guidance(delta)
