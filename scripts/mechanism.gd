@@ -3062,6 +3062,14 @@ func _apply_state() -> void:
 	var open_back := kind == "pocket_watch" and done(item, "open") and not done(item, "close")      ## (set aside open)
 	_back = 1.0 if open_back else 0.0
 	_back_want = _back
+	if kind == "music_box":                                  ## it comes in with its lid shut, until the lid has been opened
+		var lv := root.get_node_or_null("Living") as Living
+		if lv != null:
+			for hp: Dictionary in lv.parts:
+				if hp["type"] == "hinge":
+					hp["t"] = 0.0 if done(item, "lid") else 1.0
+					hp["target"] = hp["t"]
+					lv._pose(hp)
 	_marker = MeshInstance3D.new()
 	_marker.name = "Marker"
 	var sm := SphereMesh.new()
