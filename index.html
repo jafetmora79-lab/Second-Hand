@@ -91,7 +91,7 @@ body { background: #1b1420; overflow: hidden; touch-action: none; color: #f6e7c4
 
 <script src="index.js"></script>
 <script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":43034064,"index.wasm":35376909},"focusCanvas":true,"gdextensionLibs":[]};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":42550576,"index.wasm":35376909},"focusCanvas":true,"gdextensionLibs":[]};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -201,7 +201,7 @@ const engine = new Engine(GODOT_CONFIG);
 			}
 		},
 	}).then(function () {
-		setTimeout(function () { if (!reported && loading) finish(); }, 120000);     // (a build that never reports: open anyway; long, so a slow laptop still warming up is not let in early)
+		setTimeout(function () { if (!reported && loading) finish(); }, 25000);      // (a build that never reports: open anyway)
 	}, fail);
 }());
 </script>
