@@ -77,6 +77,7 @@ const ROLL_KINDS := ["soft_brush", "cloth", "oiler", "adhesive"]
 const ROLL2_KINDS := ["screwdriver", "pliers", "case_opener", "tweezers", "rust_brush"]     ## the second roll, behind the first
 const ROLL2_GAP := 0.05
 const ROLL2_LEN := 0.26
+const ROLL2_LIFT := {"pliers": 0.025}      ## the pliers' long handles hang lower than the rest: seated a little higher
 const ROLL2_AHEAD := 0.34                 ## its middle, this far beyond the first roll's (away from you)
 const BACK_ROW := {}                                       ## (the oil can and the adhesive now lie in their lanes on the tool mat)
 const PEGGED := {}    ## (z along the board)
@@ -213,7 +214,7 @@ func _rest(kind: String, slot: int, n: int) -> Transform3D:
 		z = -z
 	if kind in ROLL2_KINDS:
 		var c := _at + _along * ROLL2_AHEAD + _across * ((float(slot) - (n - 1) * 0.5) * ROLL2_GAP)
-		return Transform3D(Basis(x, y, z), c + _along * 0.065 + Vector3(0, 0.004 + lie, 0))
+		return Transform3D(Basis(x, y, z), c + _along * (0.065 + float(ROLL2_LIFT.get(kind, 0.0))) + Vector3(0, 0.004 + lie, 0))
 	var side := _across * ((float(slot) - (n - 1) * 0.5) * ROLL_GAP)
 	if kind == "cloth":                                      ## the cloth lies flat, as folded
 		return Transform3D(Basis(), _at + side + _along * 0.085 + Vector3(0, 0.0045, 0))
