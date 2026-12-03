@@ -85,7 +85,7 @@ func setup(at: Vector3, along: Vector3, across: Vector3) -> void:
 	var rb := BoxMesh.new()
 	rb.size = Vector3(0.30, 0.004, ROLL_GAP * ROLL_KINDS.size() + 0.03)
 	roll.mesh = rb
-	var skin := StandardMaterial3D.new()                     ## the same charcoal-green felt as the work mat, a sleeve to each tool (tools/make_toolmat.py)
+	var skin := StandardMaterial3D.new()                     ## a tan canvas tool roll, a stitched pocket to each tool (tools/make_toolmat.py)
 	skin.albedo_texture = load("res://assets/shop/tool_mat.png") as Texture2D
 	skin.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	skin.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
@@ -118,7 +118,7 @@ func setup(at: Vector3, along: Vector3, across: Vector3) -> void:
 	sm.height = 0.012
 	sm.radial_segments = 14
 	strap.mesh = sm
-	strap.material_override = _mat(Color(0.1, 0.13, 0.12), 0.95)
+	strap.material_override = _mat(Color(0.30, 0.19, 0.10), 0.8)
 	roll.add_child(strap)
 	strap.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(rb.size.x * 0.5 + 0.014, 0.017, 0.05))
 	for i in KINDS.size():
