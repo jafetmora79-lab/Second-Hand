@@ -585,7 +585,7 @@ static func _parts_tray(holder: Node3D, t: Vector3) -> void:
 	_kit_group(holder, mark, "precision")
 
 const LIGHT_OFF := 0.001                ## a switched-off lamp: not zero, so the light stays in the renderer's list and switching it costs no hitch
-const BENCH_LIGHT := 5.0                  ## the work lamp's light (modest: brass mustn't burn out)
+const BENCH_LIGHT := 4.4                  ## the work lamp's light (modest: brass mustn't burn out)
 
 static func set_work_lamp(shop: Node3D, on: bool) -> void:
 	var light := shop.find_child("BenchLight", true, false) as SpotLight3D
@@ -637,7 +637,7 @@ static func _work_lamp(holder: Node3D) -> void:
 	light.spot_angle_attenuation = 0.55
 	light.spot_range = 1.2
 	light.spot_attenuation = 0.5
-	light.light_color = Color(1.0, 0.9, 0.72)
+	light.light_color = Color(1.0, 0.95, 0.86)                          ## warm-neutral: metal, wood and leather keep their own colours
 	light.light_energy = LIGHT_OFF
 	light.shadow_enabled = false
 	holder.add_child(light)
@@ -660,15 +660,15 @@ static func _work_lamp(holder: Node3D) -> void:
 	work.spot_angle_attenuation = 0.6
 	work.spot_attenuation = 0.5
 	work.spot_range = 1.4
-	work.light_energy = 1.6
-	work.light_color = Color(1.0, 0.93, 0.8)
+	work.light_energy = 1.9
+	work.light_color = Color(1.0, 0.96, 0.9)
 	holder.add_child(work)
 	var fill := OmniLight3D.new()                           ## a soft fill from your side, so the face toward you isn't in shadow
 	fill.name = "WorkFill"
 	fill.position = WORK_SPOT + Vector3(-0.5, 0.35, 0.18)
 	fill.omni_range = 1.2
-	fill.light_energy = 0.55
-	fill.light_color = Color(0.96, 0.95, 0.92)
+	fill.light_energy = 0.8                                 ## (the dirt's glow doesn't need it: it lights itself)
+	fill.light_color = Color(0.97, 0.97, 0.95)
 	holder.add_child(fill)
 
 ## On the wall behind, under the window: a board of tools on their hooks, and a shelf each side with a tin and a jar of screws.

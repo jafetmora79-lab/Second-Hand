@@ -47,6 +47,10 @@ static func cap_height(size: int) -> float:
 static func baseline_in(top: float, height: float, size: int) -> float:
 	return round(top + (height + cap_height(size)) * 0.5)
 
+## The two sizes the top plaques (day, rent, stock, cash) use: whole multiples of the font's 13 px grid, so digits and capitals stay even.
+const GRID_SMALL := 13
+const GRID_BIG := 26
+
 ## A text size snapped to a whole multiple of the pixel font's 13 px em, so it stays crisp: small print 13, text 26, titles 39 and 52.
 static func px(size: int) -> int:
 	if size <= 15:

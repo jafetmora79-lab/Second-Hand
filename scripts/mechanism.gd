@@ -3055,6 +3055,7 @@ func _jug_frame(delta: float) -> void:
 # ---- each frame, and the bench's steps ------------------------------------------------------------------------------------------------
 
 var _marker: MeshInstance3D
+static var seeking := false                 ## Expert Insight on the bench is on: the place to mend shows as a small green pulse
 
 func _apply_state() -> void:
 	var open_back := kind == "pocket_watch" and done(item, "open") and not done(item, "close")      ## (set aside open)
@@ -3071,8 +3072,8 @@ func _apply_state() -> void:
 	var mm := StandardMaterial3D.new()
 	mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mm.albedo_color = Color(1.0, 0.78, 0.35, 0.35)
-	mm.no_depth_test = true
+	mm.albedo_color = Color(0.396, 1.0, 0.196, 0.75)           ## lime, as the dirt's glow; depth-tested, so it is never seen through the piece
+	mm.no_depth_test = false
 	_marker.material_override = mm
 	_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_marker.visible = false
@@ -3085,7 +3086,7 @@ func _apply_state() -> void:
 func _mark_target() -> void:
 	if _marker == null:
 		return
-	var ts := step_targets() if on_bench else []
+	var ts := step_targets() if on_bench and seeking else []         ## (only with Expert Insight on)
 	if ts.is_empty() or (kind == "pocket_watch" and String(next_step(item).get("id", "")) != "open" and _back < 0.9):
 		_marker.visible = false
 		return
@@ -3093,8 +3094,8 @@ func _mark_target() -> void:
 	if tw.is_empty():
 		_marker.visible = false
 		return
-	var r: float = minf(float(tw[1]), 0.03)
-	var pulse := 1.0 + 0.15 * sin(Time.get_ticks_msec() * 0.006)
+	var r: float = minf(float(tw[1]), 0.012)                       ## a small spot on the surface
+	var pulse := 1.0 + 0.3 * sin(Time.get_ticks_msec() * 0.006)
 	_marker.global_transform = Transform3D(Basis().scaled(Vector3.ONE * r * pulse), tw[0])
 	_marker.visible = true
 

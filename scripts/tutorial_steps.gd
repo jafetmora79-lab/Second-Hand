@@ -298,6 +298,8 @@ static func bench_tour(g: Node3D) -> Array:
 			m["chose"] = true
 		if g.restoring:
 			m["fetched"] = true
+			if g.seeking:
+				m["insight"] = true
 			if g.bench_lamp != m.get("lamp0", g.bench_lamp):
 				m["lamp"] = true
 			if not m.has("tool"):                            ## the first tool of yours that has work to do here: the cloth if nothing is dirty
@@ -360,16 +362,17 @@ static func bench_tour(g: Node3D) -> Array:
 			"target": func() -> Rect2: return eligible.call() if g.browsing != "" else select.call(),
 			"done": func() -> bool: note.call(); return m.get("fetched", false) or over.call()},
 	]
+	var insight := func() -> Rect2:
+		var b := g.ui._look_tools.get_node_or_null("Insight/Insight") as Control if g.ui._look_tools != null else null
+		return b.get_global_rect() if b != null and b.is_visible_in_tree() else Rect2()
+	var clean := func() -> bool: return m.get("tool", "x") == "" or (g.restoring and g.work_left(String(m["tool"])) <= 0.03)
 	var held: Array = [
-		["lamp", "A little more light might help.", ["mouse_left"], lamp, func() -> bool: return g.restoring and g.bench_lamp, 0.0, ["lamp"]],   ## (already lit: passed over)
-		["brush", "", ["mouse_left"], func() -> Rect2: return g.tool_rect(String(m.get("tool", ""))),
-			func() -> bool: return m.get("tool", "x") == "" or (g.restoring and g.work_left(String(m["tool"])) <= 0.03), 0.0, ["tool"]],
-		["brushed", "", ["mouse_left"], func() -> Rect2: return Rect2(),
-			func() -> bool: return m.get("tool", "x") == "" or (g.restoring and g.work_left(String(m["tool"])) <= 0.03), 0.0, ["tool"]],
-		["turned", "Dirt hides on every side. Hold the right mouse button on the piece and drag to turn it, then keep cleaning.", ["mouse_right", "mouse_drag"], func() -> Rect2: return Rect2(),
-			func() -> bool: return g.restoring and g.work_left(String(m.get("tool", ""))) <= 0.03, 0.0, ["tool", "turn"]],
-		["part", "", ["mouse_right"], func() -> Rect2: return Rect2(), func() -> bool: return g.restoring and g._bench_ready and hinge.call() == "", 0.0, ["part", "tool"]],
-		["finished", "Looking after your stock can make it worth considerably more.", [], func() -> Rect2: return Rect2(), func() -> bool: return false, 25.0, ["*"]],
+		["brush", "Choose a tool from the workbench.", ["mouse_left"], func() -> Rect2: return g.tool_rect(String(m.get("tool", ""))), clean, 0.0, ["tool"]],
+		["insight", "Use Expert Insight to see where dirt remains.", ["mouse_left"], insight, func() -> bool: return clean.call() or g.seeking, 0.0, ["tool", "insight"]],
+		["brushed", "Hold the left mouse button and work over the highlighted areas.", ["mouse_left"], func() -> Rect2: return Rect2(), clean, 0.0, ["tool", "insight"]],
+		["turned", "Hold the right mouse button and drag to turn the piece.", ["mouse_right", "mouse_drag"], func() -> Rect2: return Rect2(), clean, 0.0, ["tool", "turn", "insight"]],
+		["part", "Right-click a moving part to operate it.", ["mouse_right"], func() -> Rect2: return Rect2(), func() -> bool: return g.restoring and g._bench_ready and hinge.call() == "", 0.0, ["part", "tool", "turn", "insight"]],
+		["clean", "Keep working until the highlighted areas are clean.", ["mouse_left"], func() -> Rect2: return Rect2(), clean, 0.0, ["tool", "turn", "part", "insight"]],
 	]
 	for h: Array in held:
 		var key: String = h[0]
@@ -377,17 +380,9 @@ static func bench_tour(g: Node3D) -> Array:
 		var where: Callable = h[3]
 		var cannot: Callable = h[4]
 		var tool_name := func() -> String: return String(names.get(m.get("tool", ""), "tool"))
-		var s := {"id": key, "dim": false, "icons": h[2], "when": here, "allow": (h[6] if h[6] == ["*"] else BENCH_OK + h[6] + ["select", "fetch", "bench"]),
+		var s := {"id": key, "dim": false, "icons": h[2], "when": here, "allow": (h[6] if h[6] == ["*"] else BENCH_OK + h[6] + ["select", "fetch", "bench", "lamp"]),
 			"text": func() -> String:
-				if not g.restoring:
-					return "Choose a piece from your shelves to work on."
-				if key == "part":
-					return "Right-click the %s to open or close it." % hinge.call()
-				if key == "brush":
-					return "Pick up the %s." % tool_name.call()
-				if key == "brushed":
-					return "Hold the left mouse button and gently brush away the dirt." if m.get("tool", "") == "soft_brush" else String(LESSONS.get(m.get("tool", ""), ""))
-				return words,
+				return words if g.restoring else "Choose a piece from your shelves to work on.",
 			"target": func() -> Rect2:
 				if g.restoring:
 					return where.call()

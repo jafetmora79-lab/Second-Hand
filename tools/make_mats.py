@@ -1,4 +1,4 @@
-"""The two mats, as things with a body: the workbench's dark green felt on leather and the counter's padded burgundy velvet.
+"""The two mats, as things with a body: the workbench's muted charcoal-green felt and the counter's padded burgundy velvet.
 Blender makes their shape (rounded corners, a rolled edge, a slight pad), this script's second half paints their pixel textures
 (weave, stitching, a little wear). Run both from the project folder:
   "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b -P tools/make_mats.py     (assets/shop/mat_*.glb)
@@ -53,7 +53,7 @@ def paint():
     from PIL import Image, ImageDraw
     import random
     looks = {  # felt, its flecks, the border, the stitches
-        "bench": ((22, 42, 31), [(18, 35, 26), (28, 50, 37), (24, 45, 33), (19, 38, 28)], (48, 30, 17), (150, 128, 90)),
+        "bench": ((44, 56, 50), [(40, 51, 46), (48, 61, 54), (45, 58, 51), (42, 54, 48)], (30, 37, 34), (96, 108, 100)),     # muted charcoal-green felt, a quiet edge
         "counter": ((56, 9, 22), [(46, 6, 17), (66, 13, 27), (60, 10, 25), (50, 7, 19)], (36, 5, 13), (176, 136, 62)),
     }
     for name, (base, flecks, edge, stitch) in looks.items():
@@ -69,22 +69,23 @@ def paint():
                 if name == "counter" and (x + y * 2) % 11 == 0:      # the nap of velvet catching the light in slants
                     r, g, b = px[x, y]; px[x, y] = (r + 8, g + 3, b + 4)
         dr = ImageDraw.Draw(im)
-        for _ in range(26 if name == "bench" else 10):              # wear: rubbed patches, a few scratches and a mark or two
+        for _ in range(5 if name == "bench" else 10):              # wear: rubbed patches, a few scratches and a mark or two
             x, y = rng.randrange(14, W - 20), rng.randrange(14, H - 14)
             if name == "bench" and rng.random() < 0.5:
-                dr.line([(x, y), (x + rng.randrange(4, 18), y + rng.randrange(-5, 6))], fill=(40, 66, 50))
+                dr.line([(x, y), (x + rng.randrange(4, 12), y + rng.randrange(-3, 4))], fill=(50, 63, 56))
             else:
                 for _k in range(18):
                     qx, qy = x + int(rng.gauss(0, 5)), y + int(rng.gauss(0, 3))
                     if 0 <= qx < W and 0 <= qy < H:
                         r, g, b = px[qx, qy]; px[qx, qy] = (min(255, r + 12), min(255, g + 10), min(255, b + 8))
-        band = 8 if name == "bench" else 5
+        band = 4 if name == "bench" else 5
         dr.rectangle([0, 0, W - 1, H - 1], outline=edge, width=band)  # leather binding / folded velvet
         inset = band + 4
-        for x in range(inset, W - inset - 3, 8):
+        step = 6 if name == "bench" else 8                        # the bench's stitching: small and even
+        for x in range(inset, W - inset - 3, step):
             for y in (inset, H - inset - 1):
                 dr.line([(x, y), (x + 4, y)], fill=stitch)
-        for y in range(inset, H - inset - 3, 8):
+        for y in range(inset, H - inset - 3, step):
             for x in (inset, W - inset - 1):
                 dr.line([(x, y), (x, y + 4)], fill=stitch)
         im.save("assets/shop/mat_%s.png" % name)

@@ -930,13 +930,20 @@ const HOLD_LIFT := 0.08                    ## the piece is held this far above t
 const BENCH_LEAN := 0.2                    ## the bench view: how far in from where you stand,
 const BENCH_FOV := 48.0                    ## its lens,
 const BENCH_AIM := 0.07                    ## and the height above the spot it looks at
-const BENCH_FILL := 0.27                   ## a piece's reach (its radius) as a share of the screen's height: clear of the panels
+const BENCH_FILL := 0.34                   ## a piece's reach (its radius) as a share of the screen's height: clear of the panels
+const BENCH_PITCH := 60.0                  ## working on a piece: the camera looks down on it at this angle (degrees below level),
+const BENCH_DIST := 0.72                   ## this far from it, on the side you stand
+## Where the camera is while a piece is being worked on: over the mat on the side you stand, looking steeply down at it.
+func bench_work_eye() -> Vector3:
+	var aim := BENCH_SPOT + Vector3(0, BENCH_AIM, 0)
+	var side := Vector3(Shop.WORK_EYE.x - BENCH_SPOT.x, 0.0, Shop.WORK_EYE.z - BENCH_SPOT.z).normalized()
+	var p := deg_to_rad(BENCH_PITCH)
+	return aim + side * cos(p) * BENCH_DIST + Vector3.UP * sin(p) * BENCH_DIST
 
 ## How large to hold `n` on the bench so that however it is turned, lid open or chain hanging, it stays inside the open middle of
 ## the view, whatever its own size.
 func bench_scale(n: Node3D) -> float:
-	var eye: Vector3 = Shop.WORK_EYE + (BENCH_SPOT - Shop.WORK_EYE).normalized() * BENCH_LEAN
-	var half_view := eye.distance_to(BENCH_SPOT + Vector3(0, BENCH_AIM, 0)) * tan(deg_to_rad(BENCH_FOV) * 0.5)
+	var half_view := BENCH_DIST * tan(deg_to_rad(BENCH_FOV) * 0.5)
 	return clampf(half_view * 2.0 * BENCH_FILL / maxf(reach_of(n), 0.02), 0.55, 2.2)
 
 ## The radius of a piece about its middle, in its own units: every solid mesh of it (not the loupe's marks).
@@ -1035,7 +1042,7 @@ func _bench_offer() -> void:
 				work.append(st)
 			elif Restore.unfinished(seen_as):
 				waiting = true
-		ui.show_bench_choices(not stock.is_empty() and not tools_owned.is_empty(), bench_message(work, waiting), not craft.orders.is_empty())
+		ui.show_bench_choices(not stock.is_empty() and not tools_owned.is_empty(), "" if tutor.active() else bench_message(work, waiting), not craft.orders.is_empty())    ## (no running note mid-lesson)
 	elif _bench_shown and (not looking or not free):
 		_bench_shown = false
 		if ui.actions_owner == "bench":
@@ -1431,7 +1438,7 @@ func _tool_aim() -> Dictionary:
 	var from := cam.project_ray_origin(sp)
 	var dir := cam.project_ray_normal(sp)
 	var xf := cam.global_transform
-	var aim := {"origin": from, "dir": dir, "hand_dir": (xf.basis * Vector3(0.75, -0.45, 0.5)).normalized(), "right": xf.basis.x,
+	var aim := {"origin": from, "dir": dir, "hand_dir": (xf.basis.x * 0.75 + Vector3(xf.basis.z.x, 0.0, xf.basis.z.z).normalized() * 0.5 + Vector3.UP * 0.55).normalized(), "right": xf.basis.x,
 		"far": from.distance_to(n.global_position), "press": _scrubbing and _bench_ready, "moving": _stroke_t > 0.0, "hit": false}
 	var q := PhysicsRayQueryParameters3D.create(from, from + dir * 3.0)
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
@@ -3178,7 +3185,7 @@ func _view(delta: float) -> void:
 	elif at_bench:
 		# at the workstation: leaning in over the piece, or standing before the bench, looking about
 		var toward := (BENCH_SPOT - Shop.WORK_EYE).normalized()
-		eye = Shop.WORK_EYE + toward * BENCH_LEAN                ## the same place and lens whether or not a piece is in hand
+		eye = bench_work_eye() if restoring else Shop.WORK_EYE + toward * BENCH_LEAN     ## working on a piece: from above; standing at the bench: as before
 		want = Basis.looking_at(BENCH_SPOT + Vector3(0, BENCH_AIM, 0) - eye)
 		if not restoring:
 			want = Basis(Vector3.UP, bench_yaw) * want * Basis(Vector3.RIGHT, bench_pitch)
@@ -4101,6 +4108,7 @@ var seeking := false                       ## the bench's close look (V): what i
 
 func set_seek(on: bool) -> void:
 	seeking = on and restoring and not _finishing
+	Mechanism.seeking = seeking
 	if restoring and restore_st.get("node") != null:
 		Dirt.reveal(restore_st["node"], restore_st["item"], seeking)
 	if seeking:

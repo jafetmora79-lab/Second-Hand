@@ -296,18 +296,29 @@ func _frame_look_tools() -> void:
 			b.pressed.connect(func() -> void:
 				if which == "Glass":
 					game.toggle_lens()
+				elif game.restoring:
+					game.set_seek(not game.seeking)                  ## at the bench the same button shows where dirt is left
 				else:
 					game.set_eye(not game.eye_on))
 			var col := VBoxContainer.new()
+			col.name = which
 			col.add_child(b)
-			col.add_child(KeyCap.make("V" if which == "Insight" else "Z", 0.75))
+			var cap := KeyCap.make("V" if which == "Insight" else "Z", 0.75)
+			cap.name = "Cap"
+			col.add_child(cap)
 			_look_tools.add_child(col)
-	_look_tools.visible = game.state == "inspect" and not Touch.on      ## (a touch screen has them among its own buttons)
+	var at_bench: bool = game.restoring
+	_look_tools.visible = (game.state == "inspect" or at_bench) and not Touch.on      ## (a touch screen has them among its own buttons)
+	_look_tools.get_node("Glass").visible = not at_bench                ## (no glass at the bench; and no key to learn: the button is the way)
+	_look_tools.get_node("Insight/Cap").visible = not at_bench
 	var shown: bool = game.tutor != null and game.tutor.active() and game.tutor.note_shown()
-	_look_tools.position = Vector2(game.tutor.note_rect().end.x + 16.0, game.tutor.note_rect().position.y) if shown else Vector2(24, 170)    ## (never under the lesson's note)
+	if at_bench:
+		_look_tools.position = Vector2(size.x - 24.0 - 56.0, size.y - 160.0)          ## on the right, above "Put it back"
+	else:
+		_look_tools.position = Vector2(game.tutor.note_rect().end.x + 16.0, game.tutor.note_rect().position.y) if shown else Vector2(24, 170)    ## (never under the lesson's note)
 	for b: TextureButton in _look_tools.find_children("*", "TextureButton", true, false):
-		var on: bool = game.eye_on if b.name == "Insight" else game.lens_up
-		b.modulate = Color(1.25, 1.18, 0.9) if on else (Color(1.1, 1.08, 1.0) if b.is_hovered() else Color(0.9, 0.88, 0.84))
+		var on: bool = (game.seeking if at_bench else game.eye_on) if b.name == "Insight" else game.lens_up
+		b.modulate = (Color(0.95, 1.3, 0.8) if at_bench else Color(1.25, 1.18, 0.9)) if on else (Color(1.1, 1.08, 1.0) if b.is_hovered() else Color(0.9, 0.88, 0.84))
 
 ## By the pointer over a detail: the word in parchment lettering, with the glass's key when it wants the glass. Fades in and out.
 var _guide_box: HBoxContainer
@@ -1723,8 +1734,6 @@ func _frame_tool_card(delta: float) -> void:
 func show_restore_actions() -> void:
 	hide_actions()
 	actions_owner = "restore"
-	if not Touch.on:                                         ## (a touch screen has it among its own buttons)
-		_action("Find the dirt (V)", func() -> void: game.set_seek(not game.seeking), "paper")
 	_action("Put it back", func() -> void: game.stop_restore(), "stop")
 
 var bench_progress := -1.0                 ## 0..1 while a piece is being cleaned, -1 otherwise
@@ -2315,8 +2324,17 @@ func found_clue(c: Dictionary) -> void:
 func toast(text: String) -> void:
 	if game.tutor != null and game.tutor.holds_door():
 		return                                               ## the first morning: one instruction at a time
+	if game.tutor != null and game.tutor.active() and game.tutor.tag == "bench" and not _vital(text):
+		return                                               ## a bench lesson is on: no second voice, only a refusal is worth a slip
 	_toast_text = Touch.words(text)
 	_toast_t = 3.5
+
+## A notice that says why something didn't happen (or can't): the only kind shown over a lesson.
+static func _vital(text: String) -> bool:
+	for w in ["don't have", "can't", "cannot", "full", "No ", "not enough", "unable"]:
+		if text.contains(w):
+			return true
+	return false
 
 func cash(delta: int) -> void:
 	_cash_fx.append([delta, 1.6])
@@ -3010,6 +3028,8 @@ const PLAQUE_H := 44.0
 ## The baseline that puts a line of text in the middle of a plaque, up and down (a hair high: the plaque's frame is deeper at the bottom).
 static func _mid_y(_font: Font, r: Rect2, size: int) -> float:
 	return UiStyle.baseline_in(r.position.y, r.size.y - 2.0, UiStyle.px(size))     ## (the plaques' bottom edge is 2 px of shadow)
+static func _mid_y_exact(r: Rect2, size: int) -> float:
+	return UiStyle.baseline_in(r.position.y, r.size.y - 2.0, size)     ## (a size already on the grid)
 func _plaque(r: Rect2) -> void:
 	draw_style_box(UiStyle.wood_box(0.0, "dark_long"), r)
 
@@ -3066,39 +3086,39 @@ func _draw() -> void:
 	var rent_left: int = game.next_rent_day(game.day) - game.day
 	var rent := ("Rent due in %d days" % rent_left) if rent_left > 1 else ("Rent due tomorrow" if rent_left == 1 else "Rent due tonight")
 	var day := "DAY %d" % game.day
-	var dw := font.get_string_size(day, HORIZONTAL_ALIGNMENT_LEFT, -1, UiStyle.px(18)).x
-	var rw := font.get_string_size(rent, HORIZONTAL_ALIGNMENT_LEFT, -1, UiStyle.px(13)).x
+	var dw := font.get_string_size(day, HORIZONTAL_ALIGNMENT_LEFT, -1, UiStyle.GRID_BIG).x
+	var rw := font.get_string_size(rent, HORIZONTAL_ALIGNMENT_LEFT, -1, UiStyle.GRID_SMALL).x
 	var lw := dw + rw + 18 + 44
 	if game.restoring:                                   ## at work: just the day and the till, small
 		var small := Rect2(Vector2(18, 14), Vector2(dw + 28, 34))
 		_plaque(small)
-		draw_string(font, Vector2(small.position.x + 14, _mid_y(font, small, 18)), day, HORIZONTAL_ALIGNMENT_LEFT, -1, UiStyle.px(18), UiStyle.AMBER)
+		draw_string(font, Vector2(small.position.x + 14, _mid_y_exact(small, UiStyle.GRID_BIG)), day, HORIZONTAL_ALIGNMENT_LEFT, -1, UiStyle.GRID_BIG, UiStyle.AMBER)
 		var till := "$%d" % int(round(_shown_money))
-		var tw0 := font.get_string_size(till, HORIZONTAL_ALIGNMENT_LEFT, -1, UiStyle.px(18)).x
+		var tw0 := font.get_string_size(till, HORIZONTAL_ALIGNMENT_LEFT, -1, UiStyle.GRID_BIG).x
 		var tr0 := Rect2(Vector2(size.x - 18 - tw0 - 28, 14), Vector2(tw0 + 28, 34))
 		_plaque(tr0)
-		draw_string(font, Vector2(tr0.position.x + 14, _mid_y(font, tr0, 18)), till, HORIZONTAL_ALIGNMENT_LEFT, -1, UiStyle.px(18), UiStyle.MONEY)
+		draw_string(font, Vector2(tr0.position.x + 14, _mid_y_exact(tr0, UiStyle.GRID_BIG)), till, HORIZONTAL_ALIGNMENT_LEFT, -1, UiStyle.GRID_BIG, UiStyle.MONEY)
 		_draw_overlays(size, font)
 		return
 	var iw := _icon_plaque("icon_calendar", Vector2(24, 16))
 	var left := Rect2(Vector2(24 + iw + 6, 16), Vector2(lw, PLAQUE_H))
 	_plaque(left)
 	var x0 := left.position.x + (left.size.x - (dw + 18 + rw)) * 0.5
-	draw_string(font, Vector2(x0, _mid_y(font, left, 18)), day, HORIZONTAL_ALIGNMENT_LEFT, -1, UiStyle.px(18), UiStyle.AMBER)
-	draw_string(font, Vector2(x0 + dw + 18, _mid_y(font, left, 13)), rent, HORIZONTAL_ALIGNMENT_LEFT, -1, UiStyle.px(13), UiStyle.DANGER if rent_left <= 1 else UiStyle.CREAM)
+	draw_string(font, Vector2(x0, _mid_y_exact(left, UiStyle.GRID_BIG)), day, HORIZONTAL_ALIGNMENT_LEFT, -1, UiStyle.GRID_BIG, UiStyle.AMBER)
+	draw_string(font, Vector2(x0 + dw + 18, _mid_y_exact(left, UiStyle.GRID_SMALL)), rent, HORIZONTAL_ALIGNMENT_LEFT, -1, UiStyle.GRID_SMALL, UiStyle.DANGER if rent_left <= 1 else UiStyle.CREAM)
 	var shelves := "On the shelves: %d" % game.stock.size()
 	var money := "$%d" % int(round(_shown_money))
-	var sw := font.get_string_size(shelves, HORIZONTAL_ALIGNMENT_LEFT, -1, UiStyle.px(13)).x
-	var mw := font.get_string_size("$00000", HORIZONTAL_ALIGNMENT_LEFT, -1, UiStyle.px(18)).x
+	var sw := font.get_string_size(shelves, HORIZONTAL_ALIGNMENT_LEFT, -1, UiStyle.GRID_SMALL).x
+	var mw := font.get_string_size("$00000", HORIZONTAL_ALIGNMENT_LEFT, -1, UiStyle.GRID_BIG).x
 	# right to left: the cash plaque and its coins, then the shelves plaque and its shelf
 	var cash_r := Rect2(Vector2(size.x - 24 - (mw + 32), 16), Vector2(mw + 32, PLAQUE_H))
 	_plaque(cash_r)
-	draw_string(font, Vector2(cash_r.position.x, _mid_y(font, cash_r, 18)), money, HORIZONTAL_ALIGNMENT_CENTER, cash_r.size.x, UiStyle.px(18), UiStyle.MONEY)
+	draw_string(font, Vector2(cash_r.position.x, _mid_y_exact(cash_r, UiStyle.GRID_BIG)), money, HORIZONTAL_ALIGNMENT_CENTER, cash_r.size.x, UiStyle.GRID_BIG, UiStyle.MONEY)
 	var cw := UiStyle.ui_tex("icon_coins").get_width() * PLAQUE_H / UiStyle.ui_tex("icon_coins").get_height()
 	_icon_plaque("icon_coins", Vector2(cash_r.position.x - 6 - cw, 16))
 	var shelf_r := Rect2(Vector2(cash_r.position.x - 12 - cw - (sw + 32), 16), Vector2(sw + 32, PLAQUE_H))
 	_plaque(shelf_r)
-	draw_string(font, Vector2(shelf_r.position.x, _mid_y(font, shelf_r, 13)), shelves, HORIZONTAL_ALIGNMENT_CENTER, shelf_r.size.x, UiStyle.px(13), UiStyle.CREAM)
+	draw_string(font, Vector2(shelf_r.position.x, _mid_y_exact(shelf_r, UiStyle.GRID_SMALL)), shelves, HORIZONTAL_ALIGNMENT_CENTER, shelf_r.size.x, UiStyle.GRID_SMALL, UiStyle.CREAM)
 	var shw := UiStyle.ui_tex("icon_shelf").get_width() * PLAQUE_H / UiStyle.ui_tex("icon_shelf").get_height()
 	_icon_plaque("icon_shelf", Vector2(shelf_r.position.x - 6 - shw, 16))
 	var lb := get_node_or_null("LedgerButton") as Control       ## the ledger between the two: centred, unless that crowds a plaque

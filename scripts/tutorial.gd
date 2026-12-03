@@ -409,11 +409,16 @@ func _place_marker(s: Dictionary, on: bool, bob: float) -> void:
 	_marker.modulate.a = _ui_alpha
 	_marker.visible = true
 
-## The note has one place: the left of the screen under the top plaques (and the shop's hours buttons), the same whatever is being
-## done, never moved by a piece turning, never faded because a piece is behind it. The room for it is kept clear on that side (the
-## bench's slips start under it, the piece is framed to the right of it); only the pointer moves. A phone's is narrower, right of
-## its buttons.
+## The note's place: the opening tour (looking round, the monitor, the bench, the catalogue, back to the counter) has it at the top
+## in the middle, where nothing else is (except while the catalogue is open). Once a customer is at the door, and for the bench lessons, it moves to the left of the screen
+## under the top plaques (and the shop's hours buttons): the room for it is kept clear on that side (the bench's slips start under it,
+## the piece is framed to the right of it), and it stays there whatever is being done, never moved by a piece turning, never faded
+## because a piece is behind it; only the pointer moves. A phone's is narrower, right of its buttons.
 const NOTE_TOP := 100.0
+const CENTRE_TOP := 84.0
+const CENTRE_STEPS := ["look", "monitor", "to_bench", "catalogue", "back"]      ## (not while the catalogue is open: it fills the middle, so its two steps keep the left)
+func _centred() -> bool:
+	return active() and tag == "tour" and at >= 0 and at < steps.size() and String(steps[at].get("id", "")) in CENTRE_STEPS
 ## Is there a note to keep clear of (a step with words is showing)?
 func note_shown() -> bool:
 	return _note != null and _note.visible
@@ -423,6 +428,8 @@ func note_rect() -> Rect2:
 	var x := 128.0 if phone else 24.0
 	_note.size = Vector2(w, 0.0)
 	var h := maxf(_note.get_combined_minimum_size().y, 40.0)
+	if not phone and _centred():
+		return Rect2(Vector2(roundf((size.x - w) * 0.5), CENTRE_TOP), Vector2(w, h))
 	return Rect2(Vector2(x, NOTE_TOP), Vector2(w, h))
 
 func _place_note() -> void:
