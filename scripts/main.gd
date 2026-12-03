@@ -231,11 +231,16 @@ func _title_view() -> void:
 	menus.show_main()
 
 func menu_continue() -> void:
+	if tiered and not late_warm:
+		await _late_gate()
+		late_warm = true
 	_leave_title()
 	load_game()
 	_open_day()
 
 func menu_new() -> void:
+	if tiered and not late_warm and OS.has_feature("web") and bool(JavaScriptBridge.eval("location.search.indexOf('gate') >= 0")):
+		await _late_gate()                                    ## (a test: ?gate on the address walks the second pack's gate before the new week)
 	delete_save()                                         ## a new week is always walked through; "Skip tips" is that week's own
 	_leave_title()
 	if cinematics:
@@ -437,6 +442,10 @@ static func next_rent_day(d: int) -> int:
 func _next_visitor() -> void:
 	if queue.is_empty():
 		_trading_done()
+		return
+	if tiered and not late_warm and not bool((queue[0] as Dictionary).get("tutorial", false)):
+		visits.next_in = -1.0                                   ## the rest of the cast and the antiques first (see _late_gate)
+		_late_then(_next_visitor)
 		return
 	visits.next_in = -1.0
 	visit_n += 1
@@ -2424,6 +2433,12 @@ func _door(open: bool) -> void:
 		Sound.play("door_close", -3.0)
 
 ## The porch camera: a camera over the door looking down at the step, drawn into a small picture for the UI.
+## The web's two-pack build (tools/make_tiered_presets.py): these are in the first pack, the rest of the cast and the antiques in the second.
+const CORE_PEOPLE := ["trapper"]
+const CORE_ITEMS := ["music_box"]
+static var tiered := false
+static var late_warm := false                ## the second pack's cast and antiques have each been drawn once
+var _late_gating := false
 var _warm_keep: Array = []                 ## (the old whole-cast warm-up's, see _warm_up)
 var prep: Prep                             ## prepares the callers and pieces about to be needed (scripts/prep.gd)
 var prep_on := false                       ## the real game, not a test: tests build what they need themselves
@@ -2433,11 +2448,14 @@ var prep_on := false                       ## the real game, not a test: tests b
 ## back the old way (every caller and every piece before the menu) for comparison.
 func _start_up(report: Callable) -> void:
 	Perf.mark("start-up: menu view")
+	tiered = not ResourceLoader.exists("res://assets/people/adventurer.glb") or OS.get_cmdline_user_args().has("--tiered-test")      ## (the web's two-pack build: see LatePack)
 	if not OS.get_cmdline_user_args().has("--lazy-warmup"):
 		prep_on = false                                      ## (the default: everything prepared here, behind the loading screen, so
 		                                                     ## nothing is built or drawn for the first time while the player plays)
-		await _warm_up(report)
+		await _warm_up(report, 1 if tiered else 0)
 		Perf.mark("start-up: menu ready (full warm-up)")
+		if tiered:
+			LatePack.ensure(get_tree())                      ## the rest is fetched while the menu is up
 		return
 	for i in 3:
 		await get_tree().process_frame
@@ -2446,20 +2464,8 @@ func _start_up(report: Callable) -> void:
 	Perf.mark("start-up: menu ready")
 	prep.boot()
 
-## Each caller and each kind of antique drawn once in a small hidden view under the shop's own lights, one a frame, so the first time
-## one walks in nothing has to be prepared for the screen (that was the hitch at the door and on the mat).
-## The warm-up stalls the page for a few seconds as each model and its shaders are first drawn (up to half a second at a time): the
-## snow would jump and the title stutter. So it runs behind a still curtain, the start-up splash's own picture (the loading page's
-## too), with a word that the shop is opening, and the title fades in once it is done.
-func _warm_behind_curtain() -> void:
-	if OS.has_feature("web"):                                  ## the page's own loading screen stays up, its bar run on from the download by this
-		var report := func(f: float) -> void: JavaScriptBridge.eval("window.gameLoadProgress && window.gameLoadProgress(%f)" % f)
-		await _start_up(report)
-		if not is_inside_tree():
-			return
-		await get_tree().process_frame
-		JavaScriptBridge.eval("window.gameLoadDone && window.gameLoadDone()")        ## 100%: the title menu is under it, ready
-		return
+## The still curtain over the shop (the start-up splash's own picture) with a word and a bar: what hides a warm-up's stalls.
+func _make_curtain() -> Dictionary:
 	var curtain := CanvasLayer.new()
 	curtain.layer = 100
 	add_child(curtain)
@@ -2497,6 +2503,27 @@ func _warm_behind_curtain() -> void:
 	fill.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
 	fill.offset_right = 0
 	track.add_child(fill)
+	return {"curtain": curtain, "bg": bg, "word": word, "fill": fill}
+
+## Each caller and each kind of antique drawn once in a small hidden view under the shop's own lights, one a frame, so the first time
+## one walks in nothing has to be prepared for the screen (that was the hitch at the door and on the mat).
+## The warm-up stalls the page for a few seconds as each model and its shaders are first drawn (up to half a second at a time): the
+## snow would jump and the title stutter. So it runs behind a still curtain, the start-up splash's own picture (the loading page's
+## too), with a word that the shop is opening, and the title fades in once it is done.
+func _warm_behind_curtain() -> void:
+	if OS.has_feature("web"):                                  ## the page's own loading screen stays up, its bar run on from the download by this
+		var report := func(f: float) -> void: JavaScriptBridge.eval("window.gameLoadProgress && window.gameLoadProgress(%f)" % f)
+		await _start_up(report)
+		if not is_inside_tree():
+			return
+		await get_tree().process_frame
+		JavaScriptBridge.eval("window.gameLoadDone && window.gameLoadDone()")        ## 100%: the title menu is under it, ready
+		return
+	var cur := _make_curtain()
+	var curtain: CanvasLayer = cur["curtain"]
+	var bg: ColorRect = cur["bg"]
+	var word: Label = cur["word"]
+	var fill: ColorRect = cur["fill"]
 	await _start_up(func(f: float) -> void:
 		fill.offset_right = 440.0 * f
 		word.text = "Loading %d%%" % roundi(f * 100.0))
@@ -2509,7 +2536,8 @@ func _warm_behind_curtain() -> void:
 
 ## (Its figures stand T-posed on the porch and at the counter for a moment each, and its pieces on the mat: the curtain above hides
 ## them, as it hides the stalls.)
-func _warm_up(report: Callable = Callable()) -> void:
+## `mode`: 0 everything, 1 only what the menu and the tutorial's first caller need, 2 everything else (after the late pack is mounted).
+func _warm_up(report: Callable = Callable(), mode: int = 0) -> void:
 	var view := SubViewport.new()
 	view.size = Vector2i(64, 64)
 	view.world_3d = get_viewport().find_world_3d()
@@ -2523,16 +2551,23 @@ func _warm_up(report: Callable = Callable()) -> void:
 	var people: Array = []
 	for book: Dictionary in [People.FOLK, People.PASSERS, People.BUYERS, People.STORY, People.ROBBERS]:
 		for id: String in book:
-			people.append([book[id], id])
+			if mode == 0 or (mode == 1) == CORE_PEOPLE.has(id):
+				people.append([book[id], id])
 	var total := float(people.size())
 	for kind: String in Items.KINDS:
+		if mode != 0 and (mode == 1) != CORE_ITEMS.has(kind):
+			continue
 		total += float(maxi(1, (Items.kind_info(kind).get("variants", []) as Array).size())) * 2.0
 	var done := 0.0
+	if Perf.on and mode != 2 and (OS.get_cmdline_user_args().has("--split") or (OS.has_feature("web") and bool(JavaScriptBridge.eval("location.search.indexOf('split') >= 0")))):   ## (a diagnosis: which part of the scene costs the first frame)
+		await _first_frame_split()
 	Perf.mark("warm-up: people start")
 	for p: Array in people:                                  ## (every file asked for at once, read on worker threads where there are any)
 		Prep._request("res://assets/people/%s.glb" % String(p[0].get("model", p[1])))
 		Prep._request("res://assets/ui/portraits/%s.png" % String(p[1]))
 	for kind: String in Items.KINDS:
+		if mode != 0 and (mode == 1) != CORE_ITEMS.has(kind):
+			continue
 		for path: String in ["res://assets/items/%s.glb" % kind, "res://assets/items/%s_parts.glb" % kind]:
 			Prep._request(path)
 	for p: Array in people:
@@ -2569,6 +2604,8 @@ func _warm_up(report: Callable = Callable()) -> void:
 	Perf.mark("warm-up: people done, items start")
 	var dice := RandomNumberGenerator.new()
 	for kind: String in Items.KINDS:
+		if mode != 0 and (mode == 1) != CORE_ITEMS.has(kind):
+			continue
 		var variants := maxi(1, (Items.kind_info(kind).get("variants", []) as Array).size())
 		for v in variants:
 			for copy: float in [0.0, 1.0]:                       ## the real one and a copy: their marks are fitted once, here
@@ -2611,6 +2648,75 @@ func _warm_up(report: Callable = Callable()) -> void:
 	Perf.report()
 	if Perf.on and OS.get_cmdline_user_args().has("--perf-quit"):
 		get_tree().quit()
+
+## Behind the curtain until the second pack is here and its cast and antiques are drawn once (the web's two-pack build only).
+func _late_gate() -> void:
+	var cur := _make_curtain()
+	var curtain: CanvasLayer = cur["curtain"]
+	var word: Label = cur["word"]
+	var fill: ColorRect = cur["fill"]
+	var show := func(f: float) -> void:
+		fill.offset_right = 440.0 * f
+		word.text = "Loading %d%%" % roundi(f * 100.0)
+	var pack := LatePack.ensure(get_tree())
+	while not pack.mounted:
+		if pack.failed:
+			word.text = "Trouble reaching the shop's stock... trying again"
+			pack = LatePack.ensure(get_tree())
+		else:
+			show.call(pack.progress() * 0.4)
+		if not is_inside_tree():
+			return
+		await get_tree().process_frame
+	await _warm_up(func(f: float) -> void: show.call(0.4 + 0.6 * f), 2)
+	late_warm = true
+	if not is_inside_tree():
+		return
+	var fade := create_tween()
+	fade.tween_property(cur["bg"], "modulate:a", 0.0, 0.4)
+	fade.tween_callback(curtain.queue_free)
+	await fade.finished
+
+func _late_then(next: Callable) -> void:
+	if _late_gating:
+		return
+	_late_gating = true
+	await _late_gate()
+	_late_gating = false
+	if is_inside_tree():
+		next.call()
+
+## Hides everything under the game node a part at a time and brings each back in its own frame, printing what each frame cost.
+func _first_frame_split() -> void:
+	var parts: Array = []
+	for c in get_children():
+		if c is Node3D and (c as Node3D).visible:
+			parts.append(c)
+	var kids := {}
+	for c: Node3D in parts:
+		if c.name == "Shop" or c.name == "Outside":
+			var k: Array = []
+			for g in c.get_children():
+				if g is Node3D and (g as Node3D).visible:
+					k.append(g)
+			kids[c] = k
+	for c: Node3D in parts:
+		c.visible = false
+		for g: Node3D in kids.get(c, []):
+			g.visible = false
+	await get_tree().process_frame
+	for c: Node3D in parts:
+		var t := Time.get_ticks_usec()
+		c.visible = true
+		await get_tree().process_frame
+		print("[perf]     first frame, %s: %.0f ms" % [c.name, float(Time.get_ticks_usec() - t) / 1000.0])
+		for g: Node3D in kids.get(c, []):
+			var t2 := Time.get_ticks_usec()
+			g.visible = true
+			await get_tree().process_frame
+			var ms := float(Time.get_ticks_usec() - t2) / 1000.0
+			if ms > 60.0:
+				print("[perf]       %s/%s: %.0f ms" % [c.name, g.name, ms])
 
 func _build_feed() -> void:
 	feed = SubViewport.new()
