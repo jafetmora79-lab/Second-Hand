@@ -83,16 +83,44 @@ func setup(at: Vector3, along: Vector3, across: Vector3) -> void:
 	across = across.normalized()
 	var roll := MeshInstance3D.new()
 	var rb := BoxMesh.new()
-	rb.size = Vector3(0.27, 0.004, ROLL_GAP * ROLL_KINDS.size() + 0.03)
+	rb.size = Vector3(0.30, 0.004, ROLL_GAP * ROLL_KINDS.size() + 0.03)
 	roll.mesh = rb
-	var skin := StandardMaterial3D.new()                     ## dark stitched leather with a lane to each tool (tools/make_toolmat.py)
+	var skin := StandardMaterial3D.new()                     ## the same charcoal-green felt as the work mat, a sleeve to each tool (tools/make_toolmat.py)
 	skin.albedo_texture = load("res://assets/shop/tool_mat.png") as Texture2D
 	skin.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	skin.roughness = 0.95
+	skin.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	skin.alpha_scissor_threshold = 0.5
+	skin.roughness = 1.0
+	skin.metallic_specular = 0.15
 	roll.material_override = skin
 	roll.name = "ToolRoll"
 	add_child(roll)
 	roll.global_transform = Transform3D(_flat(along, across), at + Vector3(0, 0.002, 0))
+	var curl := MeshInstance3D.new()                         ## the mat's far end, rolled up along its edge, with a strap round it
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.019
+	cm.bottom_radius = 0.019
+	cm.height = rb.size.z - 0.01
+	cm.radial_segments = 14
+	curl.mesh = cm
+	var roll_skin := StandardMaterial3D.new()
+	roll_skin.albedo_texture = load("res://assets/shop/tool_mat_roll.png") as Texture2D
+	roll_skin.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	roll_skin.roughness = 1.0
+	curl.material_override = roll_skin
+	curl.name = "Curl"
+	roll.add_child(curl)
+	curl.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(rb.size.x * 0.5 + 0.014, 0.017, 0.0))
+	var strap := MeshInstance3D.new()
+	var sm := CylinderMesh.new()
+	sm.top_radius = 0.0205
+	sm.bottom_radius = 0.0205
+	sm.height = 0.012
+	sm.radial_segments = 14
+	strap.mesh = sm
+	strap.material_override = _mat(Color(0.1, 0.13, 0.12), 0.95)
+	roll.add_child(strap)
+	strap.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(rb.size.x * 0.5 + 0.014, 0.017, 0.05))
 	for i in KINDS.size():
 		var kind := KINDS[i]
 		var m := _build(kind)

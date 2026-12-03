@@ -4800,26 +4800,56 @@ func _seat(n: Node3D, slot: Vector3) -> Transform3D:
 	var low := Models.lowest(n)                           ## (its real underside: a tilted part's box reaches lower than it does)
 	var centre := basis * Vector3(box.get_center().x, low if low != INF else box.position.y, box.get_center().z)
 	Models.set_floor(n, slot.y)
-	return Transform3D(basis, slot_world(slot) + Vector3(0, 0.004, 0) - centre)
+	return Transform3D(basis, slot_world(slot, n) + Vector3(0, 0.004, 0) - centre)
 
-## Where a shelf place really is. A shelf has two bays, one behind each door, and the places take turns between them; the pieces in a bay
-## stand evenly about its middle, closer together the more there are, and never out at its ends nor behind the stile in the middle.
-## (The case's places are as they are.)
-func slot_world(slot: Vector3) -> Vector3:
+## How wide a piece stands on its shelf (the invisible box round it, along the shelf), as it is seated there.
+func _shelf_span(n: Node3D) -> float:
+	if n == null or not is_instance_valid(n):
+		return 0.15
+	if n.has_meta("shelf_span"):
+		return float(n.get_meta("shelf_span"))
+	var box := AABB()
+	var first := true
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		if (mi as MeshInstance3D).has_meta("clue") or (mi as MeshInstance3D).has_meta("marker"):
+			continue
+		var b := Models._rel(n, mi as Node3D) * (mi as MeshInstance3D).get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	var span := box.size.x * 0.9                          ## (seated, its own x runs along the shelf, at the shelf scale)
+	n.set_meta("shelf_span", span)
+	return span
+
+## Where a shelf place really is. A shelf has two bays, one behind each door, and the places take turns between them. The pieces in a
+## bay stand side by side, each in its own box with a hand's width between boxes, the whole row centred in the bay; a crowded bay
+## closes the gaps up, but never into each other. (The case's places are as they are.)
+func slot_world(slot: Vector3, mine: Node3D = null) -> Vector3:
 	var m: Dictionary = shelf_meta.get(slot, {})
 	if m.is_empty():
 		return slot
 	var bay := int(m["idx"]) % 2
-	var mates: Array = [int(m["idx"])]
+	var row: Array = []                                    ## [idx, width] of every piece in this bay, and this one
+	var found := false
 	for st: Dictionary in stock:
 		var m2: Dictionary = shelf_meta.get(st["slot"], {})
-		if not m2.is_empty() and m2["group"] == m["group"] and int(m2["idx"]) % 2 == bay and not int(m2["idx"]) in mates:
-			mates.append(int(m2["idx"]))
-	mates.sort()
-	var count := mates.size()
-	var gap := lerpf(0.22, 0.15, clampf(float(count - 1) / 2.0, 0.0, 1.0))
-	var along := (-0.31 if bay == 0 else 0.31) + (float(mates.find(int(m["idx"]))) - float(count - 1) * 0.5) * gap
-	return (m["base"] as Vector3) + (m["axis"] as Vector3) * along * float(m["k"])
+		if not m2.is_empty() and m2["group"] == m["group"] and int(m2["idx"]) % 2 == bay:
+			row.append([int(m2["idx"]), _shelf_span(st["node"])])
+			found = found or st["slot"] == slot
+	if not found:
+		row.append([int(m["idx"]), _shelf_span(mine)])
+	row.sort_custom(func(a: Array, b: Array) -> bool: return int(a[0]) < int(b[0]))
+	var total := 0.0
+	for e: Array in row:
+		total += float(e[1])
+	var room := 0.54                                       ## the bay's clear width
+	var gap := clampf((room - total) / maxf(1.0, float(row.size() - 1)), 0.025, 0.06)
+	var width := total + gap * float(row.size() - 1)
+	var x := (-0.31 if bay == 0 else 0.31) - width * 0.5
+	for e: Array in row:
+		if int(e[0]) == int(m["idx"]):
+			return (m["base"] as Vector3) + (m["axis"] as Vector3) * (x + float(e[1]) * 0.5) * float(m["k"])
+		x += float(e[1]) + gap
+	return slot
 
 ## Shifts the pieces on the shelves to where they now belong (one came or went).
 func _relayout_shelves(animate := true, except: Node3D = null) -> void:
