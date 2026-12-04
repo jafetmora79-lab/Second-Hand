@@ -25,6 +25,13 @@ func run() -> void:
 		var item := Items.make(kind, dice, 0.0, 0)
 		var node := Models.build(item)
 		Mechanism.attach(node, item)
+		if kind == "music_box":
+			var living := node.get_node("Living") as Living
+			for part: Dictionary in living.parts:
+				if part["type"] == "hinge":
+					var collider: CollisionShape3D = part["shape"]
+					check(collider != null and collider.transform.is_equal_approx(Models._rel(node, part["node"])),
+						"the lid collider follows the music box when it is snapped shut")
 		Dirt.prepare(node)
 		game.add_child(node)
 		var slot: Vector3 = game._free_slot()

@@ -198,6 +198,7 @@ func _process(delta: float) -> void:
 			if p["click"] and t == 1.0 and target == 1.0:          ## shut: the catch meets
 				Sound.play("click", -9.0, 1.25)
 			_pose(p)
+			continue # _pose also updates the collider for lids snapped shut by the game.
 		else:
 			_swing(p, delta)
 		_follow(p)
@@ -251,6 +252,7 @@ func _pose(p: Dictionary) -> void:
 	var sc := lerpf(1.0, float(p["scale"]), eased)
 	node.transform.basis = Basis(p["axis"], float(p["closed"]) * eased) * (p["rest"] as Basis).scaled(Vector3.ONE * sc)
 	node.position = (p["rest_pos"] as Vector3) + (p["offset"] as Vector3) * eased + Vector3.UP * float(p["arc"]) * sin(PI * eased)
+	_follow(p)
 
 ## The chain: a damped pendulum about its top link, in its parent's space. Its state is the way it hangs (`d`), with no twist about
 ## itself, so it always stays on the bow; at rest, with the piece upright, it hangs just as it was modelled.
