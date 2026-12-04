@@ -35,6 +35,7 @@ const SHELF_FRONT := Vector3(3.58, 0.0, -3.63)  ## the second unit: against the 
 const SHELF_FRONT_H := 2.1
 ## The openings, in (along the wall, height): the wall's hole, its frame and its glass all come from these.
 const DOOR_OPENING := Rect2(-2.66, -0.1, 0.92, 2.48)
+const FRONT_WALL_Z := -4.0
 const FRONT_WINDOW := Rect2(0.4, 0.87, 2.2, 1.36)   ## along x
 const SIDE_WINDOW := Rect2(-0.12, 1.64, 0.76, 0.52) ## the workshop's high window, along z on the right wall
 ## The line between the customers' side (beyond it, -z) and yours: the counter, and from its ends to the side walls, cupboards with a
@@ -106,7 +107,7 @@ static func build(root: Node3D) -> Dictionary:
 				c.rotation.x = PI
 	_box(shop, Vector3(ROOM_MID, 3.0, -1.5), Vector3(ROOM_W + 0.4, 0.06, 5.4), dark)          ## the roof boards above it, so no sky shows between planks
 	# the walls: unbroken log courses, cut round the door and the windows (scripts/log_wall.gd); panelled below, except the front
-	var front_z := -4.0
+	var front_z := FRONT_WALL_Z
 	var over := 0.27                                          ## the logs run on past the corners outside, as a cabin's do
 	LogWall.build(shop, "WallFront", true, front_z, ROOM_L - over, ROOM_R + over, [DOOR_OPENING, FRONT_WINDOW], 1.0, false)
 	LogWall.build(shop, "WallRear", true, 1.0, ROOM_L - over, ROOM_R + over, [], -1.0, true)

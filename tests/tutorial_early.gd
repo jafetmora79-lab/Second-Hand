@@ -130,8 +130,6 @@ func to_amos() -> void:
 	await read_on()
 	await gets_to("inspect")
 func offer_and_finish() -> void:
-	if g.tutor.step_id() == "notes":
-		g.tutor._next.pressed.emit()                          ## (the notes are read: "Got it")
 	if g.state != "haggle":
 		await gets_to("offer")
 		g.start_haggle()
@@ -199,7 +197,7 @@ func run() -> void:
 	for c: Dictionary in g.item["clues"]:                    ## every detail found early
 		if not c["id"] in g.item["found"]:
 			g.item["found"].append(c["id"])
-	await gets_to("notes")
+	await gets_to("offer")
 	await offer_and_finish()
 	# ---- one detail early; put down and picked up again; paused; the rest done when asked
 	await new_game()
@@ -220,7 +218,7 @@ func run() -> void:
 	await wait(0.3)
 	paused = false
 	g.want_q = Quaternion(Vector3.UP, 1.2) * g.rest_q
-	await gets_to("notes")
+	await gets_to("offer")
 	await offer_and_finish()
 	# ---- an offer straight away, before any of it
 	await new_game()
@@ -237,7 +235,7 @@ func run() -> void:
 	for c: Dictionary in g.item["clues"]:
 		if not c["id"] in g.item["found"]:
 			g.item["found"].append(c["id"])
-	await gets_to("notes")
+	await gets_to("offer")
 	await offer_and_finish()
 	DirAccess.remove_absolute("user://week.save")
 	print("RESULT: tutorial_early, %d failures" % fails)

@@ -502,6 +502,7 @@ func _next_visitor() -> void:
 	state = "walking"
 	figure.look_at(LANE + Vector3(0, 0, 0.001), Vector3.UP, true)
 	People.play(figure, "walk")
+	_amos_window_cue = visitor.get("tutorial", false) and tutor.active() and tutor.tag == "tour"
 	var tw := create_tween()
 	var f0 := figure
 	tw.tween_property(figure, "position", LANE, STREET.distance_to(LANE) / WALK_SPEED)       ## along the lane, past the window
@@ -2313,6 +2314,7 @@ func _lesson_frame() -> void:
 ## They ring. The porch camera comes on and shows them. At the bench you're told, and left to finish what you're doing; otherwise
 ## you turn to the monitor.
 func _at_door() -> void:
+	_amos_window_cue = false
 	figure.look_at(PORCH + Vector3(0, 0, 1.0), Vector3.UP, true)
 	if not People.play(figure, "idle"):
 		People.stop(figure)
@@ -3359,6 +3361,7 @@ func _shop_view(instant: bool = false) -> void:
 
 ## The view from behind the counter, each frame: the counter view turned by the player's look-around, or, while a customer is talking,
 ## turned to their face with a little zoom.
+var _amos_window_cue := false
 var at_monitor := false                    ## the view is leaning in on the porch camera's monitor
 var monitor_view := false                  ## ...because the player asked: nothing turns the view to the monitor by itself any more
 var _before_monitor := Vector2.ZERO        ## where the player was looking when it was opened, to go back to
@@ -3437,6 +3440,18 @@ func _view(delta: float) -> void:
 		want = Basis.looking_at(face - SHOP_EYE)
 		fov = SHOP_FOV * TALK_FOV_SCALE * (1.1 if Touch.phone else 1.0)
 		rate = TALK_EASE
+	if _amos_window_cue and state == "walking" and tutor.active() and not monitor_view and is_instance_valid(figure):
+		var amos := figure.global_position + Vector3.UP * 1.4
+		var through_window := (Shop.FRONT_WALL_Z - eye.z) / (amos.z - eye.z)
+		var window_x := lerpf(eye.x, amos.x, through_window)
+		var frame := Shop.FRONT_WINDOW
+		var edge := minf(window_x - frame.position.x, frame.end.x - window_x)
+		var cue := smoothstep(-0.3, 0.5, edge)
+		if cue > 0.0:
+			var window := Vector3(frame.get_center().x, frame.get_center().y, Shop.FRONT_WALL_Z)
+			var target := Basis.looking_at(window.lerp(amos, 0.45) - eye)
+			want = want.slerp(target, cue * 0.9)
+			fov = lerpf(fov, SHOP_FOV * 0.82, cue)
 	_zoom_frame()
 	if _zoom_fov:
 		if _zoom_dir != Vector3.ZERO:                      ## a free cursor: turned toward what it was on when Z went down
@@ -4070,6 +4085,7 @@ func _aim_at(p: Vector3) -> void:
 
 ## Looking around from behind the counter: turn the view, within what a person turning their head and shoulders could see.
 func _look(dyaw: float, dpitch: float) -> void:
+	_amos_window_cue = false
 	talk_focus = false
 	if monitor_view:
 		monitor_view = false                               ## (dragging leaves a monitor that was asked for; the view goes on from where it points)

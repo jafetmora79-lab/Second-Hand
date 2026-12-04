@@ -201,15 +201,10 @@ func run() -> void:
 	find_one("magnifier")
 	await step("lens_off")
 	g.toggle_lens()
-	# 19 notes
-	await step("notes", 1.0)
-	await shot("notes_sheet")
-	check(root.get_visible_rect().encloses(g.ui._inspect.get_global_rect()), "the full sheet is wholly on screen %s" % g.ui._inspect.get_global_rect())
-	g.tutor._next.pressed.emit()
-	# 20 offer
 	await step("offer", 1.0)
 	target_ok("offer")
-	g.start_haggle()
+	check(not g.tutor._next.visible, "the offer prompt has no separate acknowledgement")
+	check(press(g.ui._inspect, "Offer"), "the highlighted offer button can be pressed")
 	await step("negotiate", 1.0)
 	g.accept_ask()
 	check(await until(func() -> bool: return g.state == "idle", 40.0), "the deal is done and he leaves")
