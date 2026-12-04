@@ -43,7 +43,7 @@ func _ready() -> void:
 	_view = SubViewport.new()
 	_view.size = Vector2i(64, 64)
 	_view.world_3d = get_viewport().find_world_3d()
-	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(_view)
 	_eye = Camera3D.new()
 	_view.add_child(_eye)
@@ -224,6 +224,8 @@ func _p_draw(task: Dictionary, data: Array) -> bool:
 		People.set_layers(f, 2)
 		if game.feed != null:
 			game.feed.render_target_update_mode = SubViewport.UPDATE_ONCE
+	if not outside:
+		_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 	task["node"] = f
 	return false
 
@@ -278,6 +280,7 @@ func _i_draw(task: Dictionary, data: Array) -> bool:
 	n.position = Shop.MAT + Vector3(0, -0.02, 0)             ## inside the counter's top: drawn, never seen
 	n.scale = Vector3.ONE * 0.02
 	game.add_child(n)
+	_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 	if int(data[1]) == 0:
 		Dirt.show(n, task["it"])
 	return false

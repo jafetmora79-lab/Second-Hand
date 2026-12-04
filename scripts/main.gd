@@ -2526,9 +2526,16 @@ func _prepare_entry() -> void:
 	var curtain := _make_curtain()
 	var fill: ColorRect = curtain["fill"]
 	var word: Label = curtain["word"]
+	# Draw the real title camera once. The warm-up has its own cameras under
+	# the same lights, so the opaque 2D curtain can skip the duplicate world pass.
+	await RenderingServer.frame_post_draw
+	var previous_mask := cine_cam.cull_mask
+	cine_cam.cull_mask = 0
 	await _start_up(func(f: float) -> void:
 		fill.offset_right = 440.0 * f
 		word.text = "Preparing the shop: %d%%" % roundi(f * 100.0))
+	cine_cam.cull_mask = previous_mask
+	await RenderingServer.frame_post_draw
 	curtain["curtain"].queue_free()
 
 func _warm_behind_curtain() -> void:
