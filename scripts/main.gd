@@ -1,4 +1,6 @@
 extends Node3D
+
+const ShopLoading = preload("res://scripts/shop_loading.gd")
 ## Worth a Fortune: the day in the shop.
 ## Customers come in one at a time. A seller puts their object on the mat: inspect it (drag to turn, scroll to zoom, hold the loupe over details to find
 ## clues), then make an offer and haggle, or send them away. A buyer looks over your shelves and makes you an offer for what they like.
@@ -2483,45 +2485,6 @@ func _start_up(report: Callable) -> void:
 	prep.boot()
 
 ## The still curtain over the shop (the start-up splash's own picture) with a word and a bar: what hides a warm-up's stalls.
-func _make_curtain() -> Dictionary:
-	var curtain := CanvasLayer.new()
-	curtain.layer = 100
-	add_child(curtain)
-	var bg := ColorRect.new()
-	bg.color = Color(0.106, 0.078, 0.125)
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	bg.mouse_filter = Control.MOUSE_FILTER_STOP              ## (nothing under it is pressed meanwhile)
-	curtain.add_child(bg)
-	var pic := TextureRect.new()
-	pic.texture = load("res://assets/ui/boot_splash.png") as Texture2D
-	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	pic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bg.add_child(pic)
-	var word := UiStyle.text_label("Opening up the shop...", 13, UiStyle.CREAM)
-	word.add_theme_font_override("font", UiStyle.ui_font())
-	word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	word.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	word.offset_top = -64
-	word.offset_bottom = -30
-	word.add_theme_color_override("font_outline_color", Color(0.06, 0.04, 0.03))
-	word.add_theme_constant_override("outline_size", 6)
-	bg.add_child(word)
-	var track := ColorRect.new()                              ## the bar: one run from empty to full, the menu ready at the end
-	track.color = Color(0.1, 0.05, 0.03)
-	track.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	track.offset_left = -220
-	track.offset_right = 220
-	track.offset_top = -96
-	track.offset_bottom = -80
-	bg.add_child(track)
-	var fill := ColorRect.new()
-	fill.color = Color(0.9, 0.7, 0.35)
-	fill.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
-	fill.offset_right = 0
-	track.add_child(fill)
-	return {"curtain": curtain, "bg": bg, "word": word, "fill": fill}
 
 ## Each caller and each kind of antique drawn once in a small hidden view under the shop's own lights, one a frame, so the first time
 ## one walks in nothing has to be prepared for the screen (that was the hitch at the door and on the mat).
@@ -2529,7 +2492,7 @@ func _make_curtain() -> Dictionary:
 ## snow would jump and the title stutter. So it runs behind a still curtain, the start-up splash's own picture (the loading page's
 ## too), with a word that the shop is opening, and the title fades in once it is done.
 func _prepare_entry(new_week: bool) -> void:
-	var curtain := _make_curtain()
+	var curtain := ShopLoading.show_on(self)
 	var fill: ColorRect = curtain["fill"]
 	var word: Label = curtain["word"]
 	# Draw the real title camera once. The warm-up has its own cameras under
@@ -2539,7 +2502,7 @@ func _prepare_entry(new_week: bool) -> void:
 	cine_cam.cull_mask = 0
 	var progress := func(f: float) -> void:
 		fill.offset_right = 440.0 * f
-		word.text = "Preparing the shop: %d%%" % roundi(f * 100.0)
+		word.text = "Preparing callers and antiques · %d%%" % roundi(f * 100.0)
 	tiered = not ResourceLoader.exists("res://assets/people/adventurer.glb") or OS.get_cmdline_user_args().has("--tiered-test")
 	if new_week and not tiered:
 		await _warm_up(progress, 1)
@@ -2547,6 +2510,7 @@ func _prepare_entry(new_week: bool) -> void:
 		prep.look_ahead_only = true
 	else:
 		await _start_up(progress)
+	word.text = "Opening the shop…" if new_week else "Restoring your saved week…"
 	cine_cam.cull_mask = previous_mask
 	await RenderingServer.frame_post_draw
 	curtain["curtain"].queue_free()
@@ -2560,7 +2524,7 @@ func _warm_behind_curtain() -> void:
 		await get_tree().process_frame
 		JavaScriptBridge.eval("window.gameLoadDone && window.gameLoadDone()")        ## 100%: the title menu is under it, ready
 		return
-	var cur := _make_curtain()
+	var cur := ShopLoading.show_on(self)
 	var curtain: CanvasLayer = cur["curtain"]
 	var bg: ColorRect = cur["bg"]
 	var word: Label = cur["word"]
@@ -2689,7 +2653,7 @@ func _warm_up(report: Callable = Callable(), mode: int = 0) -> void:
 
 ## Behind the curtain until the second pack is here and its cast and antiques are drawn once (the web's two-pack build only).
 func _late_gate() -> void:
-	var cur := _make_curtain()
+	var cur := ShopLoading.show_on(self)
 	var curtain: CanvasLayer = cur["curtain"]
 	var word: Label = cur["word"]
 	var fill: ColorRect = cur["fill"]

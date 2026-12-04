@@ -2255,17 +2255,12 @@ func show_inspect(item: Dictionary) -> void:
 		c.queue_free()
 	_haggle.visible = false
 	_inspect.visible = true
-	_hint.visible = false                                  ## (the lesson says it; the pause menu has the controls)
-	var lv: Living = game._living()                       ## what clicking and E do on this piece, from the parts it has
-	var lid := lv != null and lv.has_hinges()
-	var key := lv != null and lv.has_key()
-	var parts: Array = ["Left-drag: turn", "Click: examine"]
-	if lid:
-		parts.append("Right-click or E: open and shut")
-	if key:
-		parts.append("Right-click the key: wind" if lid else "Right-click the key or E: wind")
-	_hint_label.text = Touch.words("    ".join(parts))
-	_hint.visible = false                                  ## (the lesson says it; the pause menu has the controls)
+	var lv: Living = game._living()
+	var controls := "Drag to turn · Tap to examine" if Touch.on else "Left-drag to turn · Click to examine"
+	if lv != null and (lv.has_hinges() or lv.has_key()):
+		controls += "\nHold a moving part to use it" if Touch.on else "\nRight-click a moving part to use it"
+	_hint_label.text = controls
+	_hint.visible = not game.tutor.active()
 	refresh_inspect(item)
 
 ## A finding's one heading: what kind of thing was noticed.
@@ -2995,6 +2990,7 @@ func occupied() -> Array:
 ## What may share the screen. A page held up (the catalogue, the ledger, the day's accounts) has it to itself; the ledger button
 ## stays away from the work, the inspection and the haggling.
 func _arbitrate() -> void:
+	_hint.visible = not cinema and game.state == "inspect" and not game.tutor.active()
 	var page := _supplies != null or _ledger != null or (_summary != null and is_instance_valid(_summary)) or reading() \
 			or (_document != null and is_instance_valid(_document))
 	for c: Control in [_actions, _guide, _tools, _appraisal, _appraisal_tab, _note_panel, _tip, _bench_prompt, _porch_prompt, _notice, _hours_row, _inspect, _haggle, _hint, _choices]:

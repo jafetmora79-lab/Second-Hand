@@ -56,6 +56,10 @@ func show_main() -> void:
 	_note = ""
 	_build()
 
+func set_notice(message: String) -> void:
+	_note = message
+	_build()
+
 func show_pause() -> void:
 	open = "pause"
 	page = ""
@@ -173,6 +177,8 @@ func _confirm(text: String, yes: String, then: Callable) -> void:
 func _main() -> void:
 	_box.add_child(UiStyle.logo(0.95))
 	_title("Pinecrest, winter 1956", 15)
+	if _note != "":
+		_title(_note, 14)
 	var saved: int = game.saved_day()
 	if saved > 0:
 		_button("Continue: day %d" % saved, "go", func() -> void:

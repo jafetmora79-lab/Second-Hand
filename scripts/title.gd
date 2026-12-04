@@ -1,5 +1,7 @@
 extends Control
 
+const ShopLoading = preload("res://scripts/shop_loading.gd")
+
 var menus := Menus.new()
 var entering := false
 
@@ -49,10 +51,9 @@ func _enter(action: String) -> void:
 	if entering:
 		return
 	entering = true
-	var label := UiStyle.read_label("Preparing the shop…", 20)
-	label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	label.offset_top = -80
-	add_child(label)
+	var loading := ShopLoading.show_on(self)
+	loading["word"].text = "Building the shop…"
+	loading["fill"].get_parent().hide()
 	if DisplayServer.get_name() == "headless":
 		await get_tree().process_frame
 	else:
@@ -62,5 +63,6 @@ func _enter(action: String) -> void:
 	if error != OK:
 		entering = false
 		get_tree().remove_meta("shop_entry")
-		label.text = "The shop could not be opened."
+		loading["curtain"].queue_free()
 		menus.show_main()
+		menus.set_notice("The shop could not be opened. Try again.")
