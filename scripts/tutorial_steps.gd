@@ -153,10 +153,10 @@ static func tour(g: Node3D) -> Array:
 	var pick_up := func() -> Rect2: return _button(g.ui._actions, act("Take a closer look"))
 	var piece := ["turn", "putdown", "inspect", "lens", "eye", "examine", "part"]     ## (looking at the piece any way is never held back: the lessons only ask for things in order)
 	var steps: Array = [
-		{"id": "look", "hold": true, "allow": [], "world": monitor,
+		{"id": "look", "hold": true, "allow": [],
 			"text": func() -> String: return "Drag to look around the shop." if Touch.on else ("Hold the left mouse button and drag to look around." if g._drag_look() else "Move your mouse to look around the shop."),
 			"icons": func() -> Array: return ["mouse_drag"] if g._drag_look() else [],
-			"when": func() -> bool: return g.state == "idle", "done": had.call("looked")},
+			"when": func() -> bool: return g.state in ["idle", "walking"], "done": func() -> bool: return m.get("looked", false) or g.state == "at_door"},
 		{"id": "door", "allow": ["monitor"], "icons": [], "world": monitor, "enter": func() -> void: g.call_first_customer(),
 			"text": "Someone's at the door. Check the monitor.",
 			"when": func() -> bool: return g.state == "at_door",   ## (not while they are still on the path)

@@ -669,6 +669,7 @@ func _build_tip() -> void:
 
 var _ledger: Control = null
 var _ledger_tab := "customers"
+var _ledger_record := ""
 var _ledger_body: VBoxContainer
 var _ledger_tabs: Dictionary = {}
 
@@ -720,6 +721,7 @@ func toggle_ledger() -> void:
 	if _ledger != null:
 		_ledger.queue_free()
 		_ledger = null
+		_ledger_record = ""
 		return
 	var dim := ColorRect.new()                               ## the shop dims behind the book; clicks stop here
 	dim.color = Color(0, 0, 0, 0.45)
@@ -749,7 +751,7 @@ func toggle_ledger() -> void:
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 8)
 	_ledger_tabs.clear()
-	var pages: Array = [["customers", "Customers"], ["antiques", "Antiques"], ["accounts", "Accounts"]]
+	var pages: Array = [["customers", "People"], ["antiques", "Items"], ["accounts", "Accounts"]]
 	if not (game.story.state["found"] as Array).is_empty():
 		pages.append(["case", "Private notes"])
 	if not (game.story.state["mail"] as Array).is_empty():
@@ -762,6 +764,7 @@ func toggle_ledger() -> void:
 		var key: String = t[0]
 		tb.pressed.connect(func() -> void:
 			_ledger_tab = key
+			_ledger_record = ""
 			_fill_ledger())
 		tabs.add_child(tb)
 		_ledger_tabs[key] = tb
@@ -780,7 +783,10 @@ func toggle_ledger() -> void:
 func _fill_ledger() -> void:
 	for key: String in _ledger_tabs.keys():
 		UiStyle.style_button(_ledger_tabs[key], "go" if key == _ledger_tab else "paper", 13)
+	var scroll := _ledger_body.get_parent() as ScrollContainer
+	scroll.scroll_vertical = 0
 	for c in _ledger_body.get_children():
+		_ledger_body.remove_child(c)
 		c.queue_free()
 	var rows: Array
 	match _ledger_tab:
@@ -789,43 +795,9 @@ func _fill_ledger() -> void:
 		"post":
 			_fill_post()
 		"customers":
-			rows = game.ledger_customers()
-			if rows.is_empty():
-				_ledger_body.add_child(_ink("Nobody has come through the door yet.", 13, UiStyle.INK_SOFT))
-			for r: Dictionary in rows:
-				_ledger_body.add_child(_ink(String(r["name"]), 18))
-				_ledger_body.add_child(_ink(String(r["facts"]), 13, UiStyle.INK_SOFT))
-				for n: String in r["notes"]:
-					var l := _ink("  \"%s\"" % n, 13)
-					l.custom_minimum_size = Vector2(680, 0)
-					_ledger_body.add_child(l)
+			_fill_people_almanac()
 		"antiques":
-			rows = game.ledger_antiques()
-			if rows.is_empty():
-				_ledger_body.add_child(_ink("You haven't bought anything yet.", 13, UiStyle.INK_SOFT))
-			for r: Dictionary in rows:
-				var row := HBoxContainer.new()
-				row.add_theme_constant_override("separation", 14)
-				var icon := TextureRect.new()
-				var path := "res://assets/ui/items/%s.png" % String(r.get("kind", ""))
-				if ResourceLoader.exists(path):
-					icon.texture = load(path) as Texture2D
-				icon.custom_minimum_size = Vector2(64, 64)
-				icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-				icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-				icon.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-				row.add_child(icon)
-				var col := VBoxContainer.new()
-				col.add_theme_constant_override("separation", 3)
-				col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				col.add_child(_ink(String(r["name"]), 18))
-				col.add_child(_ink(String(r["fate"]), 13, UiStyle.INK_SOFT))
-				for f: String in r["findings"]:
-					var l2 := _ink("- " + f, 13)
-					l2.custom_minimum_size = Vector2(600, 0)
-					col.add_child(l2)
-				row.add_child(col)
-				_ledger_body.add_child(row)
+			_fill_item_almanac()
 		_:
 			rows = game.ledger_accounts()
 			var total := 0
@@ -844,6 +816,169 @@ func _fill_ledger() -> void:
 				_ledger_body.add_child(_ink("On its way: %s, ordered Day %d, due Day %d." % [Craft.kit(o["id"])["name"], o["ordered"], o["arrives"]], 13, UiStyle.INK_SOFT))
 			var nd: int = game.next_rent_day(game.day)
 			_ledger_body.add_child(_ink("Profit on sales so far: $%d.   Rent paid: $%d.   Rent of $%d due on day %d." % [total, game.rent_paid_total, game.rent_for(nd), nd], 18))
+
+## A silhouette for an undiscovered person or an item without a thumbnail.
+class AlmanacSilhouette extends Control:
+	var person := false
+	func _draw() -> void:
+		var center := size * 0.5
+		var ink := Color(0.21, 0.15, 0.12)
+		if person:
+			draw_circle(center - Vector2(0, 13), 15.0, ink)
+			draw_rect(Rect2(center - Vector2(10, 1), Vector2(20, 12)), ink)
+			draw_colored_polygon(PackedVector2Array([
+				center + Vector2(-31, 27), center + Vector2(-27, 15), center + Vector2(-12, 6),
+				center + Vector2(12, 6), center + Vector2(27, 15), center + Vector2(31, 27)]), ink)
+		else:
+			draw_rect(Rect2(center - Vector2(24, 13), Vector2(48, 29)), ink)
+			draw_rect(Rect2(center - Vector2(28, 17), Vector2(56, 7)), ink)
+
+func _almanac_grid(columns := 5) -> GridContainer:
+	var grid := GridContainer.new()
+	grid.columns = columns
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 12)
+	_ledger_body.add_child(grid)
+	return grid
+
+func _almanac_picture(path: String, person: bool, locked: bool) -> Control:
+	if not (locked and person) and path != "" and ResourceLoader.exists(path):
+		var picture := TextureRect.new()
+		picture.texture = load(path) as Texture2D
+		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		if locked:
+			picture.modulate = Color(0.17, 0.12, 0.09)
+		return picture
+	var silhouette := AlmanacSilhouette.new()
+	silhouette.person = person
+	return silhouette
+
+func _almanac_tile(grid: GridContainer, title: String, path: String, person: bool, locked: bool, record := "") -> void:
+	var tile := VBoxContainer.new()
+	tile.custom_minimum_size.x = 126
+	var frame := Button.new()
+	frame.custom_minimum_size = Vector2(88, 88)
+	frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	frame.tooltip_text = title
+	frame.disabled = locked or record == ""
+	if not frame.disabled:
+		frame.pressed.connect(func() -> void:
+			_ledger_record = record
+			_fill_ledger())
+	for state_name: String in ["normal", "hover", "pressed", "disabled", "focus"]:
+		var style := StyleBoxFlat.new()
+		style.set_corner_radius_all(9)
+		style.set_border_width_all(2)
+		style.bg_color = Color("#b59871") if locked else Color("#d9c29a")
+		style.border_color = Color("#936a3b") if state_name in ["normal", "disabled"] else Color("#5a6a34")
+		if state_name == "focus":
+			style.draw_center = false
+		frame.add_theme_stylebox_override(state_name, style)
+	tile.add_child(frame)
+	var picture := _almanac_picture(path, person, locked)
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	picture.offset_left = 5
+	picture.offset_top = 5
+	picture.offset_right = -5
+	picture.offset_bottom = -5
+	frame.add_child(picture)
+	var caption := _ink(title, 13, UiStyle.INK_SOFT if locked else UiStyle.INK)
+	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tile.add_child(caption)
+	grid.add_child(tile)
+
+func _almanac_detail(title: String, path: String, person: bool) -> void:
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 12)
+	var picture := _almanac_picture(path, person, false)
+	picture.custom_minimum_size = Vector2(88, 88)
+	head.add_child(picture)
+	var heading := _ink(title, 20)
+	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(heading)
+	var back := _page_button("Back", "paper", func() -> void:
+		_ledger_record = ""
+		_fill_ledger())
+	back.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(back)
+	_ledger_body.add_child(head)
+	_ledger_body.add_child(_rule())
+
+func _fill_people_almanac() -> void:
+	var records := {}
+	for row: Dictionary in game.ledger_customers():
+		records[row["id"]] = row
+	if records.has(_ledger_record):
+		var entry: Dictionary = records[_ledger_record]
+		_almanac_detail(entry["name"], PORTRAITS % _ledger_record, true)
+		_ledger_body.add_child(_ink(entry["facts"], 15, UiStyle.INK_SOFT))
+		for note: String in entry["notes"]:
+			_ledger_body.add_child(_ink("“%s”" % note, 15))
+		return
+	var grid := _almanac_grid()
+	for roster: Dictionary in [People.FOLK, People.BUYERS, People.PASSERS, People.STORY, People.ROBBERS]:
+		for id: String in roster:
+			var known := records.has(id)
+			var title := String(records[id]["name"]) if known else "Unknown"
+			_almanac_tile(grid, title, PORTRAITS % id, true, not known, id)
+
+func _fill_item_almanac() -> void:
+	var by_kind := {}
+	for row: Dictionary in game.ledger_antiques():
+		var key := String(row["kind"])
+		if key == "":
+			key = "record:" + String(row["item_name"])
+		if not by_kind.has(key):
+			by_kind[key] = []
+		by_kind[key].append(row)
+	if by_kind.is_empty():
+		_ledger_body.add_child(_ink("Buy an antique to add it to the Ledger.", 15, UiStyle.INK_SOFT))
+		return
+	if not by_kind.has(_ledger_record):
+		var index := _almanac_grid()
+		for key: String in by_kind:
+			var latest: Dictionary = by_kind[key].back()
+			_almanac_tile(index, latest["item_name"], "res://assets/ui/items/%s.png" % latest["kind"], false, false, key)
+		return
+	var records: Array = by_kind[_ledger_record]
+	var latest: Dictionary = records.back()
+	var kind := String(latest["kind"])
+	var path := "res://assets/ui/items/%s.png" % kind
+	_almanac_detail(latest["item_name"], path, false)
+	var variants: Array = []
+	if FrontierItems.has_kind(kind):
+		for id: String in FrontierItems.ITEMS:
+			if FrontierItems.ITEMS[id]["kind"] == kind:
+				variants.append(id)
+	elif Items.KINDS.has(kind):
+		for i in range(1 + (Items.COPIES.get(kind, []) as Array).size()):
+			variants.append(str(i))
+	for id: String in Story.ITEMS:
+		if Story.ITEMS[id]["kind"] == kind:
+			variants.append("story:" + id)
+	var seen: Array = game.ledger_seen.get(kind, [])
+	if variants.size() > 1:
+		_ledger_body.add_child(_ink("Variants seen  %d / %d" % [variants.filter(func(id: String) -> bool: return id in seen).size(), variants.size()], 15))
+		var grid := _almanac_grid()
+		for i in variants.size():
+			var known: bool = variants[i] in seen
+			var owned := records.any(func(row: Dictionary) -> bool: return row["variant"] == variants[i] and row["fate"] == "on the shelf")
+			var caption := "Unseen"
+			if known:
+				caption = "Variation %d" % (seen.find(variants[i]) + 1)
+				if owned:
+					caption += "\nOn the shelf"
+			_almanac_tile(grid, caption, path, false, not known)
+		_ledger_body.add_child(_rule())
+	_ledger_body.add_child(_ink("Purchase history", 17))
+	for row: Dictionary in records:
+		_ledger_body.add_child(_ink(row["name"], 15))
+		_ledger_body.add_child(_ink(String(row["fate"]).capitalize(), 13, UiStyle.INK_SOFT))
+		for finding: String in row["findings"]:
+			_ledger_body.add_child(_ink("- " + finding, 13))
 
 ## A tick, a warning or a cross for a finding, drawn (the pixel font has no such symbols).
 class Mark extends Control:

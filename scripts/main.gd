@@ -255,7 +255,12 @@ func menu_continue() -> void:
 func menu_new() -> void:
 	if tiered and not late_warm and OS.has_feature("web") and bool(JavaScriptBridge.eval("location.search.indexOf('gate') >= 0")):
 		await _late_gate()                                    ## (a test: ?gate on the address walks the second pack's gate before the new week)
-	delete_save()                                         ## a new week is always walked through; "Skip tips" is that week's own
+	delete_save()
+	if not "cleaning" in craft.delivered:
+		craft.delivered.append("cleaning")
+	_equip()
+	if not "bench" in lessons:
+		lessons.append("bench") # The starter bench uses its existing first-use tool cards.
 	_leave_title()
 	if cinematics:
 		_play_intro()
@@ -335,6 +340,9 @@ func _intro_over() -> void:
 	_shop_view(true)
 	ui.veil_to(0.0, 0.0)
 	_start_day()
+	if not queue.is_empty() and queue[0].get("tutorial", false):
+		_opening_amos = true
+		_next_visitor()
 
 # ---- the day -----------------------------------------------------------------------------------------------------------------------
 
@@ -453,6 +461,8 @@ static func next_rent_day(d: int) -> int:
 	return ((maxi(d, 1) - 1) / RENT_EVERY + 1) * RENT_EVERY
 
 ## Brings the day's next caller up the lane now (the countdown in visits normally calls it; so do tests).
+var _opening_amos := false
+
 func _next_visitor() -> void:
 	if queue.is_empty():
 		_trading_done()
@@ -496,7 +506,9 @@ func _next_visitor() -> void:
 				info["name"] = People.FOLK[visitor["id"]]["name"]
 	visitor["info"] = info
 	figure = People.figure(info, visitor["id"])
-	figure.position = STREET
+	var start := Vector3(5.4, STREET.y, STREET.z) if _opening_amos else STREET
+	_opening_amos = false
+	figure.position = start
 	add_child(figure)
 	People.set_layers(figure, 2)                         ## outside: lit by the cold daylight and the porch lamp
 	state = "walking"
@@ -505,7 +517,7 @@ func _next_visitor() -> void:
 	_amos_window_cue = visitor.get("tutorial", false) and tutor.active() and tutor.tag == "tour"
 	var tw := create_tween()
 	var f0 := figure
-	tw.tween_property(figure, "position", LANE, STREET.distance_to(LANE) / WALK_SPEED)       ## along the lane, past the window
+	tw.tween_property(figure, "position", LANE, start.distance_to(LANE) / WALK_SPEED)        ## along the lane, past the window
 	tw.tween_callback(func() -> void: f0.look_at(PORCH + Vector3(0, 0, 0.001), Vector3.UP, true))
 	tw.tween_property(figure, "position", PORCH, LANE.distance_to(PORCH) / WALK_SPEED)
 	tw.tween_callback(_at_door)
@@ -2084,8 +2096,30 @@ func ledger_customers() -> Array:
 		if int(r["robbed"]) > 0:
 			facts.append("ROBBED THE SHOP")
 		facts.append_array(NpcMemory.story_words(r))
-		out.append({"name": name, "facts": ", ".join(facts), "notes": (r["notes"] as Array).duplicate()})
+		if id == "drifter" and (r["heard"] as Dictionary).has("drifter.them.name2"):
+			name = "Cal"
+		out.append({"id": id, "name": name, "facts": ", ".join(facts), "notes": (r["notes"] as Array).duplicate()})
 	return out
+
+## Seen variants are recorded only on inspection or purchase.
+var ledger_seen := {}
+
+static func ledger_variant(antique: Dictionary) -> String:
+	if antique.has("story"):
+		return "story:" + String(antique["story"])
+	if antique.has("id"):
+		return String(antique["id"])
+	return str(antique["variant"]) if antique.has("variant") else ""
+
+func _record_ledger_variant(antique: Dictionary) -> void:
+	var kind := String(antique.get("kind", ""))
+	var variant := ledger_variant(antique)
+	if kind == "" or variant == "":
+		return
+	if not ledger_seen.has(kind):
+		ledger_seen[kind] = []
+	if not variant in ledger_seen[kind]:
+		ledger_seen[kind].append(variant)
 
 ## Every piece you've bought, what you found on it, and where it went.
 func ledger_antiques() -> Array:
@@ -2097,7 +2131,7 @@ func ledger_antiques() -> Array:
 				fate = "sold to %s for $%d (%s$%d)" % [b["to"], b["sold_for"], "+" if int(b["sold_for"]) >= int(b["paid"]) else "-", absi(int(b["sold_for"]) - int(b["paid"]))]
 			"stolen":
 				fate = "stolen"
-		out.append({"name": "%s, from %s, day %d: paid $%d" % [b["name"], b["from"], b["day"], b["paid"]], "fate": fate, "findings": b["findings"], "kind": b.get("kind", "")})
+		out.append({"name": "%s, from %s, day %d: paid $%d" % [b["name"], b["from"], b["day"], b["paid"]], "fate": fate, "findings": b["findings"], "kind": b.get("kind", ""), "item_name": b["name"], "variant": b.get("ledger_variant", "")})
 	return out
 
 ## Each day's books, and today's so far.
@@ -2190,6 +2224,7 @@ func _animal_loop() -> void:
 ## Shows the guided first customer's tip for step `n`, only while that customer is here and only moving forward.
 ## What the shop points out when it first matters, one at a time, after the guided first customer.
 const HINTS := {
+	"first_clean": "Try the workbench (E) when you’re ready. Use the soft brush to lift dirt or the cloth to polish your purchase.",
 	"sell": "A buyer. Show a piece to hear an offer: what you paid is on each button. They only look at what they collect.",
 	"ledger": "The ledger (L) keeps your callers, your pieces and your accounts.",
 	"rent": "Rent falls due every seventh day, at closing. Keep enough in the till.",
@@ -2215,6 +2250,7 @@ func close_hint() -> void:
 func _hint_due(id: String) -> bool:
 	var calm := state == "idle"
 	match id:
+		"first_clean": return calm and day == 1 and not purchases.is_empty() and _work_waiting() and station() == Station.COUNTER
 		"sell": return state == "sell" and not stock.is_empty()
 		"catalogue": return calm and not stock.is_empty() and craft.delivered.is_empty() and craft.orders.is_empty()
 		"restore": return calm and not tools_owned.is_empty() and _work_waiting()
@@ -3147,7 +3183,7 @@ func _save_data() -> Dictionary:
 		shelf.append({"item": st["item"], "paid": st["paid"], "record": purchases.find(st.get("record", {}))})
 	var data := {"version": SAVE_VERSION, "day": day, "money": money, "standing": standing, "week_profit": week_profit, "rep": rep,
 		"town": town, "purchases": purchases, "accounts": accounts, "tutorial": tutorial, "seed": game_seed, "rng_state": rng.state,
-		"stock": shelf, "rent_paid_total": rent_paid_total, "ending": ending, "tools": tools_owned, "craft": craft.to_save(),
+		"stock": shelf, "ledger_seen": ledger_seen.duplicate(true), "rent_paid_total": rent_paid_total, "ending": ending, "tools": tools_owned, "craft": craft.to_save(),
 		"suspended": stock.find(suspended) if not suspended.is_empty() else -1, "bench_lamp": bench_lamp, "story": story.state.duplicate(true), "hints": hints.duplicate(true), "lessons": lessons.duplicate(), "marks": marks.duplicate(), "hour": game_hour, "night": _night}
 	return data
 
@@ -3206,6 +3242,16 @@ func load_game() -> bool:
 	_equip()
 	ending = String(d["ending"])
 	purchases = d["purchases"]
+	ledger_seen = (d.get("ledger_seen", {}) as Dictionary).duplicate(true)
+	for entry: Dictionary in d["stock"]:
+		var antique: Dictionary = entry["item"]
+		_record_ledger_variant(antique)
+		var record_index := int(entry.get("record", -1))
+		if record_index >= 0 and record_index < purchases.size():
+			var record: Dictionary = purchases[record_index]
+			if String(record.get("kind", "")) == "":
+				record["kind"] = antique.get("kind", "")
+			record["ledger_variant"] = ledger_variant(antique)
 	accounts = d["accounts"]
 	tutorial = int(d["tutorial"])
 	story.load_state((d.get("story", {}) as Dictionary).duplicate(true), day)
@@ -3306,6 +3352,7 @@ func start_inspect() -> void:
 	if item.is_empty():
 		return
 	state = "inspect"
+	_record_ledger_variant(item)
 	zoom = inspect_distance()
 	_lift(HELD_H)
 	ui.show_inspect(item)
@@ -4943,6 +4990,8 @@ func _buy(price: int) -> void:
 		if c["id"] in item["found"]:
 			found.append(String(c["text"]))
 	var bought := {"name": String(item["name"]), "kind": String(item["kind"]), "from": String(info["name"]), "day": day, "paid": price, "status": "shelf", "findings": found}
+	bought["ledger_variant"] = ledger_variant(item)
+	_record_ledger_variant(item)
 	purchases.append(bought)
 	if item.has("story"):
 		story.moved(String(item["story"]), "owned", day, "", price)

@@ -5,14 +5,14 @@ class_name Intro
 
 signal done
 
-const LENGTH := 12.0
+const LENGTH := 16.0
 ## [from, until, subtitle, eye at the start, looking at, eye at the end, looking at, outside?]
 const SHOTS := [
-	[0.0, 5.0, "When the auction house closed, I bought a little antique shop in Pinecrest.",
+	[0.0, 7.0, "Pinecrest, winter 1956. When the auction house closed, I used my savings to take over this little antique shop.",
 		Vector3(-2.8, 2.5, -13.0), Vector3(-0.9, 1.8, -4.0), Vector3(-1.9, 1.5, -8.4), Vector3(-0.9, 1.8, -4.0), true],
-	[5.0, 10.0, "The shelves are empty, and rent is due in seven days. Time to make my first deal.",
+	[7.0, 14.0, "The last owner sold the stock and left me a brush and a cloth. Rent is due in a week. I’ll have to start by buying well.",
 		Vector3(0.9, 1.85, -0.3), Vector3(-2.6, 1.3, -2.0), Vector3(0.7, 1.75, 0.2), Vector3(4.0, 1.0, 0.1), false],
-	[10.0, 12.0, "", Vector3(0.0, 1.78, 1.0), Vector3(0.0, 1.2, -2.2), Vector3(0.0, 1.62, 0.35), Vector3(0.0, 1.3, -2.2), false],
+	[14.0, 16.0, "", Vector3(0.0, 1.78, 1.0), Vector3(0.0, 1.2, -2.2), Vector3(0.0, 1.62, 0.35), Vector3(0.0, 1.3, -2.2), false],
 ]
 
 var game: Node3D
@@ -107,7 +107,7 @@ func _pose() -> void:
 	var k := smoothstep(0.0, 1.0, inverse_lerp(float(s[0]), float(s[1]), t))
 	game.intro_view((s[3] as Vector3).lerp(s[5], k), (s[4] as Vector3).lerp(s[6], k))
 	var dark := 1.0 - t / 1.4                              ## out of the dark at the start
-	for b: float in [5.0, 10.0]:                     ## and a short dip between shots
+	for b: float in [7.0, 14.0]:                     ## and a short dip between shots
 		dark = maxf(dark, 1.0 - absf(t - b) / 0.35)
 	_shade.color.a = clampf(maxf(dark, 0.35 if _card.visible else 0.0), 0.0, 1.0)
 

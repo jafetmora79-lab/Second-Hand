@@ -50,17 +50,16 @@ func run() -> void:
 	await wait(0.5)
 	check(g.state == "intro" and g.intro != null and g.queue.is_empty() and g.visits.next_in < 0.0, "a new game opens with the cinematic, nobody counting down")
 	g.intro.finish()
-	check(await until(func() -> bool: return g.state == "idle" and not g.ui.cinema and not g.queue.is_empty(), 40.0), "a new game opens day 1")
+	check(await until(func() -> bool: return g.state == "walking" and not g.ui.cinema and g.visitor.get("tutorial", false), 40.0), "the intro hands off to Amos already approaching the window")
 	var shown: int = g.get_children().filter(func(c: Node) -> bool: return c.has_node("Hit")).size()
 	check(g.stock.is_empty() and shown == 0, "no stock, and nothing on show in the displays (%d pieces)" % shown)
-	check(g.why_no_save() == "" and g.save_now() and g.has_save() and g.saved_day() == 1, "an untouched morning can be saved")
+	check(g.tools_owned == ["soft_brush", "cloth"] and g.craft.spent == 0, "the two starter tools are ready without a purchase")
 	# pause
-	check(await until(func() -> bool: return g.visits.next_in >= 0.0, 10.0), "a caller is on the way")
 	await esc()
-	var left: float = g.visits.next_in
+	var left: Vector3 = g.figure.position
 	check(paused and g.menus.open == "pause", "Escape pauses")
 	await wait(1.0)
-	check(is_equal_approx(g.visits.next_in, left), "the countdown to the caller stands still")
+	check(g.figure.position.is_equal_approx(left), "the approaching caller stands still")
 	await esc()
 	check(not paused and g.menus.open == "", "Escape again resumes")
 	# the first caller (the tour itself is tests/tutorial.gd's)
@@ -97,6 +96,21 @@ func run() -> void:
 	check(g.state == "haggle", "offering")
 	g.accept_ask()
 	check(await until(func() -> bool: return g.state == "idle", 40.0) and g.stock.size() == 1 and not g.ui._speech.visible, "bought, they leave, nothing said stays up")
+	# The almanac unlocks a portrait by visit and a family by purchase.
+	g.ui.toggle_ledger()
+	var body: VBoxContainer = g.ui._ledger_body
+	var people: GridContainer = body.get_child(0)
+	var amos: Button = people.get_child(0).get_child(0)
+	var stranger: Button = people.get_child(1).get_child(0)
+	check(not amos.disabled and stranger.disabled, "the caller's portrait opens and unseen callers remain locked")
+	amos.pressed.emit()
+	check(body.find_children("*", "Label", true, false).any(func(n: Node) -> bool: return "1 visit" in n.text), "the portrait opens the existing visit record")
+	g.ui._ledger_tabs["antiques"].pressed.emit()
+	var antiques: GridContainer = body.get_child(0)
+	check(antiques.get_child_count() == 1, "only the purchased antique family is listed")
+	antiques.get_child(0).get_child(0).pressed.emit()
+	check(body.find_children("*", "Label", true, false).any(func(n: Node) -> bool: return "Variants seen  1 /" in n.text), "the family displays seen and hidden variants")
+	g.ui.toggle_ledger()
 	# stations
 	check(g.station() == g.Station.COUNTER, "at the counter")
 	g.to_bench()
@@ -125,6 +139,7 @@ func run() -> void:
 	g.to_counter()
 	await wait(1.4)
 	# continue
+	var seen_before: Array = g.ledger_seen.get("music_box", []).duplicate()
 	g.save_game()
 	await fresh()
 	check(labels(g.menus).any(func(s: String) -> bool: return s.begins_with("Continue")), "with a save: Continue")
@@ -132,6 +147,7 @@ func run() -> void:
 	g.menu_continue()
 	check(g.intro == null, "continuing: no cinematic")
 	check(await until(func() -> bool: return g.state == "idle" and not g.ui.cinema, 40.0) and g.stock.size() == 1, "continuing brings the shelf back")
+	check(not seen_before.is_empty() and g.ledger_seen.get("music_box", []) == seen_before, "an inspected variant survives save and load")
 	g.menus.show_pause()
 	for pg in ["controls", "settings", "credits"]:
 		g.menus._go(pg)
