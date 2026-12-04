@@ -30,8 +30,6 @@ body { background: #1b1420; overflow: hidden; touch-action: none; color: #f6e7c4
    over to the title menu at 100% */
 #fill { height: 100%; width: 100%; background: linear-gradient(#f6cf7a, #c98f35 45%, #8e5a1d); transform: scaleX(0); transform-origin: left;
 	transition: transform .25s; will-change: transform; }
-#fill.opening { animation: creep 20s linear forwards; }
-@keyframes creep { 0% { transform: scaleX(.6); } 100% { transform: scaleX(.66); } }
 #percent { text-align: center; padding: 0 4vw; }
 #percent { font-size: 16px; text-shadow: 0 2px 0 #000; min-height: 1.2em; }
 #tip { font-size: min(18px, 3.6vw); color: #ffe3ae; text-align: center; padding: 0 4vw; min-height: 1.4em; text-shadow: 0 2px 0 #000; transition: opacity .4s; }
@@ -150,11 +148,11 @@ const engine = new Engine(GODOT_CONFIG);
 		loading = false;
 		clearInterval(turn);
 		fill.style.transform = getComputedStyle(fill).transform;      // from wherever it has got to...
-		fill.classList.remove('opening');
+		
 		void fill.offsetWidth;
 		fill.style.transform = 'scaleX(1)';                           // ...to full, and the game
-		el('percent').textContent = 'Ready';
-		setTimeout(() => overlay.classList.add('gone'), 300);
+		el('percent').textContent = 'Menu ready';
+		overlay.classList.add('gone');
 		setTimeout(() => overlay.remove(), 1000);
 	}
 
@@ -173,34 +171,21 @@ const engine = new Engine(GODOT_CONFIG);
 	}
 	// the right button works lids and moving parts: never the browser's own menu over the game
 	el('canvas').addEventListener('contextmenu', (e) => e.preventDefault());
-	let reported = false;
-	// the game calls these as it sets itself up behind this page (scripts/main.gd, _warm_behind_curtain): f runs 0 to 1
-	window.gameLoadProgress = function (f) {
+	window.gameLoadDone = function () {
 		if (!loading) return;
-		reported = true;
-		fill.style.transform = getComputedStyle(fill).transform;
-		fill.classList.remove('opening');
-		f = Math.min(1, Math.max(0, f));
-		fill.style.transform = 'scaleX(' + (0.6 + 0.4 * f) + ')';
-		el('percent').textContent = 'Loading ' + Math.floor(60 + 40 * f) + '%';
+		performance.mark('title-controls-ready');
+		finish();
 	};
-	window.gameLoadDone = function () { if (loading) finish(); };
 	engine.startGame({
 		'onProgress': function (current, total) {
-			if (current > 0 && total > 0) {
-				const part = Math.min(1, current / total);
-				if (part < 1) {
-					fill.style.transform = 'scaleX(' + (part * 0.6) + ')';
-					el('percent').textContent = 'Loading ' + Math.floor(part * 60) + '%';
-				} else if (!fill.classList.contains('opening') && !reported) {
-					fill.classList.add('opening');
-					el('percent').textContent = 'Loading 60%';
-				}
-			}
+			if (total <= 0) return;
+			const part = Math.min(1, current / total);
+			fill.style.transform = 'scaleX(' + part + ')';
+			el('percent').textContent = part < 1
+				? 'Downloading ' + Math.floor(part * 100) + '%'
+				: 'Starting the menu…';
 		},
-	}).then(function () {
-		setTimeout(function () { if (!reported && loading) finish(); }, 120000);     // (a build that never reports: open anyway; long, so a slow laptop still warming up is not let in early)
-	}, fail);
+	}).catch(fail);
 }());
 </script>
 </body>
