@@ -11,7 +11,7 @@ boot_splash/image="res://assets/ui/boot_splash.png"
 boot_splash/fullsize=true
 boot_splash/use_filter=true
 config/description="A winter antique shop: inspect, appraise, haggle."
-run/main_scene="res://main.tscn"
+run/main_scene="res://title.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 
 [display]

@@ -293,7 +293,7 @@ func _settings() -> void:
 
 ## "Teach me the workbench tools again": every lesson comes back the next time there is work for its tool.
 func _make_replay() -> Button:
-	if game == null or game.lessons.is_empty():
+	if open != "pause" or game == null or game.lessons.is_empty():
 		return null
 	var b := Button.new()
 	b.name = "Replay"

@@ -200,7 +200,18 @@ func _ready() -> void:
 		Prefs.load_prefs()
 		Prefs.apply_audio()
 		Prefs.apply_screen()
-		if title_menu:
+		if get_tree().has_meta("shop_entry"):
+			var action: String = get_tree().get_meta("shop_entry")
+			get_tree().remove_meta("shop_entry")
+			_title_view(false)
+			if DisplayServer.get_name() != "headless":
+				prep_on = true
+				await _prepare_entry()
+			if action == "continue":
+				menu_continue()
+			else:
+				menu_new()
+		elif title_menu:
 			_title_view()
 			if DisplayServer.get_name() != "headless":
 				prep_on = true
@@ -216,7 +227,7 @@ var menus: Menus
 var title_menu := true                     ## tests of the day itself start past the main menu
 
 ## The shop from the lane, still, snow falling: what the main menu stands in front of.
-func _title_view() -> void:
+func _title_view(show_menu := true) -> void:
 	state = "menu"
 	ui.set_cinema(true)
 	Outside.light_front(true)
@@ -228,7 +239,8 @@ func _title_view() -> void:
 	cine_cam.current = true
 	Sound.music("title", 0.0)
 	Sound.room(true)
-	menus.show_main()
+	if show_menu:
+		menus.show_main()
 
 func menu_continue() -> void:
 	if tiered and not late_warm:
@@ -255,7 +267,7 @@ func _leave_title() -> void:
 
 func to_main_menu() -> void:
 	Sound.hush(false)
-	get_tree().reload_current_scene()
+	get_tree().change_scene_to_file("res://title.tscn")
 
 ## "" if the week can be saved as it stands, else why not. The save holds a morning: a day under way can't be put back as it was.
 func why_no_save() -> String:
@@ -2510,6 +2522,15 @@ func _make_curtain() -> Dictionary:
 ## The warm-up stalls the page for a few seconds as each model and its shaders are first drawn (up to half a second at a time): the
 ## snow would jump and the title stutter. So it runs behind a still curtain, the start-up splash's own picture (the loading page's
 ## too), with a word that the shop is opening, and the title fades in once it is done.
+func _prepare_entry() -> void:
+	var curtain := _make_curtain()
+	var fill: ColorRect = curtain["fill"]
+	var word: Label = curtain["word"]
+	await _start_up(func(f: float) -> void:
+		fill.offset_right = 440.0 * f
+		word.text = "Preparing the shop: %d%%" % roundi(f * 100.0))
+	curtain["curtain"].queue_free()
+
 func _warm_behind_curtain() -> void:
 	if OS.has_feature("web"):                                  ## the page's own loading screen stays up, its bar run on from the download by this
 		var report := func(f: float) -> void: JavaScriptBridge.eval("window.gameLoadProgress && window.gameLoadProgress(%f)" % f)
@@ -3102,19 +3123,18 @@ func _open_day() -> void:
 
 # ---- saving: the week is kept between days (user://, the browser's own storage on the web) ---------------------------------------
 
-const SAVE_PATH := "user://week.save"
+const SAVE_PATH := WeekFile.PATH
 const SAVE_VERSION := 2                    ## 2: the dialogue's memory in each record, the town's events, rent every week
 ## What a save holds, with the values a new week starts from: an older save missing a field gets it from here.
 const SAVE_DEFAULTS := {"version": 2, "day": 1, "rent_paid_total": 0, "ending": "", "money": START_MONEY, "standing": STANDING_START, "week_profit": 0, "rep": {}, "town": {},
 	"purchases": [], "accounts": [], "tutorial": -1, "seed": DEFAULT_SEED, "rng_state": 0, "stock": []}
 
 func has_save() -> bool:
-	return FileAccess.file_exists(SAVE_PATH)
+	return WeekFile.exists()
 
 ## The day a saved week would continue from (0 if none or unreadable).
 func saved_day() -> int:
-	var d := _read_save()
-	return int(d.get("day", 0))
+	return WeekFile.day()
 
 func delete_save() -> void:
 	if test_session:
@@ -3158,14 +3178,7 @@ func _write_save(data: Dictionary) -> bool:
 var _morning := {}                         ## the week as this morning found it, before the day's callers were drawn
 
 func _read_save() -> Dictionary:
-	if not has_save():
-		return {}
-	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
-	if f == null:
-		return {}
-	var d = f.get_var()
-	f.close()
-	return d if d is Dictionary else {}
+	return WeekFile.read()
 
 ## Fills in what an older save didn't have (and refuses one from a newer game than this).
 static func migrate(d: Dictionary) -> Dictionary:
@@ -3290,7 +3303,7 @@ func _ending(books: String, due: int) -> void:
 	ui.show_closing(page, keep_on)
 
 func _restart() -> void:
-	get_tree().reload_current_scene()
+	get_tree().change_scene_to_file("res://title.tscn")
 
 func _stock_value() -> int:
 	var v := 0
