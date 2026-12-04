@@ -35,11 +35,11 @@ body { background: #1b1420; overflow: hidden; touch-action: none; color: #f6e7c4
 #percent { text-align: center; padding: 0 4vw; }
 #percent { font-size: 16px; text-shadow: 0 2px 0 #000; min-height: 1.2em; }
 #tip { font-size: min(18px, 3.6vw); color: #ffe3ae; text-align: center; padding: 0 4vw; min-height: 1.4em; text-shadow: 0 2px 0 #000; transition: opacity .4s; }
-#newgame { font: inherit; font-size: min(22px, 4.4vw); color: #2a1208; background: linear-gradient(#f6cf7a, #c98f35 55%, #a06d22); border: 3px solid #2a1208;
-	border-radius: 4px; padding: .5em 2.2em; cursor: pointer; box-shadow: 0 4px 0 #2a1208, 0 0 .8em rgba(255,166,72,.4); text-shadow: 0 1px 0 #ffe9b8; }
-#newgame:hover { background: linear-gradient(#ffe29a, #d9a040 55%, #b07a28); }
-#newgame:active { transform: translateY(2px); box-shadow: 0 2px 0 #2a1208; }
-#intro { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; z-index: 20; display: none; transition: opacity .8s; pointer-events: none; }
+#intro { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; z-index: 20; display: none; transition: opacity .8s; }
+#vwait { position: fixed; left: 0; right: 0; bottom: 7vh; z-index: 30; display: none; flex-direction: column; align-items: center; gap: 10px; color: #ffe3ae;
+	font-size: 15px; text-shadow: 0 2px 0 #000; pointer-events: none; }
+#vtrack { width: min(420px, 70vw); height: 10px; background: #1a0d08; border: 2px solid #c98f35; }
+#vfill { height: 100%; width: 100%; background: linear-gradient(#f6cf7a, #c98f35 45%, #8e5a1d); transform: scaleX(0); transform-origin: left; transition: transform .25s; }
 #credit { font-size: 11px; color: #b9a7ad; text-align: center; padding: 0 4vw; }
 #status-notice { display: none; max-width: 34em; margin: 0 2rem; background: #3b1c18; border: 2px solid #c98f35; padding: 1rem;
 	font: 15px/1.5 sans-serif; text-align: center; }
@@ -77,7 +77,8 @@ body { background: #1b1420; overflow: hidden; touch-action: none; color: #f6e7c4
 <canvas id="canvas">Your browser does not support the canvas tag.</canvas>
 <noscript>Your browser does not support JavaScript.</noscript>
 
-<video id="intro" src="intro.mp4" preload="auto" playsinline disablepictureinpicture></video>
+<video id="intro" preload="none" playsinline disablepictureinpicture></video>
+<div id="vwait"><div id="vtext">Opening up the shop...</div><div id="vtrack"><div id="vfill"></div></div></div>
 
 <div id="status">
 	<div id="shade"></div>
@@ -88,7 +89,6 @@ body { background: #1b1420; overflow: hidden; touch-action: none; color: #f6e7c4
 	</div>
 	<div id="foot">
 		<div id="status-notice" role="alert"></div>
-		<button id="newgame" type="button">New game</button>
 		<div id="tip"></div>
 		<div id="bar" role="progressbar" aria-label="Loading"><div id="track"><div id="fill"></div></div></div>
 		<div id="percent">Opening up the shop...</div>
@@ -99,7 +99,7 @@ body { background: #1b1420; overflow: hidden; touch-action: none; color: #f6e7c4
 
 <script src="index.js"></script>
 <script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":43066544,"index.wasm":35376909},"focusCanvas":true,"gdextensionLibs":[]};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":43066752,"index.wasm":35376909},"focusCanvas":true,"gdextensionLibs":[]};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -194,38 +194,59 @@ const engine = new Engine(GODOT_CONFIG);
 		fill.style.transform = 'scaleX(' + (0.6 + 0.4 * f) + ')';
 		el('percent').textContent = 'Loading ' + Math.floor(60 + 40 * f) + '%';
 	};
-	// New game from this page: the intro plays as a video over the loading (the browser plays it, so the game's stalls don't stop it), and
-	// the game starts its new week once both the video has ended and the game is ready (scripts/main.gd, _web_hooks)
+	// The game's own main menu comes first (its New game and Continue are the game's, scripts/main.gd): the shop is only warmed up once one
+	// of them is pressed. New game plays the intro as a video over this page (the browser plays it, so it keeps going while the game
+	// stalls) with the warm-up running behind it; Continue puts a black curtain with a bar over the warm-up.
 	const video = el('intro');
-	const newgame = el('newgame');
-	let wantNew = false, engineReady = false, videoDone = false;
-	function maybeStart() {
-		if (!engineReady || (wantNew && !videoDone)) return;
-		finish();
-		if (wantNew && window.gameStartNew) window.gameStartNew();
+	const vwait = el('vwait');
+	let videoDone = true, waitF = 0;
+	function showWait() {
+		vwait.style.display = videoDone ? 'flex' : 'none';
+		el('vfill').style.transform = 'scaleX(' + waitF + ')';
+		el('vtext').textContent = 'Opening up the shop... ' + Math.floor(waitF * 100) + '%';
 	}
+	window.gameVideoDone = false;
 	function videoOver() {
 		if (videoDone) return;
 		videoDone = true;
-		video.style.opacity = 0;
-		setTimeout(() => { video.style.display = 'none'; }, 900);
-		maybeStart();
+		window.gameVideoDone = true;
+		showWait();
 	}
 	video.addEventListener('ended', videoOver);
 	video.addEventListener('error', videoOver);
-	newgame.addEventListener('click', () => {
-		if (wantNew) return;
-		if (localStorage.getItem('wf_save') === '1' && !confirm('Start again? Your saved week will be lost.')) return;
-		wantNew = true;
-		window.gameNewRequested = true;
-		newgame.style.display = 'none';
-		if (window.gameIntroBegin) window.gameIntroBegin();
-		video.style.display = 'block';
+	window.gameVideoPlay = function () {
+		videoDone = false;
+		window.gameVideoDone = false;
+		waitF = 0;
+		video.style.transition = 'none';
 		video.style.opacity = 1;
+		video.style.display = 'block';
+		if (!video.getAttribute('src')) video.src = 'intro.mp4';
 		const run = video.play();
 		if (run && run.catch) run.catch(videoOver);
-	});
-	window.gameLoadDone = function () { if (loading) { engineReady = true; maybeStart(); } };
+	};
+	window.gameCurtain = function () {
+		videoDone = true;
+		window.gameVideoDone = true;
+		waitF = 0;
+		video.style.transition = 'none';
+		video.style.opacity = 1;
+		video.style.display = 'block';
+		showWait();
+	};
+	window.gameWait = function (f) { waitF = Math.min(1, Math.max(0, f)); showWait(); };
+	window.gameVideoHide = function () {
+		vwait.style.display = 'none';
+		video.style.transition = 'opacity .8s';
+		video.style.opacity = 0;
+		setTimeout(() => { video.style.display = 'none'; video.pause(); }, 900);
+	};
+	window.gameLoadDone = function () {
+		if (!loading) return;
+		finish();
+		video.preload = 'auto';                     // (the intro is fetched once the menu is up, not while the game downloads)
+		video.src = 'intro.mp4';
+	};
 	engine.startGame({
 		'onProgress': function (current, total) {
 			if (current > 0 && total > 0) {
