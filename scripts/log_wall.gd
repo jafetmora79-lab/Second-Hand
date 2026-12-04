@@ -141,8 +141,11 @@ static func build(root: Node3D, name: String, along_x: bool, at: float, u0: floa
 		var d := HALF_D + 0.025
 		var sill := o.position.y > 0.05
 		var bottom := o.position.y if sill else 0.0
-		_box(wall, along_x, at, o.position.x - j, o.position.x, bottom, o.end.y, -d, d, _frame)
-		_box(wall, along_x, at, o.end.x, o.end.x + j, bottom, o.end.y, -d, d, _frame)
+		# Cover the cut logs without leaving the inner jamb faces on the
+		# same planes as their end caps when both materials are two-sided.
+		var inset := 0.003
+		_box(wall, along_x, at, o.position.x - j, o.position.x + inset, bottom, o.end.y, -d, d, _frame)
+		_box(wall, along_x, at, o.end.x - inset, o.end.x + j, bottom, o.end.y, -d, d, _frame)
 		_box(wall, along_x, at, o.position.x - j - 0.04, o.end.x + j + 0.04, o.end.y, o.end.y + 0.11, -d - 0.01, d + 0.01, _frame)
 		if sill:
 			_box(wall, along_x, at, o.position.x - j - 0.05, o.end.x + j + 0.05, o.position.y - 0.075, o.position.y, -d - 0.05, d + 0.05, _frame)

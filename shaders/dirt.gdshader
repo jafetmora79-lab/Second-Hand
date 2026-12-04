@@ -24,6 +24,10 @@ varying vec3 inrm;
 void vertex() {
 	ip = (to_item * vec4(VERTEX, 1.0)).xyz;
 	inrm = mat3(to_item) * NORMAL;
+	// Separate the film from its exact source surface in view space.
+	vec4 view_pos = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	view_pos.z += 0.0004;
+	POSITION = PROJECTION_MATRIX * view_pos;
 }
 
 // One facing's dirt at cell coordinates g (0..grid), smooth across cells.

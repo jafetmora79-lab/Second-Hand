@@ -74,6 +74,17 @@ static func _backing(root: Node3D, pos: Vector3, size: Vector2, yaw: float, m: M
 	mi.rotation.y = yaw
 	root.add_child(mi)
 
+static func _pane(parent: Node3D, at: Vector3, size: Vector2, material: Material, yaw := 0.0) -> void:
+	var quad := QuadMesh.new()
+	quad.size = size - Vector2(0.004, 0.004)
+	var pane := MeshInstance3D.new()
+	pane.mesh = quad
+	pane.material_override = material
+	pane.position = at
+	pane.rotation.y = yaw
+	pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(pane)
+
 static func _box(root: Node3D, pos: Vector3, size: Vector3, m: Material) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var b := BoxMesh.new()
@@ -180,11 +191,14 @@ static func build(root: Node3D) -> Dictionary:
 	var glass := _mat(Color(0.8, 0.88, 0.95, 0.05), 0.05)
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	glass.metallic_specular = 0.8
+	glass.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var fw := FRONT_WINDOW
 	var fc := fw.get_center()
-	_box(shop, Vector3(fc.x, fc.y, -4.0), Vector3(fw.size.x, fw.size.y, 0.01), glass)
+	# A single sheet inset into the opening avoids overlapping front and back
+	# glass surfaces and keeps its edges away from the timber faces.
+	_pane(shop, Vector3(fc.x, fc.y, FRONT_WALL_Z - 0.015), fw.size, glass)
 	for mx: float in [fw.position.x + fw.size.x / 3.0, fw.position.x + fw.size.x * 2.0 / 3.0]:
-		_box(shop, Vector3(mx, fc.y, -4.0), Vector3(0.04, fw.size.y, 0.06), trim)
+		_box(shop, Vector3(mx, fc.y, FRONT_WALL_Z), Vector3(0.04, fw.size.y - 0.012, 0.06), trim)
 	var cold := OmniLight3D.new()
 	cold.position = Vector3(fc.x, fc.y + 0.05, -3.3)
 	cold.omni_range = 3.5
@@ -195,8 +209,8 @@ static func build(root: Node3D) -> Dictionary:
 	var sw := SIDE_WINDOW
 	var sc := sw.get_center()
 	var iron := _mat(Color(0.1, 0.1, 0.11), 0.5, 0.7)
-	_box(shop, Vector3(ROOM_R, sc.y, sc.x), Vector3(0.01, sw.size.y, sw.size.x), glass)
-	_box(shop, Vector3(ROOM_R, sc.y, sc.x), Vector3(0.05, sw.size.y, 0.03), trim)
+	_pane(shop, Vector3(ROOM_R + 0.015, sc.y, sc.x), sw.size, glass, PI * 0.5)
+	_box(shop, Vector3(ROOM_R, sc.y, sc.x), Vector3(0.05, sw.size.y - 0.012, 0.03), trim)
 	for i in 4:
 		var bz := sw.position.x + sw.size.x * (i + 0.5) / 4.0
 		_box(shop, Vector3(ROOM_R + 0.11, sc.y, bz), Vector3(0.018, sw.size.y + 0.06, 0.018), iron)

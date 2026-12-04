@@ -323,9 +323,9 @@ static var _lane: StandardMaterial3D
 ## The look of the sky at four times of day: morning, midday, sunset, night. Each: sky top, horizon, sun colour, sun energy, sun height (radians
 ## below level: the light's x rotation), sun bearing, snow brightness, ambient energy. set_time() blends between neighbours.
 const TIMES := [
-	{"name": "Morning", "top": Color(0.48, 0.6, 0.82), "horizon": Color(0.98, 0.82, 0.72), "sun": Color(1.0, 0.82, 0.66), "energy": 0.85, "pitch": -0.22, "yaw": 2.3, "snow": 0.95, "ambient": 0.35},
+	{"name": "Morning", "top": Color(0.48, 0.6, 0.82), "horizon": Color(0.80, 0.86, 0.95), "sun": Color(0.87, 0.93, 1.0), "energy": 0.85, "pitch": -0.22, "yaw": 2.3, "snow": 0.95, "ambient": 0.35},
 	{"name": "Midday", "top": Color(0.36, 0.56, 0.88), "horizon": Color(0.84, 0.9, 0.96), "sun": Color(1.0, 0.98, 0.94), "energy": 1.25, "pitch": -0.95, "yaw": 0.9, "snow": 1.0, "ambient": 0.38},
-	{"name": "Sunset", "top": Color(0.3, 0.3, 0.55), "horizon": Color(1.0, 0.52, 0.3), "sun": Color(1.0, 0.5, 0.28), "energy": 0.75, "pitch": -0.1, "yaw": -0.5, "snow": 0.8, "ambient": 0.3},
+	{"name": "Sunset", "top": Color(0.3, 0.3, 0.55), "horizon": Color(0.86, 0.64, 0.60), "sun": Color(1.0, 0.72, 0.55), "energy": 0.75, "pitch": -0.1, "yaw": -0.5, "snow": 0.8, "ambient": 0.3},
 	{"name": "Night", "top": Color(0.015, 0.02, 0.06), "horizon": Color(0.06, 0.08, 0.16), "sun": Color(0.55, 0.65, 0.95), "energy": 0.28, "pitch": -0.85, "yaw": 1.4, "snow": 0.38, "ambient": 0.22},
 ]
 
@@ -348,7 +348,7 @@ static func set_time(t: float) -> void:
 	_sun.light_energy = lerpf(a["energy"], b["energy"], f)
 	_sun.rotation = Vector3(lerpf(a["pitch"], b["pitch"], f), lerp_angle(a["yaw"], b["yaw"], f), 0)
 	var k := lerpf(a["snow"], b["snow"], f)
-	_snow.albedo_color = Color(0.93, 0.95, 1.0) * k
+	_snow.albedo_color = Color(0.89, 0.94, 1.0) * k
 	_lane.albedo_color = Color(0.78, 0.8, 0.86) * k
 
 ## The cold outdoor light also lights the shop's walls (layer 1) while the camera is outside.
