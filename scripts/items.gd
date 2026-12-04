@@ -228,9 +228,9 @@ const COPIES := {
 }
 
 ## One object as it comes through the door: a kind, which version (0 real, 1-4 copies), which of its clues apply, and so what it is really worth.
-static func make(kind: String, rng: RandomNumberGenerator, fake_chance: float = 0.2, force_variant: int = -1) -> Dictionary:
+static func make(kind: String, rng: RandomNumberGenerator, fake_chance: float = 0.2, force_variant: int = -1, all_damage := false) -> Dictionary:
 	if FrontierItems.has_kind(kind):
-		return FrontierItems.make(kind, rng, fake_chance, FrontierItems.id_at(kind, force_variant))
+		return FrontierItems.make(kind, rng, fake_chance, FrontierItems.id_at(kind, force_variant), all_damage)
 	var k: Dictionary = kind_info(kind)
 	var fake := rng.randf() < fake_chance
 	var variant := 0 if not fake else 1 + rng.randi() % 4
@@ -241,7 +241,7 @@ static func make(kind: String, rng: RandomNumberGenerator, fake_chance: float = 
 	var clues: Array = []
 	for c0: Dictionary in k["clues"]:
 		var c := c0.duplicate()
-		if c.has("damage") and rng.randf() < 0.45:
+		if c.has("damage") and not all_damage and rng.randf() < 0.45:
 			continue                                     ## not every piece is damaged
 		if fake and c["id"] in MARK_IDS:
 			if String(copy["label"]) != "":

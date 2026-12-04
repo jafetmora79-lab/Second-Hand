@@ -2585,7 +2585,7 @@ func _warm_up(report: Callable = Callable(), mode: int = 0) -> void:
 	for kind: String in Items.KINDS:
 		if mode != 0 and (mode == 1) != CORE_ITEMS.has(kind):
 			continue
-		total += float(maxi(1, (Items.kind_info(kind).get("variants", []) as Array).size())) * 2.0
+		total += float(maxi(1, (Items.kind_info(kind).get("variants", []) as Array).size()))
 	var done := 0.0
 	if Perf.on and mode != 2 and (OS.get_cmdline_user_args().has("--split") or (OS.has_feature("web") and bool(JavaScriptBridge.eval("location.search.indexOf('split') >= 0")))):   ## (a diagnosis: which part of the scene costs the first frame)
 		await _first_frame_split()
@@ -2636,38 +2636,35 @@ func _warm_up(report: Callable = Callable(), mode: int = 0) -> void:
 			continue
 		var variants := maxi(1, (Items.kind_info(kind).get("variants", []) as Array).size())
 		for v in variants:
-			for copy: float in [0.0, 1.0]:                       ## the real one and a copy: their marks are fitted once, here
-				if not is_inside_tree():
-					return
-				var it := Items.make(kind, dice, copy, v)
-				var t_i := Perf.now()
-				var n := Models.build(it)
-				Perf.add("Models.build", t_i)
-				var t_a := Perf.now()
-				if copy == 0.0:                                  ## (a copy shares the real piece's parts and shaders: its marks are all it adds)
-					Mechanism.attach(n, it)
-				Perf.add("Mechanism.attach", t_a)
-				var t_d := Perf.now()
-				if copy == 0.0:
-					Dirt.prepare(n)
-				Perf.add("Dirt.prepare", t_d)
-				n.position = Shop.MAT + Vector3(0, -0.02, 0)         ## inside the counter's top (as _warm): drawn, never seen, even if the
-				n.scale = Vector3.ONE * 0.02                         ## player is already in the shop on a slow machine while this runs
-				add_child(n)
-				var t_s := Perf.now()
-				if copy == 0.0:
-					Dirt.show(n, it)
-				Perf.add("Dirt.show", t_s)
-				var t_f := Perf.now()
-				await get_tree().process_frame
-				Perf.add("item first-draw frame", t_f)
-				if Perf.on:
-					print("[perf]     draw %s v%d copy%d: %.0f ms" % [kind, v, int(copy), float(Time.get_ticks_usec() - t_f) / 1000.0])
-				Perf.add("item total", t_i)
-				n.queue_free()
-				done += 1.0
-				if report.is_valid():
-					report.call(minf(done / total, 1.0))
+			# A forced variant fixes authenticity. Include every damage clue in one draw.
+			if not is_inside_tree():
+				return
+			var it := Items.make(kind, dice, 0.0, v, true)
+			var t_i := Perf.now()
+			var n := Models.build(it)
+			Perf.add("Models.build", t_i)
+			var t_a := Perf.now()
+			Mechanism.attach(n, it)
+			Perf.add("Mechanism.attach", t_a)
+			var t_d := Perf.now()
+			Dirt.prepare(n)
+			Perf.add("Dirt.prepare", t_d)
+			n.position = Shop.MAT + Vector3(0, -0.02, 0)         ## inside the counter's top (as _warm): drawn, never seen, even if the
+			n.scale = Vector3.ONE * 0.02                         ## player is already in the shop on a slow machine while this runs
+			add_child(n)
+			var t_s := Perf.now()
+			Dirt.show(n, it)
+			Perf.add("Dirt.show", t_s)
+			var t_f := Perf.now()
+			await get_tree().process_frame
+			Perf.add("item first-draw frame", t_f)
+			if Perf.on:
+				print("[perf]     draw %s v%d: %.0f ms" % [kind, v, float(Time.get_ticks_usec() - t_f) / 1000.0])
+			Perf.add("item total", t_i)
+			n.queue_free()
+			done += 1.0
+			if report.is_valid():
+				report.call(minf(done / total, 1.0))
 		for path: String in ["res://assets/items/%s.glb" % kind, "res://assets/items/%s_parts.glb" % kind]:
 			if ResourceLoader.exists(path):
 				_warm_keep.append(load(path))
