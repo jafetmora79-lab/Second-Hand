@@ -167,6 +167,9 @@ func run() -> void:
 	check(not g.free_look, "the cursor is free for the dialogue")
 	var before := questions()
 	check(not before.is_empty() and before.max() <= tall, "the question buttons are compact %s" % [before])
+	await step("talk")
+	check(press(g.ui._choices, "Ask_" + String(g.talk_choices()[0]["slot"])), "a real question button advances the tutorial")
+	await read_on()
 	# 11 inspect
 	await step("inspect", 1.0)
 	var body := g.item_node.find_child("Body", true, false) as MeshInstance3D
@@ -193,6 +196,13 @@ func run() -> void:
 	await frames(3)
 	check(g.tutor.note_rect() == panel and g.tutor._note.get_global_rect().position.distance_to(panel.position) < 1.0, "the panel doesn't move while the piece turns")
 	g.want_q = Quaternion(Vector3.UP, 1.2) * g.rest_q
+	await step("works")
+	g._living().wind()
+	if await until(func() -> bool: return g.tutor.step_id() in ["eye", "lens"], 6.0) and g.tutor.step_id() == "eye":
+		g.set_eye(true)
+		find_one("insight")
+		await step("eye_off")
+		g.set_eye(false)
 	# 16 lens
 	await step("lens", 1.0)
 	g.toggle_lens()
@@ -206,6 +216,10 @@ func run() -> void:
 	check(not g.tutor._next.visible, "the offer prompt has no separate acknowledgement")
 	check(press(g.ui._inspect, "Offer"), "the highlighted offer button can be pressed")
 	await step("negotiate", 1.0)
+	var patience_before: int = g.patience
+	check(press(g.ui._tactic_row, "Tactic_history"), "the history tactic is available")
+	check(g.patience == patience_before + 1, "asking about its history buys one patience pip")
+	await read_on()
 	g.accept_ask()
 	check(await until(func() -> bool: return g.state == "idle", 40.0), "the deal is done and he leaves")
 	# 21 ready

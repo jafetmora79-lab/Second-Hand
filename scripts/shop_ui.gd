@@ -2344,6 +2344,7 @@ func show_haggle(item: Dictionary, ask: int, patience: int) -> void:
 	for t: Array in game.tactics():
 		var kind := String(t[0])
 		var b := Button.new()
+		b.name = "Tactic_" + kind
 		b.text = String(t[1])
 		b.focus_mode = Control.FOCUS_NONE
 		UiStyle.style_button(b, "paper", 13)
@@ -2786,7 +2787,7 @@ func _fit_cards() -> void:
 			card.scale = Vector2(f, f)
 
 func _q_waiting() -> bool:
-	if not Touch.phone or _q_slots.is_empty():
+	if not Touch.phone or _q_slots.is_empty() or game.tutor.step_id() == "talk":
 		return false
 	for q: String in _q_slots:
 		if not q in _q_shut:

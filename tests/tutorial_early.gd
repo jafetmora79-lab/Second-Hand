@@ -128,6 +128,9 @@ func to_amos() -> void:
 	g.buzz_in()
 	check(await until(func() -> bool: return g.state == "talk", 40.0), "he comes in")
 	await read_on()
+	await gets_to("talk")
+	g.talk(String(g.talk_choices()[0]["slot"]))
+	await read_on()
 	await gets_to("inspect")
 func offer_and_finish() -> void:
 	if g.state != "haggle":
@@ -218,6 +221,10 @@ func run() -> void:
 	await wait(0.3)
 	paused = false
 	g.want_q = Quaternion(Vector3.UP, 1.2) * g.rest_q
+	g._living().wind()
+	for clue: Dictionary in g.item["clues"]:
+		if not clue["id"] in g.item["found"]:
+			g.item["found"].append(clue["id"])
 	await gets_to("offer")
 	await offer_and_finish()
 	# ---- an offer straight away, before any of it

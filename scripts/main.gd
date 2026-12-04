@@ -3446,14 +3446,15 @@ func _view(delta: float) -> void:
 		var window_x := lerpf(eye.x, amos.x, through_window)
 		var frame := Shop.FRONT_WINDOW
 		var edge := minf(window_x - frame.position.x, frame.end.x - window_x)
-		var cue := smoothstep(-0.3, 0.5, edge)
+		var cue := smoothstep(0.02, 0.34, edge)
 		if cue > 0.0:
-			var window := Vector3(frame.get_center().x, frame.get_center().y, Shop.FRONT_WALL_Z)
-			var target := Basis.looking_at(window.lerp(amos, 0.45) - eye)
-			want = want.slerp(target, cue * 0.9)
-			fov = lerpf(fov, SHOP_FOV * 0.82, cue)
+			var toward := (amos - eye).normalized()
+			want = want.slerp(Basis.looking_at(toward), cue)
+			eye += toward * (0.9 * cue)
+			fov = lerpf(fov, SHOP_FOV * 0.60, cue)
+			rate = TALK_EASE
 	_zoom_frame()
-	if _zoom_fov:
+	if _zoom_fov and not (_amos_window_cue and state == "walking" and tutor.active()):
 		if _zoom_dir != Vector3.ZERO:                      ## a free cursor: turned toward what it was on when Z went down
 			var ahead := (-want.z).normalized()
 			want = Basis.looking_at(ahead.slerp(_zoom_dir, ZOOM_PULL))
@@ -4085,7 +4086,6 @@ func _aim_at(p: Vector3) -> void:
 
 ## Looking around from behind the counter: turn the view, within what a person turning their head and shoulders could see.
 func _look(dyaw: float, dpitch: float) -> void:
-	_amos_window_cue = false
 	talk_focus = false
 	if monitor_view:
 		monitor_view = false                               ## (dragging leaves a monitor that was asked for; the view goes on from where it points)
