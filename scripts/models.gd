@@ -95,6 +95,12 @@ static func build_begin(item: Dictionary) -> Dictionary:
 				if living.chain != null:
 					living.chain.item = item
 				Perf.add("  build: Living.setup", t_l)
+		# The imported body stays put while lids, wheels, and keys move.
+		# Record its center before workbench mechanisms modify the model.
+		if living != null:
+			var body := model.find_child("Body", true, false) as MeshInstance3D
+			if body != null and body.mesh != null:
+				root.set_meta("turn_center", _rel(root, body) * body.get_aabb().get_center())
 		t0 = Perf.now()
 		tris = _aim_clues(root, model, item["clues"])
 		Perf.add("  build: _aim_clues", t0)
@@ -136,6 +142,10 @@ static func build_step(st: Dictionary) -> bool:
 	root.add_child(body)
 	Perf.add("  build: trimesh colliders", t_h)
 	return true
+
+## Rotation center in item space. Ordinary models already center on their fitted bounds.
+static func turn_center(item_root: Node3D) -> Vector3:
+	return item_root.get_meta("turn_center", Vector3.ZERO)
 
 ## How high the piece's own centre must be for its underside to rest on a surface `above` the reference height (turned only about
 ## the vertical, as it lies on the mat).

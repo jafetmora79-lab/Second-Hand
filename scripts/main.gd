@@ -1281,9 +1281,12 @@ func start_restore(st: Dictionary) -> void:
 	_bench_ready = false
 	var tw := create_tween()
 	var held_y := minf(BENCH_SPOT.y + HOLD_LIFT, Shop.COUNTER_TOP + 0.03 + reach_of(n) * bench_scale(n) * 1.0)    ## just clear of the mat: it sits on it, the lamp's pool on it
-	tw.tween_property(n, "global_position", Vector3(BENCH_SPOT.x, held_y, BENCH_SPOT.z), 0.6).set_trans(Tween.TRANS_SINE)
 	FrontierBench.bench_size = bench_scale(n)
-	tw.parallel().tween_property(n, "scale", Vector3.ONE * FrontierBench.bench_size, 0.6)
+	var target_scale := Vector3.ONE * FrontierBench.bench_size
+	var target_center := Vector3(BENCH_SPOT.x, held_y, BENCH_SPOT.z)
+	var origin := target_center - Basis(n.global_basis.get_rotation_quaternion()).scaled(target_scale) * Models.turn_center(n)
+	tw.tween_property(n, "global_position", origin, 0.6).set_trans(Tween.TRANS_SINE)
+	tw.parallel().tween_property(n, "scale", target_scale, 0.6)
 	tw.tween_callback(func() -> void:
 		if restoring and restore_st == st:
 			_bench_ready = true)
@@ -1878,7 +1881,11 @@ func _bench_frame() -> void:
 	if n == null or not is_instance_valid(n):
 		return
 	if _bench_ready:
-		n.quaternion = n.quaternion.slerp(bench_q, 0.08 if _finishing else 0.5)
+		if not n.quaternion.is_equal_approx(bench_q):
+			var center := Models.turn_center(n)
+			var offset := n.basis * center
+			n.quaternion = n.quaternion.slerp(bench_q, 0.08 if _finishing else 0.5)
+			n.position += offset - n.basis * center
 		_rest_on_mat(n, get_process_delta_time())
 	if _finishing:
 		return
@@ -2866,10 +2873,7 @@ func _place_item() -> void:
 		Mechanism.attach(item_node, item)                ## the working insides (and the model fixed so they can move)
 		Dirt.prepare(item_node)
 	pivot.add_child(item_node)
-	if item["kind"] == "music_box":
-		var body := item_node.find_child("Body", true, false) as MeshInstance3D
-		if body != null and body.mesh != null:
-			item_node.position = -item_node.to_local(body.to_global(body.get_aabb().get_center()))
+	item_node.position = -Models.turn_center(item_node)
 	if item.has("seller"):
 		Condition.presoil(item)                          ## (a caller's piece: its dirt, tarnish and rust, as it will be on the bench)
 	Dirt.show(item_node, item)
