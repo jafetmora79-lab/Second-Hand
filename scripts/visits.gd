@@ -13,7 +13,7 @@ class_name Visits
 const PACE := {
 	"first": [3.0, 8.0] ,       ## from opening to the first ring
 	## from one caller wholly gone to the next ring, by the best equipment delivered: the less there is to do at the bench, the sooner
-	"gap": {"idle": [4.0, 8.0], "none": [4.0, 8.0], "cleaning": [15.0, 25.0], "mechanical": [22.0, 35.0], "advanced": [30.0, 45.0], "precision": [40.0, 60.0]},
+	"gap": {"idle": [3.0, 6.0], "none": [3.0, 6.0], "cleaning": [12.0, 20.0], "mechanical": [18.0, 28.0], "advanced": [26.0, 38.0], "precision": [34.0, 50.0]},
 	"idle": "idle",              ## ...and with equipment but nothing at the bench to use it on, this tier's gap
 	"quiet": [60.0, 90.0],       ## ...now and then, a quiet spell instead (only in a fully equipped shop with work waiting)
 	"quiet_chance": 0.15,

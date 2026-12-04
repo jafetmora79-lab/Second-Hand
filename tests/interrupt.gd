@@ -234,7 +234,7 @@ func run() -> void:
 		else:
 			lo = minf(lo, v.next_in)
 			hi = maxf(hi, v.next_in)
-	check(lo >= 35.0 and hi <= 60.0 and quiet > 20 and quiet < 120, "gaps run %.0f-%.0f s, with quiet spells now and then (%d of 400)" % [lo, hi, quiet])
+	check(lo >= 33.0 and hi <= 50.5 and quiet > 20 and quiet < 120, "gaps run %.0f-%.0f s, with quiet spells now and then (%d of 400)" % [lo, hi, quiet])
 	v.open_day(false)
 	check(v.next_in >= 4.0 and v.next_in <= 8.0, "the first caller comes %.1f s after opening" % v.next_in)
 	v.ring()

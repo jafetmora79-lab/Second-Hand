@@ -395,6 +395,13 @@ func _start_day() -> void:
 			if v["type"] == "seller" and v["id"] == "drifter" and not v.get("legit", false) and rng.randf() < _drifter_risk():
 				v["type"] = "robber"
 	_add_passers(today)
+	_demand_calls = 0
+	if day == 1 and tutorial == 0:                      ## the second seller: a piece that looks better than it is (see _roll_piece)
+		for v: Dictionary in queue:
+			if v["type"] == "seller" and not v.get("tutorial", false):
+				v["trap"] = true
+				v["legit"] = true
+				break
 	var told := _plan_story()
 	ui.show_day_title("Day %d" % day, _day_line())
 	state = "idle"
@@ -540,6 +547,8 @@ func _roll_piece() -> Dictionary:
 	var kind: String = kinds[rng.randi() % kinds.size()]
 	if visitor.get("tutorial", false):
 		kind = "music_box"                               ## the guided piece: a real one
+	elif visitor.get("trap", false):
+		kind = "toy_car"                                 ## the first real decision: a true Brandt mark on a tin car whose mainspring is broken
 	var fake_chance := float(DialogueManager.style(visitor["id"]).get("fake_chance", 0.18))
 	if visitor.get("legit", false):
 		fake_chance = 0.0
@@ -551,6 +560,8 @@ func _roll_piece() -> Dictionary:
 		story.moved(String(visitor["story"]), "offered", day)
 	else:
 		it = Items.make("jug" if visitor.get("epilogue", false) else kind, rng, 0.0 if visitor.get("epilogue", false) else fake_chance)
+	if visitor.get("trap", false) and not visitor.has("story"):
+		it = Items.make("toy_car", rng, 0.0, 0, true)    ## (real, and with every flaw it can have: the mark says "valuable", the key says "broken")
 	if visitor.has("test_item"):                          ## (developer testing: the piece chosen)
 		it = visitor["test_item"]
 	if visitor.get("epilogue", false):
@@ -735,8 +746,61 @@ func _missed_caller() -> void:
 
 ## Starts the countdown to the next caller, as quick as the shop's equipment and waiting work allow.
 func _schedule_next() -> void:
+	_balance_queue()
 	visits.tier = _pace_tier()
 	visits.schedule(true)
+
+## Who is called next follows what the shop holds and has: with things on the shelves a buyer comes (all the sooner if the till is
+## low); with bare shelves and money in hand, a seller. The day's queue is moved or topped up (a few extra callers at most, and none
+## late in the afternoon), never taken from a story caller or a rent-day buyer.
+const MAX_DEMAND_CALLS := 4
+var _demand_calls := 0
+
+func _sellable_count() -> int:
+	var n := 0
+	for st: Dictionary in stock:
+		for b: String in People.BUYERS:
+			if st["item"]["cat"] in wants(b):
+				n += 1
+				break
+	return n
+
+func _balance_queue() -> void:
+	if visits.hours != "open" or (not queue.is_empty() and queue[0].get("tutorial", false)):
+		return
+	var sellable := _sellable_count()
+	var kept := stock.size()
+	var last := String(visitor.get("type", ""))
+	var want := "seller"
+	if sellable > 0 and (money < 150 or kept >= 3 or last == "seller"):
+		want = "buyer"
+	elif kept < 3 and money >= 80:
+		want = "seller"
+	elif sellable > 0:
+		want = "buyer"
+	var at := -1
+	for i in queue.size():
+		var v: Dictionary = queue[i]
+		if v["type"] == want and not v.get("many", false) and not v.has("story") and not v.get("epilogue", false) and not v.get("tutorial", false):
+			at = i
+			break
+	if at > 0:
+		queue.insert(0, queue.pop_at(at))
+	elif at < 0 and _demand_calls < MAX_DEMAND_CALLS and game_hour < 17.0 and not (want == "seller" and money < 40) \
+			and not queue.any(func(q: Dictionary) -> bool: return q["type"] == "story" or q.has("enc") or q.has("story")):
+		var dice := RandomNumberGenerator.new()
+		dice.seed = game_seed * 31 + day * 7 + _demand_calls
+		_demand_calls += 1
+		if want == "buyer":
+			var who := "decorator" if _wants_any("decorator") and not _wants_any("collector_b") else "collector_b"
+			queue.insert(0, {"type": "buyer", "id": who})
+		else:
+			var ids := ["trapper", "widow", "kid", "collector"].filter(func(i: String) -> bool:
+				return i != String(visitor.get("id", "")) and not queue.any(func(q: Dictionary) -> bool: return q["id"] == i))
+			if ids.is_empty():
+				return
+			queue.insert(0, {"type": "seller", "id": ids[dice.randi() % ids.size()], "legit": dice.randf() < 0.6})
+		day_total += 1
 
 ## The best kit delivered ("none" without one); the "idle" tier if there is nothing at the bench to use it on. A shop shut for a
 ## while keeps the longest gap, so stepping away doesn't use up the day's callers any faster than before.
@@ -1793,6 +1857,13 @@ func order_kit(id: String) -> bool:
 	Sound.play("till", -6.0)
 	_bench_shown = false
 	return true
+
+## After a sale: what it cost, what it fetched, and what the rent still asks.
+func _sale_note(price: int, paid: int) -> void:
+	var gain := price - paid
+	var due := next_rent_day(day)
+	var when := "tonight" if due == day else "on day %d" % due
+	ui.toast("Paid $%d, sold for $%d: %s$%d.  In the till: $%d. Rent of $%d is due %s." % [paid, price, "profit +" if gain >= 0 else "loss -", absi(gain), money, rent_for(due), when])
 
 ## What paying `price` now leaves in the till, set against the next rent.
 func rent_note(price: int) -> String:
@@ -5274,6 +5345,7 @@ func offer_accept() -> void:
 	_rec(visitor["id"])["sold_to_them"] = int(_rec(visitor["id"])["sold_to_them"]) + 1
 	_trust(visitor["id"], 3)
 	ui.cash(price)
+	_sale_note(price, int(deal["paid"]))
 	if deal["node"] != null and is_instance_valid(deal["node"]):
 		(deal["node"] as Node3D).queue_free()
 	stock.erase(deal)
@@ -5389,6 +5461,7 @@ func sell_accept() -> void:
 	visitor["sold_name"] = String(it["name"])
 	week_profit += ask - int(deal["paid"])
 	ui.cash(ask)
+	_sale_note(ask, int(deal["paid"]))
 	if deal["node"] != null and is_instance_valid(deal["node"]):
 		(deal["node"] as Node3D).queue_free()
 	stock.erase(deal)
