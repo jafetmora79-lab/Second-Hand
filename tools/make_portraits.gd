@@ -4,13 +4,16 @@ extends SceneTree
 ## then let Godot import them:
 ##   godot --path . -s tools/make_portraits.gd
 ##   godot --headless --path . --import
+## Add `-- --silhouettes` to generate just the Ledger cutouts, using the same framing.
 const SIZE := 144
 
 func _initialize() -> void:
 	call_deferred("run")
 
 func run() -> void:
-	DirAccess.make_dir_recursive_absolute("res://assets/ui/portraits")
+	var silhouettes := OS.get_cmdline_user_args().has("--silhouettes")
+	var output := "res://assets/ui/silhouettes" if silhouettes else "res://assets/ui/portraits"
+	DirAccess.make_dir_recursive_absolute(output)
 	var folk := {}
 	for table: Dictionary in [People.FOLK, People.PASSERS, People.ROBBERS, People.BUYERS, People.STORY]:
 		folk.merge(table)
@@ -18,11 +21,12 @@ func run() -> void:
 		var view := SubViewport.new()
 		view.size = Vector2i(SIZE, SIZE)
 		view.own_world_3d = true
+		view.transparent_bg = silhouettes
 		view.msaa_3d = Viewport.MSAA_4X
 		view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		root.add_child(view)
 		var env := Environment.new()
-		env.background_mode = Environment.BG_COLOR
+		env.background_mode = Environment.BG_CLEAR_COLOR if silhouettes else Environment.BG_COLOR
 		env.background_color = Color(0.2, 0.11, 0.07)
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_color = Color(1.0, 0.86, 0.72)
@@ -76,7 +80,17 @@ func run() -> void:
 		while Time.get_ticks_msec() < end:
 			await process_frame
 		await RenderingServer.frame_post_draw
-		view.get_texture().get_image().save_png("res://assets/ui/portraits/%s.png" % id)
+		var portrait := view.get_texture().get_image()
+		if silhouettes:
+			# Keep only the model's coverage. Locked portraits never ship facial detail.
+			portrait.convert(Image.FORMAT_RGBA8)
+			var data := portrait.get_data()
+			for offset in range(0, data.size(), 4):
+				data[offset] = 54
+				data[offset + 1] = 38
+				data[offset + 2] = 31
+			portrait = Image.create_from_data(SIZE, SIZE, false, Image.FORMAT_RGBA8, data)
+		portrait.save_png("%s/%s.png" % [output, id])
 		print("portrait: ", id)
 		view.queue_free()
 		await process_frame

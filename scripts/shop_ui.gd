@@ -842,12 +842,12 @@ func _almanac_grid(columns := 5) -> GridContainer:
 	return grid
 
 func _almanac_picture(path: String, person: bool, locked: bool) -> Control:
-	if not (locked and person) and path != "" and ResourceLoader.exists(path):
+	if path != "" and ResourceLoader.exists(path):
 		var picture := TextureRect.new()
 		picture.texture = load(path) as Texture2D
 		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		if locked:
+		if locked and not person:
 			picture.modulate = Color(0.17, 0.12, 0.09)
 		return picture
 	var silhouette := AlmanacSilhouette.new()
@@ -923,7 +923,8 @@ func _fill_people_almanac() -> void:
 		for id: String in roster:
 			var known := records.has(id)
 			var title := String(records[id]["name"]) if known else "Unknown"
-			_almanac_tile(grid, title, PORTRAITS % id, true, not known, id)
+			var path := (PORTRAITS if known else "res://assets/ui/silhouettes/%s.png") % id
+			_almanac_tile(grid, title, path, true, not known, id)
 
 func _fill_item_almanac() -> void:
 	var by_kind := {}
