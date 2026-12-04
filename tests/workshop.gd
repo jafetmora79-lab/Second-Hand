@@ -64,7 +64,7 @@ func run() -> void:
 	root.add_child(g)
 	await wait(0.5)
 	g.skip_tutorial()
-	g.hints["off"] = true
+	g.hints["off"] = false
 	g.queue.clear()
 	g.state = "idle"
 	# ---- one condition from the first look
@@ -102,6 +102,7 @@ func run() -> void:
 	g.craft.delivered = ["cleaning"]
 	g.tools_owned = []
 	g._equip()
+	await step("bench_ready")
 	g.to_bench()
 	check(await until(func() -> bool: return g.station() == g.Station.BENCH and g.ui.actions_owner == "bench", 5.0), "at the bench")
 	var labels: Array = g.ui._actions.get_children().filter(func(c: Node) -> bool: return c is Button and not c.is_queued_for_deletion()).map(func(c: Button) -> String: return c.text)
@@ -111,6 +112,8 @@ func run() -> void:
 	await shot("2_bench")
 	g.open_selection()
 	check(g.browsing != "", "looking at the %s display" % g.browsing)
+	var displays: Array = g.ui._actions.get_children().filter(func(c: Node) -> bool: return c is Button and not c.is_queued_for_deletion()).map(func(c: Button) -> String: return c.text)
+	check(["Vitrine", "Left shelf", "Right shelf"].all(func(label: String) -> bool: return label in displays), "each display is named directly")
 	await step("choose")
 	g.browsing = g.area_of(st["slot"])
 	await wait(1.3)

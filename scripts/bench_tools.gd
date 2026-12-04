@@ -324,12 +324,32 @@ func update(delta: float, aim: Dictionary) -> void:
 			state = "contact" if press else "idle"
 			m.global_transform = _animate(m, target, aim, press, delta)
 	_pose = m.global_transform
-	tip_world = m.global_position
+	tip_world = target.origin if state == "contact" and held in ["soft_brush", "cloth"] else m.global_position
+	if state in ["idle", "contact", "pickup"] and aim.get("hit", false) and held in ["soft_brush", "cloth"]:
+		# The cleaning pad has width. A clear line along the handle alone
+		# still lets its corners clip through a tilted lid or case.
+		m.global_position += _pad_clearance(m, aim["pos"], aim["normal"])
 	axis_world = m.global_transform.basis.y.normalized()
 	normal_world = aim.get("normal", normal_world)
 	touching = state == "contact"
 	_feedback(aim, delta)
 	_was_pressing = touching
+
+## Lift the visible pad only enough to clear the contact plane. Scrubbing and
+## effects still use the exact hit point, rather than the offset display mesh.
+func _pad_clearance(tool: Node3D, point: Vector3, normal: Vector3) -> Vector3:
+	var low := INF
+	for part: Node3D in tool.get_children():
+		if not part is MeshInstance3D or not part.visible:
+			continue
+		var shape: MeshInstance3D = part
+		var box := shape.get_aabb()
+		var xf := shape.global_transform
+		var center := xf * box.get_center()
+		var half := box.size * 0.5
+		var extent := absf(normal.dot(xf.basis.x)) * half.x + absf(normal.dot(xf.basis.y)) * half.y + absf(normal.dot(xf.basis.z)) * half.z
+		low = minf(low, normal.dot(center - point) - extent)
+	return normal * maxf(0.0, 0.0008 - low)
 
 ## Where the held tool should be, before its own movement: the tip on the surface (or hovering), the handle toward your hand.
 func _target(aim: Dictionary) -> Transform3D:

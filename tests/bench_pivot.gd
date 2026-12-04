@@ -51,6 +51,7 @@ func run() -> void:
 		await create_timer(0.6).timeout
 		var turned := node.to_global(center)
 		check(Vector2(turned.x - anchor.x, turned.z - anchor.z).length() < 0.002, kind + " turns in place")
+		await check_tools(game, node, kind)
 		game.stop_restore()
 		game._settle_return()
 		check(node.global_transform.is_equal_approx(game._seat(node, slot)), kind + " returns to its shelf")
@@ -59,3 +60,32 @@ func run() -> void:
 		await process_frame
 	print("RESULT: bench_pivot, %d failures" % failures)
 	quit(1 if failures else 0)
+
+
+func check_tools(game: Node3D, node: Node3D, kind: String) -> void:
+	var center: Vector2 = game.cam.unproject_position(node.to_global(Models.turn_center(node)))
+	for offset: Vector2 in [Vector2.ZERO, Vector2(0, -12), Vector2(12, 0), Vector2(-12, 0), Vector2(0, 12)]:
+		game.bench_mouse = center + offset
+		var hit: Dictionary = game._tool_aim()
+		if hit.get("hit", false):
+			break
+	var aim: Dictionary = game._tool_aim()
+	check(aim.get("hit", false), kind + " has an aimable surface after rotation")
+	if not aim.get("hit", false):
+		return
+	var tools: BenchTools = game.bench_tools
+	for id: String in ["soft_brush", "cloth"]:
+		game.select_tool(id)
+		for pressing: bool in [false, true]:
+			aim["press"] = pressing
+			aim["moving"] = pressing
+			for frame in 3:
+				tools.update(0.5, aim)
+			var tip: Vector3 = aim["pos"]
+			var normal: Vector3 = aim["normal"]
+			var min_height := INF
+			var model: Node3D = tools.models[id]
+			for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+				for vertex: Vector3 in mesh.mesh.get_faces():
+					min_height = minf(min_height, normal.dot(mesh.to_global(vertex) - tip))
+			check(min_height >= -0.0001, "%s %s stays outside the surface (%s)" % [kind, id, "pressed" if pressing else "hover"])

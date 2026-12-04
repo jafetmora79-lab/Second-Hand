@@ -1325,13 +1325,15 @@ func show_bench_choices(can_choose: bool, message: String = "", pending: bool = 
 	_show_note(message)
 
 ## While choosing a piece: back, and the other displays.
-func show_selection(several: bool) -> void:
+func show_selection() -> void:
 	hide_actions()
 	actions_owner = "select"
 	_action("Back", func() -> void: game.close_selection(), "paper")
-	if several:
-		_action("<", func() -> void: game.turn_selection(-1), "paper")
-		_action(">", func() -> void: game.turn_selection(1), "paper")
+	var available: Array = game.browse_areas()
+	for area: String in ["case", "left", "front"]:
+		_action(game.AREA_LABELS[area], func() -> void: game.select_display(area), "go" if game.browsing == area else "paper")
+		var button := _actions.get_child(_actions.get_child_count() - 1) as Button
+		button.disabled = not area in available
 
 ## Over the displays: the pointed-at piece's name and what can be done for it; now and then a glint on the finished ones.
 var _tag: PanelContainer

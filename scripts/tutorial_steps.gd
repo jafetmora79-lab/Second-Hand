@@ -314,9 +314,12 @@ static func bench_tour(g: Node3D) -> Array:
 	var here := func() -> bool: return g.at_bench          ## (a caller to see to: the lesson waits where it was, and its progress is kept)
 	var names := {"soft_brush": "soft brush", "cloth": "cloth", "screwdriver": "screwdriver", "tweezers": "tweezers", "rust_brush": "rust brush", "oiler": "oil can"}
 	var steps: Array = [
+		{"id": "bench_ready", "dim": false, "allow": ["*"],
+			"text": "Your first purchase is on display. Go to the workbench (E) to learn how to clean it.",
+			"done": func() -> bool: return g.at_bench},
 		{"id": "select", "dim": false, "allow": BENCH_OK + ["select", "bench"], "when": here, "text": "Let's find something that could use a little care.", "icons": ["mouse_left"], "target": select,
 			"done": func() -> bool: note.call(); return m.get("chose", false) or over.call()},
-		{"id": "choose", "dim": false, "allow": BENCH_OK + ["select", "fetch", "bench"], "when": here, "text": "Choose a piece from your shelves to work on.", "icons": ["mouse_left"],
+		{"id": "choose", "dim": false, "allow": BENCH_OK + ["select", "fetch", "bench"], "when": here, "text": "Pick a display, then click the antique you want to clean.", "icons": ["mouse_left"],
 			"target": func() -> Rect2: return eligible.call() if g.browsing != "" else select.call(),
 			"done": func() -> bool: note.call(); return m.get("fetched", false) or over.call()},
 	]
@@ -326,9 +329,9 @@ static func bench_tour(g: Node3D) -> Array:
 	var clean := func() -> bool: return m.get("tool", "x") == "" or (g.restoring and g.work_left(String(m["tool"])) <= 0.03)
 	var held: Array = [
 		["brush", "Choose a tool from the workbench.", ["mouse_left"], func() -> Rect2: return g.tool_rect(String(m.get("tool", ""))), clean, 0.0, ["tool"]],
-		["insight", "Use Expert Insight to see where dirt remains.", ["mouse_left"], insight, func() -> bool: return clean.call() or g.seeking, 0.0, ["tool", "insight"]],
+		["insight", "Turn on Expert Insight to highlight dirt your tools can remove and see where the next available repair goes.", ["mouse_left"], insight, func() -> bool: return clean.call() or g.seeking, 0.0, ["tool", "insight"]],
 		["brushed", "Hold the left mouse button and work over the highlighted areas.", ["mouse_left"], func() -> Rect2: return Rect2(), clean, 0.0, ["tool", "insight"]],
-		["turned", "Hold the right mouse button and drag to turn the piece.", ["mouse_right", "mouse_drag"], func() -> Rect2: return Rect2(), clean, 0.0, ["tool", "turn", "insight"]],
+		["turned", "Hold the right mouse button and drag to turn the piece and reach the other sides.", ["mouse_right", "mouse_drag"], func() -> Rect2: return Rect2(), clean, 0.0, ["tool", "turn", "insight"]],
 		["part", "Right-click a moving part to operate it.", ["mouse_right"], func() -> Rect2: return Rect2(), func() -> bool: return g.restoring and g._bench_ready and hinge.call() == "", 0.0, ["part", "tool", "turn", "insight"]],
 		["clean", "Keep working until the highlighted areas are clean.", ["mouse_left"], func() -> Rect2: return Rect2(), clean, 0.0, ["tool", "turn", "part", "insight"]],
 	]
@@ -340,7 +343,7 @@ static func bench_tour(g: Node3D) -> Array:
 		var tool_name := func() -> String: return String(names.get(m.get("tool", ""), "tool"))
 		var s := {"id": key, "dim": false, "icons": h[2], "when": here, "allow": (h[6] if h[6] == ["*"] else BENCH_OK + h[6] + ["select", "fetch", "bench", "lamp"]),
 			"text": func() -> String:
-				return words if g.restoring else "Choose a piece from your shelves to work on.",
+				return words if g.restoring else "Pick a display, then click the antique you want to clean.",
 			"target": func() -> Rect2:
 				if g.restoring:
 					return where.call()

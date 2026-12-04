@@ -259,8 +259,6 @@ func menu_new() -> void:
 	if not "cleaning" in craft.delivered:
 		craft.delivered.append("cleaning")
 	_equip()
-	if not "bench" in lessons:
-		lessons.append("bench") # The starter bench uses its existing first-use tool cards.
 	_leave_title()
 	if cinematics:
 		_play_intro()
@@ -1108,6 +1106,7 @@ func _bench_offer() -> void:
 ## "Select an antique": the view turns to the shelves or the case where your pieces stand; point at one and click it. Its door opens, it
 ## comes out, the view returns to the bench and the work begins. No walking.
 const AREAS := ["left", "front", "case"]
+const AREA_LABELS := {"left": "Left shelf", "front": "Right shelf", "case": "Vitrine"}
 var browsing := ""                         ## the display being looked at ("" not choosing)
 var browse_over := {}                      ## the stock entry under the pointer
 var _fetching := false                     ## a piece is on its way out
@@ -1123,9 +1122,9 @@ func browse_areas() -> Array:
 func _browse_view(area: String) -> Array:
 	match area:
 		"left":
-			return [Vector3(-Shop.SHELF_X + 1.85, 1.35, -2.1), Vector3(-Shop.SHELF_X, 1.02, -2.1)]
+			return [Vector3(-Shop.SHELF_X + 2.45, 1.22, -2.1), Vector3(-Shop.SHELF_X, 1.13, -2.1)]
 		"front":
-			return [Shop.SHELF_FRONT + Vector3(0, 1.3, 1.85), Shop.SHELF_FRONT + Vector3(0, 0.98, 0)]
+			return [Shop.SHELF_FRONT + Vector3(0, 1.17, 2.4), Shop.SHELF_FRONT + Vector3(0, 1.04, 0)]
 	## the case under the counter: crouched to its shelf, centred on what is in it, back far enough to see all of that
 	var lo := Vector3(INF, INF, INF)
 	var hi := -lo
@@ -1139,8 +1138,8 @@ func _browse_view(area: String) -> Array:
 	var at := (lo + hi) * 0.5 + Vector3(0, 0.1, 0)
 	var spread := hi.x - lo.x
 	if spread < 0.5:                                          ## one bay: down close, looking straight in
-		return [Vector3(at.x * (0.35 if absf(at.x) > 0.8 else 0.9), at.y + 0.2, minf(at.z + 0.74, 0.7)), at]
-	return [Vector3(at.x * (0.15 if absf(at.x) > 0.8 else 0.8), at.y + 0.22, minf(at.z + clampf(spread * 0.55 + 0.72, 1.0, 1.55), 0.85)), at]
+		return [Vector3(at.x * (0.35 if absf(at.x) > 0.8 else 0.9), at.y + 0.19, minf(at.z + 0.92, 0.82)), at]
+	return [Vector3(at.x * (0.15 if absf(at.x) > 0.8 else 0.8), at.y + 0.22, minf(at.z + clampf(spread * 0.65 + 0.76, 1.05, 1.9), 0.82)), at]
 
 var _case_light: OmniLight3D               ## a hand lamp's worth of light while you crouch at the case
 
@@ -1158,13 +1157,19 @@ func open_selection() -> void:
 	browse_over = {}
 	_browse_mouse = get_viewport().get_mouse_position()
 	_bench_shown = false
-	ui.show_selection(areas.size() > 1)
+	ui.show_selection()
+
+func select_display(area: String) -> void:
+	if browsing == "" or _fetching or browsing == area or not area in browse_areas():
+		return
+	browsing = area
+	browse_over = {}
+	ui.show_selection()
 
 func turn_selection(by: int) -> void:
 	var areas := browse_areas()
-	if browsing == "" or areas.is_empty():
-		return
-	browsing = areas[posmod(areas.find(browsing) + by, areas.size())]
+	if browsing != "" and not areas.is_empty():
+		select_display(areas[posmod(areas.find(browsing) + by, areas.size())])
 
 func close_selection() -> void:
 	if browsing == "":
@@ -1188,14 +1193,15 @@ func piece_at(at: Vector2) -> Dictionary:
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	if not hit.is_empty():
 		for st: Dictionary in stock:
-			if st["node"] != null and st["node"].is_ancestor_of(hit["collider"]):
+			if area_of(st["slot"]) == browsing and st["node"] != null and st["node"].is_ancestor_of(hit["collider"]):
 				return st
 	var best := {}
 	var near := 60.0                          ## (a small piece is easier to point at than to hit)
 	for st: Dictionary in stock:
 		if area_of(st["slot"]) != browsing or st["node"] == null:
 			continue
-		var p: Vector3 = (st["node"] as Node3D).global_position + Vector3(0, 0.06, 0)
+		var piece: Node3D = st["node"]
+		var p := piece.to_global(Models.turn_center(piece))
 		if not cam.is_position_behind(p) and cam.unproject_position(p).distance_to(at) < near:
 			near = cam.unproject_position(p).distance_to(at)
 			best = st
@@ -1291,6 +1297,7 @@ func start_restore(st: Dictionary) -> void:
 		if restoring and restore_st == st:
 			_bench_ready = true)
 	bench_tools.item_body = n.get_node_or_null("Hit") as CollisionObject3D
+	_bench_tool_reach = reach_of(n) * FrontierBench.bench_size
 	Models.set_floor(n, Shop.COUNTER_TOP + 0.03)
 	if not tool_kind in tools_owned:
 		tool_kind = String(tools_owned[0])
@@ -1515,9 +1522,22 @@ func _bench_ray(sp: Vector2) -> Array:
 	var n: Node3D = restore_st["node"]
 	var from := cam.project_ray_origin(sp)
 	var dir := cam.project_ray_normal(sp)
-	var q := PhysicsRayQueryParameters3D.create(from, from + dir * 3.0)
-	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	var hit := _bench_surface(from, dir)
 	return Dirt.of(n, restore_st["item"]).hit_at(hit, dir)
+
+func _bench_surface(from: Vector3, dir: Vector3) -> Dictionary:
+	var body := bench_tools.item_body
+	if not is_instance_valid(body):
+		return {}
+	# Bench rotation and mat placement happen this frame. Flush the
+	# collider transform before aiming or a ray can hit its previous pose.
+	body.force_update_transform()
+	var ray := PhysicsRayQueryParameters3D.create(from, from + dir * 3.0)
+	ray.hit_back_faces = true
+	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	return hit if hit.get("collider") == body else {}
+
+var _bench_tool_reach := 0.17
 
 ## What the tool in hand is aimed at this frame (see BenchTools.update): the eye's ray through the mouse, and where it meets the piece.
 func _tool_aim() -> Dictionary:
@@ -1531,10 +1551,9 @@ func _tool_aim() -> Dictionary:
 	var dir := cam.project_ray_normal(sp)
 	var xf := cam.global_transform
 	var aim := {"origin": from, "dir": dir, "hand_dir": (xf.basis.x * 0.75 + Vector3(xf.basis.z.x, 0.0, xf.basis.z.z).normalized() * 0.5 + Vector3.UP * 0.55).normalized(), "right": xf.basis.x,
-		"far": from.distance_to(n.global_position), "press": _scrubbing and _bench_ready, "moving": _stroke_t > 0.0, "hit": false}
-	var q := PhysicsRayQueryParameters3D.create(from, from + dir * 3.0)
-	var hit := get_world_3d().direct_space_state.intersect_ray(q)
-	if not hit.is_empty() and hit.get("collider") == bench_tools.item_body:
+		"far": maxf(0.05, from.distance_to(n.to_global(Models.turn_center(n))) - _bench_tool_reach), "press": _scrubbing and _bench_ready, "moving": _stroke_t > 0.0, "hit": false}
+	var hit := _bench_surface(from, dir)
+	if not hit.is_empty():
 		var nrm: Vector3 = hit["normal"]
 		aim["hit"] = true
 		aim["pos"] = hit["position"]
@@ -2231,7 +2250,6 @@ func _animal_loop() -> void:
 ## Shows the guided first customer's tip for step `n`, only while that customer is here and only moving forward.
 ## What the shop points out when it first matters, one at a time, after the guided first customer.
 const HINTS := {
-	"first_clean": "Try the workbench (E) when you’re ready. Use the soft brush to lift dirt or the cloth to polish your purchase.",
 	"sell": "A buyer. Show a piece to hear an offer: what you paid is on each button. They only look at what they collect.",
 	"ledger": "The ledger (L) keeps your callers, your pieces and your accounts.",
 	"rent": "Rent falls due every seventh day, at closing. Keep enough in the till.",
@@ -2257,7 +2275,6 @@ func close_hint() -> void:
 func _hint_due(id: String) -> bool:
 	var calm := state == "idle"
 	match id:
-		"first_clean": return calm and day == 1 and not purchases.is_empty() and _work_waiting() and station() == Station.COUNTER
 		"sell": return state == "sell" and not stock.is_empty()
 		"catalogue": return calm and not stock.is_empty() and craft.delivered.is_empty() and craft.orders.is_empty()
 		"restore": return calm and not tools_owned.is_empty() and _work_waiting()
@@ -2337,8 +2354,8 @@ func tool_steps_done(tool: String) -> int:
 
 ## The first time there is work on the bench for a tool you own, its lesson.
 func _lesson_frame() -> void:
-	if tutorial < 0 and not tutor.active() and not "bench" in lessons and station() == Station.BENCH and not restoring and browsing == "" \
-			and ui.actions_owner == "bench" and stock.any(func(st: Dictionary) -> bool: return restore_state(st) == ""):
+	if tutorial < 0 and not hints["off"] and not tutor.active() and not "bench" in lessons and state == "idle" and not ui.cinema and not ui.reading() \
+			and not restoring and browsing == "" and not _fetching and _work_waiting():
 		tutor.start(TutorialSteps.bench_tour(self), "bench")      ## the first time there is something to restore and the means to
 		return
 	if tutor.active() and tutor.tag == "bench":
@@ -3261,6 +3278,9 @@ func load_game() -> bool:
 	story.load_state((d.get("story", {}) as Dictionary).duplicate(true), day)
 	hints = (d.get("hints", {"off": true, "seen": []}) as Dictionary).duplicate(true)      ## an older week isn't walked through anything
 	lessons = (d.get("lessons", craft.seen) as Array).duplicate()                          ## tools already used need no lesson
+	if day == 1 and "bench" in lessons and not "soft_brush" in lessons and tools_owned == ["soft_brush", "cloth"]:
+		lessons.erase("bench") # Older test builds marked the starter tour complete.
+
 	bench_lamp = bool(d.get("bench_lamp", false))
 	Shop.set_work_lamp(shop["node"], bench_lamp)
 	marks = (d.get("marks", {}) as Dictionary).duplicate()
