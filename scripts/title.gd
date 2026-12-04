@@ -1,6 +1,7 @@
 extends Control
 
 var menus := Menus.new()
+var entering := false
 
 func _ready() -> void:
 	var picture := TextureRect.new()
@@ -13,6 +14,7 @@ func _ready() -> void:
 	Prefs.apply_audio()
 	Prefs.apply_screen()
 	Touch.on = Touch.handheld()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	Input.emulate_mouse_from_touch = true
 	var window := get_window()
 	Touch.fit(window)
@@ -44,6 +46,9 @@ func menu_new() -> void:
 	_enter("new")
 
 func _enter(action: String) -> void:
+	if entering:
+		return
+	entering = true
 	var label := UiStyle.read_label("Preparing the shop…", 20)
 	label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	label.offset_top = -80
@@ -55,6 +60,7 @@ func _enter(action: String) -> void:
 	get_tree().set_meta("shop_entry", action)
 	var error := get_tree().change_scene_to_file("res://main.tscn")
 	if error != OK:
+		entering = false
 		get_tree().remove_meta("shop_entry")
 		label.text = "The shop could not be opened."
 		menus.show_main()

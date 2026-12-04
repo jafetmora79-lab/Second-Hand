@@ -134,7 +134,7 @@ func _build() -> void:
 ## A card taller than the screen (a phone on its side) is drawn smaller, about its middle, so all of it shows.
 func _fit_card(card: Control) -> void:
 	await get_tree().process_frame                           ## (laid out first: its real size)
-	if not is_instance_valid(card):
+	if not is_instance_valid(card) or not card.is_inside_tree() or not is_instance_valid(_root) or not _root.is_inside_tree():
 		return
 	var need := card.size.max(card.get_combined_minimum_size())
 	var room := get_viewport().get_visible_rect().size - Vector2(16, 16)
