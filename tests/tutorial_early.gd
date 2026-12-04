@@ -135,7 +135,7 @@ func offer_and_finish() -> void:
 	if g.state != "haggle":
 		await gets_to("offer")
 		g.start_haggle()
-	await wait(0.6)
+	await gets_to("negotiate")
 	g.accept_ask()
 	check(await until(func() -> bool: return g.state == "idle", 40.0), "the deal is done")
 	await gets_to("ready")
