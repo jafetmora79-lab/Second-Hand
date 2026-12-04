@@ -18,6 +18,11 @@ const REST_MIN := 0.05                     ## seconds to rest after a stage at t
 const SLACK_FRAME := 0.05                  ## a frame this slow is already a stutter: let it pass before more work
 
 var game: Node3D
+var look_ahead_only := false
+# Only the next three scheduled callers. Release references as their visits pass.
+var _upcoming_paths: Array[String] = []
+var _upcoming_resources := {}
+var _requested_path := ""
 
 ## What stays loaded between one session and the next (the scene reloads for the main menu, these do not): packed scenes and textures.
 static var keep: Array = []
@@ -66,6 +71,20 @@ func boot() -> void:
 
 ## The callers about to come through the door (the day's queue, in order): the next two now, the third soon.
 func plan(queue: Array) -> void:
+	if look_ahead_only:
+		_upcoming_paths.clear()
+		for i in mini(3, queue.size()):
+			var id := String(queue[i].get("id", ""))
+			var info := _person_info(id)
+			if info.is_empty() or id == "trapper":
+				continue
+			for path: String in ["res://assets/people/%s.glb" % info.get("model", id), "res://assets/ui/portraits/%s.png" % id]:
+				if not _upcoming_paths.has(path) and ResourceLoader.exists(path):
+					_upcoming_paths.append(path)
+		for path: String in _upcoming_resources.keys():
+			if not _upcoming_paths.has(path):
+				_upcoming_resources.erase(path)
+		return
 	for i in mini(queue.size(), 3):
 		var v: Dictionary = queue[i]
 		person(String(v.get("id", "")), URGENT if i < 2 else SOON)
@@ -112,6 +131,10 @@ var _reported := false
 func _process(delta: float) -> void:
 	if paused or game == null or not is_instance_valid(game):
 		return
+	if look_ahead_only:
+		if not OS.has_feature("web") and game.state == "idle" and not game.restoring and not game.at_bench and delta <= SLACK_FRAME:
+			_prefetch_one()
+		return
 	if not _cur.is_empty():
 		Perf.frame(delta)
 	if _cur.is_empty():
@@ -149,6 +172,34 @@ func _process(delta: float) -> void:
 			_queued.erase(_cur["key"])
 			_cur = {}
 	_rest = maxf(REST_MIN if not again else 0.0, cost * _duty())
+
+func _exit_tree() -> void:
+	if _requested_path != "":
+		# Godot requires collecting a threaded request. Only one can be outstanding.
+		ResourceLoader.load_threaded_get(_requested_path)
+		_requested_path = ""
+
+## One outstanding read and six resident paths at most. Web exports without
+## workers use the existing admission path for a cold resource.
+func _prefetch_one() -> void:
+	if _requested_path != "":
+		var status := ResourceLoader.load_threaded_get_status(_requested_path)
+		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			return
+		if status == ResourceLoader.THREAD_LOAD_LOADED:
+			var resource := ResourceLoader.load_threaded_get(_requested_path)
+			if _upcoming_paths.has(_requested_path):
+				_upcoming_resources[_requested_path] = resource
+		_requested_path = ""
+		return
+	for path in _upcoming_paths:
+		if _upcoming_resources.has(path):
+			continue
+		if ResourceLoader.has_cached(path):
+			_upcoming_resources[path] = load(path)
+		elif ResourceLoader.load_threaded_request(path) == OK:
+			_requested_path = path
+		return
 
 ## Is the player waiting about, or watching something that doesn't ask for their hands? (Nothing optional runs on the menu's snow,
 ## nor while a piece is looked at or restored.)

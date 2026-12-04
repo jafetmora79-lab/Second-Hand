@@ -206,7 +206,7 @@ func _ready() -> void:
 			_title_view(false)
 			if DisplayServer.get_name() != "headless":
 				prep_on = true
-				await _prepare_entry()
+				await _prepare_entry(action == "new")
 			if action == "continue":
 				menu_continue()
 			else:
@@ -561,7 +561,13 @@ func _prepare_piece() -> void:
 	await get_tree().process_frame
 	if not still.call():
 		return
-	var node := Models.build(it)
+	var build := Models.build_begin(it)
+	var node: Node3D = build["root"]
+	while not Models.build_step(build):
+		await get_tree().process_frame
+		if not still.call():
+			node.free()
+			return
 	await get_tree().process_frame
 	if not still.call():
 		node.free()
@@ -2522,7 +2528,7 @@ func _make_curtain() -> Dictionary:
 ## The warm-up stalls the page for a few seconds as each model and its shaders are first drawn (up to half a second at a time): the
 ## snow would jump and the title stutter. So it runs behind a still curtain, the start-up splash's own picture (the loading page's
 ## too), with a word that the shop is opening, and the title fades in once it is done.
-func _prepare_entry() -> void:
+func _prepare_entry(new_week: bool) -> void:
 	var curtain := _make_curtain()
 	var fill: ColorRect = curtain["fill"]
 	var word: Label = curtain["word"]
@@ -2531,9 +2537,16 @@ func _prepare_entry() -> void:
 	await RenderingServer.frame_post_draw
 	var previous_mask := cine_cam.cull_mask
 	cine_cam.cull_mask = 0
-	await _start_up(func(f: float) -> void:
+	var progress := func(f: float) -> void:
 		fill.offset_right = 440.0 * f
-		word.text = "Preparing the shop: %d%%" % roundi(f * 100.0))
+		word.text = "Preparing the shop: %d%%" % roundi(f * 100.0)
+	tiered = not ResourceLoader.exists("res://assets/people/adventurer.glb") or OS.get_cmdline_user_args().has("--tiered-test")
+	if new_week and not tiered:
+		await _warm_up(progress, 1)
+		Perf.mark("first caller and antique ready")
+		prep.look_ahead_only = true
+	else:
+		await _start_up(progress)
 	cine_cam.cull_mask = previous_mask
 	await RenderingServer.frame_post_draw
 	curtain["curtain"].queue_free()
