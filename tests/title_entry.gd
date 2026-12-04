@@ -69,7 +69,13 @@ func run() -> void:
 	game = current_scene
 	game.skip_tips()
 	start = Time.get_ticks_msec()
-	game._next_visitor()
+	game.to_bench()
+	if not await wait_for(func() -> bool: return game.station() == game.Station.BENCH, "walk to bench", start): return
+	game.to_counter()
+	if not await wait_for(func() -> bool: return game.station() == game.Station.COUNTER, "return to counter (round trip)", start): return
+	start = Time.get_ticks_msec()
+	if game.state == "idle" and game.visit_n == 0:
+		game._next_visitor()
 	if not await wait_for(func() -> bool: return game.state == "at_door", "first caller to door", start): return
 	game.answer_door()
 	game.buzz_in()
