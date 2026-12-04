@@ -115,25 +115,10 @@ func gets_to(id: String, secs: float = 30.0) -> bool:
 	var ok := await until(func() -> bool: return g.tutor.step_id() == id and g.tutor._done_for < 0.0, secs)
 	check(ok, "reaches '%s' (at '%s', state %s)" % [id, g.tutor.step_id(), g.state])
 	return ok
-## Orientation, quickly (the catalogue opened and shut again and again, nothing bought), then Old Amos in.
+## Orient the camera and admit Old Amos.
 func to_amos() -> void:
 	await wait(0.5)
 	await drag(Vector2(640, 250), Vector2(0, 90))                    ## (the view is dragged, here down)
-	await gets_to("monitor")
-	await wait(0.4)
-	await key(KEY_C)
-	await wait(0.8)
-	await key(KEY_Q)
-	await key(KEY_E)
-	await wait(1.8)
-	await gets_to("catalogue")
-	g.open_catalogue()
-	await gets_to("order")
-	g.tutor._next.pressed.emit()                                      ## (nothing bought: "Not now")
-	await gets_to("close")
-	g.ui.close_supplies()
-	await gets_to("back")
-	await key(KEY_Q)
 	check(await until(func() -> bool: return g.state == "at_door", 30.0), "Amos rings")
 	await wait(0.4)
 	await key(KEY_C)
@@ -235,20 +220,6 @@ func run() -> void:
 	await wait(0.3)
 	paused = false
 	g.want_q = Quaternion(Vector3.UP, 1.2) * g.rest_q
-	await gets_to("part")
-	g._living().toggle()
-	if await until(func() -> bool: return g.tutor.step_id() in ["works", "lens"], 5.0) and g.tutor.step_id() == "works":
-		g._living().wind()
-	await gets_to("eye")                                    ## (the small mark was noted before: the glass isn't asked for again)
-	g.set_eye(true)
-	await wait(0.6)
-	check(g.tutor.step_id() == "eye", "Expert Insight alone, with nothing found by it, is not the lesson")
-	for c: Dictionary in g.item["clues"]:
-		if not c["id"] in g.item["found"]:
-			g.item["found"].append(c["id"])
-	g.set_eye(false)
-	if g.lens_up:
-		g.toggle_lens()
 	await gets_to("notes")
 	await offer_and_finish()
 	# ---- an offer straight away, before any of it

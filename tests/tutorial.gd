@@ -144,47 +144,6 @@ func run() -> void:
 	check(not g.at_monitor, "the monitor can't be entered before its lesson")
 	no("bench", "the room first")
 	await drag(Vector2(640, 250), Vector2(120, 40))
-	# 2 monitor
-	await step("monitor")
-	no("bench", "monitor lesson"); no("admit", "monitor lesson"); no("negotiate", "monitor lesson")
-	g.look_at_porch()
-	check(await until(func() -> bool: return g.at_monitor, 3.0), "the monitor is entered on purpose")
-	await key(KEY_C)
-	# 3 workbench
-	await step("to_bench", 1.0)
-	no("catalogue", "workbench lesson")
-	await key(KEY_E)
-	# 4 catalogue
-	await step("catalogue", 1.5)
-	target_ok("catalogue")
-	var money: int = g.money
-	act("Equipment Catalogue")
-	# 5 order
-	await step("order")
-	check(g.money == money, "nothing has been bought for you")
-	check(g.tutor._next.visible and g.tutor._next.text == "Not now", "ordering is optional: Not now continues")
-	no("catalogue_close", "the catalogue stays open while ordering")
-	target_ok("order")
-	press(g.ui._supplies, "Order_cleaning")
-	await frames(3)
-	check(g.ui.supplies_modal(), "the order slip opens")
-	press(g.ui._supplies, "Cancel")
-	await frames(3)
-	check(g.tutor.step_id() == "order" and not g.ui.supplies_modal(), "cancelling the slip leaves the lesson where it was")
-	press(g.ui._supplies, "Order_cleaning")
-	await frames(3)
-	press(g.ui._supplies, "Confirm")
-	check(await until(func() -> bool: return g.tutor.step_id() == "close", 6.0), "ordering moves on")
-	check(g.money < money, "the order was paid for")
-	# 6 close
-	await step("close", 1.0)
-	no("order", "after ordering")
-	target_ok("close")
-	press(g.ui._supplies, "CloseCatalogue")
-	# 7 back to the counter
-	await step("back")
-	no("catalogue", "the catalogue is shut")
-	act("Back to the counter")
 	# 8 door
 	check(await until(func() -> bool: return g.state == "at_door", 30.0), "Old Amos comes up the path and rings")
 	await step("door")
@@ -210,6 +169,9 @@ func run() -> void:
 	check(not before.is_empty() and before.max() <= tall, "the question buttons are compact %s" % [before])
 	# 11 inspect
 	await step("inspect", 1.0)
+	var body := g.item_node.find_child("Body", true, false) as MeshInstance3D
+	check(body != null and g.pivot.to_local(body.to_global(body.get_aabb().get_center())).length() < 0.001,
+		"the music box rotates around the center of its body")
 	target_ok("inspect")
 	no("lens", "before the piece is in hand"); no("offer", "before looking")
 	for i in 2:
@@ -231,47 +193,14 @@ func run() -> void:
 	await frames(3)
 	check(g.tutor.note_rect() == panel and g.tutor._note.get_global_rect().position.distance_to(panel.position) < 1.0, "the panel doesn't move while the piece turns")
 	g.want_q = Quaternion(Vector3.UP, 1.2) * g.rest_q
-	# 13 part, 14 works
-	await step("part", 1.0)
-	g._living().toggle()
-	if await until(func() -> bool: return g.tutor.step_id() in ["works", "plain"], 5.0) and g.tutor.step_id() == "works":
-		await step("works", 0.8)
-		check(not g.item.get("tried", false), "winding hasn't been counted before it happened")
-		g._living().wind()
-	if await until(func() -> bool: return g.tutor.step_id() in ["plain", "lens"], 6.0) and g.tutor.step_id() == "plain":
-		await step("plain")
-		find_one("normal")
 	# 16 lens
 	await step("lens", 1.0)
 	g.toggle_lens()
 	await wait(0.5)
 	check(g.tutor.step_id() == "lens", "raising the glass isn't enough: a detail is read through it")
 	find_one("magnifier")
-	check(await until(func() -> bool: return g.tutor.step_id() == "lens_off" or g.tutor.step_id() == "eye", 4.0), "reading a detail moves on")
-	await wait(0.5)
-	check(await until(func() -> bool: return g.focus_k == 0.0, 8.0), "the view comes back by itself")
-	if g.tutor.step_id() == "lens_off":
-		g.toggle_lens()
-	# 17 eye
-	await step("eye", 1.0)
-	g.set_eye(true)
-	await wait(1.0)
-	check(g.tutor.step_id() == "eye", "pressing V alone doesn't finish the lesson")
-	find_one("insight")
-	check(await until(func() -> bool: return g.tutor.step_id() == "eye_off", 4.0), "a real Insight clue finishes it")
-	g.set_eye(false)
-	await until(func() -> bool: return g.tutor.step_id() in ["combined", "tools_off", "notes"], 4.0)
-	if g.tutor.step_id() == "combined":
-		check(TutorialSteps._has(g, "combined"), "the combined lesson only runs if the piece has such a detail")
-		g.toggle_lens(); g.set_eye(true)
-		find_one("combined")
-		await wait(0.5)
-		g.set_eye(false)
-	await until(func() -> bool: return g.tutor.step_id() in ["tools_off", "notes"], 4.0)
-	if g.lens_up:
-		g.toggle_lens()
-	if g.eye_on:
-		g.set_eye(false)
+	await step("lens_off")
+	g.toggle_lens()
 	# 19 notes
 	await step("notes", 1.0)
 	await shot("notes_sheet")
@@ -330,7 +259,7 @@ func run() -> void:
 	g.menu_continue()
 	await until(func() -> bool: return g.state == "idle" and g.tutor.active() and not g.ui.cinema, 40.0)
 	await frames(10)
-	check(g.tutor.active() and g.tutor.step_id() == "monitor", "loaded mid-tour, it carries on past what was done (%s)" % g.tutor.step_id())
+	check(g.tutor.active() and g.tutor.step_id() == "door", "loaded mid-tour, it carries on past what was done (%s)" % g.tutor.step_id())
 	g.tutor.ask_skip()
 	await wait(0.5)
 	check(g.tutor.confirming(), "skipping asks first")

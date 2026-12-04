@@ -2828,6 +2828,10 @@ func _place_item() -> void:
 		Mechanism.attach(item_node, item)                ## the working insides (and the model fixed so they can move)
 		Dirt.prepare(item_node)
 	pivot.add_child(item_node)
+	if item["kind"] == "music_box":
+		var body := item_node.find_child("Body", true, false) as MeshInstance3D
+		if body != null and body.mesh != null:
+			item_node.position = -item_node.to_local(body.to_global(body.get_aabb().get_center()))
 	if item.has("seller"):
 		Condition.presoil(item)                          ## (a caller's piece: its dirt, tarnish and rust, as it will be on the bench)
 	Dirt.show(item_node, item)
@@ -2835,7 +2839,7 @@ func _place_item() -> void:
 	_windup()
 	if _lift_tw != null:
 		_lift_tw.kill()                                  ## a piece still being set down mustn't carry this one to its height
-	rest_h = Models.rest_height(item_node, MAT_TOP - Shop.MAT.y)
+	rest_h = Models.rest_height(item_node, MAT_TOP - Shop.MAT.y) - item_node.position.y
 	pivot.position = Shop.MAT + Vector3(0, rest_h, 0)
 	pivot.scale = Vector3.ONE * 0.01
 	create_tween().tween_property(pivot, "scale", Vector3.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)

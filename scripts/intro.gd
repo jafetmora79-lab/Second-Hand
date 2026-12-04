@@ -1,22 +1,18 @@
 extends CanvasLayer
 class_name Intro
-## The opening of a new game: half a minute in the existing scenery, with the dealer's own words under it, ending behind the counter
+## The opening of a new game: a short scene in the existing scenery, with the dealer's own words under it, ending behind the counter
 ## where play begins. Nothing counts down while it runs, it never plays when a week is continued, and it can be skipped.
 
 signal done
 
-const LENGTH := 30.0
+const LENGTH := 12.0
 ## [from, until, subtitle, eye at the start, looking at, eye at the end, looking at, outside?]
 const SHOTS := [
-	[0.0, 7.0, "Fifteen years in the antique trade. Then the auction house closed.",
-		Vector3(-9.0, 6.8, -22.0), Vector3(16.0, 6.4, 3.0), Vector3(-5.5, 6.8, -20.5), Vector3(19.0, 6.4, 3.0), true],      ## over the roofs to the peak
-	[7.0, 14.0, "Found an old shop up in the mountains. The owner had retired and sold off his stock.",
-		Vector3(-2.8, 2.5, -13.0), Vector3(-0.9, 1.8, -4.0), Vector3(-1.9, 1.7, -8.4), Vector3(-0.9, 1.5, -4.0), true],
-	[14.0, 22.0, "Spent most of my savings getting here. Empty shelves, no equipment, and seven days until rent.",
+	[0.0, 5.0, "When the auction house closed, I bought a little antique shop in Pinecrest.",
+		Vector3(-2.8, 2.5, -13.0), Vector3(-0.9, 1.8, -4.0), Vector3(-1.9, 1.5, -8.4), Vector3(-0.9, 1.8, -4.0), true],
+	[5.0, 10.0, "The shelves are empty, and rent is due in seven days. Time to make my first deal.",
 		Vector3(0.9, 1.85, -0.3), Vector3(-2.6, 1.3, -2.0), Vector3(0.7, 1.75, 0.2), Vector3(4.0, 1.0, 0.1), false],
-	[22.0, 27.0, "Still, I figured a quiet life would suit me.",
-		Vector3(0.0, 1.78, 1.0), Vector3(0.0, 1.2, -2.2), Vector3(0.0, 1.62, 0.35), Vector3(0.0, 1.3, -2.2), false],
-	[27.0, 30.0, "", Vector3(0.0, 1.62, 0.35), Vector3(0.0, 1.3, -2.2), Vector3(0.0, 1.62, 0.35), Vector3(0.0, 1.3, -2.2), false],
+	[10.0, 12.0, "", Vector3(0.0, 1.78, 1.0), Vector3(0.0, 1.2, -2.2), Vector3(0.0, 1.62, 0.35), Vector3(0.0, 1.3, -2.2), false],
 ]
 
 var game: Node3D
@@ -111,7 +107,7 @@ func _pose() -> void:
 	var k := smoothstep(0.0, 1.0, inverse_lerp(float(s[0]), float(s[1]), t))
 	game.intro_view((s[3] as Vector3).lerp(s[5], k), (s[4] as Vector3).lerp(s[6], k))
 	var dark := 1.0 - t / 1.4                              ## out of the dark at the start
-	for b: float in [7.0, 14.0, 22.0]:                     ## and a short dip between shots
+	for b: float in [5.0, 10.0]:                     ## and a short dip between shots
 		dark = maxf(dark, 1.0 - absf(t - b) / 0.35)
 	_shade.color.a = clampf(maxf(dark, 0.35 if _card.visible else 0.0), 0.0, 1.0)
 
