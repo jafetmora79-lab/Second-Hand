@@ -230,6 +230,17 @@ static func tour(g: Node3D) -> Array:
 						return button
 				return Rect2(),
 			"when": func() -> bool: return g.state == "haggle" or gone.call(), "done": gone},
+		{"id": "ledger", "hold": true, "allow": ["ledger"], "icons": ["key:L"],
+			"text": "Your ledger (L) lies on the counter. Open it: every piece you buy and sell is written in it.",
+			"world": func() -> Vector3: return Vector3(-0.6, Shop.COUNTER_TOP + 0.05, -0.57),
+			"when": func() -> bool: return g.state == "idle",
+			"done": func() -> bool: return g.purchases.is_empty() or g.ui._ledger != null},
+		{"id": "ledger_close", "hold": true, "allow": ["ledger"], "icons": [],
+			"text": func() -> String:
+				if not g.stock_ready():
+					return "Filing the stock… one moment."
+				return "Your callers, your pieces and each day's accounts are kept here. Close the ledger when you have had a look.",
+			"done": func() -> bool: return g.ui._ledger == null and g.stock_ready()},
 		{"id": "ready", "hold": true, "allow": ["*"], "linger": 4.5, "when": func() -> bool: return g.state == "idle", "text": "You're ready to run the shop. Visit the workbench when you want to restore an antique."},
 	]
 	steps.append_array(held)

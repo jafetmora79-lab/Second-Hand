@@ -162,6 +162,17 @@ func _process(delta: float) -> void:
 					get_tree().quit()
 			return
 		_begin(_tasks.pop_front())
+	if _burst():
+		var end := Time.get_ticks_usec() + BURST_US
+		while Time.get_ticks_usec() < end:
+			if _cur.is_empty():
+				if _tasks.is_empty():
+					break
+				_begin(_tasks.pop_front())
+			if bool(_stage()["again"]):
+				break
+		_rest = 0.0
+		return
 	if _rest > 0.0:
 		_rest -= delta
 		return
@@ -172,6 +183,11 @@ func _process(delta: float) -> void:
 		return                                              ## only what the next caller needs while the player is busy
 	if pr > SOON and not (game.state in ["menu"] or (game.state == "idle" and delta <= SLACK_FRAME * 0.6 and not game.ui.reading())):
 		return                                              ## the rest only where a hitch is least seen: the menu, or the shop at rest on a smooth frame
+	var done := _stage()
+	_rest = maxf(REST_MIN if not done["again"] else 0.0, float(done["cost"]) * _duty())
+
+## Runs the current task's next stage; says how long it took and whether it must be asked again (a file still loading).
+func _stage() -> Dictionary:
 	var t0 := Time.get_ticks_usec()
 	var steps: Array = _cur["steps"]
 	var at: int = _cur["at"]
@@ -186,7 +202,23 @@ func _process(delta: float) -> void:
 			warmed[_cur["key"]] = true
 			_queued.erase(_cur["key"])
 			_cur = {}
-	_rest = maxf(REST_MIN if not again else 0.0, cost * _duty())
+	return {"again": again, "cost": cost}
+
+## A screen the player is reading (the morning's post, the ledger lesson) hides a burst of work: stages run back to back, a slice of
+## each frame, with none of the usual waiting for a quiet moment.
+const BURST_US := 24000
+func _burst() -> bool:
+	return game.ui.reading() or game.tutor.step_id() in ["ledger", "ledger_close"]
+
+## Tasks the next callers need (not the long tail of copies): the shop is ready for them when there are none.
+func urgent_pending() -> int:
+	var n := 0
+	for t: Array in _tasks:
+		if int(t[0]) <= SOON:
+			n += 1
+	if not _cur.is_empty() and int(_cur.get("priority", LATER)) <= SOON:
+		n += 1
+	return n
 
 func _exit_tree() -> void:
 	if _requested_path != "":

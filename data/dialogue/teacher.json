@@ -1,0 +1,416 @@
+{
+ "npc": "teacher",
+ "style": {
+  "voice": "warm, a little formal"
+ },
+ "tactics": {
+  "maker": {
+   "raise": 0.05,
+   "trust": 1,
+   "patience": 0
+  },
+  "story": {
+   "raise": 0.1,
+   "trust": 2,
+   "patience": 1
+  },
+  "rival": {
+   "raise": 0.05,
+   "trust": -1,
+   "patience": -1
+  }
+ },
+ "lines": [
+  {
+   "id": "porch.first",
+   "cat": "porch",
+   "text": "A woman in a navy coat and a knitted scarf, a satchel of exercise books held against her chest.",
+   "when": {
+    "visits": [
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "id": "porch.back",
+   "cat": "porch",
+   "text": "Miss Ames from the school, tucking a loose strand under her hat.",
+   "repeat": true,
+   "cooldown": 3,
+   "when": {
+    "visits": [
+     1,
+     99
+    ]
+   }
+  },
+  {
+   "id": "porch.books",
+   "cat": "porch",
+   "text": "Miss Ames, marking a book on her knee against the cold railing.",
+   "repeat": true,
+   "cooldown": 4,
+   "when": {
+    "visits": [
+     1,
+     99
+    ]
+   }
+  },
+  {
+   "id": "porch.wait",
+   "cat": "porch",
+   "text": "The schoolteacher, rising on her toes to look in at the window.",
+   "repeat": true,
+   "cooldown": 4
+  },
+  {
+   "id": "door_answer.1",
+   "cat": "door_answer",
+   "text": "\"Miss Ames, from the school. May I come in?\""
+  },
+  {
+   "id": "door_answer.2",
+   "cat": "door_answer",
+   "text": "\"It's Miss Ames again. Out of the wind, please.\"",
+   "when": {
+    "visits": [
+     1,
+     99
+    ]
+   }
+  },
+  {
+   "id": "door_reject.1",
+   "cat": "door_reject",
+   "text": "Of course. You're busy. I'll try another afternoon."
+  },
+  {
+   "id": "door_reject.2",
+   "cat": "door_reject",
+   "text": "Oh. Well. The children will have to wait.",
+   "when": {
+    "visits": [
+     2,
+     99
+    ]
+   }
+  },
+  {
+   "id": "greet.first",
+   "cat": "greet",
+   "text": "Miss Ames. I teach at the school. Our schoolroom is bare, and a few good things on the shelves might wake the children up.",
+   "when": {
+    "visits": [
+     1,
+     1
+    ]
+   },
+   "priority": 3
+  },
+  {
+   "id": "greet.1",
+   "cat": "greet",
+   "text": "Good afternoon. I have until the bell, so be kind.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "greet.2",
+   "cat": "greet",
+   "text": "Hello again. The class has a project on local history.",
+   "repeat": true,
+   "cooldown": 1,
+   "when": {
+    "visits": [
+     2,
+     99
+    ]
+   }
+  },
+  {
+   "id": "greet.3",
+   "cat": "greet",
+   "text": "The schoolhouse stove is smoking again. I'd rather spend the money on something nice.",
+   "repeat": true,
+   "cooldown": 1,
+   "when": {
+    "weather": [
+     "snow",
+     "storm"
+    ]
+   }
+  },
+  {
+   "id": "greet.sold",
+   "cat": "greet",
+   "text": "The children asked about the piece I bought. They want to know what it's for.",
+   "repeat": true,
+   "cooldown": 1,
+   "when": {
+    "prev": [
+     "sold"
+    ]
+   }
+  },
+  {
+   "id": "browse.1",
+   "cat": "browse",
+   "text": "What do you have that a child could learn from?",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "browse.2",
+   "cat": "browse",
+   "text": "Show me what's on the shelves.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "more.1",
+   "cat": "more",
+   "text": "Anything else?",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "empty.1",
+   "cat": "empty",
+   "text": "Nothing for the schoolroom today, I'm afraid.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "empty.2",
+   "cat": "empty",
+   "text": "Not today. I'll look again when the term allows.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "offer.1",
+   "cat": "offer",
+   "text": "I can pay {price} for the {item}.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "offer.2",
+   "cat": "offer",
+   "text": "The school fund stretches to {price} for the {item}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "push_up.1",
+   "cat": "push_up",
+   "text": "Perhaps {price}. I'll take it out of my own pocket.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "push_up.2",
+   "cat": "push_up",
+   "text": "{price}. I'll skip lunch.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "push_last.1",
+   "cat": "push_last",
+   "text": "{price}. That is truly all I have.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "push_last.2",
+   "cat": "push_last",
+   "text": "{price}, and not a penny more, I'm afraid.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "push_walk.1",
+   "cat": "push_walk",
+   "text": "Then I can't. I'm sorry.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "push_walk.2",
+   "cat": "push_walk",
+   "text": "I'll have to tell the children it didn't work out.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "sold.1",
+   "cat": "sold",
+   "text": "Thank you. The children will be thrilled.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "sold.2",
+   "cat": "sold",
+   "text": "Perfect. It goes on the windowsill by the globe.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "sold.3",
+   "cat": "sold",
+   "text": "I'll write you a note for the school ledger.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "decline.1",
+   "cat": "decline",
+   "text": "Of course. Thank you for your time.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "decline.2",
+   "cat": "decline",
+   "text": "I understand.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "spot_fake.1",
+   "cat": "spot_fake",
+   "text": "This looks rather new, doesn't it? I won't teach them it's old.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "spot_fake.2",
+   "cat": "spot_fake",
+   "text": "I'd be telling the children something untrue. No, thank you.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "farewell.1",
+   "cat": "farewell",
+   "text": "Good day. Do keep warm.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "farewell.2",
+   "cat": "farewell",
+   "text": "I'll come by again.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "farewell.3",
+   "cat": "farewell",
+   "text": "Mind the ice on the lane.",
+   "repeat": true,
+   "cooldown": 3,
+   "when": {
+    "weather": [
+     "snow",
+     "storm"
+    ]
+   }
+  },
+  {
+   "id": "tactic_maker.1",
+   "cat": "tactic_maker",
+   "text": "A maker's name. We can look him up in the library. {price}.",
+   "repeat": true,
+   "cooldown": 1,
+   "when": {
+    "found": [
+     "mark"
+    ]
+   }
+  },
+  {
+   "id": "tactic_maker.2",
+   "cat": "tactic_maker",
+   "text": "Marked. That makes it a lesson in itself. {price}.",
+   "repeat": true,
+   "cooldown": 1,
+   "when": {
+    "found": [
+     "mark"
+    ]
+   }
+  },
+  {
+   "id": "tactic_story.1",
+   "cat": "tactic_story",
+   "text": "The children will love hearing that. {price}.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "tactic_story.2",
+   "cat": "tactic_story",
+   "text": "A real story. I'll tell it on Friday. {price}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "tactic_rival.1",
+   "cat": "tactic_rival",
+   "text": "If others want it, then {price}, and I'll hurry.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "tactic_rival.2",
+   "cat": "tactic_rival",
+   "text": "I shan't be outbid by a collector. {price}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "aside.snow",
+   "cat": "aside",
+   "text": "Half the class is absent in this weather. The other half is asking if school is cancelled.",
+   "when": {
+    "weather": [
+     "snow"
+    ]
+   }
+  },
+  {
+   "id": "aside.pass",
+   "cat": "aside",
+   "text": "The pass is closed and the new primers haven't come. We're making do with one dictionary.",
+   "when": {
+    "events": [
+     "pass_closed"
+    ]
+   }
+  },
+  {
+   "id": "them.school",
+   "cat": "them",
+   "text": "Twelve children, three grades, one stove. I like it more than I should say aloud.",
+   "player": "Tell me about the school.",
+   "do": {
+    "trust": 1,
+    "note": true
+   }
+  },
+  {
+   "id": "them.history",
+   "cat": "them",
+   "text": "The mountain's history is all in the attics. I'd rather the children touched it than read about it.",
+   "player": "Why old things?",
+   "do": {
+    "trust": 1
+   }
+  }
+ ]
+}

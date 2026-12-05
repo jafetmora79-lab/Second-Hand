@@ -1,0 +1,422 @@
+{
+ "npc": "ranger",
+ "style": {
+  "voice": "dry, unhurried"
+ },
+ "tactics": {
+  "maker": {
+   "raise": 0.05,
+   "trust": 1,
+   "patience": 0
+  },
+  "story": {
+   "raise": 0.1,
+   "trust": 2,
+   "patience": 1
+  },
+  "rival": {
+   "raise": 0.05,
+   "trust": -1,
+   "patience": -1
+  }
+ },
+ "lines": [
+  {
+   "id": "porch.first",
+   "cat": "porch",
+   "text": "A ranger in a grey-green coat and a flat-brimmed hat, a pair of snowshoes slung over one shoulder.",
+   "when": {
+    "visits": [
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "id": "porch.back",
+   "cat": "porch",
+   "text": "The ranger, knocking snow off the snowshoes against the step.",
+   "repeat": true,
+   "cooldown": 3,
+   "when": {
+    "visits": [
+     1,
+     99
+    ]
+   }
+  },
+  {
+   "id": "porch.map",
+   "cat": "porch",
+   "text": "The ranger, studying a folded map held at arm's length.",
+   "repeat": true,
+   "cooldown": 4,
+   "when": {
+    "visits": [
+     1,
+     99
+    ]
+   }
+  },
+  {
+   "id": "porch.wait",
+   "cat": "porch",
+   "text": "The ranger, waiting with his hands in his pockets and his breath fogging.",
+   "repeat": true,
+   "cooldown": 4
+  },
+  {
+   "id": "door_answer.1",
+   "cat": "door_answer",
+   "text": "\"Ranger station. Got a minute?\""
+  },
+  {
+   "id": "door_answer.2",
+   "cat": "door_answer",
+   "text": "\"Pike, off the mountain. Open up when you can.\"",
+   "when": {
+    "visits": [
+     1,
+     99
+    ]
+   }
+  },
+  {
+   "id": "door_reject.1",
+   "cat": "door_reject",
+   "text": "No trouble. I'll come back down this way."
+  },
+  {
+   "id": "door_reject.2",
+   "cat": "door_reject",
+   "text": "Another day, then. The trail's not going anywhere.",
+   "when": {
+    "visits": [
+     2,
+     99
+    ]
+   }
+  },
+  {
+   "id": "greet.first",
+   "cat": "greet",
+   "text": "Ranger Pike. I look after the north trails, and the station's walls are bare. I like things with some miles on them.",
+   "when": {
+    "visits": [
+     1,
+     1
+    ]
+   },
+   "priority": 3
+  },
+  {
+   "id": "greet.1",
+   "cat": "greet",
+   "text": "Morning. Anything off the mountain today?",
+   "repeat": true,
+   "cooldown": 1,
+   "when": {
+    "visits": [
+     2,
+     99
+    ]
+   }
+  },
+  {
+   "id": "greet.2",
+   "cat": "greet",
+   "text": "Afternoon. I've an hour before the trail light goes.",
+   "repeat": true,
+   "cooldown": 1,
+   "when": {
+    "visits": [
+     2,
+     99
+    ]
+   }
+  },
+  {
+   "id": "greet.3",
+   "cat": "greet",
+   "text": "Cold one. Good day for staying indoors among old things.",
+   "repeat": true,
+   "cooldown": 1,
+   "when": {
+    "weather": [
+     "snow",
+     "storm"
+    ]
+   }
+  },
+  {
+   "id": "greet.sold",
+   "cat": "greet",
+   "text": "The piece I took from you is on the station wall. The men argue about it.",
+   "repeat": true,
+   "cooldown": 1,
+   "when": {
+    "prev": [
+     "sold"
+    ]
+   }
+  },
+  {
+   "id": "browse.1",
+   "cat": "browse",
+   "text": "Let's see what you've got.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "browse.2",
+   "cat": "browse",
+   "text": "Anything with some wear on it?",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "more.1",
+   "cat": "more",
+   "text": "What else is there?",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "empty.1",
+   "cat": "empty",
+   "text": "Nothing for the station today.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "empty.2",
+   "cat": "empty",
+   "text": "Not what I'm after. I'll look in later.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "offer.1",
+   "cat": "offer",
+   "text": "I'll give you {price} for the {item}.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "offer.2",
+   "cat": "offer",
+   "text": "{price} for the {item}. It's seen some weather, I can tell.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "push_up.1",
+   "cat": "push_up",
+   "text": "Could stretch to {price}.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "push_up.2",
+   "cat": "push_up",
+   "text": "The station budget says {price}. I might fudge it a little.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "push_last.1",
+   "cat": "push_last",
+   "text": "{price}. That's the whole petty cash tin.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "push_last.2",
+   "cat": "push_last",
+   "text": "{price}, and that's the end of it.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "push_walk.1",
+   "cat": "push_walk",
+   "text": "Then it's not for me.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "push_walk.2",
+   "cat": "push_walk",
+   "text": "I'll leave it. Trail's waiting.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "sold.1",
+   "cat": "sold",
+   "text": "Obliged. It'll hang by the stove.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "sold.2",
+   "cat": "sold",
+   "text": "Good piece. The station thanks you.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "sold.3",
+   "cat": "sold",
+   "text": "I'll carry it up myself. Careful of the snow.",
+   "repeat": true,
+   "cooldown": 3
+  },
+  {
+   "id": "decline.1",
+   "cat": "decline",
+   "text": "Fair enough.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "decline.2",
+   "cat": "decline",
+   "text": "No hard feelings.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "spot_fake.1",
+   "cat": "spot_fake",
+   "text": "Hm. That's too clean for its age. No thanks.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "spot_fake.2",
+   "cat": "spot_fake",
+   "text": "I've handled the real thing. This isn't it.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "farewell.1",
+   "cat": "farewell",
+   "text": "Mind the ice on your step.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "farewell.2",
+   "cat": "farewell",
+   "text": "Be seeing you.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "farewell.3",
+   "cat": "farewell",
+   "text": "Stay warm.",
+   "repeat": true,
+   "cooldown": 3,
+   "when": {
+    "weather": [
+     "snow",
+     "storm"
+    ]
+   }
+  },
+  {
+   "id": "tactic_maker.1",
+   "cat": "tactic_maker",
+   "text": "A maker's mark. That counts for something. {price}.",
+   "repeat": true,
+   "cooldown": 1,
+   "when": {
+    "found": [
+     "mark"
+    ]
+   }
+  },
+  {
+   "id": "tactic_maker.2",
+   "cat": "tactic_maker",
+   "text": "Stamped, is it? {price}.",
+   "repeat": true,
+   "cooldown": 1,
+   "when": {
+    "found": [
+     "mark"
+    ]
+   }
+  },
+  {
+   "id": "tactic_story.1",
+   "cat": "tactic_story",
+   "text": "I like a piece with a tale to it. {price}.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "tactic_story.2",
+   "cat": "tactic_story",
+   "text": "Now that's worth telling at the station. {price}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "tactic_rival.1",
+   "cat": "tactic_rival",
+   "text": "Someone else wants it? Then {price}, and I'll take it now.",
+   "repeat": true,
+   "cooldown": 1
+  },
+  {
+   "id": "tactic_rival.2",
+   "cat": "tactic_rival",
+   "text": "Not letting the dealers have it. {price}.",
+   "repeat": true,
+   "cooldown": 2
+  },
+  {
+   "id": "aside.snow",
+   "cat": "aside",
+   "text": "Three feet on the north trail this week. Nobody is hiking, so I am antiquing.",
+   "when": {
+    "weather": [
+     "snow"
+    ]
+   }
+  },
+  {
+   "id": "aside.pass",
+   "cat": "aside",
+   "text": "With the pass shut, the only visitors I get are the avalanche signs.",
+   "when": {
+    "events": [
+     "pass_closed"
+    ]
+   }
+  },
+  {
+   "id": "them.trails",
+   "cat": "them",
+   "text": "Eleven years on these trails. You find things up there: bottles, buckles, a stove with a tree growing through it.",
+   "player": "What does a ranger do all day?",
+   "do": {
+    "trust": 1,
+    "note": true
+   }
+  },
+  {
+   "id": "them.station",
+   "cat": "them",
+   "text": "A cabin, a stove and a radio that works when it likes. The walls need something on them.",
+   "player": "Where's the station?",
+   "do": {
+    "trust": 1
+   }
+  }
+ ]
+}

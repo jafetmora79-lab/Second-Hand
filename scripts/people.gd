@@ -50,7 +50,13 @@ const BUYERS := {
 		"want": ["instruments", "watches"], "pays": 1.35, "patience": 3, "eye": 1.0},
 	"decorator": {"name": "Jo, from the lodge", "coat": Color(0.55, 0.25, 0.28), "hat": Color(0.9, 0.86, 0.78), "skin": Color(0.9, 0.75, 0.64), "height": 1.66,
 		"want": ["household", "curios", "folk art"], "pays": 1.25, "patience": 3, "eye": 0.6},
+	"ranger": {"model": "adventurer", "name": "Ranger Pike", "coat": Color(0.3, 0.34, 0.26), "hat": Color(0.3, 0.27, 0.2), "skin": Color(0.86, 0.68, 0.55), "height": 1.78,
+		"want": ["curios", "folk art", "instruments"], "pays": 1.2, "patience": 3, "eye": 0.8},
+	"teacher": {"model": "oldwoman", "name": "Miss Ames, the schoolteacher", "coat": Color(0.2, 0.25, 0.4), "hat": Color(0.4, 0.2, 0.2), "skin": Color(0.88, 0.72, 0.62), "height": 1.62,
+		"want": ["toys", "household", "watches"], "pays": 1.15, "patience": 4, "eye": 0.7},
 }
+## Who may come to buy, in the order they are tried. (Pell and Jo have their own stories; the others are townsfolk with a want.)
+const BUYER_POOL := ["collector_b", "decorator", "ranger", "teacher"]
 
 static func figure(info: Dictionary, id: String) -> Node3D:
 	var root := Node3D.new()

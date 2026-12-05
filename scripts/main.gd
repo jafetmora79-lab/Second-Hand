@@ -347,6 +347,10 @@ func _intro_over() -> void:
 
 func _start_day() -> void:
 	_night = false
+	if not _kinds_today.is_empty():
+		_kinds_yesterday = _kinds_today
+	_kinds_today = []
+	_last_caller = ""
 	game_hour = _resume_hour if _resume_hour >= 8.0 and _resume_hour < 20.0 else 8.0      ## a morning opens at eight
 	_resume_hour = -1.0
 	_push_light(true)
@@ -373,21 +377,20 @@ func _start_day() -> void:
 		queue[0]["legit"] = true
 		queue[0]["tutorial"] = true
 	var rent_day := rent_for(day) > 0
-	var b: String = ["collector_b", "decorator"][day % 2]
-	queue.insert(mini(2, queue.size()), {"type": "buyer", "id": b})
+	var crowd := _day_buyers(today)                    ## who comes to buy today: each a different person, and never the one who came last
+	queue.insert(mini(2, queue.size()), {"type": "buyer", "id": crowd[0]})
 	if day >= 2 and not rent_day:
-		var b2: String = ["collector_b", "decorator"][(day + 1) % 2]
-		if "winter_festival" in today and b2 == "decorator" and events.is_on("winter_festival", day - 1) == false:
+		if "winter_festival" in today and events.is_on("winter_festival", day - 1) == false:
 			queue.append({"type": "buyer", "id": "decorator", "many": true})       ## the festival's first day: Jo buys for the display
 		else:
-			queue.append({"type": "buyer", "id": b2})
+			queue.append({"type": "buyer", "id": crowd[1]})
 	if rent_day:                                        ## rent day: both buyers, last, each willing to take several pieces
 		queue.append({"type": "buyer", "id": "collector_b", "many": true})
 		queue.append({"type": "buyer", "id": "decorator", "many": true})
-	elif "lodge_open" in today and day % 3 == 0:        ## the lodge is full: Jo comes by for a second look now and then
-		queue.append({"type": "buyer", "id": "decorator"})
+	elif "lodge_open" in today and day % 3 == 0 and not queue.any(func(v: Dictionary) -> bool: return v["type"] == "buyer" and v["id"] == "decorator"):
+		queue.append({"type": "buyer", "id": "decorator"})        ## the lodge is full: Jo comes by for a second look now and then
 	if day >= 2 and not rent_day:                       ## and a third through the door, so there is someone to sell to
-		queue.insert(mini(5, queue.size()), {"type": "buyer", "id": ["collector_b", "decorator"][day % 2]})
+		queue.insert(mini(5, queue.size()), {"type": "buyer", "id": crowd[2]})
 	var rob := 0.35 if "pass_closed" in today else 0.25    ## nobody can leave the valley: harder times on the street
 	if day >= 2 and rng.randf() < rob:                  ## from day 2, trouble: a masked man, now and then
 		queue.insert(rng.randi_range(1, queue.size()), {"type": "robber", "id": "robber"})
@@ -423,6 +426,25 @@ func _start_day() -> void:
 	if prep_on:
 		prep.plan(queue)                                      ## and the first callers of the day, ahead of the doorbell
 
+## The day's three buyers: different people, rotated by the day, and the first never the last day's last. Rent day brings Pell and Jo
+## itself (see _start_day), so the pool is theirs then.
+func _day_buyers(today: Array) -> Array:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = game_seed * 131 + day
+	var pool: Array = People.BUYER_POOL.duplicate()
+	for i in range(pool.size() - 1, 0, -1):            ## (a shuffle on its own dice, so the week's other rolls are what they would have been)
+		var j := dice.randi() % (i + 1)
+		var t: Variant = pool[i]
+		pool[i] = pool[j]
+		pool[j] = t
+	var at: int = pool.find(_last_buyer)
+	if at == 0 and pool.size() > 1:                    ## yesterday's last buyer doesn't open today
+		pool.push_back(pool.pop_front())
+	_last_buyer = String(pool[mini(1, pool.size() - 1)])
+	return pool
+
+var _last_buyer := ""
+
 ## Passers-by with something to sell, over and above the townsfolk: one on the first day, two after it (one fewer in a snowstorm).
 ## Their own dice, so the week's other callers and goods are what they would have been; never ahead of the day's first caller, nor
 ## among the rent day's last buyers.
@@ -430,7 +452,8 @@ const PASSERS_A_DAY := 1
 func _add_passers(today: Array) -> void:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = game_seed * 977 + day
-	var ids: Array = People.PASSERS.keys()
+	var faces: Array = queue.filter(func(v: Dictionary) -> bool: return v["type"] == "buyer").map(func(v: Dictionary) -> String: return String(People.BUYERS[v["id"]].get("model", v["id"])))
+	var ids: Array = People.PASSERS.keys().filter(func(i: String) -> bool: return not String(People.PASSERS[i].get("model", i)) in faces)      ## (nobody twice in one coat)
 	var n := (1 if day == 1 else PASSERS_A_DAY) - (1 if "snowstorm" in today else 0)
 	for i in n:
 		var id: String = ids.pop_at(dice.randi() % ids.size())
@@ -475,23 +498,19 @@ func _next_visitor() -> void:
 		_trading_done()
 		return
 	if tiered and not late_warm and not bool((queue[0] as Dictionary).get("tutorial", false)):
-		if LatePack.ensure(get_tree()).mounted:
-			late_warm = true                                    ## the rest is here (fetched while the menu and the first caller took their time):
-			prep_on = true                                      ## it is prepared a stage at a time as the game goes, with no curtain over play
-			prep.look_ahead_only = false
-			prep.boot_rest()
-			prep.plan(queue)
-		else:
+		if not _late_begin():
 			visits.next_in = -1.0                               ## still on its way: the rest of the cast and the antiques first (see _late_gate)
 			_late_then(_next_visitor)
 			return
 	visits.next_in = -1.0
 	visit_n += 1
 	door_engaged = false
+	_last_caller = String(visitor.get("id", ""))
+	_no_repeat_caller()
 	visitor = queue.pop_front()
 	if visitor["type"] == "buyer" and not visitor.get("many", false) and not _wants_any(visitor["id"]):
-		var other := "decorator" if visitor["id"] == "collector_b" else "collector_b"
-		if _wants_any(other):
+		var other := _buyer_who_wants(String(visitor["id"]), String(_last_caller))
+		if other != "":
 			visitor["id"] = other
 		elif not visitor.get("waited", false) and queue.any(func(v: Dictionary) -> bool: return v["type"] == "seller"):
 			visitor["waited"] = true                           ## nothing for either of them yet: they call later, after the next seller
@@ -551,9 +570,21 @@ func _clear_of_rail(delta: float) -> void:
 	pivot.position.z = Shop.MAT.z + move_toward(off, want, delta * 0.8)
 
 ## What this seller has brought: rolled once, when they are let in (or on arrival, if nobody prepared it).
+var _kinds_today: Array = []                ## what the day's callers have brought (a kind comes once a day: only the story may bring a second)
+var _kinds_yesterday: Array = []
+
+## A kind not seen today, not on the shelves, and if the choice allows not yesterday's either (it falls back, never running dry).
+func _fresh_kind() -> String:
+	var kinds: Array = Items.KINDS.keys()
+	var shelved: Array = stock.map(func(st: Dictionary) -> String: return String(st["item"]["kind"]))
+	for avoid: Array in [_kinds_today + shelved + _kinds_yesterday, _kinds_today + shelved, _kinds_today]:
+		var open: Array = kinds.filter(func(k: String) -> bool: return not k in avoid)
+		if not open.is_empty():
+			return String(open[rng.randi() % open.size()])
+	return String(kinds[rng.randi() % kinds.size()])
+
 func _roll_piece() -> Dictionary:
-	var kinds := Items.KINDS.keys()
-	var kind: String = kinds[rng.randi() % kinds.size()]
+	var kind := _fresh_kind()
 	if visitor.get("tutorial", false):
 		kind = "music_box"                               ## the guided piece: a real one
 	elif visitor.get("trap", false):
@@ -577,6 +608,7 @@ func _roll_piece() -> Dictionary:
 		story.state["epilogue"] = true
 	it["seller"] = visitor["id"]
 	visitor["piece"] = it
+	_kinds_today.append(String(it["kind"]))
 	return it
 
 var _warm: Node3D                          ## where a piece waits, out of sight, while its owner walks to the counter
@@ -784,6 +816,35 @@ func _sellable_count() -> int:
 				break
 	return n
 
+## Nobody calls twice running: if the next in the queue is the one who has just left, someone else comes first (a story caller, the
+## tutorial's, and a rent-day buyer keep their place).
+func _no_repeat_caller() -> void:
+	if queue.size() < 2 or _last_caller == "":
+		return
+	var plain := func(v: Dictionary) -> bool: return not (v.has("story") or v.has("enc") or v.get("tutorial", false) or v.get("epilogue", false) or v.get("many", false) or v["type"] == "story")
+	if String(queue[0]["id"]) != _last_caller or not plain.call(queue[0]):
+		return
+	for k in range(1, queue.size()):
+		if String(queue[k]["id"]) != _last_caller and plain.call(queue[k]):
+			queue.insert(0, queue.pop_at(k))
+			return
+
+## Someone from the pool who collects something on the shelves: not `not_id` nor the last caller, nor already waiting in the queue if
+## anyone else will do. "" if no one else wants anything.
+func _buyer_who_wants(not_id: String, last: String) -> String:
+	var waiting: Array = queue.filter(func(v: Dictionary) -> bool: return v["type"] == "buyer").map(func(v: Dictionary) -> String: return String(v["id"]))
+	var best := ""
+	for id: String in People.BUYER_POOL:
+		if id == not_id or id == last or not _wants_any(id):
+			continue
+		if not id in waiting:
+			return id
+		if best == "":
+			best = id
+	return best
+
+var _last_caller := ""                     ## who came to the door before the one now here
+
 func _balance_queue() -> void:
 	if visits.hours != "open" or (not queue.is_empty() and queue[0].get("tutorial", false)):
 		return
@@ -816,7 +877,9 @@ func _balance_queue() -> void:
 		dice.seed = game_seed * 31 + day * 7 + _demand_calls
 		_demand_calls += 1
 		if want == "buyer":
-			var who := "decorator" if _wants_any("decorator") and not _wants_any("collector_b") else "collector_b"
+			var who := _buyer_who_wants(String(visitor.get("id", "")), String(_last_caller))
+			if who == "":
+				who = "collector_b"
 			queue.insert(0, {"type": "buyer", "id": who})
 		else:
 			var ids := ["trapper", "widow", "kid", "collector"].filter(func(i: String) -> bool:
@@ -2876,6 +2939,23 @@ func _late_gate() -> void:
 	fade.tween_property(cur["bg"], "modulate:a", 0.0, 0.4)
 	fade.tween_callback(curtain.queue_free)
 	await fade.finished
+
+## If the second pack is here, starts its cast and antiques being prepared a stage at a time, quietly (no curtain over play).
+func _late_begin() -> bool:
+	if not tiered or late_warm:
+		return true
+	if not LatePack.ensure(get_tree()).mounted:
+		return false
+	late_warm = true
+	prep_on = true
+	prep.look_ahead_only = false
+	prep.boot_rest()
+	prep.plan(queue)
+	return true
+
+## Is the stock ready for the next callers? (Always, but in the two-pack build: its second pack here, and the next callers prepared.)
+func stock_ready() -> bool:
+	return not tiered or (_late_begin() and prep.urgent_pending() == 0)
 
 func _late_then(next: Callable) -> void:
 	if _late_gating:
@@ -5635,7 +5715,8 @@ func sell_accept() -> void:
 	sold["to"] = String(visitor["info"]["name"])
 	if it.has("story"):
 		story.moved(String(it["story"]), "sold", day, id, ask)
-	town["pell_sales" if id == "collector_b" else "jo_sales"] += 1
+	if id == "collector_b" or id == "decorator":
+		town["pell_sales" if id == "collector_b" else "jo_sales"] += 1
 	r["sold_to_them"] = int(r["sold_to_them"]) + 1
 	var req := _request_for(id, it)
 	if not req.is_empty():

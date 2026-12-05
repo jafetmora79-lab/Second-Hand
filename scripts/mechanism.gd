@@ -321,6 +321,10 @@ static func _wanted(it: Dictionary, kind: String, list: Array) -> Array:
 		var need: Array = table.get(s["id"], [])
 		if need.is_empty() or needs(it, String(need[0]), int(need[1])):
 			out.append(s)
+	if kind == "music_box" and not (needs(it, "spring_wear", 45) or needs(it, "debris", 45)):
+		out = out.filter(func(s: Dictionary) -> bool: return String(s["id"]) != "lid")      ## (nothing inside to see to: the lid stays as it came)
+	if kind == "compass" and not needs(it, "hinge", 60):
+		out = out.filter(func(s: Dictionary) -> bool: return String(s["id"]) != "lid")      ## (a hinge that moves freely isn't worked)
 	if kind == "lantern":                                    ## the glass only tips back for work inside it (the wick, the wheel)
 		var inside := needs(it, "wick", 55) or needs(it, "wheel", 45)
 		out = out.filter(func(s: Dictionary) -> bool: return inside or not String(s["id"]) in ["tilt", "shut"])

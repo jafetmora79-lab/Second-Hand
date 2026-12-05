@@ -21,7 +21,7 @@ class_name DialogueManager
 
 const DIR := "res://data/dialogue/"
 const NPCS := ["trapper", "collector", "widow", "kid", "drifter", "collector_b", "decorator", "robber",
-	"hiker", "peddler", "craftswoman", "oldwoman", "youngman"]
+	"hiker", "peddler", "craftswoman", "oldwoman", "youngman", "ranger", "teacher"]
 const PLACEHOLDERS := ["item", "price", "prev_item", "name", "weather", "maker", "buyer"]
 
 ## The plain fallbacks, by category: only used if a caller has nothing at all that fits (the dialogue test fails if any is ever needed).

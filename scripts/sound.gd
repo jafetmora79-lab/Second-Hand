@@ -14,7 +14,7 @@ const SYLLABLES := 6               ## in each caller's bank (tools/make_polish_a
 ## How each caller talks: [letters typed between syllables, how far the pitch wanders]. Slow talkers leave longer between.
 const SPEECH := {"trapper": [6, 0.04], "collector": [5, 0.025], "widow": [5, 0.04], "kid": [3, 0.09], "drifter": [4, 0.03],
 	"collector_b": [5, 0.03], "decorator": [4, 0.07], "sheriff": [5, 0.025], "mercer": [5, 0.02], "hiker": [4, 0.06], "peddler": [3, 0.09],
-	"craftswoman": [4, 0.035], "oldwoman": [6, 0.05], "youngman": [3, 0.06], "robber": [3, 0.03]}
+	"craftswoman": [4, 0.035], "oldwoman": [6, 0.05], "youngman": [3, 0.06], "robber": [3, 0.03], "ranger": [5, 0.03], "teacher": [4, 0.04]}
 ## What the moment does to a voice: [pitch, loudness in decibels].
 const MOODS := {"greet": [1.04, 0.0], "accept": [1.06, 0.0], "fake": [0.95, -1.0], "leave": [0.95, -1.5], "decline": [0.96, -1.0],
 	"insult": [1.08, 2.0], "final": [0.97, 0.5], "demand": [0.96, 2.0], "story": [0.97, -0.5], "surprise": [1.1, 0.5]}
