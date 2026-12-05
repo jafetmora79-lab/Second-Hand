@@ -403,6 +403,7 @@ func _start_day() -> void:
 				v["legit"] = true
 				break
 	var told := _plan_story()
+	_theft_news()
 	ui.show_day_title("Day %d" % day, _day_line())
 	state = "idle"
 	day_total = maxi(1, queue.size())
@@ -782,7 +783,10 @@ func _balance_queue() -> void:
 	var kept := stock.size()
 	var last := String(visitor.get("type", ""))
 	var want := "seller"
-	if sellable > 0 and (money < 150 or kept >= 3 or last == "seller"):
+	var relief := _relief_buyers > 0 and sellable > 0
+	if relief:
+		want = "buyer"
+	elif sellable > 0 and (money < 150 or kept >= 3 or last == "seller"):
 		want = "buyer"
 	elif kept < 3 and money >= 80:
 		want = "seller"
@@ -794,6 +798,8 @@ func _balance_queue() -> void:
 		if v["type"] == want and not v.get("many", false) and not v.has("story") and not v.get("epilogue", false) and not v.get("tutorial", false):
 			at = i
 			break
+	if relief and (at >= 0 or _demand_calls < MAX_DEMAND_CALLS):
+		_relief_buyers -= 1
 	if at > 0:
 		queue.insert(0, queue.pop_at(at))
 	elif at < 0 and _demand_calls < MAX_DEMAND_CALLS and game_hour < 17.0 and not (want == "seller" and money < 40) \
@@ -2489,7 +2495,7 @@ func _memory(id: String) -> String:
 
 ## Everything the shop remembers about one caller. Older records get the new fields filled in (saves, later, merge the same way).
 const REC_DEFAULT := NpcMemory.DEFAULT
-const TOWN_DEFAULT := {"fakes_exposed": 0, "pell_sales": 0, "jo_sales": 0, "robberies": 0, "jo_fakes": []}
+const TOWN_DEFAULT := {"fakes_exposed": 0, "pell_sales": 0, "jo_sales": 0, "robberies": 0, "jo_fakes": [], "thefts": []}
 var town := TOWN_DEFAULT.duplicate(true)  ## the town's story so far, for who says what
 var purchases: Array = []                  ## every piece you bought: {"name", "from", "day", "paid", "status", "sold_for", "to", "findings"}
 var accounts: Array = []                   ## each closed day's books
@@ -3062,12 +3068,14 @@ func _robbery(info: Dictionary) -> void:
 	_say(info["name"], line)
 	ui.show_robbery_actions()
 
-## Give him what is in the till: letting him in was the mistake, and he takes the lot. The pieces on your shelves stay yours, so
-## the week can still be saved, but the rent is now a long way off.
+## Give him what is in the till. Letting him in was the mistake, so it costs, but what it costs follows how the shop stands: in the first
+## week a third of the till; after that more of it, and a shop with real money in the till loses all of it. The shelves stay yours, and
+## the town sends buyers to help you back on your feet.
 func rob_pay() -> void:
 	var id: String = visitor["id"]
 	_rec(id)["trust"] = 0
-	var take := money
+	var share := 0.35 if day <= RENT_EVERY else (0.6 if money < 500 else 1.0)
+	var take := mini(money, maxi(mini(money, 40), roundi(float(money) * share / 5.0) * 5))
 	money -= take
 	ui.cash(-take)
 	day_log["spent"] += take
@@ -3076,11 +3084,18 @@ func rob_pay() -> void:
 	town["robberies"] = int(town.get("robberies", 0)) + 1
 	visitor["tx"] = "robbed"
 	_standing(-2, "robbed")
-	ui.toast("He emptied the till: -$%d." % take)
+	_relief_for_the_robbed()
+	ui.toast("He took $%d from the till." % take)
 	_leave(_line(id, "paid", {"price": take}), true)
 
-## The alarm under the counter: he runs, but he doesn't leave with nothing. He grabs the best piece off the shelves on his way out
-## (the one worth most), or, with the shelves bare, a handful from the till. Either way, letting him in cost you.
+## Someone who has just lost money has buyers sent their way (the ones who want what is on the shelves), so there is a way back.
+var _relief_buyers := 0
+func _relief_for_the_robbed() -> void:
+	_relief_buyers = 2
+	_demand_calls = maxi(0, _demand_calls - 2)
+
+## The alarm under the counter: he runs, but not with nothing. He grabs the best piece off the shelves on his way out (the one worth most),
+## or, with the shelves bare, a handful from the till. Half the time the sheriff has him by morning (see _theft_news).
 func rob_alarm() -> void:
 	var id: String = visitor["id"]
 	_rec(id)["trust"] = 0
@@ -3095,7 +3110,12 @@ func rob_alarm() -> void:
 		ui.cash(-grab)
 		day_log["spent"] += grab
 		day_log["robbed"] += grab
-		ui.toast("The alarm sent him running, but he swept $%d out of the till first." % grab if grab > 0 else "The alarm sent him running, empty-handed.")
+		if grab > 0:
+			_log_theft(grab, {})
+			_relief_for_the_robbed()
+			ui.toast("The alarm sent him running, but he swept $%d out of the till first." % grab)
+		else:
+			ui.toast("The alarm sent him running, empty-handed.")
 		_leave(_line(id, "flee"), true)
 		return
 	var best: Dictionary = stock[0]
@@ -3105,14 +3125,96 @@ func rob_alarm() -> void:
 	if best["node"] != null and is_instance_valid(best["node"]):
 		(best["node"] as Node3D).queue_free()
 	stock.erase(best)
+	if suspended == best:
+		suspended = {}
 	_relayout_shelves()
 	var lost: Dictionary = best.get("record", {})
 	lost["status"] = "stolen"
 	day_log["robbed"] += int(best["paid"])
 	if best["item"].has("story"):
 		story.moved(String(best["item"]["story"]), "stolen", day)
+	_log_theft(0, best)
 	ui.toast("He grabbed your %s off the shelf: worth about $%d." % [String(best["item"]["name"]).to_lower(), int(best["item"]["value"])])
 	_leave("%s (The %s.)" % [_line(id, "grab"), String(best["item"]["name"]).to_lower()], true)
+
+# ---- the sheriff and the thief ---------------------------------------------------------------------------------------------------------
+
+## What the alarm lost you is written down; whether the sheriff gets him is settled by its own dice (the week's don't change).
+func _log_theft(cash: int, st: Dictionary) -> void:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = game_seed * 131 + day * 17 + int(town.get("robberies", 0))
+	(town["thefts"] as Array).append({"day": day, "caught": dice.randf() < 0.5, "cash": cash, "item": st.get("item", {}), "paid": int(st.get("paid", 0)),
+		"ri": purchases.find(st.get("record", {})) if not st.is_empty() else -1, "done": false})
+
+## The morning after: if the sheriff has the thief he calls in after the second or third customer; if not, there is no word.
+func _theft_news() -> void:
+	var thefts: Array = town.get("thefts", [])
+	for i in thefts.size():
+		var t: Dictionary = thefts[i]
+		if t.get("done", false) or int(t["day"]) >= day:
+			continue
+		if not t["caught"]:
+			t["done"] = true
+			get_tree().create_timer(6.0, false).timeout.connect(func() -> void:
+				if state == "idle":
+					ui.toast("No word yet on the man who robbed you."))
+		elif not queue.any(func(q: Dictionary) -> bool: return q.get("enc", "") == "recovery"):
+			queue.insert(mini(2, queue.size()), {"type": "story", "id": "sheriff", "enc": "recovery", "theft": i})
+			day_total += 1
+
+## Sheriff Reed brings back what was taken, or, for a piece of the Harlan estate, what the county owes you for it.
+func _recovery_arrived() -> void:
+	state = "story"
+	var t: Dictionary = (town["thefts"] as Array)[int(visitor["theft"])]
+	var it: Dictionary = t["item"]
+	var say := ""
+	if it.is_empty():
+		money += int(t["cash"])
+		day_log["earned"] += int(t["cash"])
+		ui.cash(int(t["cash"]))
+		Sound.play("till", -3.0)
+		say = "\"Morning. We picked up the man who came at you yesterday, down at the pass. He still had the money on him.\"\n(He counts $%d back into the till.)" % int(t["cash"])
+	elif it.has("story"):
+		var comp := maxi(int(t["paid"]), roundi(float(it["value"]) * 0.8 / 5.0) * 5)
+		money += comp
+		day_log["earned"] += comp
+		ui.cash(comp)
+		Sound.play("till", -3.0)
+		var spec: Dictionary = Story.ITEMS[String(it["story"])]
+		story.moved(String(it["story"]), "stolen", day, "sheriff", comp)
+		story.gain(String(spec["source"]))                   ## (what it shows is in the sheriff's file, and in your notes)
+		say = "\"We caught him, and we have your %s. But it turns out to be part of the Harlan estate, so it stays with me as evidence. I'm sorry.\"\n\"The county won't see you out of pocket: $%d.\"" % [String(it["name"]).to_lower(), comp]
+		(purchases[int(t["ri"])] if int(t["ri"]) >= 0 and int(t["ri"]) < purchases.size() else {})["status"] = "sold"
+	elif _restock(it, int(t["paid"]), int(t["ri"])):
+		say = "\"Morning. We caught the man who came at you yesterday. He still had your %s in his coat. It's back on your shelf.\"" % String(it["name"]).to_lower()
+	else:
+		var comp2 := roundi(float(it["value"]) * 0.8 / 5.0) * 5
+		money += comp2
+		day_log["earned"] += comp2
+		ui.cash(comp2)
+		say = "\"We caught the man who came at you yesterday, but your shelves are full and the %s was damaged in the scuffle. The county pays $%d.\"" % [String(it["name"]).to_lower(), comp2]
+	t["done"] = true
+	_say(String(visitor["info"]["name"]), say)
+	ui.show_story_actions([{"id": "bye", "label": "Thank you, Sheriff.", "kind": "go"}])
+
+## A piece back on a shelf, rebuilt as a saved week rebuilds it.
+func _restock(it: Dictionary, paid: int, ri: int) -> bool:
+	var slot := _free_slot(paid)
+	if slot == Vector3.INF:
+		return false
+	var node := Models.build(it)
+	Mechanism.attach(node, it)
+	Dirt.prepare(node)
+	add_child(node)
+	node.global_transform = _seat(node, slot)
+	var rec: Dictionary = purchases[ri] if ri >= 0 and ri < purchases.size() else {}
+	if not rec.is_empty():
+		rec["status"] = "shelf"
+	stock.append({"item": it, "paid": paid, "node": node, "slot": slot, "record": rec})
+	Condition.ensure(it)
+	_grime(node, it)
+	_relayout_shelves()
+	return true
 
 func _end_day() -> void:
 	if test_session:
@@ -5809,6 +5911,9 @@ func _morning_post(plan: Dictionary) -> void:
 		ui.toast("The post has come: it is in the ledger.")
 
 func _story_arrived() -> void:
+	if String(visitor.get("enc", "")) == "recovery":
+		_recovery_arrived()
+		return
 	state = "story"
 	var enc: String = visitor["enc"]
 	var d := story.open(enc, day)
@@ -5823,6 +5928,9 @@ func story_answer(choice: String) -> void:
 	if state != "story" or visitor.get("leaving", false):
 		return
 	var enc: String = visitor["enc"]
+	if enc == "recovery":
+		_leave("\"Lock up careful.\"")
+		return
 	if choice == "bye":
 		story.finish(enc, day)
 		_leave("\"Good day to you.\"")
