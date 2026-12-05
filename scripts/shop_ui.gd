@@ -313,7 +313,10 @@ func _frame_look_tools() -> void:
 	_look_tools.get_node("Insight/Cap").visible = not at_bench
 	var shown: bool = game.tutor != null and game.tutor.active() and game.tutor.note_shown()
 	if at_bench:
-		_look_tools.position = Vector2(size.x - 24.0 - 56.0, size.y - 160.0)          ## on the right, above "Put it back"
+		var top := size.y - 160.0
+		if _actions.get_child_count() > 0:                                           ## (above the whole column of buttons, however many there are)
+			top = minf(top, _actions.position.y - 56.0 - 10.0)
+		_look_tools.position = Vector2(size.x - 24.0 - 56.0, top)          ## on the right, above "Put it back"
 	else:
 		_look_tools.position = Vector2(game.tutor.note_rect().end.x + 16.0, game.tutor.note_rect().position.y) if shown else Vector2(24, 170)    ## (never under the lesson's note)
 	for b: TextureButton in _look_tools.find_children("*", "TextureButton", true, false):

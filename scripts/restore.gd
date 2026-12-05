@@ -40,7 +40,25 @@ static func step(it: Dictionary, tools: Array, craft: Craft) -> Dictionary:
 static func actionable(it: Dictionary, tools: Array, craft: Craft) -> bool:
 	if tools.is_empty():
 		return false
-	return not cleaning(it, tools).is_empty() or not step(it, tools, craft).is_empty()
+	if not cleaning(it, tools).is_empty():
+		return true
+	var s := step(it, tools, craft)
+	return not s.is_empty() and _whole_job(it, s, tools, craft)
+
+## A repair is only worth fetching a piece for if all of it can be done now: taking a part off by hand when the oil or the pliers
+## that put it right are not yet delivered would leave the piece worse off, and nothing to do with it.
+static func _whole_job(it: Dictionary, s: Dictionary, tools: Array, craft: Craft) -> bool:
+	if not s.has("fault"):
+		return true
+	var done: Array = (it.get("repair", {}) as Dictionary).get("done", [])
+	for t: Dictionary in Mechanism.steps_of(it):
+		if t.get("fault", "") != s["fault"] or t["id"] in done:
+			continue
+		if t.has("kit") and not craft.legacy and not String(t["kit"]) in craft.delivered:
+			return false
+		if t.has("tool") and String(t["tool"]) != "" and not String(t["tool"]) in tools:
+			return false
+	return true
 
 ## How many repair tasks can be worked through now, one after another, with these tools (cleaning not counted).
 static func doable(it: Dictionary, tools: Array, craft: Craft) -> int:
