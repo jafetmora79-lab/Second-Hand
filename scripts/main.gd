@@ -351,6 +351,7 @@ func _start_day() -> void:
 		_kinds_yesterday = _kinds_today
 	_kinds_today = []
 	_last_caller = ""
+	_called_today = []
 	game_hour = _resume_hour if _resume_hour >= 8.0 and _resume_hour < 20.0 else 8.0      ## a morning opens at eight
 	_resume_hour = -1.0
 	_push_light(true)
@@ -508,6 +509,7 @@ func _next_visitor() -> void:
 	_last_caller = String(visitor.get("id", ""))
 	_no_repeat_caller()
 	visitor = queue.pop_front()
+	_called_today.append(String(visitor["id"]))
 	if visitor["type"] == "buyer" and not visitor.get("many", false) and not _wants_any(visitor["id"]):
 		var other := _buyer_who_wants(String(visitor["id"]), String(_last_caller))
 		if other != "":
@@ -843,6 +845,7 @@ func _buyer_who_wants(not_id: String, last: String) -> String:
 			best = id
 	return best
 
+var _called_today: Array = []
 var _last_caller := ""                     ## who came to the door before the one now here
 
 func _balance_queue() -> void:
@@ -886,6 +889,9 @@ func _balance_queue() -> void:
 				return i != String(visitor.get("id", "")) and not queue.any(func(q: Dictionary) -> bool: return q["id"] == i))
 			if ids.is_empty():
 				return
+			var fresh: Array = ids.filter(func(i: String) -> bool: return not i in _called_today)      ## (someone who hasn't been in today, if anyone hasn't)
+			if not fresh.is_empty():
+				ids = fresh
 			queue.insert(0, {"type": "seller", "id": ids[dice.randi() % ids.size()], "legit": dice.randf() < 0.6})
 		day_total += 1
 
