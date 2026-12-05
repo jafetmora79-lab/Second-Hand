@@ -674,6 +674,9 @@ func _trading_done() -> void:
 ## Night falls on a shut shop (the last caller gone, or you closed for the day). With something on the shelves to work on, you are asked
 ## whether to stay at the bench; with nothing, the shop says so and closes up by itself.
 func _closing_time(lead: String) -> void:
+	var due_now := rent_for(day)
+	if due_now > money:
+		lead += " Rent of $%d is due tonight and the till holds $%d: sell something before you close." % [due_now, money]
 	if test_session or tutor.active() or tutorial >= 0:
 		ui.toast("%s Work at the bench as long as you like, then finish the day." % lead)
 		return
@@ -3059,11 +3062,12 @@ func _robbery(info: Dictionary) -> void:
 	_say(info["name"], line)
 	ui.show_robbery_actions()
 
-## Give him what is in the till: he takes most of it and goes. Safe, and expensive.
+## Give him what is in the till: letting him in was the mistake, and he takes the lot. The pieces on your shelves stay yours, so
+## the week can still be saved, but the rent is now a long way off.
 func rob_pay() -> void:
 	var id: String = visitor["id"]
 	_rec(id)["trust"] = 0
-	var take := mini(money, clampi(roundi(money * 0.3 / 5.0) * 5, 60, 150))      ## a bad day, not the end of the shop
+	var take := money
 	money -= take
 	ui.cash(-take)
 	day_log["spent"] += take
@@ -3071,17 +3075,27 @@ func rob_pay() -> void:
 	_remember(id, "robbed")
 	town["robberies"] = int(town.get("robberies", 0)) + 1
 	visitor["tx"] = "robbed"
+	_standing(-2, "robbed")
+	ui.toast("He emptied the till: -$%d." % take)
 	_leave(_line(id, "paid", {"price": take}), true)
 
-## The alarm under the counter: usually he runs empty-handed, sometimes he grabs the best thing off a shelf first.
+## The alarm under the counter: he runs, but he doesn't leave with nothing. He grabs the best piece off the shelves on his way out
+## (the one worth most), or, with the shelves bare, a handful from the till. Either way, letting him in cost you.
 func rob_alarm() -> void:
 	var id: String = visitor["id"]
 	_rec(id)["trust"] = 0
 	_remember(id, "robbed")
 	town["robberies"] = int(town.get("robberies", 0)) + 1
 	visitor["tx"] = "robbed"
+	_standing(-1, "robbed")
 	NpcMemory.set_flag(_rec(id), "alarm", day)
-	if rng.randf() < 0.6 or stock.is_empty():
+	if stock.is_empty():
+		var grab := mini(money, 60)
+		money -= grab
+		ui.cash(-grab)
+		day_log["spent"] += grab
+		day_log["robbed"] += grab
+		ui.toast("The alarm sent him running, but he swept $%d out of the till first." % grab if grab > 0 else "The alarm sent him running, empty-handed.")
 		_leave(_line(id, "flee"), true)
 		return
 	var best: Dictionary = stock[0]
@@ -3094,8 +3108,10 @@ func rob_alarm() -> void:
 	_relayout_shelves()
 	var lost: Dictionary = best.get("record", {})
 	lost["status"] = "stolen"
+	day_log["robbed"] += int(best["paid"])
 	if best["item"].has("story"):
 		story.moved(String(best["item"]["story"]), "stolen", day)
+	ui.toast("He grabbed your %s off the shelf: worth about $%d." % [String(best["item"]["name"]).to_lower(), int(best["item"]["value"])])
 	_leave("%s (The %s.)" % [_line(id, "grab"), String(best["item"]["name"]).to_lower()], true)
 
 func _end_day() -> void:
@@ -3417,7 +3433,7 @@ func _ending(books: String, due: int) -> void:
 		delete_save()
 		ending = "The Last Customer"
 		Sound.music("ending_bad", 1.5)
-		page.merge({"title": ending, "button": "Try again", "story": "The rent was $%d and you had $%d. In the morning the landlord changes the locks, and the bell over the door rings for the last time.\n%s" % [due, money, week]})
+		page.merge({"title": ending, "button": "Try again", "story": "The rent was $%d and you had $%d. In the morning the landlord changes the locks and nails a notice to the door: PREMISES VACATED. The shelves go to the auction house, the bell over the door rings for the last time, and the OPEN sign stays dark.\n%s" % [due, money, week]})
 		ui.show_closing(page, _restart)
 		return
 	var keep_on := func() -> void:                       ## the winter goes on: the shop stays open, the rent keeps coming
