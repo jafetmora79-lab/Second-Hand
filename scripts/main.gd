@@ -475,9 +475,16 @@ func _next_visitor() -> void:
 		_trading_done()
 		return
 	if tiered and not late_warm and not bool((queue[0] as Dictionary).get("tutorial", false)):
-		visits.next_in = -1.0                                   ## the rest of the cast and the antiques first (see _late_gate)
-		_late_then(_next_visitor)
-		return
+		if LatePack.ensure(get_tree()).mounted:
+			late_warm = true                                    ## the rest is here (fetched while the menu and the first caller took their time):
+			prep_on = true                                      ## it is prepared a stage at a time as the game goes, with no curtain over play
+			prep.look_ahead_only = false
+			prep.boot_rest()
+			prep.plan(queue)
+		else:
+			visits.next_in = -1.0                               ## still on its way: the rest of the cast and the antiques first (see _late_gate)
+			_late_then(_next_visitor)
+			return
 	visits.next_in = -1.0
 	visit_n += 1
 	door_engaged = false
