@@ -2689,6 +2689,9 @@ func _warm_view_sweep(report: Callable) -> void:
 		poses.append([v[0], Basis.looking_at((v[1] as Vector3) - (v[0] as Vector3)), 46.0])
 	var was := cine_cam.transform
 	var was_fov := cine_cam.fov
+	Outside.light_front(false)                                ## (drawn under the lights the player will have inside: the title's lights, from the
+	Shop.light_front(shop["node"], false)                     ##  lane, make other shaders than the shop's own, which would then be built mid-turn)
+	await get_tree().process_frame
 	for i in poses.size():
 		if not is_inside_tree():
 			return
@@ -2700,6 +2703,8 @@ func _warm_view_sweep(report: Callable) -> void:
 			report.call(float(i + 1) / float(poses.size()))
 	cine_cam.transform = was
 	cine_cam.fov = was_fov
+	Outside.light_front(true)                                 ## and the title's own again
+	Shop.light_front(shop["node"], true)
 
 func _warm_behind_curtain() -> void:
 	if OS.has_feature("web"):                                  ## the page's own loading screen stays up, its bar run on from the download by this
