@@ -1399,27 +1399,30 @@ func _draw_glints() -> void:
 		return
 	var k := 0
 	for n: Node3D in _shelf_shiners():
-		_draw_shine(n, now + float(k) * 0.73, 0.9, 7)
+		_draw_shine(n, now + float(k) * 0.73, 0.9, 3, true)
 		k += 1
 
 ## A pristine piece: a warm aura round it and little pixel stars leaping off it.
-func _draw_shine(n: Node3D, now: float, fade: float = 1.0, stars: int = 18) -> void:
+func _draw_shine(n: Node3D, now: float, fade: float = 1.0, stars: int = 18, compact := false) -> void:
 	if n == null or not is_instance_valid(n):
 		return
 	var box: Rect2 = game.screen_rect_of(n)
 	var mid := box.get_center()
 	var rad := maxf(box.size.x, box.size.y) * 0.5
+	if compact:
+		rad = minf(rad, 26.0)                                ## on a shelf: a small glint however big the piece (a rifle, a stack of them), never a cloud
 	var pulse := 0.5 + 0.5 * sin(now * 3.0)
 	for k in 9:                                              ## the aura: layers of soft gold, wider and fainter outward
-		_glints.draw_circle(mid, rad * (0.7 + 0.09 * k) + pulse * 6.0, Color(1.0, 0.9, 0.55, (0.032 * (1.0 - float(k) / 9.0) + 0.008) * fade))
+		_glints.draw_circle(mid, rad * (0.7 + 0.09 * k) + pulse * 6.0, Color(1.0, 0.9, 0.55, (0.032 * (1.0 - float(k) / 9.0) + 0.008) * fade * (0.55 if compact else 1.0)))
 	for i in stars:                                          ## the stars: each lives a second, lifting off the piece and fading
 		var life := fposmod(now * 0.85 + float(i) * 0.337, 1.0)
 		var ang := float(i) * 2.399 + floorf(now * 0.85 + float(i) * 0.337) * 1.7
 		var start := mid + Vector2.from_angle(ang) * rad * (0.45 + 0.4 * fposmod(float(i) * 0.618, 1.0))
-		var at := start + Vector2.from_angle(ang) * (life * 46.0) + Vector2(0, -life * 26.0)
+		var reach := 0.35 if compact else 1.0
+		var at := start + Vector2.from_angle(ang) * (life * 46.0 * reach) + Vector2(0, -life * 26.0 * reach)
 		var q := (at / 4.0).floor() * 4.0
 		var a := sin(PI * life) * fade
-		var sz := 4.0 if i % 3 != 0 else 8.0
+		var sz := (2.0 if compact else 4.0) if i % 3 != 0 else (4.0 if compact else 8.0)
 		var col := Color(1.0, 0.96, 0.7, a)
 		_glints.draw_rect(Rect2(q - Vector2(sz * 0.5, sz * 0.5), Vector2(sz, sz)), col)                       ## a plus-shaped pixel star
 		_glints.draw_rect(Rect2(q - Vector2(sz * 1.5, sz * 0.5), Vector2(sz, sz)), Color(col, a * 0.8))

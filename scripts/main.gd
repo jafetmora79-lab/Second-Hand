@@ -699,6 +699,11 @@ func _encounter_over() -> void:
 	state = "idle"
 	item = {}
 	door_engaged = false
+	visit_n += 1                                          ## whatever they had still to say (a delayed reply) is dropped with them
+	get_tree().create_timer(1.5, false).timeout.connect(func() -> void:
+		if state == "idle":
+			ui.hide_speech()                              ## (nobody is at the counter: no last word is left hanging, Amos's and the day's last caller's included)
+			ui.hide_choices())
 	if queue.is_empty():
 		_trading_done()
 	else:
@@ -721,6 +726,8 @@ func _visits_frame(delta: float) -> void:
 		pass
 	elif state == "idle" and visits.next_in > 0.0 and visits.hours == "open" and visits.tier != String(Visits.PACE["idle"]) 			and not restoring and not _work_waiting():
 		visits.hurry()                                   ## the work has run out: the next caller comes sooner (checked each frame)
+	elif restoring and state == "idle" and not _finishing and _bench_ready and ui.actions_owner == "":
+		ui.show_restore_actions()                         ## (the way to put the piece back is never left off the bench)
 	elif state == "idle" and visits.tick_next(delta):
 		if visits.hours == "paused":
 			_missed_caller()
@@ -5231,15 +5238,26 @@ func _relayout_shelves(animate := true, except: Node3D = null) -> void:
 		else:
 			n.global_transform = home
 
+## The next free place on the shelves: the emptiest bay first (so pieces spread across every shelf and both doors before any bay is
+## shared by three), eye level first among equals. A bay with room is never passed over for one that is crowded.
 func _free_shelf() -> Vector3:
+	var crowd := {}
+	for st: Dictionary in stock:
+		var m: Dictionary = shelf_meta.get(st["slot"], {})
+		if not m.is_empty():
+			var key := "%s/%d" % [m["group"], int(m["idx"]) % 2]
+			crowd[key] = int(crowd.get(key, 0)) + 1
+	var best := Vector3.INF
+	var best_load := 999
 	for s: Vector3 in shelf_slots:
-		var used := false
-		for st: Dictionary in stock:
-			if st["slot"] == s:
-				used = true
-		if not used:
-			return s
-	return Vector3.INF
+		if stock.any(func(st: Dictionary) -> bool: return st["slot"] == s):
+			continue
+		var m: Dictionary = shelf_meta.get(s, {})
+		var n := 0 if m.is_empty() else int(crowd.get("%s/%d" % [m["group"], int(m["idx"]) % 2], 0))
+		if n < best_load:
+			best = s
+			best_load = n
+	return best
 
 # ---- selling to someone who came to sell -----------------------------------------------------------------------------------------
 
