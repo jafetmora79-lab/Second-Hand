@@ -4772,12 +4772,38 @@ func set_seek(on: bool) -> void:
 		Dirt.reveal(restore_st["node"], restore_st["item"], seeking, tools_owned)
 	if seeking:
 		Sound.play("concentrate", -8.0)
-		if restoring and restore_st.get("item") != null:
-			var it: Dictionary = restore_st["item"]
-			for l: String in Condition.layers(it):
-				if Condition.amount(it, l) > CLEAN_ENOUGH and not String(Restore.LAYER_TOOL.get(l, "")) in tools_owned:
-					ui.toast("What's left needs the %s, which the bench doesn't have yet." % BenchTools.INFO[Restore.LAYER_TOOL[l]]["name"].to_lower())
-					break
+	if restoring and restore_st.get("item") != null:
+		ui.toast(_seek_report(_conditioned(restore_st["item"])))
+
+## What the close look (V) says of the piece on the bench: work still to do, what is missing to do it, or that it is as good as it gets.
+func _seek_report(it: Dictionary) -> String:
+	var parts: Array = []
+	var clean := Restore.cleaning(it, tools_owned)
+	if not clean.is_empty():
+		parts.append("Still dirty: keep at it with the %s." % String(BenchTools.INFO[clean[1]]["name"]).to_lower())
+	var missing: Array = []
+	for l: String in Condition.layers(it):
+		var tool := String(Restore.LAYER_TOOL.get(l, ""))
+		if Condition.amount(it, l) > CLEAN_ENOUGH and not tool in tools_owned and not tool in missing:
+			missing.append(tool)
+	for tool: String in missing:
+		var kit := Craft.kit_for(tool)
+		parts.append("The rest of the grime needs the %s%s." % [String(BenchTools.INFO[tool]["name"]).to_lower(), (" (the %s)" % String(kit["short"])) if not kit.is_empty() else ""])
+	var nxt := Mechanism.next_step(it)
+	if not nxt.is_empty() and String(nxt.get("kind", "")) != "clean":
+		var step := Restore.step(it, tools_owned, craft)
+		if not step.is_empty():
+			parts.append("Next: %s." % String(step["text"]).to_lower())
+		elif nxt.has("kit") and not craft.legacy and not String(nxt["kit"]) in craft.delivered:
+			parts.append("To carry on (%s) it needs the %s." % [String(nxt["text"]).to_lower(), String(Craft.kit(String(nxt["kit"]))["short"])])
+		elif String(nxt.get("tool", "")) != "" and not String(nxt["tool"]) in tools_owned:
+			var kit2 := Craft.kit_for(String(nxt["tool"]))
+			parts.append("To carry on (%s) it needs the %s%s." % [String(nxt["text"]).to_lower(), String(BenchTools.INFO[nxt["tool"]]["name"]).to_lower(), (", from the %s" % String(kit2["short"])) if not kit2.is_empty() else ""])
+		else:
+			parts.append("Further work needs more equipment.")
+	if parts.is_empty():
+		return "Pristine: nothing left to do." if not Restore.unfinished(it) else "Nothing more to do with your current equipment."
+	return " ".join(parts)
 
 ## Where on screen the next repair wants a tool (while looking closely).
 func seek_marks() -> Array:
