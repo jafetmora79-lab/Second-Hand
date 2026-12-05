@@ -285,6 +285,7 @@ func _p_draw(task: Dictionary, data: Array) -> bool:
 	var f := People.figure(info, id)
 	var outside := hash(id) % 2 == 0                         ## (some through the porch camera, as at the door)
 	f.position = game.PORCH if outside else Vector3(0, 0, -1.5)
+	f.scale = Vector3.ONE * 0.02                             ## (cloaked: still drawn once, so its shaders are made, but too small for anyone to see)
 	game.add_child(f)
 	if outside:
 		People.set_layers(f, 2)

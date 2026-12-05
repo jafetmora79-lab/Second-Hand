@@ -169,21 +169,21 @@ static func _scrollbars(t: Theme) -> void:
 	var groove := StyleBoxFlat.new()
 	groove.bg_color = Color(0.2, 0.12, 0.06, 0.45)
 	groove.border_color = Color(0.12, 0.07, 0.03, 0.7)
-	groove.set_border_width_all(2)
-	groove.content_margin_left = 9
-	groove.content_margin_right = 9
-	groove.content_margin_top = 12
-	groove.content_margin_bottom = 12
+	groove.set_border_width_all(1)
+	groove.content_margin_left = 3
+	groove.content_margin_right = 3
+	groove.content_margin_top = 6
+	groove.content_margin_bottom = 6
 	var grab := StyleBoxFlat.new()
 	grab.bg_color = Color(0.7, 0.48, 0.22)
 	grab.border_color = Color(0.22, 0.13, 0.06)
-	grab.set_border_width_all(2)
-	grab.border_width_top = 3                                ## a lit top edge and a darker foot: a little bevel
+	grab.set_border_width_all(1)
+	grab.border_width_top = 2                                ## a lit top edge and a darker foot: a little bevel
 	grab.border_color = Color(0.22, 0.13, 0.06)
-	grab.content_margin_left = 9
-	grab.content_margin_right = 9
-	grab.content_margin_top = 12
-	grab.content_margin_bottom = 12
+	grab.content_margin_left = 3
+	grab.content_margin_right = 3
+	grab.content_margin_top = 8
+	grab.content_margin_bottom = 8
 	var lit := grab.duplicate() as StyleBoxFlat
 	lit.bg_color = Color(0.84, 0.6, 0.28)
 	var held := grab.duplicate() as StyleBoxFlat

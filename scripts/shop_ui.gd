@@ -33,7 +33,7 @@ var _page_total := 1
 var _page_who := ""
 var _more: Label                           ## the little "Space" prompt while more of the line is waiting
 var _choices: VBoxContainer                ## what you could say: up to three, numbered (keys 1-3), apart from the deal's buttons
-var _tactic_row: HFlowContainer            ## the haggle's arguments
+var _tactic_row: VBoxContainer            ## the haggle's arguments
 var _fade_tween: Tween
 var _veil: ColorRect
 var cinema := false                        ## the camera is outside for the day's opening or closing shot: no HUD
@@ -240,7 +240,7 @@ func _build_inspect() -> void:
 	_notes_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	v.add_child(_notes_scroll)
 	_clues = VBoxContainer.new()
-	_clues.add_theme_constant_override("separation", 10)
+	_clues.add_theme_constant_override("separation", 8)
 	_clues.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_notes_scroll.add_child(_clues)
 	v.add_child(_rule())
@@ -494,9 +494,8 @@ func _build_haggle() -> void:
 	for d2: int in [5, 10]:
 		row.add_child(_step_button("arrow_r" if d2 == 5 else "arrow_rr", d2))
 	v.add_child(row)
-	_tactic_row = HFlowContainer.new()                       ## the arguments you can make, each once
-	_tactic_row.add_theme_constant_override("h_separation", 6)
-	_tactic_row.add_theme_constant_override("v_separation", 6)
+	_tactic_row = VBoxContainer.new()                        ## the arguments you can make, each once: one tidy column, all the card's width
+	_tactic_row.add_theme_constant_override("separation", 5)
 	v.add_child(_tactic_row)
 	var present := Button.new()
 	present.text = "Present offer"
@@ -2444,7 +2443,7 @@ func refresh_inspect(item: Dictionary) -> void:
 ## One entry on the sheet: its badge, its heading, what was seen.
 func _note_row(badge: Variant, title: String, lines: Array) -> Control:
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 2)
+	col.add_theme_constant_override("separation", 0)
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if title != "":
 		var row := HBoxContainer.new()
@@ -2453,12 +2452,12 @@ func _note_row(badge: Variant, title: String, lines: Array) -> Control:
 			var mark := Mark.new(String(badge))
 			mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			row.add_child(mark)
-		var head := UiStyle.read_label(title, 26)
+		var head := UiStyle.read_label(title, 19)
 		head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(head)
 		col.add_child(row)
 	for line: String in lines:
-		var detail := UiStyle.read_label(line, 26, UiStyle.INK_SOFT.darkened(0.15))
+		var detail := UiStyle.read_label(line, 17, UiStyle.INK_SOFT.darkened(0.15))
 		detail.custom_minimum_size = Vector2(NOTES_W - 60.0, 0)
 		col.add_child(detail)
 	return col
@@ -2489,9 +2488,9 @@ func show_haggle(item: Dictionary, ask: int, patience: int) -> void:
 		b.text = String(t[1])
 		b.focus_mode = Control.FOCUS_NONE
 		UiStyle.style_button(b, "paper", 13)
-		if b.text.length() > 26:                             ## a long line wraps inside the card instead of pushing it wider
-			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			b.custom_minimum_size.x = 420.0 if Touch.small_screen() else 330.0
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART     ## a long line wraps inside the card instead of pushing it wider
+		b.custom_minimum_size = Vector2(300.0, 0)
 		b.pressed.connect(func() -> void: game.use_tactic(kind))
 		_tactic_row.add_child(b)
 	_tactic_row.visible = _tactic_row.get_child_count() > 0
