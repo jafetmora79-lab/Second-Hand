@@ -2959,9 +2959,9 @@ func _late_begin() -> bool:
 	prep.plan(queue)
 	return true
 
-## Is the stock ready for the next callers? (Always, but in the two-pack build: its second pack here, and the next callers prepared.)
+## Is the stock ready? (Always, but in the two-pack build: its second pack here, and every caller and antique prepared; only the copies' marks wait.)
 func stock_ready() -> bool:
-	return not tiered or (_late_begin() and prep.urgent_pending() == 0)
+	return not tiered or (_late_begin() and prep.urgent_pending(Prep.LATER) == 0)
 
 func _late_then(next: Callable) -> void:
 	if _late_gating:

@@ -163,7 +163,7 @@ func _process(delta: float) -> void:
 			return
 		_begin(_tasks.pop_front())
 	if _burst():
-		var end := Time.get_ticks_usec() + BURST_US
+		var end := Time.get_ticks_usec() + (LESSON_BURST_US if game.tutor.step_id() in ["ledger", "ledger_close"] else BURST_US)
 		while Time.get_ticks_usec() < end:
 			if _cur.is_empty():
 				if _tasks.is_empty():
@@ -207,16 +207,17 @@ func _stage() -> Dictionary:
 ## A screen the player is reading (the morning's post, the ledger lesson) hides a burst of work: stages run back to back, a slice of
 ## each frame, with none of the usual waiting for a quiet moment.
 const BURST_US := 24000
+const LESSON_BURST_US := 45000          ## (the ledger lesson: a still page, nothing to hitch)
 func _burst() -> bool:
 	return game.ui.reading() or game.tutor.step_id() in ["ledger", "ledger_close"]
 
 ## Tasks the next callers need (not the long tail of copies): the shop is ready for them when there are none.
-func urgent_pending() -> int:
+func urgent_pending(up_to: int = SOON) -> int:
 	var n := 0
 	for t: Array in _tasks:
-		if int(t[0]) <= SOON:
+		if int(t[0]) <= up_to:
 			n += 1
-	if not _cur.is_empty() and int(_cur.get("priority", LATER)) <= SOON:
+	if not _cur.is_empty() and int(_cur.get("priority", LATER)) <= up_to:
 		n += 1
 	return n
 

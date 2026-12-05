@@ -32,10 +32,10 @@ func run() -> void:
 	var t1 := Time.get_ticks_msec()
 	g._next_visitor()
 	check(g.late_warm and not g._late_gating and g.prep_on, "with the pack already here, no curtain: the rest is prepared quietly")
-	check(g.stock_ready() or g.prep.urgent_pending() > 0, "the stock is reported ready only once the next callers are prepared")
+	check(g.stock_ready() or g.prep.urgent_pending(Prep.LATER) > 0, "the stock is reported ready only once the next callers are prepared")
 	g.tutor.start([{"id": "ledger", "hold": true, "text": "x", "done": func() -> bool: return false}], "tour")
 	var waited := Time.get_ticks_msec()
-	while g.prep.urgent_pending() > 0 and Time.get_ticks_msec() - waited < 60000:
+	while g.prep.urgent_pending(Prep.LATER) > 0 and Time.get_ticks_msec() - waited < 60000:
 		await process_frame
 	check(g.stock_ready(), "behind the ledger lesson the next callers' work is done (%d ms)" % (Time.get_ticks_msec() - waited))
 	g.tutor.drop()
