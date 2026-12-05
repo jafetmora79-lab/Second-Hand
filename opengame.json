@@ -1,0 +1,13 @@
+{
+  "$schema": "https://opengame.io/schema/opengame.json",
+  "title": "Worth a Fortune: Antique Shop Simulator",
+  "tagline": "auto",
+  "description": "auto",
+  "genre": "auto",
+  "kind": "game",
+  "build": {
+    "output": "build/tiered"
+  },
+  "controls": "auto",
+  "players": "auto"
+}
