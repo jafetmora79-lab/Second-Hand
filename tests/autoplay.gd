@@ -1,6 +1,6 @@
 extends SceneTree
 ## An autoplayer: plays the real game loop for three weeks (no bench work), answering each caller, and reports the ending reached or where it stalled.
-## godot --headless -s tests/autoplay.gd -- honest|silence|alarm [seed offset]
+## godot --headless -s tests/autoplay.gd -- honest|silence|alarm [seed offset] [rich]
 var g: Node3D
 var mode := "honest"
 var t0 := Time.get_ticks_msec()
@@ -34,6 +34,8 @@ func run() -> void:
 		var now := Time.get_ticks_msec()
 		if g.day != day:
 			day = g.day
+			if "rich" in args:                                   ## (to test the story's flows to the last day, the till is kept topped up)
+				g.money = maxi(g.money, 1500)
 			print("[%6.1fs] day %d money %d stock %d standing %s queue %d" % [(now - t0) / 1000.0, day, g.money, g.stock.size(), str(g.standing), g.queue.size()])
 		var sig := "%s|%d|%s|%d" % [g.state, g.day, str(g.visitor.get("id", "")), g.queue.size()]
 		if sig != last_sig:
