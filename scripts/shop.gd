@@ -411,7 +411,9 @@ static func _cabinet_glass() -> StandardMaterial3D:
 	var m := _mat(Color(0.86, 0.91, 0.9, 0.06), 0.2)
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.metallic_specular = 0.35
-	return m
+	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED      ## (a see-through pane never hides what is behind it by depth...)
+	m.render_priority = 4                                        ## ...and is always drawn after the pieces behind it: as a door swings, the
+	return m                                                     ## order of "glass, piece" never flips from one frame to the next (a flicker)
 
 ## From each end of the counter to the side wall: panelled cupboards with a brass-framed glass screen above them; on the left run, the
 ## staff gate, barred and padlocked.

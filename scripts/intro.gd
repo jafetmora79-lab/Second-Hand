@@ -22,6 +22,7 @@ var _sub: Label
 var _card: VBoxContainer
 var _shade: ColorRect
 var _over := false
+var _outside := false                                ## (what the lights were last set to; the opening shot is from the lane, so the first pose sets them)
 
 func _ready() -> void:
 	layer = 5
@@ -75,6 +76,9 @@ func _ready() -> void:
 	skip.offset_bottom = 60.0
 	skip.pressed.connect(finish)
 	root.add_child(skip)
+	Sound.warm("bell")                                   ## (read now, in the dark: the card's bell is heard without a hitch)
+	_card.visible = true                                 ## and the card is drawn once now, under the black, so its picture and font are ready
+	_card.modulate.a = 0.01
 	_pose()
 
 func _input(event: InputEvent) -> void:
@@ -100,16 +104,19 @@ func _pose() -> void:
 	if i != shot:
 		shot = i
 		_sub.text = String(s[2])
-		_card.visible = i == SHOTS.size() - 1
-		if _card.visible:
+		var last := i == SHOTS.size() - 1
+		_card.modulate.a = 1.0 if last else 0.01
+		if last:
 			game.ui.bell()                                     ## the bell over the door
-		game.intro_lights(bool(s[7]))
+		if bool(s[7]) != _outside:                           ## (the lights are only touched when the view really goes out or in)
+			_outside = bool(s[7])
+			game.intro_lights(_outside)
 	var k := smoothstep(0.0, 1.0, inverse_lerp(float(s[0]), float(s[1]), t))
 	game.intro_view((s[3] as Vector3).lerp(s[5], k), (s[4] as Vector3).lerp(s[6], k))
 	var dark := 1.0 - t / 1.4                              ## out of the dark at the start
 	for b: float in [7.0, 14.0]:                     ## and a short dip between shots
 		dark = maxf(dark, 1.0 - absf(t - b) / 0.35)
-	_shade.color.a = clampf(maxf(dark, 0.35 if _card.visible else 0.0), 0.0, 1.0)
+	_shade.color.a = clampf(maxf(dark, 0.35 if _card.modulate.a > 0.5 else 0.0), 0.0, 1.0)
 
 func finish() -> void:
 	if _over:

@@ -47,6 +47,11 @@ static func play(what: String, db: float = 0.0, pitch: float = 1.0) -> void:
 	if _ok():
 		_box._play(what, db, pitch)
 
+## Reads an effect into memory ahead of its first use (so playing it later costs nothing mid-scene).
+static func warm(what: String) -> void:
+	if _ok():
+		_box._stream(SFX_DIR + what + ".wav")
+
 static func music(what: String, fade: float = 1.5) -> void:
 	if _ok():
 		_box._crossfade(what, fade)
