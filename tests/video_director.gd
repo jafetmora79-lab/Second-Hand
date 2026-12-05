@@ -35,9 +35,22 @@ func run() -> void:
 	g.queue.clear()
 	g.state = "idle"
 	g.visits.next_in = 99999.0
-	g.queue = [{"type": "seller", "id": "trapper", "legit": true, "tutorial": false}]
+	g.queue = [{"type": "seller", "id": "trapper", "legit": true, "tutorial": false}, {"type": "buyer", "id": "decorator"}]
 	await secs(1.0)
 	mark("start")
+	var only := OS.get_cmdline_user_args().has("benchonly")
+	if only:
+		g.visitor = {"type": "seller", "id": "trapper", "info": People.FOLK["trapper"]}
+		g.item = Items.make("music_box", g.rng, 0.0, 0)
+		g.item["seller"] = "trapper"
+		g._place_item()
+		g._buy(50)
+		g.queue = [{"type": "buyer", "id": "decorator"}]
+		g.visits.next_in = -1.0
+		await secs(2.0)
+		await bench_part()
+		quit()
+		return
 	await snap("0_shop")
 	# --- the door
 	Engine.time_scale = 6.0
@@ -90,11 +103,17 @@ func run() -> void:
 	await snap("8_bought")
 	mark("haggle_end")
 	print("STATE ", g.state, " stock ", g.stock.size(), " money ", g.money)
-	# --- the bench
+	Engine.time_scale = 8.0
+	await until(func() -> bool: return g.state == "idle", 1200)
+	Engine.time_scale = 1.0
+	await bench_part()
+	quit()
+
+func bench_part() -> void:
+	g.visits.next_in = -1.0
 	g.craft.delivered = ["cleaning"]
 	g.craft.legacy = false
 	g.tools_owned = g.craft.tools()
-	await until(func() -> bool: return g.state == "idle", 1200)
 	g.to_bench()
 	await secs(2.0)
 	mark("bench")
@@ -126,5 +145,18 @@ func run() -> void:
 	await secs(1.0)
 	await snap("12_clean")
 	mark("bench_end")
+	g.stop_restore()
+	await secs(2.0)
+	g.to_counter()
+	await secs(2.5)
+	mark("shelf")
+	g.set_hours("closed")
+	await secs(3.0)
+	g.finish_day()
+	await secs(1.0)
+	mark("closing")
+	await snap("13_closing")
+	await secs(5.0)
+	mark("end")
 	print("STATE ", g.state, " dirt ", Condition.amount(st["item"], "dirt"))
-	quit()
+
