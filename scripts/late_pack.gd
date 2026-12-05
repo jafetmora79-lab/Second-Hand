@@ -47,6 +47,7 @@ func progress() -> float:
 func _fetch() -> void:
 	_http = HTTPRequest.new()
 	_http.download_file = "user://late.pck"
+	_http.accept_gzip = false                                ## (the pack is plain: a host that compresses it on the way made the engine's own unpacking fail, and the stock never came)
 	add_child(_http)
 	_http.request_completed.connect(_done)
 	var url := String(JavaScriptBridge.eval("new URL('late.pck', location.href).href"))
