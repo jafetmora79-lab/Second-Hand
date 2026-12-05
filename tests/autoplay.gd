@@ -1,6 +1,6 @@
 extends SceneTree
 ## An autoplayer: plays the real game loop for three weeks (no bench work), answering each caller, and reports the ending reached or where it stalled.
-## godot --headless -s tests/autoplay.gd -- honest|silence|alarm [seed offset] [rich]
+## godot --headless -s tests/autoplay.gd -- honest|silence|arrange|alarm [seed offset] [rich]
 var g: Node3D
 var mode := "honest"
 var t0 := Time.get_ticks_msec()
@@ -89,8 +89,8 @@ func _step() -> void:
 				var choices: Array = g.story.open(enc, g.day)["choices"] if enc != "recovery" else []
 				var pick := "bye"
 				var ids: Array = choices.map(func(c: Dictionary) -> String: return c["id"])
-				if mode == "silence":
-					for want in ["silence", "sell:", "tell", "note"]:
+				if mode == "silence" or mode == "arrange":
+					for want in [("silence" if mode == "silence" else "arrange"), "sell:", "tell", "note"]:
 						for i: String in ids:
 							if i.begins_with(want):
 								pick = i
