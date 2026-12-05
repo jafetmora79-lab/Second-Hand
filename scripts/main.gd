@@ -2650,19 +2650,54 @@ func _prepare_entry(new_week: bool) -> void:
 	var previous_mask := cine_cam.cull_mask
 	cine_cam.cull_mask = 0
 	var progress := func(f: float) -> void:
-		fill.offset_right = 440.0 * f
+		fill.offset_right = ShopLoading.BAR_W * f
 		word.text = "Preparing callers and antiques · %d%%" % roundi(f * 100.0)
 	tiered = not ResourceLoader.exists("res://assets/people/adventurer.glb") or OS.get_cmdline_user_args().has("--tiered-test")
+	var scaled := func(a: float, b: float) -> Callable:               ## the bar's share of one stage: from `a` to `b`
+		return func(f: float) -> void: progress.call(a + (b - a) * f)
 	if new_week and not tiered:
-		await _warm_up(progress, 1)
+		await _warm_up(scaled.call(0.0, 0.85), 1)
 		Perf.mark("first caller and antique ready")
-		prep.look_ahead_only = true
+		prep.look_ahead_only = false                         ## the rest of the cast and the antiques are prepared a stage at a time
+		prep_on = true                                       ## (during the opening, and then for whoever is next at the door), never at once
+		prep.boot_rest()
 	else:
-		await _start_up(progress)
-	word.text = "Opening the shop…" if new_week else "Restoring your saved week…"
+		await _start_up(scaled.call(0.0, 0.85))
 	cine_cam.cull_mask = previous_mask
+	await _warm_view_sweep(scaled.call(0.85, 1.0))
+	word.text = "Opening the shop…" if new_week else "Restoring your saved week…"
 	await RenderingServer.frame_post_draw
 	curtain["curtain"].queue_free()
+
+## Every way the player can first look from behind the counter, drawn once behind the curtain: left and right along the shelves, down at
+## the counter, over to the monitor and the bench, and into each shelf and the case. Without it the first turn of the head draws what
+## it finds there for the first time (shaders, meshes, textures), and the view skips.
+func _warm_view_sweep(report: Callable) -> void:
+	var poses: Array = []
+	var base := Basis.looking_at(SHOP_LOOK - SHOP_EYE)
+	for look: Array in [[-1.45, 0.0], [-0.8, 0.0], [0.8, 0.0], [1.3, 0.0], [0.0, -0.3]]:     ## [yaw, pitch]: the ends and the middle of each side, and down at the counter
+		poses.append([SHOP_EYE, Basis(Vector3.UP, float(look[0])) * base * Basis(Vector3.RIGHT, float(look[1])), SHOP_FOV])
+	if monitor_screen != Vector3.ZERO:
+		poses.append([SHOP_EYE, Basis.looking_at(monitor_screen - SHOP_EYE), MONITOR_FOV])
+	var toward := (BENCH_SPOT - Shop.WORK_EYE).normalized()
+	var bench_eye: Vector3 = Shop.WORK_EYE + toward * BENCH_LEAN
+	poses.append([bench_eye, Basis.looking_at(BENCH_SPOT + Vector3(0, BENCH_AIM, 0) - bench_eye), BENCH_FOV])
+	for area: String in ["left", "front", "case"]:
+		var v := _browse_view(area)
+		poses.append([v[0], Basis.looking_at((v[1] as Vector3) - (v[0] as Vector3)), 46.0])
+	var was := cine_cam.transform
+	var was_fov := cine_cam.fov
+	for i in poses.size():
+		if not is_inside_tree():
+			return
+		var pose: Array = poses[i]
+		cine_cam.transform = Transform3D(pose[1], pose[0])
+		cine_cam.fov = float(pose[2])
+		await get_tree().process_frame
+		if report.is_valid():
+			report.call(float(i + 1) / float(poses.size()))
+	cine_cam.transform = was
+	cine_cam.fov = was_fov
 
 func _warm_behind_curtain() -> void:
 	if OS.has_feature("web"):                                  ## the page's own loading screen stays up, its bar run on from the download by this
@@ -2679,7 +2714,7 @@ func _warm_behind_curtain() -> void:
 	var word: Label = cur["word"]
 	var fill: ColorRect = cur["fill"]
 	await _start_up(func(f: float) -> void:
-		fill.offset_right = 440.0 * f
+		fill.offset_right = ShopLoading.BAR_W * f
 		word.text = "Loading %d%%" % roundi(f * 100.0))
 	if not is_inside_tree():
 		return
@@ -2807,7 +2842,7 @@ func _late_gate() -> void:
 	var word: Label = cur["word"]
 	var fill: ColorRect = cur["fill"]
 	var show := func(f: float) -> void:
-		fill.offset_right = 440.0 * f
+		fill.offset_right = ShopLoading.BAR_W * f
 		word.text = "Loading %d%%" % roundi(f * 100.0)
 	var pack := LatePack.ensure(get_tree())
 	while not pack.mounted:

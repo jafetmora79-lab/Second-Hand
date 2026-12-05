@@ -53,7 +53,7 @@ func _enter(action: String) -> void:
 	entering = true
 	var loading := ShopLoading.show_on(self)
 	loading["word"].text = "Building the shop…"
-	loading["fill"].get_parent().hide()
+	loading["bar"].hide()
 	if DisplayServer.get_name() == "headless":
 		await get_tree().process_frame
 	else:

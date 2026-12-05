@@ -69,6 +69,21 @@ func boot() -> void:
 			for v in range(1, (Items.COPIES[kind] as Array).size() + 1):
 				item(kind, v, LATER + 1)
 
+## Everything but the first caller and piece (the New Game's warm-up has drawn those): a stage at a time, in the opening and then as
+## each caller is next in line.
+func boot_rest() -> void:
+	for book: Dictionary in [People.FOLK, People.PASSERS, People.BUYERS, People.STORY, People.ROBBERS]:
+		for id: String in book:
+			if id != "trapper":
+				person(id, LATER)
+	for kind: String in Items.KINDS:
+		if kind != "music_box":
+			item(kind, 0, LATER)
+	for kind: String in Items.KINDS:
+		if not FrontierItems.has_kind(kind) and Items.COPIES.has(kind):
+			for v in range(1, (Items.COPIES[kind] as Array).size() + 1):
+				item(kind, v, LATER + 1)
+
 ## The callers about to come through the door (the day's queue, in order): the next two now, the third soon.
 func plan(queue: Array) -> void:
 	if look_ahead_only:
