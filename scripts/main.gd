@@ -3112,12 +3112,15 @@ func _robbery(info: Dictionary) -> void:
 
 ## Give him what is in the till. Letting him in was the mistake, so it costs, but what it costs follows how the shop stands: in the first
 ## week a third of the till; after that more of it, and a shop with real money in the till loses all of it. The shelves stay yours, and
-## the town sends buyers to help you back on your feet.
+## the town sends buyers to help you back on your feet. (On a rent day the rent stays in the till if it was there.)
 func rob_pay() -> void:
 	var id: String = visitor["id"]
 	_rec(id)["trust"] = 0
 	var share := 0.35 if day <= RENT_EVERY else (0.6 if money < 500 else 1.0)
 	var take := mini(money, maxi(mini(money, 40), roundi(float(money) * share / 5.0) * 5))
+	var due := rent_for(day)
+	if due > 0 and money >= due:                            ## on a rent day he can't take the rent itself: it costs, but doesn't end the game by itself
+		take = mini(take, money - due)
 	money -= take
 	ui.cash(-take)
 	day_log["spent"] += take
@@ -3127,7 +3130,7 @@ func rob_pay() -> void:
 	visitor["tx"] = "robbed"
 	_standing(-2, "robbed")
 	_relief_for_the_robbed()
-	ui.toast("He took $%d from the till." % take)
+	ui.toast("He took $%d from the till." % take if take > 0 else "He found the till holding only the rent, which was locked away. He left empty-handed.")
 	_leave(_line(id, "paid", {"price": take}), true)
 
 ## Someone who has just lost money has buyers sent their way (the ones who want what is on the shelves), so there is a way back.
