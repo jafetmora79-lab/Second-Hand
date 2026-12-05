@@ -73,7 +73,14 @@ func _step() -> void:
 					g.decline()
 		"sell":
 			if actions_ready():
-				g.sell_accept()
+				if g.visitor.has("deal"):
+					g.sell_accept()
+				elif g.visitor.get("type", "") == "buyer":
+					var wanted: Array = g.wants(String(g.visitor["id"]))
+					for st: Dictionary in g.stock:
+						if st["item"]["cat"] in wanted:
+							g.present(st)
+							return
 		"story":
 			if actions_ready():
 				var enc: String = String(g.visitor.get("enc", ""))
