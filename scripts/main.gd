@@ -3570,7 +3570,7 @@ func _ending(books: String, due: int) -> void:
 		delete_save()
 		ending = "The Last Customer"
 		Sound.music("ending_bad", 1.5)
-		page.merge({"title": ending, "button": "Try again", "story": "The rent was $%d and you had $%d. In the morning the landlord changes the locks and nails a notice to the door: PREMISES VACATED. The shelves go to the auction house, the bell over the door rings for the last time, and the OPEN sign stays dark.\n%s" % [due, money, week]})
+		page.merge({"title": ending, "button": "Try again", "story": "The rent was $%d and you had $%d. In the morning the landlord changes the locks and nails up a notice: PREMISES VACATED. The bell over the door rings for the last time.\n%s" % [due, money, week]})
 		ui.show_closing(page, _restart)
 		return
 	var keep_on := func() -> void:                       ## the winter goes on: the shop stays open, the rent keeps coming
