@@ -55,7 +55,7 @@ func _ready() -> void:
 	_card.add_theme_constant_override("separation", 18)
 	_card.visible = false
 	middle.add_child(_card)
-	_card.add_child(UiStyle.logo(1.5))
+	_card.add_child(UiStyle.logo(1.0))
 	for line: Array in [["Winter, 1956", 26], ["DAY 1 — OPEN FOR BUSINESS", 26]]:
 		var l := UiStyle.text_label(String(line[0]), int(line[1]), Color(0.98, 0.9, 0.7))
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

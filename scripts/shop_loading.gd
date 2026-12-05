@@ -33,17 +33,40 @@ static func show_on(parent: Node) -> Dictionary:
 	bg.mouse_filter = Control.MOUSE_FILTER_STOP              ## (nothing under it is pressed meanwhile)
 	curtain.add_child(bg)
 	var pic := TextureRect.new()
-	pic.texture = load("res://assets/ui/boot_splash.png") as Texture2D
+	pic.texture = load("res://assets/ui/title_shop.jpg") as Texture2D
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	pic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bg.add_child(pic)
-	## (the picture already carries the page's shade and its sign: assets/ui/boot_splash.png, tools/make_web_shell.py)
+	var g := Gradient.new()                                  ## the page's shade: dark above, clear through the middle, dark below
+	g.offsets = PackedFloat32Array([0.0, 0.4, 0.55, 1.0])
+	g.colors = PackedColorArray([Color(0.063, 0.039, 0.086, 0.62), Color(0.063, 0.039, 0.086, 0.0), Color(0.063, 0.039, 0.086, 0.0), Color(0.063, 0.039, 0.086, 0.9)])
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.fill_from = Vector2(0, 0)
+	gt.fill_to = Vector2(0, 1)
+	var shade := TextureRect.new()
+	shade.texture = gt
+	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg.add_child(shade)
+	var sign := TextureRect.new()                            ## the sign, a third of the width as on the page (not the whole screen's)
+	sign.texture = load("res://assets/ui/title/logo_load.png") as Texture2D
+	sign.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	sign.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	sign.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	sign.anchor_left = 0.34
+	sign.anchor_right = 0.66
+	sign.anchor_top = 0.025
+	sign.anchor_bottom = 0.025 + 0.32 * 0.507 * 16.0 / 9.0     ## (its shape: 900 by 456, on a 16:9 screen)
+	sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg.add_child(sign)
 	var line := _label("A second-hand shop in a snowed-in mountain town", 13, Color(0.953, 0.851, 0.769))
 	line.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	line.anchor_top = 0.5                                    ## (just under the sign, where the page puts it)
-	line.anchor_bottom = 0.5
+	line.anchor_top = 0.335                                  ## (just under the sign, where the page puts it)
+	line.anchor_bottom = 0.335
 	line.offset_top = -10
 	line.offset_bottom = 10
 	bg.add_child(line)

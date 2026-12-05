@@ -19,7 +19,7 @@ body { background: #1b1420; overflow: hidden; touch-action: none; color: #f6e7c4
 #title { position: absolute; top: 2.5vh; left: 0; right: 0; text-align: center; }
 #title h1 { margin: 0; font-weight: normal; font-size: min(7.6vw, 14vh); letter-spacing: .06em; color: #ffe9b8;
 	text-shadow: 0 .07em 0 #6b3414, 0 .13em 0 #2a1208, 0 0 .5em rgba(255,166,72,.45); }
-#title h1 img { width: min(46vw, 81.8vh); height: auto; filter: drop-shadow(0 6px 0 rgba(27, 20, 32, .6)); }
+#title h1 img { width: min(32vw, 56vh); height: auto; filter: drop-shadow(0 6px 0 rgba(27, 20, 32, .6)); }
 #title p { margin: .9em 1em 0; font-size: min(2.3vw, 2.8vh); color: #f3d9c4; text-shadow: 0 2px 0 #1b1420; }
 #foot { position: absolute; left: 0; right: 0; bottom: 3vh; display: flex; flex-direction: column; align-items: center; gap: 1.6vh; }
 #bar { width: min(560px, 76vw); box-sizing: border-box; border: 16px solid transparent; border-image: url(@@FRAME@@) 18 fill / 16px stretch;
@@ -41,7 +41,7 @@ body { background: #1b1420; overflow: hidden; touch-action: none; color: #f6e7c4
 #upright { display: none; font-size: 15px; color: #ffe9b8; text-align: center; padding: 0 6vw; text-shadow: 0 2px 0 #000; }
 @media (orientation: landscape) and (max-height: 520px) {
 	#title { top: 3vh; }
-	#title h1 img { width: min(40vw, 54vh); }
+	#title h1 img { width: min(30vw, 46vh); }
 	#title p { margin-top: .4em; font-size: 12px; }
 	#foot { bottom: 2.5vh; gap: 1.2vh; }
 	#tip { font-size: 13px; max-width: 70vw; }
@@ -53,7 +53,7 @@ body { background: #1b1420; overflow: hidden; touch-action: none; color: #f6e7c4
 @media (orientation: portrait) and (max-width: 640px) {
 	#status { background-position: 62% center; }
 	#title { top: 8vh; }
-	#title h1 img { width: 86vw; }
+	#title h1 img { width: 68vw; }
 	#title p { font-size: 14px; margin-top: .7em; }
 	#foot { bottom: 4vh; gap: 2vh; }
 	#tip { font-size: 15px; }

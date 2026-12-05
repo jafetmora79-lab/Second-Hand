@@ -334,6 +334,7 @@ func intro_lights(outside: bool) -> void:
 
 func _intro_over() -> void:
 	intro = null
+	prep.paused = false                                      ## the rest of the cast is prepared from here, in the quiet moments (see Prep._quiet)
 	_shot_end()
 	_shop_view(true)
 	ui.veil_to(0.0, 0.0)
@@ -2661,6 +2662,7 @@ func _prepare_entry(new_week: bool) -> void:
 		prep.look_ahead_only = false                         ## the rest of the cast and the antiques are prepared a stage at a time
 		prep_on = true                                       ## (during the opening, and then for whoever is next at the door), never at once
 		prep.boot_rest()
+		prep.paused = true                                   ## (the opening cinematic plays smoothly: it starts once the shop is open, see _intro_over)
 	else:
 		await _start_up(scaled.call(0.0, 0.85))
 	cine_cam.cull_mask = previous_mask

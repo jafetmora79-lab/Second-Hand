@@ -170,8 +170,8 @@ func _process(delta: float) -> void:
 	var pr := int(_cur.get("priority", LATER))
 	if pr > URGENT and not _quiet():
 		return                                              ## only what the next caller needs while the player is busy
-	if pr > SOON and not (game.state in ["menu", "intro"]):
-		return                                              ## the rest only where a hitch is not seen: the menu and the opening
+	if pr > SOON and not (game.state in ["menu"] or (game.state == "idle" and delta <= SLACK_FRAME * 0.6 and not game.ui.reading())):
+		return                                              ## the rest only where a hitch is least seen: the menu, or the shop at rest on a smooth frame
 	var t0 := Time.get_ticks_usec()
 	var steps: Array = _cur["steps"]
 	var at: int = _cur["at"]
