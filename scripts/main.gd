@@ -972,6 +972,7 @@ func answer_door() -> void:
 		suspend_restore()
 	ui.close_supplies()                                  ## (a catalogue left open is put away when they are answered, not when they ring)
 	door_engaged = true
+	close_selection()                                    ## (the shelves, if they were being looked at, are put away before the door's choices come up)
 	to_counter()                                         ## (at once: nothing of the bench's can come back while they are seen to)
 	_bench_shown = false
 	ui.hide_actions()
@@ -1334,7 +1335,8 @@ func close_selection() -> void:
 	browsing = ""
 	browse_over = {}
 	_bench_shown = false
-	ui.hide_actions()
+	if ui.actions_owner in ["select", "bench", ""]:         ## (only its own buttons: a caller's choices are never taken down by the shelves closing)
+		ui.hide_actions()
 
 ## "" if the bench can do something for the piece now, else what to say about it (the owner's words).
 func restore_state(st: Dictionary) -> String:

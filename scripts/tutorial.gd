@@ -22,6 +22,9 @@ var steps: Array = []                    ## {"id", "text", "done": Callable, ...
 var at := -1
 var tag := ""                            ## which sequence is running ("tour", or a tool's name)
 var _ui_alpha := 0.0
+var _dim_alpha := 0.0                    ## the spotlight on a target, eased in and out on its own (a press or a camera move never snaps it)
+var _kept := Rect2()                     ## the last target seen, held through a blink of the target going missing
+var _gap := 0.0
 var _done_for := -1.0                    ## >= 0: the step is done, its tick showing
 var _shade: ColorRect
 var _frame: NinePatchRect
@@ -221,6 +224,9 @@ func _draw_icons(icons: Array) -> void:
 ## "target" (Callable -> Rect2 on screen), "world" (Callable -> Vector3 in the shop), "icons" (["mouse_left", "key:E", ...]).
 func _enter(s: Dictionary) -> void:
 	_ui_alpha = 0.0
+	_dim_alpha = 0.0
+	_kept = Rect2()
+	_gap = 0.0
 	_said = ""
 	_drawn = ["-"]
 	_wide = 0.0
@@ -326,20 +332,29 @@ func _process(delta: float) -> void:
 		target = Touch.button_rect("Monitor")                 ## a touch screen: the porch monitor is its Monitor button
 	if target.size.x > 1.0 and not game.view_settled():
 		target = Rect2()                                      ## (not while the camera is still moving: it would point at where it was)
-	var has_target := target.size.x > 1.0
+	var seen := target.size.x > 1.0
+	if seen:
+		_kept = target
+		_gap = 0.0
+	else:
+		_gap += delta
+	var has_target := seen or (show and _kept.size.x > 1.0 and _gap < 0.12)    ## (a button that hides as it is pressed, or a camera still settling: the spotlight lets go slowly, not at once)
+	var lit := has_target and bool(s.get("dim", true))
+	_dim_alpha = move_toward(_dim_alpha, _ui_alpha if lit else 0.0, delta / 0.25)
 	_shade.size = size
 	var m := _shade.material as ShaderMaterial
 	m.set_shader_parameter("area", size)
-	var hole := target.grow(8.0)
+	var hole := _kept.grow(8.0)
 	m.set_shader_parameter("hole", Vector4(hole.position.x, hole.position.y, hole.size.x, hole.size.y))
-	m.set_shader_parameter("strength", _ui_alpha if has_target and bool(s.get("dim", true)) else 0.0)
-	_frame.visible = has_target
+	m.set_shader_parameter("strength", _dim_alpha)
+	var ring := has_target or _dim_alpha > 0.0
+	_frame.visible = ring
 	_frame.position = hole.position
 	_frame.size = hole.size
-	_frame.modulate.a = _ui_alpha
+	_frame.modulate.a = minf(_ui_alpha, maxf(_dim_alpha, 1.0 if has_target and not lit else 0.0))
 	var bob := roundf(3.0 * sin(_t * 5.0))
-	_arrow.visible = has_target
-	if has_target:
+	_arrow.visible = ring
+	if ring:
 		# beside the target, on the side with room, pointing at it
 		var side := "left" if hole.position.x > 70.0 else ("right" if size.x - hole.end.x > 70.0 else "up")
 		if hole.end.x < 200.0:
