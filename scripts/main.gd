@@ -2532,8 +2532,8 @@ func tool_steps_done(tool: String) -> int:
 ## The first time there is work on the bench for a tool you own, its lesson.
 func _lesson_frame() -> void:
 	if tutorial < 0 and not hints["off"] and not tutor.active() and not "bench" in lessons and state == "idle" and not ui.cinema and not ui.reading() \
-			and not restoring and browsing == "" and not _fetching and _work_waiting():
-		tutor.start(TutorialSteps.bench_tour(self), "bench")      ## the first time there is something to restore and the means to
+			and at_bench and not restoring and browsing == "" and not _fetching and _work_waiting():
+		tutor.start(TutorialSteps.bench_tour(self), "bench")      ## the first time you stand at the bench with something to restore and the means to (the tour's last note already said to go there)
 		return
 	if tutor.active() and tutor.tag == "bench":
 		return

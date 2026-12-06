@@ -325,9 +325,6 @@ static func bench_tour(g: Node3D) -> Array:
 	var here := func() -> bool: return g.at_bench          ## (a caller to see to: the lesson waits where it was, and its progress is kept)
 	var names := {"soft_brush": "soft brush", "cloth": "cloth", "screwdriver": "screwdriver", "tweezers": "tweezers", "rust_brush": "rust brush", "oiler": "oil can"}
 	var steps: Array = [
-		{"id": "bench_ready", "dim": false, "allow": ["*"],
-			"text": "Your first purchase is on display. Go to the workbench (E) to learn how to clean it.",
-			"done": func() -> bool: return g.at_bench},
 		{"id": "select", "dim": false, "allow": BENCH_OK + ["select", "bench"], "when": here, "text": "Let's find something that could use a little care.", "icons": ["mouse_left"], "target": select,
 			"done": func() -> bool: note.call(); return m.get("chose", false) or over.call()},
 		{"id": "choose", "dim": false, "allow": BENCH_OK + ["select", "fetch", "bench"], "when": here, "text": "Pick a display, then click the antique you want to clean.", "icons": ["mouse_left"],

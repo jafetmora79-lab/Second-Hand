@@ -25,7 +25,7 @@ func run() -> void:
 	print("LABELS ", labels)
 	var ok := false
 	for t: String in labels:
-		if t.begins_with("Show the") and "paid $50" in t and "worth $" in t:
+		if "paid $50" in t and "worth $" in t:
 			ok = true
 	print(("ok   " if ok else "FAIL ") + "the piece button shows what was paid and its range")
 	quit(0 if ok else 1)

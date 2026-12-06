@@ -2351,7 +2351,7 @@ func show_present_choices(choices: Array) -> void:
 		var it: Dictionary = st["item"]
 		var worth: Vector2i = game.value_range(it)              ## (as far as your findings go: the same range the appraisal notes give)
 		var range_text := "$%d" % worth.x if worth.x == worth.y else "$%d-$%d" % [worth.x, worth.y]
-		_action("Show the %s (paid $%d, worth %s)" % [String(it["name"]).to_lower(), st["paid"], range_text], func() -> void:
+		_action("%s: paid $%d, worth %s" % [String(it["name"]).capitalize(), st["paid"], range_text.replace("-$", "-")], func() -> void:
 			hide_actions()
 			game.present(st))
 	_action("Nothing for you today", func() -> void:

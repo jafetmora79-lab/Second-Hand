@@ -102,7 +102,6 @@ func run() -> void:
 	g.craft.delivered = ["cleaning"]
 	g.tools_owned = []
 	g._equip()
-	await step("bench_ready")
 	g.to_bench()
 	check(await until(func() -> bool: return g.station() == g.Station.BENCH and g.ui.actions_owner == "bench", 5.0), "at the bench")
 	var labels: Array = g.ui._actions.get_children().filter(func(c: Node) -> bool: return c is Button and not c.is_queued_for_deletion()).map(func(c: Button) -> String: return c.text)
