@@ -158,7 +158,7 @@ static func tour(g: Node3D) -> Array:
 			"icons": func() -> Array: return ["mouse_drag"] if g._drag_look() else [],
 			"when": func() -> bool: return g.state in ["idle", "walking"], "done": func() -> bool: return m.get("looked", false) or g.state == "at_door"},
 		{"id": "door", "allow": ["monitor"], "icons": [], "world": monitor, "enter": func() -> void: g.call_first_customer(),
-			"text": "Someone's at the door. Check the monitor.",
+			"text": "Someone's at the door. Check the monitor: the best part of the shop deal was this very expensive new security camera. Almost nobody has one in 1956.",
 			"when": func() -> bool: return g.state == "at_door",   ## (not while they are still on the path)
 			"done": func() -> bool: return g.door_engaged or m.get("admitted", false) or gone.call()},
 		{"id": "admit", "dim": false, "allow": ["admit", "monitor"], "icons": ["mouse_left"],
