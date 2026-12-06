@@ -1585,6 +1585,9 @@ func _check_finished(delta: float) -> void:
 func _finish_session() -> void:
 	set_seek(false)
 	_finishing = true
+	var first_piece := tutorial < 0 and ("bench" not in lessons or (tutor.active() and tutor.tag == "bench"))     ## the lesson's own piece: after it you run the shop alone
+	ui.hide_guide()                                       ## (no more instructions over a finished piece)
+	ui.hide_repair()
 	var st := restore_st
 	var it: Dictionary = st["item"]
 	put_tool_down()
@@ -1603,7 +1606,11 @@ func _finish_session() -> void:
 	Sound.play("clue", -9.0)
 	get_tree().create_timer(3.4, false).timeout.connect(func() -> void:
 		if restoring and restore_st == st and _finishing:
-			stop_restore())
+			stop_restore()
+			if first_piece:
+				to_counter()
+				get_tree().create_timer(1.6, false).timeout.connect(func() -> void:
+					ui.think("That's the lesson done. The shop is yours now: good luck!", 4.0)))
 
 ## How a finished piece is shown to the camera looking down at it: the face that matters tipped up toward it. That is its front, or, if it
 ## is longer front to back than across (a gun, a car), its side (turned a quarter so its length runs across the view); a flat piece is left
@@ -1632,7 +1639,9 @@ func showcase_q(n: Node3D) -> Quaternion:
 	var lying := (bench_q0 * Vector3.UP).angle_to(Vector3.UP) > 0.6 or yhi - ylo < 0.1     ## a flat piece (a badge, a revolver) already shows its face to a camera above
 	if lying:
 		return turned
-	return Quaternion(Vector3.BACK, -deg_to_rad(BENCH_PITCH)) * turned    ## an upright one tips back, its front face up to the camera looking down
+	if not side and restore_st.get("node") == n:
+		return Quaternion(Vector3.UP, 0.14) * _facing(Vector3.BACK)          ## an upright one turns its own front square to the eye, a touch off true
+	return Quaternion(Vector3.BACK, -deg_to_rad(BENCH_PITCH)) * turned    ## (a long one shows its side)
 
 ## True if the piece in hand could be repaired with what you own (the repair bar is only worth showing then).
 func can_repair() -> bool:
