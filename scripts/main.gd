@@ -552,6 +552,7 @@ func _next_visitor() -> void:
 	figure.look_at(LANE + Vector3(0, 0, 0.001), Vector3.UP, true)
 	People.play(figure, "walk")
 	_amos_window_cue = visitor.get("tutorial", false) and tutor.active() and tutor.tag == "tour"
+	_cue_seen = false
 	var tw := create_tween()
 	var f0 := figure
 	tw.tween_property(figure, "position", LANE, start.distance_to(LANE) / WALK_SPEED)        ## along the lane, past the window
@@ -1297,6 +1298,8 @@ func _browse_view(area: String) -> Array:
 		hi = lo
 	var at := (lo + hi) * 0.5 + Vector3(0, 0.1, 0)
 	var spread := hi.x - lo.x
+	if spread < 0.5 and absf(at.x) > 0.9:                      ## a corner bay: from the middle of the counter, looking straight along at it (no wall between)
+		return [Vector3(at.x - signf(at.x) * 0.95, at.y + 0.12, at.z), at]
 	if spread < 0.5:                                          ## one bay: down close, looking straight in
 		return [Vector3(at.x * (0.35 if absf(at.x) > 0.8 else 0.9), at.y + 0.19, minf(at.z + 0.92, 0.82)), at]
 	return [Vector3(at.x * (0.15 if absf(at.x) > 0.8 else 0.8), at.y + 0.22, minf(at.z + clampf(spread * 0.65 + 0.76, 1.05, 1.9), 0.82)), at]
@@ -3799,6 +3802,16 @@ func _shop_view(instant: bool = false) -> void:
 ## The view from behind the counter, each frame: the counter view turned by the player's look-around, or, while a customer is talking,
 ## turned to their face with a little zoom.
 var _amos_window_cue := false
+var _cue_seen := false                    ## the camera has swung to Amos through the window
+var _cue_now := 0.0
+
+## The pan to Amos through the window is over (or he is nearly at the door): only then does the tour say anything else.
+func cue_over() -> bool:
+	if not _amos_window_cue or state != "walking":
+		return true
+	if _cue_seen and _cue_now <= 0.05:
+		return true
+	return is_instance_valid(figure) and figure.global_position.distance_to(PORCH) < 3.0
 var at_monitor := false                    ## the view is leaning in on the porch camera's monitor
 var monitor_view := false                  ## ...because the player asked: nothing turns the view to the monitor by itself any more
 var _before_monitor := Vector2.ZERO        ## where the player was looking when it was opened, to go back to
@@ -3877,6 +3890,7 @@ func _view(delta: float) -> void:
 		want = Basis.looking_at(face - SHOP_EYE)
 		fov = SHOP_FOV * TALK_FOV_SCALE * (1.1 if Touch.phone else 1.0)
 		rate = TALK_EASE
+	_cue_now = 0.0
 	if _amos_window_cue and state == "walking" and tutor.active() and not monitor_view and is_instance_valid(figure):
 		var amos := figure.global_position + Vector3.UP * 1.4
 		var through_window := (Shop.FRONT_WALL_Z - eye.z) / (amos.z - eye.z)
@@ -3884,6 +3898,9 @@ func _view(delta: float) -> void:
 		var frame := Shop.FRONT_WINDOW
 		var edge := minf(window_x - frame.position.x, frame.end.x - window_x)
 		var cue := smoothstep(0.02, 0.34, edge)
+		_cue_now = cue
+		if cue > 0.05:
+			_cue_seen = true
 		if cue > 0.0:
 			var toward := (amos - eye).normalized()
 			want = want.slerp(Basis.looking_at(toward), cue)
@@ -4767,6 +4784,21 @@ func tool_rect(kind: String) -> Rect2:
 			first = false
 	return out
 
+## The screen box of the place on the roll (or tray, or peg) where `kind` lies when it is put down: clicking anywhere on it lays the tool back.
+func rest_rect(kind: String) -> Rect2:
+	var rest: Transform3D = bench_tools.rests[kind]
+	var model: Node3D = bench_tools.models[kind]
+	var inv := model.global_transform.affine_inverse()
+	var out := Rect2(cam.unproject_position(rest.origin), Vector2.ZERO)
+	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		var box := mi.get_aabb()
+		var local := inv * mi.global_transform
+		for k in 8:
+			var p: Vector3 = rest * (local * (box.position + box.size * Vector3(k & 1, (k >> 1) & 1, (k >> 2) & 1)))
+			if not cam.is_position_behind(p):
+				out = out.expand(cam.unproject_position(p))
+	return out.grow(18.0)
+
 ## The tool under screen point `at` that can be taken up (one lying on the bench; the one in your hand counts at its own place), or "".
 func tool_at(at: Vector2) -> String:
 	var best := ""
@@ -4774,8 +4806,7 @@ func tool_at(at: Vector2) -> String:
 	for kind: String in tools_owned:
 		var r := Rect2()
 		if not tool_down and kind == tool_kind:             ## the place on the roll it came from
-			var rest: Vector3 = (bench_tools.rests[kind] as Transform3D).origin
-			r = Rect2(cam.unproject_position(rest), Vector2.ZERO).grow(24.0)
+			r = rest_rect(kind)                              ## the whole slot it lay in, not just a point of it
 		else:
 			r = tool_rect(kind).grow(10.0)
 		if r.has_area() and r.has_point(at):
@@ -5474,6 +5505,8 @@ func _seat(n: Node3D, slot: Vector3) -> Transform3D:
 		yaw = 0.0                                         ## the front wall's shelves: facing you
 	elif slot.x < -2.0:
 		yaw = PI * 0.5                                    ## left wall's shelves: facing into the room
+	elif absf(slot.x) > 1.0 and slot in shop["decor"]:
+		yaw = PI * 0.5 * signf(slot.x)                    ## a corner bay: its glass looks out sideways, so the piece faces that way, not the front of the counter
 	var sc := 0.78 if slot in shop["decor"] else 0.9
 	var box := AABB()
 	var first := true

@@ -156,7 +156,7 @@ static func tour(g: Node3D) -> Array:
 		{"id": "look", "hold": true, "allow": [],
 			"text": func() -> String: return "Drag to look around the shop." if Touch.on else ("Hold the left mouse button and drag to look around." if g._drag_look() else "Move your mouse to look around the shop."),
 			"icons": func() -> Array: return ["mouse_drag"] if g._drag_look() else [],
-			"when": func() -> bool: return g.state in ["idle", "walking"], "done": func() -> bool: return m.get("looked", false) or g.state == "at_door"},
+			"when": func() -> bool: return g.state in ["idle", "walking"] and g.cue_over(), "done": func() -> bool: return m.get("looked", false) or g.state == "at_door"},
 		{"id": "door", "allow": ["monitor"], "icons": [], "world": monitor, "enter": func() -> void: g.call_first_customer(),
 			"text": "Someone's at the door. Check the monitor: the best part of the shop deal was this very expensive new security camera. Almost nobody has one.",
 			"when": func() -> bool: return g.state == "at_door",   ## (not while they are still on the path)
@@ -216,6 +216,16 @@ static func tour(g: Node3D) -> Array:
 			"when": func() -> bool: return g.state == "inspect" or g.state == "haggle",
 			"target": func() -> Rect2: return _button(g.ui._inspect, "Offer"),
 			"done": func() -> bool: return g.state == "haggle" or gone.call()},
+		{"id": "price", "dim": false, "allow": ["negotiate", "decline", "inspect", "offer"] + piece, "linger": 14.0, "icons": ["mouse_left"],
+			"text": "This is your price. The arrows move it up or down in fives, or click the number and type any price you like.",
+			"when": func() -> bool: return g.state == "haggle",
+			"target": func() -> Rect2:
+				var row := g.ui._offer_label.get_parent() as Control if g.ui._offer_label != null else null
+				return row.get_global_rect() if row != null and row.is_visible_in_tree() else Rect2(),
+			"done": func() -> bool:
+				if not m.has("offer0") and g.state == "haggle":
+					m["offer0"] = g.ui._offer
+				return (m.has("offer0") and g.ui._offer != m["offer0"]) or g.state != "haggle" or gone.call()},
 		{"id": "negotiate", "dim": false, "allow": ["negotiate", "decline", "inspect", "offer"] + piece,
 			"text": func() -> String:
 				if not (g.visitor.get("tactics", []) as Array).is_empty():
@@ -347,7 +357,7 @@ static func bench_tour(g: Node3D) -> Array:
 			return g.restoring and dirt_left.call() <= Restore.HAZE + 0.02
 		return g.restoring and g.work_left(String(m["tool"])) <= 0.03
 	var held: Array = [
-		["brush", "Choose the soft brush from the workbench: it lifts the loose dirt.", ["mouse_left"], func() -> Rect2: return g.tool_rect(String(m.get("tool", ""))), clean, 0.0, ["tool"]],
+		["brush", "The soft brush lifts loose dirt; the polishing cloth finishes the haze left behind. Click the brush where it lies to pick it up (click its spot again to put it back).", ["mouse_left"], func() -> Rect2: return g.tool_rect(String(m.get("tool", ""))), clean, 0.0, ["tool"]],
 		["insight", "Turn on Expert Insight to highlight dirt your tools can remove and see where the next available repair goes.", ["mouse_left"], insight, func() -> bool: return clean.call() or g.seeking, 0.0, ["tool", "insight"]],
 		["brushed", "Hold the left mouse button and work over the highlighted areas.", ["mouse_left"], func() -> Rect2: return Rect2(), clean, 0.0, ["tool", "insight"]],
 		["turned", "Hold the right mouse button and drag to turn the piece and reach the other sides.", ["mouse_right", "mouse_drag"], func() -> Rect2: return Rect2(), clean, 0.0, ["tool", "turn", "insight"]],
@@ -362,6 +372,8 @@ static func bench_tour(g: Node3D) -> Array:
 		var tool_name := func() -> String: return String(names.get(m.get("tool", ""), "tool"))
 		var s := {"id": key, "hold": true, "dim": false, "icons": h[2], "when": here, "allow": (h[6] if h[6] == ["*"] else BENCH_OK + h[6] + ["select", "fetch", "bench", "lamp"]),
 			"text": func() -> String:
+				if g.restoring and key == "brush" and m.get("tool", "x") == "":
+					return "This one needs no tool: use your bare hand. Hold the left mouse button on the highlighted part to work it."
 				return words if g.restoring else "Pick a display, then click the antique you want to clean.",
 			"target": func() -> Rect2:
 				if g.restoring:
