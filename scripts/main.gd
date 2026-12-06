@@ -1867,7 +1867,7 @@ func _bench_next() -> String:
 		s = {}
 		kind = ""
 	if kind == "button" and s["id"] == "lid":
-		return "%s: right-click it, or press \"%s\" on the repair card." % [s["text"], s["button"]]
+		return "%s: right-click it." % s["text"]
 	if kind == "button":
 		return "%s: press \"%s\" on the repair card." % [s["text"], s["button"]]
 	if kind == "test":
@@ -1934,6 +1934,8 @@ func _show_repair() -> void:
 		note += "   Next uses $%d of %s" % [int(nxt["cost"]), String(nxt["uses"])]
 	var mech := Mechanism.of(restore_st["node"])
 	var b: Array = mech.button() if mech != null else []
+	if String(nxt.get("id", "")) == "lid":
+		b = []                                             ## (the lid is worked by right-click on it: no button left over the cleaning)
 	var stuck := false                                     ## (what your tools can't do isn't spoken of at the bench)
 	ui.show_repair(note, String(b[0]) if not b.is_empty() else "", func() -> void:
 		var m2 := Mechanism.of(restore_st.get("node"))
