@@ -2405,7 +2405,7 @@ func show_inspect(item: Dictionary) -> void:
 	if lv != null and (lv.has_hinges() or lv.has_key()):
 		controls += "\nHold a moving part to use it" if Touch.on else "\nRight-click a moving part to use it"
 	_hint_label.text = controls
-	_hint.visible = not game.tutor.active()
+	_hint.visible = false                                    ## (the tutorial teaches the controls: no strip of them over the counter)
 	refresh_inspect(item)
 
 ## A finding's one heading: what kind of thing was noticed.
@@ -3136,7 +3136,7 @@ func occupied() -> Array:
 ## What may share the screen. A page held up (the catalogue, the ledger, the day's accounts) has it to itself; the ledger button
 ## stays away from the work, the inspection and the haggling.
 func _arbitrate() -> void:
-	_hint.visible = not cinema and game.state == "inspect" and not game.tutor.active()
+	_hint.visible = false                                    ## (no controls strip: the tutorial teaches them)
 	var page := _supplies != null or _ledger != null or (_summary != null and is_instance_valid(_summary)) or reading() \
 			or (_document != null and is_instance_valid(_document))
 	for c: Control in [_actions, _guide, _tools, _appraisal, _appraisal_tab, _note_panel, _tip, _bench_prompt, _porch_prompt, _notice, _hours_row, _inspect, _haggle, _hint, _choices]:
