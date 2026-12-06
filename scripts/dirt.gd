@@ -145,6 +145,8 @@ func _setup(item_root: Node3D, item: Dictionary) -> void:
 		mat.set_shader_parameter("tint", tint)
 		mat.set_shader_parameter("blotch", float(Condition.BLOTCH[layer]))
 		mat.set_shader_parameter("seed_off", float(offs[layer]))
+		if m.name == "Globe":
+			mat.render_priority = 1                                 ## (over the glass, always)
 		if m.material_overlay == null:
 			m.material_overlay = mat
 		else:                                                   ## the next layer draws over the last

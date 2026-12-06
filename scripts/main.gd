@@ -1683,7 +1683,17 @@ func _scrub(motion: Vector2, at: Vector2) -> float:
 				took += Dirt.of(n, it, layer).rub(touch[0], touch[1], radius, BRUSH_STRENGTH * kl, 0.3 if (layer == "dirt" and bench_tools.held == "soft_brush") else 0.0)    ## (the soft brush leaves a thin haze: the cloth is what finishes it)
 	if took > 0.0:
 		_rubbed = true
+		_finish_specks(n, it, layers, removes)
 	return took
+
+const SPECKS := 0.05                                     ## what is left of a layer when the last specks in the details are not worth chasing: it comes clean by itself
+func _finish_specks(n: Node3D, it: Dictionary, layers: Array, removes: Dictionary) -> void:
+	for layer: String in layers:
+		var left := Condition.amount(it, layer)
+		if left > 0.0 and left <= SPECKS and float(removes.get(layer, 0.0)) > 0.0:
+			var d := Dirt.of(n, it, layer)
+			d.set_all(0.0)
+			it[Condition.KEYS[layer][0]] = 0.0
 
 ## Where the eye's ray through screen point `sp` meets the piece on the bench: [point, normal] in the piece's own space, or [].
 func _bench_ray(sp: Vector2) -> Array:
@@ -2434,7 +2444,7 @@ const HINTS := {
 	"saving": "The week saves itself each night at closing.",
 }
 const HINT_TIME := 14.0
-var hints := {"off": false, "seen": []}
+var hints := {"off": false, "seen": ["ledger", "catalogue", "restore"]}      ## (the tour and the bench lesson have said these already)
 var _hint_left := 0.0
 
 ## "Skip tips": no more guidance in this week at all.

@@ -1568,6 +1568,7 @@ func _build_lantern() -> void:
 	pane.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
 	pane.albedo_color = pane.albedo_color * Color(1, 1, 1, 0.42)
 	pane.cull_mode = BaseMaterial3D.CULL_BACK
+	pane.render_priority = -1                                   ## (the glass is drawn before the flame, the grime and the wire, so their order never swaps as the lamp turns)
 	globe.material_override = pane
 	globe.set_meta("bare", true)                                ## glass takes dirt, never rust
 	_collide("globe", globe)

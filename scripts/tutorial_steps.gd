@@ -241,7 +241,10 @@ static func tour(g: Node3D) -> Array:
 					return "Filing the stock… one moment."
 				return "Have a look through the pages, then close it.",
 			"done": func() -> bool: return g.ui._ledger == null and g.stock_ready()},
-		{"id": "ready", "hold": true, "allow": ["*"], "linger": 4.5, "when": func() -> bool: return g.state == "idle", "text": "You're ready to run the shop. Visit the workbench when you want to restore an antique."},
+		{"id": "ready", "hold": true, "dim": false, "allow": ["*"], "icons": ["key:E"],
+			"text": "That's the shop's day-to-day. Now take your music box to the workbench (E) and we'll clean it.",
+			"when": func() -> bool: return g.state == "idle",
+			"done": func() -> bool: return g.at_bench},
 	]
 	steps.append_array(held)
 	return steps
@@ -325,18 +328,26 @@ static func bench_tour(g: Node3D) -> Array:
 	var here := func() -> bool: return g.at_bench          ## (a caller to see to: the lesson waits where it was, and its progress is kept)
 	var names := {"soft_brush": "soft brush", "cloth": "cloth", "screwdriver": "screwdriver", "tweezers": "tweezers", "rust_brush": "rust brush", "oiler": "oil can"}
 	var steps: Array = [
-		{"id": "select", "dim": false, "allow": BENCH_OK + ["select", "bench"], "when": here, "text": "Let's find something that could use a little care.", "icons": ["mouse_left"], "target": select,
+		{"id": "select", "hold": true, "dim": false, "allow": BENCH_OK + ["select", "bench"], "when": here, "text": "Let's find something that could use a little care.", "icons": ["mouse_left"], "target": select,
 			"done": func() -> bool: note.call(); return m.get("chose", false) or over.call()},
-		{"id": "choose", "dim": false, "allow": BENCH_OK + ["select", "fetch", "bench"], "when": here, "text": "Pick a display, then click the antique you want to clean.", "icons": ["mouse_left"],
+		{"id": "choose", "hold": true, "dim": false, "allow": BENCH_OK + ["select", "fetch", "bench"], "when": here, "text": "Pick a display, then click the antique you want to clean.", "icons": ["mouse_left"],
 			"target": func() -> Rect2: return eligible.call() if g.browsing != "" else select.call(),
 			"done": func() -> bool: note.call(); return m.get("fetched", false) or over.call()},
 	]
 	var insight := func() -> Rect2:
 		var b := g.ui._look_tools.get_node_or_null("Insight/Insight") as Control if g.ui._look_tools != null else null
 		return b.get_global_rect() if b != null and b.is_visible_in_tree() else Rect2()
-	var clean := func() -> bool: return m.get("tool", "x") == "" or (g.restoring and g.work_left(String(m["tool"])) <= 0.03)
+	var dirt_left := func() -> float:
+		return Condition.amount(g.restore_st["item"], "dirt") if g.restoring else 0.0
+	var needs_cloth := func() -> bool: return m.get("tool", "") == "soft_brush" and "cloth" in g.tools_owned and g.restoring and dirt_left.call() > 0.03
+	var clean := func() -> bool:
+		if m.get("tool", "x") == "":
+			return true
+		if m.get("tool", "") == "soft_brush" and "cloth" in g.tools_owned:      ## (the brush leaves a thin haze: it has done what it can, the cloth is next)
+			return g.restoring and dirt_left.call() <= Restore.HAZE + 0.02
+		return g.restoring and g.work_left(String(m["tool"])) <= 0.03
 	var held: Array = [
-		["brush", "Choose a tool from the workbench.", ["mouse_left"], func() -> Rect2: return g.tool_rect(String(m.get("tool", ""))), clean, 0.0, ["tool"]],
+		["brush", "Choose the soft brush from the workbench: it lifts the loose dirt.", ["mouse_left"], func() -> Rect2: return g.tool_rect(String(m.get("tool", ""))), clean, 0.0, ["tool"]],
 		["insight", "Turn on Expert Insight to highlight dirt your tools can remove and see where the next available repair goes.", ["mouse_left"], insight, func() -> bool: return clean.call() or g.seeking, 0.0, ["tool", "insight"]],
 		["brushed", "Hold the left mouse button and work over the highlighted areas.", ["mouse_left"], func() -> Rect2: return Rect2(), clean, 0.0, ["tool", "insight"]],
 		["turned", "Hold the right mouse button and drag to turn the piece and reach the other sides.", ["mouse_right", "mouse_drag"], func() -> Rect2: return Rect2(), clean, 0.0, ["tool", "turn", "insight"]],
@@ -349,7 +360,7 @@ static func bench_tour(g: Node3D) -> Array:
 		var where: Callable = h[3]
 		var cannot: Callable = h[4]
 		var tool_name := func() -> String: return String(names.get(m.get("tool", ""), "tool"))
-		var s := {"id": key, "dim": false, "icons": h[2], "when": here, "allow": (h[6] if h[6] == ["*"] else BENCH_OK + h[6] + ["select", "fetch", "bench", "lamp"]),
+		var s := {"id": key, "hold": true, "dim": false, "icons": h[2], "when": here, "allow": (h[6] if h[6] == ["*"] else BENCH_OK + h[6] + ["select", "fetch", "bench", "lamp"]),
 			"text": func() -> String:
 				return words if g.restoring else "Pick a display, then click the antique you want to clean.",
 			"target": func() -> Rect2:
@@ -360,6 +371,14 @@ static func bench_tour(g: Node3D) -> Array:
 		if float(h[5]) > 0.0:
 			s["linger"] = h[5]
 		steps.append(s)
+	steps.append({"id": "cloth", "hold": true, "dim": false, "icons": ["mouse_left"], "when": here,
+		"allow": BENCH_OK + ["tool", "turn", "part", "insight", "select", "fetch", "bench", "lamp"],
+		"text": func() -> String:
+			if g.restoring and dirt_left.call() > Restore.HAZE + 0.02:
+				return "Keep brushing until the brush can lift no more."
+			return "The brush can't lift the last of the haze. Choose the polishing cloth and finish the job.",
+		"target": func() -> Rect2: return g.tool_rect("cloth") if g.restoring and dirt_left.call() <= Restore.HAZE + 0.02 and g.bench_tools.held != "cloth" else Rect2(),
+		"done": func() -> bool: note.call(); return not needs_cloth.call() or over.call()})
 	return steps
 
 ## The first detail that wants both tools: two sentences beside it until it is read (or a quarter of a minute), once in a week.

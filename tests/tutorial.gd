@@ -223,9 +223,15 @@ func run() -> void:
 	g.accept_ask()
 	check(await until(func() -> bool: return g.state == "idle", 40.0), "the deal is done and he leaves")
 	# 21 ready
-	check(await until(func() -> bool: return g.tutor.step_id() == "ready", 5.0), "the closing word")
+	check(await until(func() -> bool: return g.tutor.step_id() == "ledger", 5.0), "the ledger step")
+	g.ui.toggle_ledger()
+	await wait(0.5)
+	g.ui.toggle_ledger()
+	check(await until(func() -> bool: return g.tutor.step_id() == "ready", 20.0), "the closing word")
 	await shot("ready")
-	check(await until(func() -> bool: return not g.tutor.active(), 10.0) and g.tutorial == -1, "it goes by itself and the shop is open")
+	g.to_bench()
+	check(await until(func() -> bool: return g.tutorial == -1 and (not g.tutor.active() or g.tutor.tag == "bench"), 10.0), "arriving at the bench ends the tour and the shop is open")
+	g.tutor.drop()
 	check(not g.hints["off"], "finished, not skipped: the later hints stay")
 	for a in ["refuse", "bench", "catalogue", "lens", "negotiate", "ledger"]:
 		check(g.tutor.allows(a), "%s is free again afterwards" % a)

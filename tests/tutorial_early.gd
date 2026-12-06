@@ -139,9 +139,14 @@ func offer_and_finish() -> void:
 	await gets_to("negotiate")
 	g.accept_ask()
 	check(await until(func() -> bool: return g.state == "idle", 40.0), "the deal is done")
+	await gets_to("ledger")
+	g.ui.toggle_ledger()
+	await wait(0.5)
+	g.ui.toggle_ledger()
 	await gets_to("ready")
 	check(g.state == "idle", "nobody rings over the last word")
-	check(await until(func() -> bool: return not g.tutor.active(), 10.0) and g.tutorial == -1 and g.tutor.allows("refuse"), "the shop is open")
+	g.to_bench()                                             ## (the last note sends you to the workbench: arriving ends the tour)
+	check(await until(func() -> bool: return not g.tutor.active() or g.tutor.tag == "bench", 10.0) and g.tutorial == -1 and g.tutor.allows("refuse"), "the shop is open")
 func run() -> void:
 	DirAccess.remove_absolute("user://week.save")
 	# ---- the view is dragged: left turns it right, right turns it left, down looks up, up looks down; clamped
