@@ -1439,6 +1439,7 @@ func start_restore(st: Dictionary) -> void:
 	Condition.ensure(st["item"])
 	Dirt.show(n, st["item"])                             ## the item says how grimy (tarnished, rusty) it is, and where
 	_wire_warned = false
+	_cloth_warned = false
 	_finishing = false
 	_session = {"before": value_range(st["item"]), "changed": false, "settle": 0.0, "layers": _layers_left(st["item"])}
 	bench_q = n.quaternion
@@ -1642,6 +1643,7 @@ func _keep_dirt(st: Dictionary) -> void:
 
 ## Scrubbing: the mouse moved `motion` to `at` with the button held. The brush touches the piece every few pixels along the stroke, where a
 ## ray from the eye meets its surface; only the grime there comes off. Returns the grime taken (summed over cells).
+var _cloth_warned := false
 func _scrub(motion: Vector2, at: Vector2) -> float:
 	if not restoring or not _bench_ready or not bench_tools.in_hand():
 		return 0.0
@@ -1670,6 +1672,11 @@ func _scrub(motion: Vector2, at: Vector2) -> float:
 			continue
 		for layer: String in layers:
 			var kl := float(removes.get(layer, 0.0))
+			if layer == "dirt" and bench_tools.held == "cloth" and Condition.amount(it, "dirt") > Restore.HAZE:
+				if not _cloth_warned:                    ## the cloth only finishes what the brush leaves: caked dirt smears under it
+					_cloth_warned = true
+					ui.toast("Too much grime for the cloth: brush the loose dirt off first. The cloth finishes what is left.")
+				continue
 			if kl > 0.0:
 				took += Dirt.of(n, it, layer).rub(touch[0], touch[1], radius, BRUSH_STRENGTH * kl, 0.3 if (layer == "dirt" and bench_tools.held == "soft_brush") else 0.0)    ## (the soft brush leaves a thin haze: the cloth is what finishes it)
 	if took > 0.0:
@@ -2665,7 +2672,7 @@ func turn_away() -> void:
 	_walk_off()
 
 ## Swings the electric door open (in toward the shop) or shut; the lock light goes green while it is open.
-func _door(open: bool) -> void:
+func _door(open: bool, strike := true) -> void:
 	var hinge: Node3D = shop["door"]
 	create_tween().tween_property(hinge, "rotation:y", -1.75 if open else 0.0, 0.7).set_trans(Tween.TRANS_SINE)
 	var led := shop["lock_led"] as MeshInstance3D
@@ -2673,7 +2680,8 @@ func _door(open: bool) -> void:
 	m.albedo_color = Color(0.1, 0.9, 0.2) if open else Color(0.9, 0.1, 0.08)
 	m.emission = m.albedo_color
 	if open:
-		Sound.play("door_unlock", -3.0)                  ## the strike buzzes and lets go, the door swings in, the bell over it rings
+		if strike:
+			Sound.play("door_unlock", -3.0)              ## the strike buzzes and lets go, the door swings in, the bell over it rings (not for someone leaving: nothing buzzes then)
 		var tw := create_tween()
 		tw.tween_interval(0.35)
 		tw.tween_callback(func() -> void: Sound.play("door_open", -2.0))
@@ -3161,7 +3169,7 @@ func _leave(text: String, hurry: bool = false) -> void:
 	tw.tween_interval(1.2 * k)
 	tw.tween_callback(func() -> void:
 		People.play(f, "run" if hurry else "walk")
-		_door(true))                                    ## it swings while they cross the shop, so it's open before they get there
+		_door(true, false))                             ## it swings while they cross the shop, so it's open before they get there
 	_walk(tw, f, f.position, ROUTE_OUT, WALK_SPEED / k)                       ## back from the counter and along the aisle
 	_walk(tw, f, ROUTE_OUT[-1], [INSIDE], WALK_SPEED / k)                     ## ...square to the doorway, and straight out
 	tw.tween_callback(func() -> void: People.set_layers(f, 2))

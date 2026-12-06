@@ -37,7 +37,7 @@ const CARDS := {
 ## Shown on the bench's guide the first time a tool is used (the card's own words, in one line).
 const FIRST_USE := {
 	"soft_brush": "Hold the left button on the piece and rub: it lifts dirt and harms nothing.",
-	"cloth": "Rub tarnish with it until the metal shows; on wood it buffs.",
+	"cloth": "Brush the loose dirt off first; then rub the haze and any tarnish with it until the finish shows.",
 	"screwdriver": "Hold it on the glowing mark to turn a screw.",
 	"tweezers": "Hold them on the glowing mark to lift small parts out or set them in.",
 	"oiler": "Touch the glowing mark: one drop is enough. Oil costs money each time it's used up.",

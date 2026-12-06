@@ -22,7 +22,7 @@ const INFO := {
 		"fx": Color(0.5, 0.4, 0.28), "tip": "Sweeps loose grime away. Gentle on anything."},
 	"cloth": {"name": "Polishing cloth", "short": "Cloth", "cleans": 0.6, "reach": 1.35, "sound": "tool_cloth", "every": 0.24, "lean": 0.03,
 		"removes": {"dirt": 0.6, "tarnish": 1.0},
-		"fx": Color(1.0, 0.95, 0.8), "tip": "Polishes tarnish off brass, silver and nickel; takes a little dirt too."},
+		"fx": Color(1.0, 0.95, 0.8), "tip": "Polishes tarnish off brass, silver and nickel, and finishes the haze the brush leaves. Too weak for caked dirt."},
 	"screwdriver": {"name": "Precision screwdriver", "short": "Screwdriver", "cleans": 0.0, "reach": 0.0, "sound": "tool_screw", "every": 0.2, "removes": {},
 		"lean": 0.55, "fx": null, "tip": "For screws, covers and backs. It cleans nothing."},
 	"tweezers": {"name": "Tweezers", "short": "Tweezers", "cleans": 0.0, "reach": 0.0, "sound": "tool_tweeze", "every": 0.0, "lean": 0.55, "removes": {},
