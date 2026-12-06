@@ -17,7 +17,7 @@ func mark(s: String) -> void:
 func face(st: Dictionary, local_dir: Vector3, about := Vector3.INF) -> void:
 	var n: Node3D = st["node"]
 	g.bench_q = Quaternion(local_dir.normalized(), (g.cam.global_position - (n.global_position if about == Vector3.INF else about)).normalized())
-	await fr(70)
+	await fr(40)
 func _sees(st: Dictionary, mech: Mechanism, tn: String) -> bool:
 	var tw: Array = mech.target_world(tn)
 	var sp: Vector2 = g.cam.unproject_position(tw[0])
@@ -30,7 +30,7 @@ func reach(st: Dictionary, mech: Mechanism, tn: String) -> void:
 		await face(st, mech.view_of(tn), mech.target_world(tn)[0])
 func hold_on(mech: Mechanism, tn: String, t: float) -> void:
 	g.bench_mouse = g.cam.unproject_position(mech.target_world(tn)[0])
-	await fr(12)
+	await fr(6)
 	var hand: bool = g.tool_down
 	g._hand_down = hand
 	g._scrubbing = not hand
@@ -43,7 +43,7 @@ func take(tool: String) -> void:
 		g.put_tool_down()
 	else:
 		g.select_tool(tool)
-	await secs(1.2)
+	await secs(0.6)
 func do_step(st: Dictionary) -> void:
 	var it: Dictionary = st["item"]
 	var mech := Mechanism.of(st["node"])
@@ -73,16 +73,16 @@ func do_step(st: Dictionary) -> void:
 			g._scrubbing = false
 		"button":
 			g.put_tool_down()
-			await secs(0.6)
+			await secs(0.3)
 			mech.press()
-			await secs(1.6)
+			await secs(1.0)
 			var n := 0
 			while not Mechanism.done(it, s["id"]) and n < 400:
 				n += 1
 				await process_frame
 		"test":
 			await secs(1.0)
-	await secs(0.7)
+	await secs(0.4)
 func run() -> void:
 	var what := "watch"
 	for a in OS.get_cmdline_user_args():
@@ -116,15 +116,15 @@ func run() -> void:
 	g._buy(50)
 	await fr(10)
 	g.to_bench()
-	await secs(2.0)
+	await secs(1.0)
 	var st: Dictionary = g.stock[-1]
 	g.start_restore(st)
-	await secs(2.0)
+	await secs(1.0)
 	for d: Dirt in Dirt.all(st["node"], st["item"]):          ## (the cleaning isn't filmed: the piece is as the brush leaves it)
 		d.set_all(0.0)
 		st["item"][Condition.KEYS[d.layer][0]] = 0.0
 	g._rubbed = true
-	await secs(1.5)
+	await secs(0.5)
 	mark("start")
 	var guard := 0
 	while not Mechanism.next_step(st["item"]).is_empty() and guard < 12 and not Mechanism.fixed(st["item"]):
@@ -136,7 +136,7 @@ func run() -> void:
 		await do_step(st)
 		if quick and guard >= 1:
 			break
-	await secs(2.0)
+	await secs(1.5)
 	mark("end")
 	print("DONE fixed=", Mechanism.fixed(st["item"]))
 	quit()
