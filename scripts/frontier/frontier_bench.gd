@@ -79,6 +79,7 @@ var _old := {}                             ## fault -> the damaged part, standin
 var _new := {}                             ## fault -> the part as it should be
 var _seat := {}                            ## fault -> the good part's own transform
 var _worn_seat := {}                       ## fault -> the damaged part's
+var _neck: MeshInstance3D                  ## the bare thread under a canteen or flask cap that is off (the model has the cap baked into its body)
 var _bend_meshes: Array = []               ## [MeshInstance3D, its mesh as made]
 var _bent_by := -1.0
 var _thread: Node3D                        ## the loose ends at a burst seam
@@ -278,6 +279,7 @@ func _build_part(f: String) -> void:
 		if f == "cap":
 			old.add_child(_cap_marks(old.mesh))                 ## scratches and stains across it, on the same part
 			_spare_cap(good)                                    ## and its replacement is a clean spare of the same metal
+			_open_neck(good)                                    ## and with the cap off, a clean threaded neck shows, not the cap's baked-in shape
 		_old[f] = old
 		_worn_seat[f] = old.transform
 		_collide("old_" + f, old)
@@ -433,6 +435,97 @@ func _cap_marks(mesh: Mesh) -> MeshInstance3D:
 	mi.set_meta("no_layer", true)
 	mi.set_meta("no_dirt", true)
 	return mi
+
+## The model has its cap baked into the body: take those triangles out (the cap part, whole or damaged, covers the place), and put a clean, round, threaded
+## neck there that shows only while the cap is off, so nothing jagged is left on the bottle.
+func _open_neck(cap: MeshInstance3D) -> void:
+	var fr := _cap_frame(cap.mesh)
+	var cb: AABB = fr["box"]
+	var c: Vector3 = fr["c"]
+	var r: float = fr["r"]
+	var floor_y := cb.position.y - 0.01
+	var inv := cap.transform.affine_inverse()
+	for mi in _model.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m == cap or m.mesh == null or m.get_parent() != cap.get_parent() or m.name in ["Rim", "WornCap", "Damage", "Strap"]:
+			continue
+		var out := ArrayMesh.new()
+		var changed := false
+		for si in m.mesh.get_surface_count():
+			if m.mesh.surface_get_primitive_type(si) != Mesh.PRIMITIVE_TRIANGLES:
+				out = null
+				break
+			var arr := m.mesh.surface_get_arrays(si)
+			var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+			if idx.is_empty():
+				idx.resize(vs.size())
+				for k in vs.size():
+					idx[k] = k
+			var keep := PackedInt32Array()
+			for t in range(0, idx.size() - 2, 3):
+				var inside := true
+				for k in 3:
+					var v: Vector3 = inv * (m.transform * vs[idx[t + k]])
+					if v.y < floor_y or Vector2(v.x - c.x, v.z - c.z).length() > r * 1.25:
+						inside = false
+						break
+				if inside:
+					changed = true
+				else:
+					keep.append_array(PackedInt32Array([idx[t], idx[t + 1], idx[t + 2]]))
+			arr[Mesh.ARRAY_INDEX] = keep
+			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+			out.surface_set_material(si, m.mesh.surface_get_material(si))
+		if out != null and changed:
+			m.mesh = out
+	var metal := cap.get_active_material(0) as StandardMaterial3D
+	_neck = MeshInstance3D.new()
+	_neck.name = "Neck"
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = r * 0.8
+	cyl.bottom_radius = r * 0.9
+	cyl.height = 0.1
+	cyl.radial_segments = 24
+	cyl.rings = 1
+	_neck.mesh = cyl
+	var nm := (metal.duplicate() as StandardMaterial3D) if metal != null else StandardMaterial3D.new()
+	nm.albedo_color = Color(0.9, 0.88, 0.85)
+	nm.roughness = 0.55
+	_neck.material_override = nm
+	_neck.position = Vector3(c.x, cb.position.y + 0.005, c.z)
+	_neck.set_meta("no_layer", true)
+	_neck.set_meta("no_dirt", true)
+	var thread := MeshInstance3D.new()
+	var tor := TorusMesh.new()
+	tor.inner_radius = r * 0.8
+	tor.outer_radius = r * 0.88
+	tor.rings = 24
+	tor.ring_segments = 6
+	thread.mesh = tor
+	thread.material_override = nm
+	thread.scale = Vector3(1.0, 0.7, 1.0)
+	thread.position = Vector3(0.0, 0.035, 0.0)
+	thread.set_meta("no_layer", true)
+	thread.set_meta("no_dirt", true)
+	_neck.add_child(thread)
+	var mouth := MeshInstance3D.new()
+	var disc := CylinderMesh.new()
+	disc.top_radius = r * 0.62
+	disc.bottom_radius = r * 0.62
+	disc.height = 0.004
+	disc.radial_segments = 20
+	mouth.mesh = disc
+	var dm := StandardMaterial3D.new()
+	dm.albedo_color = Color(0.04, 0.035, 0.03)
+	dm.roughness = 1.0
+	mouth.material_override = dm
+	mouth.position = Vector3(0.0, 0.051, 0.0)
+	mouth.set_meta("no_layer", true)
+	mouth.set_meta("no_dirt", true)
+	_neck.add_child(mouth)
+	_neck.visible = false
+	cap.get_parent().add_child(_neck)
 
 ## The spare: the same cap, kept clean. Its metal is the piece's own but brighter and more polished, with less patina, and a bright turned rim gives
 ## it a crisp edge. (Used for the cap fitted in place of the damaged one; a sound piece keeps its original, aged cap.)
@@ -1198,6 +1291,8 @@ func _visuals() -> void:
 		_present("old_" + f, old, not off and not on)
 		old.transform = _cap_travel(_worn_seat[f], 1.0 - out, 0, old) if f == "cap" else _away(f, _worn_seat[f], out)
 		_present("new_" + f, good, on or (off and in_ > 0.0))
+		if f == "cap" and _neck != null:
+			_neck.visible = (off or out > 0.0) and not on
 		good.transform = _seat[f] if on else (_cap_travel(_seat[f], in_, 1, good) if f == "cap" else _away(f, _seat[f], 1.0 - in_))
 	if _new.has("stone"):
 		var set_ := Mechanism.done(item, "stone")
