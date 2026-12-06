@@ -245,14 +245,16 @@ func _title_view(show_menu := true) -> void:
 		menus.show_main()
 
 func menu_continue() -> void:
+	ui.veil_to(1.0, 0.0)                                  ## dark at once: nothing of the default first morning shows behind the menu, the curtain or the load
 	if tiered and not late_warm:
 		await _late_gate()
 		late_warm = true
 	_leave_title()
 	load_game()
-	_open_day()
+	_open_day(day > 1)                                    ## (past the first morning: no establishing shot, straight into the shop out of the dark)
 
 func menu_new() -> void:
+	ui.veil_to(1.0, 0.0)
 	if tiered and not late_warm and OS.has_feature("web") and bool(JavaScriptBridge.eval("location.search.indexOf('gate') >= 0")):
 		await _late_gate()                                    ## (a test: ?gate on the address walks the second pack's gate before the new week)
 	delete_save()
@@ -3485,7 +3487,7 @@ func _close_shot() -> void:
 	_shot_end()
 	ui.veil_to(0.88, 0.3)                                   ## the summary reads over the dark
 
-func _open_day() -> void:
+func _open_day(straight := false) -> void:
 	ui.veil_to(1.0, 0.0)
 	if Sound.current() == "":
 		Sound.music("title", 1.0)                         ## the first morning (or after the closing piece has ended): the title under the shot
@@ -3494,6 +3496,14 @@ func _open_day() -> void:
 	game_hour = 8.0
 	_push_light(true)
 	Shop.set_sign(shop.get("sign"), 0.0)
+	if straight:
+		Shop.set_room_lights(shop["node"], 1.0)
+		cam.current = true
+		ui.set_cinema(false)
+		await get_tree().process_frame                  ## (a frame to settle behind the dark, then the shop fades in)
+		ui.veil_to(0.0, 0.8)
+		_start_day()
+		return
 	Shop.set_room_lights(shop["node"], 0.15)
 	_shot_pose(SHOT_FAR, SHOT_NEAR, 0.0)
 	await _shot_begin(cinematics)
