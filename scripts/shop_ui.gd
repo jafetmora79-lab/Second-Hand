@@ -2343,13 +2343,15 @@ func hide_choices() -> void:
 	_choices.visible = false
 	_choices_wanted = false
 
-## A buyer is here: show them one of the pieces they collect (what you paid is beside each), or nothing.
+## A buyer is here: show them one of the pieces they collect (what you paid, and what your appraisal says it could fetch, beside each), or nothing.
 func show_present_choices(choices: Array) -> void:
 	hide_actions()
 	actions_owner = "present"
 	for st: Dictionary in choices.slice(0, 4):
 		var it: Dictionary = st["item"]
-		_action("Show the %s ($%d)" % [String(it["name"]).to_lower(), st["paid"]], func() -> void:
+		var worth: Vector2i = game.value_range(it)              ## (as far as your findings go: the same range the appraisal notes give)
+		var range_text := "$%d" % worth.x if worth.x == worth.y else "$%d-$%d" % [worth.x, worth.y]
+		_action("Show the %s (paid $%d, worth %s)" % [String(it["name"]).to_lower(), st["paid"], range_text], func() -> void:
 			hide_actions()
 			game.present(st))
 	_action("Nothing for you today", func() -> void:

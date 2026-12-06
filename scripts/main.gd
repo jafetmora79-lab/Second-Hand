@@ -2425,7 +2425,7 @@ func _animal_loop() -> void:
 ## Shows the guided first customer's tip for step `n`, only while that customer is here and only moving forward.
 ## What the shop points out when it first matters, one at a time, after the guided first customer.
 const HINTS := {
-	"sell": "A buyer. Show a piece to hear an offer: what you paid is on each button. They only look at what they collect.",
+	"sell": "A buyer. Show a piece to hear an offer: what you paid and what it could fetch are on each button. They only look at what they collect.",
 	"ledger": "The ledger (L) keeps your callers, your pieces and your accounts.",
 	"rent": "Rent falls due every seventh day, at closing. Keep enough in the till.",
 	"post": "Something came in the post. Letters and newspapers stay in the ledger, under Post.",
