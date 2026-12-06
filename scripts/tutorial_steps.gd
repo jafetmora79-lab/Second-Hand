@@ -239,7 +239,7 @@ static func tour(g: Node3D) -> Array:
 			"text": func() -> String:
 				if not g.stock_ready():
 					return "Filing the stock… one moment."
-				return "Your callers, your pieces and each day's accounts are kept here. Close the ledger when you have had a look.",
+				return "Have a look through the pages, then close it.",
 			"done": func() -> bool: return g.ui._ledger == null and g.stock_ready()},
 		{"id": "ready", "hold": true, "allow": ["*"], "linger": 4.5, "when": func() -> bool: return g.state == "idle", "text": "You're ready to run the shop. Visit the workbench when you want to restore an antique."},
 	]

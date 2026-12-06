@@ -2451,6 +2451,8 @@ func _hint_due(id: String) -> bool:
 	return false
 
 func _hint_frame(delta: float) -> void:
+	if ui._ledger != null and not "ledger" in hints["seen"]:
+		(hints["seen"] as Array).append("ledger")            ## (a ledger already opened needs no tip about the ledger: the tour said it)
 	if tutorial >= 0 or hints["off"] or tutor.active():
 		_hint_left = 0.0
 		return
@@ -2960,8 +2962,8 @@ func _late_begin() -> bool:
 	return true
 
 ## Is the stock ready? (Always, but in the two-pack build: its second pack here, and every caller and antique prepared; only the copies' marks wait.)
-func stock_ready() -> bool:
-	return not tiered or (_late_begin() and prep.urgent_pending(Prep.LATER) == 0)
+func stock_ready(up_to: int = Prep.LATER) -> bool:
+	return not tiered or (_late_begin() and prep.urgent_pending(up_to) == 0)
 
 func _late_then(next: Callable) -> void:
 	if _late_gating:

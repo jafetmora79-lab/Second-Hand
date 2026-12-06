@@ -143,6 +143,11 @@ func pending() -> int:
 
 var _reported := false
 
+var _last_input := 0                     ## (msec of the last key, click or mouse move: the long tail of copies waits for a still moment)
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion or event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadMotion:
+		_last_input = Time.get_ticks_msec()
+
 func _process(delta: float) -> void:
 	if paused or game == null or not is_instance_valid(game):
 		return
@@ -179,6 +184,8 @@ func _process(delta: float) -> void:
 	if delta > SLACK_FRAME and int(_cur.get("at", 0)) > 0:
 		return                                              ## the game is struggling right now: not on top of that
 	var pr := int(_cur.get("priority", LATER))
+	if pr > LATER and Time.get_ticks_msec() - _last_input < 2500:
+		return                                              ## the copies' marks: not while the player is turning, moving or clicking, only when they are still
 	if pr > URGENT and not _quiet():
 		return                                              ## only what the next caller needs while the player is busy
 	if pr > SOON and not (game.state in ["menu"] or (game.state == "idle" and delta <= SLACK_FRAME * 0.6 and not game.ui.reading())):

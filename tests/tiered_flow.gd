@@ -38,6 +38,7 @@ func run() -> void:
 	while g.prep.urgent_pending(Prep.LATER) > 0 and Time.get_ticks_msec() - waited < 60000:
 		await process_frame
 	check(g.stock_ready(), "behind the ledger lesson the next callers' work is done (%d ms)" % (Time.get_ticks_msec() - waited))
+	print("[tiered] left after the lesson: SOON ", g.prep.urgent_pending(Prep.SOON), " LATER ", g.prep.urgent_pending(Prep.LATER), " copies ", g.prep.urgent_pending(Prep.LATER + 1) - g.prep.urgent_pending(Prep.LATER), " cur ", g.prep._cur.get("key", ""))
 	g.tutor.drop()
 	await create_timer(1.0).timeout
 	check(not g.visitor.is_empty(), "and the caller came in (%d ms)" % (Time.get_ticks_msec() - t1))
