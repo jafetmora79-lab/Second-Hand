@@ -4844,7 +4844,7 @@ func set_seek(on: bool) -> void:
 		Dirt.reveal(restore_st["node"], restore_st["item"], seeking, tools_owned)
 	if seeking:
 		Sound.play("concentrate", -8.0)
-	if restoring and restore_st.get("item") != null:
+	if on and seeking and restoring and restore_st.get("item") != null:        ## (only when switched on: finishing or leaving turns it off without a word)
 		ui.toast(_seek_report(_conditioned(restore_st["item"])))
 
 ## What the close look (V) says of the piece on the bench: work still to do, what is missing to do it, or that it is as good as it gets.
