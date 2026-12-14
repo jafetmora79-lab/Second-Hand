@@ -1711,7 +1711,7 @@ func _scrub(motion: Vector2, at: Vector2) -> float:
 					ui.toast("Too much grime for the cloth: brush the loose dirt off first. The cloth finishes what is left.")
 				continue
 			if kl > 0.0:
-				took += Dirt.of(n, it, layer).rub(touch[0], touch[1], radius, BRUSH_STRENGTH * kl, _brush_floor(it) if (layer == "dirt" and bench_tools.held == "soft_brush") else 0.0)    ## (the soft brush takes half: the cloth is what finishes it)
+				took += Dirt.of(n, it, layer).rub(touch[0], touch[1], radius, BRUSH_STRENGTH * kl, _brush_floor(it, Dirt.of(n, it, layer)) if (layer == "dirt" and bench_tools.held == "soft_brush") else 0.0)    ## (the soft brush takes half: the cloth is what finishes it)
 	if took > 0.0:
 		_rubbed = true
 		_finish_specks(n, it, layers, removes)
@@ -4135,10 +4135,11 @@ func _process(delta: float) -> void:
 		figure.position.y = absf(sin(Time.get_ticks_msec() * 0.002)) * 0.01          ## a little breathing bob
 
 ## A customer's line in the speech panel; the figure gestures while saying it (when its model has a talking clip).
-## The least the soft brush leaves, as Dirt.rub counts it (a share of the dirt there now), so that in all it lifts half of what came in.
-func _brush_floor(it: Dictionary) -> float:
-	var share := Restore.dirt_share(it)
-	return 1.0 if share <= 0.0 else minf(1.0, Restore.BRUSH_LEAVES / share)
+## The least the soft brush leaves, as Dirt.rub counts it: a fixed amount of what came in. Dirt.rub takes it as a share of the dirt
+## the piece had when its cells were loaded, so it is divided by that, never by what is on it now (that moves as you brush).
+func _brush_floor(it: Dictionary, d: Dirt) -> float:
+	var came := float((it.get("cond0", {}) as Dictionary).get("dirt", d.amount))
+	return minf(1.0, Restore.BRUSH_LEAVES * came / maxf(d.amount, 0.001))
 
 func _say(who: String, text: String) -> void:
 	ui.say(who, text)

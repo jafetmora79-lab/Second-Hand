@@ -6,8 +6,9 @@ class_name Restore
 
 const NONE := "Further restoration requires additional equipment."
 const CLEAN_ENOUGH := 0.03
-const BRUSH_LEAVES := 0.5                   ## the share of the as-found dirt the soft brush can't lift: the cloth's half
-const HAZE := BRUSH_LEAVES + 0.02           ## ... and the share left at which the brush's half counts as done
+const BRUSH_LEAVES := 0.43                  ## the share of the as-found dirt the soft brush can't lift anywhere it goes
+const HAZE := 0.5                           ## ... and the share left, over the whole piece, at which the cloth takes over (the gap is
+                                            ## for the nooks a brush misses)
 const LAYER_TOOL := {"corrosion": "rust_brush", "tarnish": "cloth", "dirt": "soft_brush"}
 
 ## The layer to clean next with an owned tool, [layer, tool] ([] if none).
