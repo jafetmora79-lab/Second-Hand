@@ -17,6 +17,7 @@ uniform mat4 to_item = mat4(1.0);
 uniform vec3 box_pos = vec3(0.0);
 uniform vec3 box_size = vec3(1.0);
 uniform float grid = 32.0;
+uniform bool turned = false;      // the writing is read the other way up
 
 varying vec3 ip;
 varying vec3 inrm;
@@ -48,7 +49,7 @@ void fragment() {
 	vec3 n = normalize(inrm);
 	vec3 g = (ip - box_pos) / box_size * grid;
 	float d = max(dirt_at(mask, use_mask, amount, g, n), max(dirt_at(mask_t, use_mask_t, amount_t, g, n), dirt_at(mask_c, use_mask_c, amount_c, g, n)));
-	vec4 t = texture(art, UV);
+	vec4 t = texture(art, turned ? vec2(1.0) - UV : UV);
 	ALBEDO = t.rgb;
 	ROUGHNESS = 0.8;
 	ALPHA = t.a * COLOR.a * (1.0 - smoothstep(0.12, 0.55, d));

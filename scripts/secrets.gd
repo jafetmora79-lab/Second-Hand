@@ -7,8 +7,8 @@ class_name Secrets
 const MULT := 1.35
 ## kind: [side, spot on that side, width in metres, buyer, what it means]
 const TABLE := {
-	"music_box": ["front", Vector2(0, -0.62), 0.085, "teacher", "A gift to Ned himself. The town will want to remember that."],
-	"pocket_watch": ["front", Vector2(0, 0), 0.055, "decorator", "A wedding year keepsake. Somebody loved the man who wore it."],
+	"music_box": ["front", Vector2(0, -0.5), 0.075, "teacher", "A gift to Ned himself. The town will want to remember that."],
+	"pocket_watch": ["front", Vector2(0, 0), 0.045, "decorator", "A wedding year keepsake. Somebody loved the man who wore it."],
 	"compass": ["front", Vector2(0, 0), 0.065, "ranger", "A Pinecrest patrol carried this through the passes."],
 	"carved_bear": ["front", Vector2(0, -0.78), 0.06, "collector_b", "The carver's very first bear. There is only one first."],
 	"lantern": ["front", Vector2(0, -0.74), 0.07, "ranger", "Issued at the old Pinecrest mine."],
@@ -61,6 +61,15 @@ static func _on_part(root: Node3D, c: Dictionary, tris: PackedVector3Array) -> P
 		return tris
 	c["pos"] = hit
 	c["normal"] = n
+	var best := 0.001
+	for i in range(0, own.size(), 3):                        ## the face it landed on: lids and covers lean as they are made
+		var at_face = Geometry3D.segment_intersects_triangle(origin, origin - n * (box.size.length() + 0.1), own[i], own[i + 1], own[i + 2])
+		if at_face != null and (at_face as Vector3).distance_to(hit) < best:
+			var lean := (own[i + 1] - own[i]).cross(own[i + 2] - own[i]).normalized()
+			lean = lean if lean.dot(n) >= 0.0 else -lean
+			if lean.dot(n) > 0.4:
+				best = (at_face as Vector3).distance_to(hit)
+				c["normal"] = lean
 	return own
 
 ## Lays the writing on a piece being built.
@@ -75,18 +84,46 @@ static func lay(root: Node3D, item: Dictionary, tris: PackedVector3Array) -> voi
 		return
 	if _shader == null:
 		_shader = load("res://shaders/secret_mark.gdshader")
-	if c.get("turned", false):
-		var half := Basis((c["normal"] as Vector3).normalized(), PI)
-		m.transform = Transform3D(half, (c["pos"] as Vector3) - half * (c["pos"] as Vector3)) * m.transform
+	_lift(root, m, c["normal"])
 	var mat := ShaderMaterial.new()
 	mat.shader = _shader
 	mat.render_priority = 2
+	mat.set_shader_parameter("turned", bool(c.get("turned", false)))       ## (the picture, never the mesh: a lid leans)
 	mat.set_shader_parameter("art", load(Marks.DIR % String(c["tex"])))
 	m.material_override = mat
 	m.name = "SecretMark"
 	m.set_meta("secret_mark", true)
 	m.set_meta("clue_id", "secret")                      ## (so it rides a lid or a back)
 	m.visible = item.has("grime") or item.has("secret")     ## (not before the piece has its grime to hide under)
+
+## A mark follows its surface in a coarse grid, so a ridge or an inlay between its points can cover part of it: the whole mark is then
+## moved out by as far as it is covered (never more than CLEAR, so it can't float).
+const CLEAR := 0.006
+static func _lift(root: Node3D, m: MeshInstance3D, normal: Vector3) -> void:
+	var body := PackedVector3Array()
+	var around := (m.mesh.get_aabb()).grow(0.02)
+	for o: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		if o.mesh == null or o.has_meta("clue") or o.name == "Globe":
+			continue
+		var xf := Models._rel(root, o)
+		var f := o.mesh.get_faces()
+		for i in range(0, f.size(), 3):
+			var a := xf * f[i]
+			var b := xf * f[i + 1]
+			var c := xf * f[i + 2]
+			if AABB(a, Vector3.ZERO).expand(b).expand(c).intersects(around):
+				body.append_array([a, b, c])
+	var out := normal.normalized()
+	var faces := m.mesh.get_faces()
+	var need := 0.0
+	for i in range(0, faces.size(), 3):
+		for w: Vector3 in [Vector3(1, 1, 1) / 3.0, Vector3(0.8, 0.1, 0.1), Vector3(0.1, 0.8, 0.1), Vector3(0.1, 0.1, 0.8)]:
+			var p := faces[i] * w.x + faces[i + 1] * w.y + faces[i + 2] * w.z
+			var hit := Models._ray(body, p + out * CLEAR, -out)
+			if hit != Vector3.INF:
+				need = maxf(need, (hit - p).dot(out))
+	if need > 0.0:
+		m.position += out * minf(need + 0.0006, CLEAR)
 
 ## The mark's middle, its way out and its across, where the dirt has them: a mark on a lid lies with the shut lid, not where it was built.
 static func spot(n: Node3D, c: Dictionary) -> Array:

@@ -35,7 +35,7 @@ func run() -> void:
 	var it: Dictionary = st["item"]
 	Dirt.show(n, it)
 	var c: Dictionary = it["secret_mark"]
-	var now := Basis.looking_at(-ClueMount.facing(n, c), (n.global_transform.basis * Vector3.UP).normalized())
+	var now := Basis.looking_at(-ClueMount.facing(n, c), (n.global_transform.basis * (Vector3(0, 0, -1) if absf(Secrets.spot(n, c)[1].y) > 0.9 else Vector3.UP)).normalized())
 	var want := Basis.looking_at(-(g.cam.global_position - n.global_position).normalized(), g.cam.global_transform.basis.y)
 	g.bench_q = (want * now.inverse()).get_rotation_quaternion() * g.bench_q
 	await create_timer(1.0).timeout
