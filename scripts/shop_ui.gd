@@ -2523,6 +2523,60 @@ static func _vital(text: String) -> bool:
 			return true
 	return false
 
+## The hidden engraving, shown: what is written, where it is (a ring on the spot while the piece is on the bench), and what it
+## does to the price. Stays until "Got it".
+var _secret: Control
+func secret_card(tex: Texture2D, where: String, meaning: String, worth: String, buyer: String, spot: Callable) -> void:
+	if _secret != null and is_instance_valid(_secret):
+		_secret.queue_free()
+	var root := Control.new()
+	root.name = "Secret"
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(root)
+	_secret = root
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", UiStyle.parchment_box(18.0, "parch_tall"))
+	root.add_child(card)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	card.add_child(v)
+	var add := func(text: String, size: int, col: Color) -> void:
+		var l := _line(text, size, col, HORIZONTAL_ALIGNMENT_CENTER)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size = Vector2(320, 0)
+		v.add_child(l)
+	add.call("HIDDEN ENGRAVING", 30, UiStyle.INK)
+	var art := TextureRect.new()
+	art.texture = tex
+	art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	art.custom_minimum_size = Vector2(320, 140)
+	v.add_child(art)
+	add.call(where, 18, UiStyle.INK)
+	add.call(meaning, 18, UiStyle.INK)
+	add.call(worth, 20, GAINED)
+	add.call(buyer, 18, UiStyle.INK)
+	var ok := Button.new()
+	ok.text = "Got it"
+	ok.focus_mode = Control.FOCUS_NONE
+	UiStyle.style_button(ok, "paper", 16)
+	ok.pressed.connect(root.queue_free)
+	v.add_child(ok)
+	card.reset_size()
+	card.position = Vector2(36, 110)
+	if spot.is_valid():
+		var ring := Control.new()
+		ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ring.draw.connect(func() -> void: ring.draw_arc(Vector2.ZERO, 46.0, 0.0, TAU, 40, Color(1.0, 0.85, 0.35), 4.0))
+		ring.position = Vector2(-200, -200)
+		root.add_child(ring)
+		var tw := ring.create_tween().set_loops()
+		tw.tween_method(func(t: float) -> void:
+			ring.position = spot.call()
+			ring.scale = Vector2.ONE * (1.0 + 0.12 * sin(t * TAU)), 0.0, 1.0, 1.0)
+
 ## A rubber stamp slapped across the upper part of the screen: in big, a moment to read, gone. It never takes a click.
 var _stamp: Control
 func stamp(word: String, col: Color) -> void:

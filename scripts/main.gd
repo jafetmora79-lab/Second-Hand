@@ -1507,6 +1507,8 @@ func select_tool(kind: String) -> void:
 func stop_restore(keep_open: bool = false) -> void:
 	if not restoring:
 		return
+	if ui._secret != null and is_instance_valid(ui._secret):    ## (its ring belongs to the piece on the bench)
+		ui._secret.queue_free()
 	_note_tried()
 	set_seek(false)
 	_finishing = false
@@ -2200,7 +2202,7 @@ func _restored(st: Dictionary, stay := false) -> void:
 		return
 	it["restored"] = true
 	if not it["fake"]:
-		_find_secret(it, rec)
+		_find_secret(st, it, rec)
 	if it["fake"]:
 		var tell := ""
 		for c: Dictionary in it["clues"]:
@@ -2238,30 +2240,51 @@ func _restored(st: Dictionary, stay := false) -> void:
 	if not _session.is_empty():
 		_session["changed"] = true
 
-## Sometimes the grime was hiding writing: it raises what the piece is worth, and one buyer wants it. The first piece you ever clean
-## always has some; after that about one in three (by the piece itself, so a reload finds the same).
+## Sometimes the grime was hiding an engraving. It is a detail like any maker's mark: laid on the piece, listed in your findings, and
+## it raises the price; one buyer starts looking for such a piece. The first piece you ever clean always has one; after that about one
+## in three (by the piece itself, so a reload finds the same).
 const SECRETS := [
-	["Scratched underneath: \"For Ned, who kept everything. 1931.\"", "teacher"],
-	["A date and two sets of initials inside a small heart.", "decorator"],
-	["A tiny stamp from the old Pinecrest mine office.", "ranger"],
-	["A collector's number in neat red ink: No. 7 of 40.", "collector_b"],
+	["A dedication to Ned himself: this was a gift to him. The town will want to remember that.", "teacher"],
+	["Two sets of initials and a wedding day. Somebody's keepsake, and a lovely story for a mantel.", "decorator"],
+	["Issued by the old Pinecrest mine office. Real local history.", "ranger"],
+	["A numbered piece, one of only forty. Collectors chase these.", "collector_b"],
 ]
 const SECRET_MULT := 1.35
 
-func _find_secret(it: Dictionary, rec: Dictionary) -> void:
+func _find_secret(st: Dictionary, it: Dictionary, rec: Dictionary) -> void:
 	var roll := absi(hash("secret|%s|%d" % [it.get("kind", ""), int(it.get("wear_seed", 0))]))
-	if int(town.get("secrets", 0)) > 0 and roll % 100 >= 33:
+	var had := int(town.get("secrets", 0))
+	if had > 0 and roll % 100 >= 33:
 		return
-	var s: Array = SECRETS[int(town.get("secrets", 0)) % SECRETS.size()]
-	town["secrets"] = int(town.get("secrets", 0)) + 1
-	it["secret"] = {"text": s[0], "mult": SECRET_MULT}
+	var k := had % SECRETS.size()
+	town["secrets"] = had + 1
+	var before := value_range(it)
+	var clue := {"id": "secret", "from": "front", "at": Vector2(0.42, -0.55), "mult": SECRET_MULT, "tex": "secret/s%d" % (k + 1), "w": 0.085,
+		"text": "A hidden engraving on the front, low down. %s" % SECRETS[k][0]}
+	var n: Node3D = st.get("node")
+	if n != null and is_instance_valid(n):                   ## (laid on the piece as it stands; built with it from then on)
+		var tris := Models._aim_clues(n, n.get_child(0) as Node3D, [clue])     ## (the model itself: added parts would stretch its box)
+		Models._draw_clue(n, clue, tris)
+	(it["clues"] as Array).append(clue)
+	(it["found"] as Array).append("secret")
+	it["secret"] = {"mult": SECRET_MULT}
 	Condition.revalue(it)
 	if rec.has("findings"):
-		(rec["findings"] as Array).append(String(s[0]))
-	_add_request(String(s[1]), {"kind": String(it["kind"]), "bonus": 0.3, "days": 10})
-	ui.stamp("A HIDDEN SECRET!", ShopUi.GAINED)
-	ui.think("%s That's worth something to the right buyer." % s[0], 7.0)
+		(rec["findings"] as Array).append(String(clue["text"]))
+	var who := String(SECRETS[k][1])
+	_add_request(who, {"kind": String(it["kind"]), "bonus": 0.3, "days": 10})
+	var after := value_range(it)
 	Sound.play("clue", -5.0)
+	var spot := Callable()
+	if restoring and restore_st == st and n != null and clue.has("normal"):     ## still on the bench: turn that side to you
+		var toward := (cam.global_position - n.global_position).normalized()
+		var now := Basis.looking_at(-ClueMount.facing(n, clue), (n.global_transform.basis * Vector3.UP).normalized())
+		var want := Basis.looking_at(-toward, cam.global_transform.basis.y)     ## (square to you and the right way up)
+		bench_q = (want * now.inverse()).get_rotation_quaternion() * bench_q
+		spot = func() -> Vector2: return cam.unproject_position(ClueMount.at(n, clue)) if restoring and is_instance_valid(n) else Vector2(-200, -200)
+	ui.secret_card(load(Marks.DIR % clue["tex"]) as Texture2D, "On the front of the %s, low down." % String(it["name"]).to_lower(),
+		String(SECRETS[k][0]), "Worth $%d - $%d  (was $%d - $%d)" % [after.x, after.y, before.x, before.y],
+		"%s is now looking for one, and pays extra." % String(_info_of(who).get("name", "A collector")), spot)
 
 # ---- talking ------------------------------------------------------------------------------------------------------------------------
 

@@ -291,7 +291,6 @@ static func estimate(item: Dictionary) -> Vector2:
 			known *= float(c.get("mult", 1.0))
 	if fake_found:
 		return Vector2(float(k["fake_value"]) * 0.7, float(k["fake_value"]) * 1.3)
-	known *= Condition.secret_mult(item)
 	var spread := maxf(0.75 * pow(0.62, float(n_found)), 0.18)
 	return Vector2(known * (1.0 - spread), known * (1.0 + spread * 1.6))
 

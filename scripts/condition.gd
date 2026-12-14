@@ -221,6 +221,8 @@ static func appraisal(item: Dictionary) -> Array:
 	var g := 1.0 if fake_known else gain(item, true)
 	var g_full := 1.0 if fake_known else full_gain(item, true)
 	var a0: Vector2 = item.get("appraised0", est)
+	if item.has("secret"):
+		out.append(["Engraving", "+35%"])
 	out.append(["When bought", "$%d - $%d" % [roundi(a0.x), roundi(a0.y)]])
 	out.append(["Now", "$%d - $%d" % [roundi(est.x * g), roundi(est.y * g)]])
 	out.append(["Restored", "$%d - $%d" % [roundi(est.x * g_full), roundi(est.y * g_full)] if not fake_known else "a copy: no better for it"])

@@ -95,6 +95,8 @@ static func category(c: Dictionary) -> String:
 	var part := String(c.get("part", ""))
 	if c.has("story"):
 		return String(c.get("title", "Of interest"))
+	if id == "secret":
+		return "Hidden engraving"
 	if part == "numbers":
 		return "Serial numbers"
 	if id in Items.MARK_IDS:
