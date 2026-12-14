@@ -12,12 +12,14 @@
   "story": {
    "raise": 0.1,
    "trust": 2,
-   "patience": 1
+   "patience": 1,
+   "mood": "warm"
   },
   "rival": {
    "raise": 0.05,
    "trust": -1,
-   "patience": -1
+   "patience": -1,
+   "mood": "sore"
   }
  },
  "lines": [
@@ -411,6 +413,18 @@
    "do": {
     "trust": 1
    }
+  },
+  {
+   "id": "sore.rival.1",
+   "cat": "sore_rival",
+   "text": "I'm not going to be hurried. {price}.",
+   "repeat": true
+  },
+  {
+   "id": "sore.rival.2",
+   "cat": "sore_rival",
+   "text": "Please don't do that. {price}.",
+   "repeat": true
   }
  ]
 }

@@ -8,12 +8,14 @@
   "damage": {
    "cut": 0.08,
    "trust": -1,
-   "patience": -1
+   "patience": -1,
+   "mood": "sore"
   },
   "history": {
    "cut": 0.0,
    "trust": 1,
-   "patience": 1
+   "patience": 1,
+   "mood": "warm"
   },
   "margin": {
    "cut": 0.04,
@@ -1249,6 +1251,18 @@
    "id": "tactic_mechanism.1",
    "cat": "tactic_mechanism",
    "text": "Can you fix it, though?"
+  },
+  {
+   "id": "sore.damage.1",
+   "cat": "sore_damage",
+   "text": "Hey! It is NOT broken!",
+   "repeat": true
+  },
+  {
+   "id": "sore.damage.2",
+   "cat": "sore_damage",
+   "text": "Grandpa says you're just being picky.",
+   "repeat": true
   }
  ]
 }

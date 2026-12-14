@@ -8,7 +8,8 @@
   "damage": {
    "cut": 0.08,
    "trust": 0,
-   "patience": 0
+   "patience": 0,
+   "mood": "sore"
   },
   "history": {
    "cut": 0.02,
@@ -18,7 +19,8 @@
   "margin": {
    "cut": 0.05,
    "trust": 0,
-   "patience": 0
+   "patience": 0,
+   "mood": "warm"
   }
  },
  "lines": [
@@ -316,6 +318,18 @@
    "text": "{price}, as one to another.",
    "repeat": true,
    "cooldown": 2
+  },
+  {
+   "id": "sore.damage.1",
+   "cat": "sore_damage",
+   "text": "Don't run down my goods, friend.",
+   "repeat": true
+  },
+  {
+   "id": "sore.damage.2",
+   "cat": "sore_damage",
+   "text": "I know what's wrong with it. It's priced in.",
+   "repeat": true
   }
  ]
 }

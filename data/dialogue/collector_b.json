@@ -7,7 +7,8 @@
   "maker": {
    "raise": 0.12,
    "trust": 1,
-   "patience": 0
+   "patience": 0,
+   "mood": "warm"
   },
   "story": {
    "raise": 0.04,
@@ -17,7 +18,8 @@
   "rival": {
    "raise": 0.08,
    "trust": -2,
-   "patience": -1
+   "patience": -1,
+   "mood": "sore"
   }
  },
  "lines": [
@@ -1264,6 +1266,18 @@
    },
    "repeat": true,
    "cooldown": 2
+  },
+  {
+   "id": "sore.rival.1",
+   "cat": "sore_rival",
+   "text": "I don't bid against rumours. {price}.",
+   "repeat": true
+  },
+  {
+   "id": "sore.rival.2",
+   "cat": "sore_rival",
+   "text": "Spare me the theatre. {price}.",
+   "repeat": true
   }
  ]
 }

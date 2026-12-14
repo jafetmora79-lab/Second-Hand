@@ -8,12 +8,14 @@
   "damage": {
    "cut": 0.06,
    "trust": -1,
-   "patience": 0
+   "patience": 0,
+   "mood": "sore"
   },
   "history": {
    "cut": 0.02,
    "trust": 2,
-   "patience": 2
+   "patience": 2,
+   "mood": "warm"
   },
   "margin": {
    "cut": 0.05,
@@ -1251,6 +1253,18 @@
    "id": "tactic_mechanism.1",
    "cat": "tactic_mechanism",
    "text": "Oh, I hadn't noticed. I suppose that changes things."
+  },
+  {
+   "id": "sore.damage.1",
+   "cat": "sore_damage",
+   "text": "I know it's marked. He did that. Please don't go on about it.",
+   "repeat": true
+  },
+  {
+   "id": "sore.damage.2",
+   "cat": "sore_damage",
+   "text": "It's old, dear. So am I.",
+   "repeat": true
   }
  ]
 }

@@ -7,12 +7,14 @@
   "maker": {
    "raise": 0.06,
    "trust": 1,
-   "patience": 0
+   "patience": 0,
+   "mood": "sore"
   },
   "story": {
    "raise": 0.12,
    "trust": 2,
-   "patience": 1
+   "patience": 1,
+   "mood": "warm"
   },
   "rival": {
    "raise": 0.06,
@@ -1279,6 +1281,18 @@
     "note": true
    },
    "priority": 1
+  },
+  {
+   "id": "sore.maker.1",
+   "cat": "sore_maker",
+   "text": "Oh, I don't care about stamps. {price}.",
+   "repeat": true
+  },
+  {
+   "id": "sore.maker.2",
+   "cat": "sore_maker",
+   "text": "A stamp won't go on a mantel. {price}.",
+   "repeat": true
   }
  ]
 }

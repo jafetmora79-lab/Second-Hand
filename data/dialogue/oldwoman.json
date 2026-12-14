@@ -13,12 +13,14 @@
   "history": {
    "cut": 0.02,
    "trust": 1,
-   "patience": 1
+   "patience": 1,
+   "mood": "warm"
   },
   "margin": {
    "cut": 0.05,
    "trust": 0,
-   "patience": 0
+   "patience": 0,
+   "mood": "sore"
   }
  },
  "lines": [
@@ -316,6 +318,18 @@
    "text": "All right, dear. {price}.",
    "repeat": true,
    "cooldown": 2
+  },
+  {
+   "id": "sore.margin.1",
+   "cat": "sore_margin",
+   "text": "Oh. I thought you might care about it a little.",
+   "repeat": true
+  },
+  {
+   "id": "sore.margin.2",
+   "cat": "sore_margin",
+   "text": "I'm not a shopkeeper, dear. The price is what it is.",
+   "repeat": true
   }
  ]
 }

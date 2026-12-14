@@ -13,6 +13,7 @@ const RENT_DAY := 7                        ## the first rent day: rent falls due
 const RENTS := [600, 750, 900]             ## weeks 1, 2 and 3; every week after the third costs the last
 const RENT_EVERY := 7
 const FINALE_DAY := 21                     ## the third rent: the town makes up its mind about you (and the shop can stay open after)
+const MOOD_BONUS := 0.06                   ## how much more the argument a caller warms to moves the price
 const LOUPE_REACH := 0.032                 ## metres from a clue's spot that still counts
 const CLICK_SLIP := 6.0                    ## pixels: a left press that moves less than this is a click (examine), more is a turn
 const PORCH := Vector3(-2.2, 0, -6.0)      ## where callers wait, outside the door
@@ -1992,6 +1993,24 @@ func _sale_note(price: int, paid: int) -> void:
 	var due := next_rent_day(day)
 	var when := "tonight" if due == day else "on day %d" % due
 	ui.toast("Paid $%d, sold for $%d: %s$%d.  In the till: $%d. Rent of $%d is due %s." % [paid, price, "profit +" if gain >= 0 else "loss -", absi(gain), money, rent_for(due), when])
+
+## The word across the screen when a deal is struck. A purchase is judged by your own appraisal, never by what the piece really
+## is, so it gives no copy away.
+func _stamp_purchase(price: int) -> void:
+	var est := Items.estimate(item)
+	if price < int(est.x):
+		ui.stamp("BARGAIN!", ShopUi.GAINED)
+	elif price <= int(est.y):
+		ui.stamp("FAIR DEAL", UiStyle.INK)
+	else:
+		ui.stamp("PRICEY...", ShopUi.LOST)
+
+func _stamp_sale(price: int, paid: int) -> void:
+	var gain := price - paid
+	if gain <= 0:
+		ui.stamp("SOLD AT A LOSS" if gain < 0 else "SOLD", ShopUi.LOST if gain < 0 else UiStyle.INK)
+	else:
+		ui.stamp("%s  +$%d" % ["GREAT SALE!" if price >= paid * 2 else "SOLD!", gain], ShopUi.GAINED)
 
 ## What paying `price` now leaves in the till, set against the next rent.
 func rent_note(price: int) -> String:
@@ -5366,6 +5385,13 @@ func tactics() -> Array:
 			out.append(["rival", "\"Someone else is interested.\""])
 	return out
 
+## What you have learnt about how this caller takes an argument, for its button ("" until you have tried it on them).
+func mood_note(kind: String) -> String:
+	if visitor.is_empty() or visitor.get("tutorial", false):
+		return ""
+	var mood := String((_rec(visitor["id"]).get("moods", {}) as Dictionary).get(kind, ""))
+	return "  (they like this)" if mood == "warm" else ("  (touchy subject)" if mood == "sore" else "")
+
 func use_tactic(kind: String) -> void:
 	if not tutor.allows("negotiate"):
 		return
@@ -5384,23 +5410,47 @@ func use_tactic(kind: String) -> void:
 	if kind == "mechanism" and not DialogueManager.has_lines(id, "tactic_mechanism"):
 		spoken = "damage"                                        ## (a caller with no words of their own for it answers as they do damage)
 	var how := DialogueManager.tactic(id, spoken)
-	_trust(id, int(how.get("trust", 0)))
-	patience += int(how.get("patience", 0))
+	## Each caller warms to one argument and resents another (data/dialogue "mood"). Not on the first morning: that lesson asks
+	## for particular arguments. What you find out is remembered, and the button says so next time.
+	var mood := "" if visitor.get("tutorial", false) else String(how.get("mood", ""))
+	var trust := int(how.get("trust", 0))
+	var patient := int(how.get("patience", 0))
+	var cut := float(how.get("cut", 0.0))
+	var raise := float(how.get("raise", 0.0))
+	var tail := ""
+	if mood == "warm":
+		patient = maxi(patient, 0) + 1
+		cut += MOOD_BONUS
+		raise += MOOD_BONUS
+		tail = "\n(That went down well.)"
+	elif mood == "sore":
+		patient = mini(patient, -1)
+		trust = mini(trust, -3)
+		cut = 0.0
+		raise = 0.0
+		tail = "\n(You've touched a nerve.)"
+	if mood != "":
+		var learned: Dictionary = _rec(id).get("moods", {})
+		learned[kind] = mood
+		_rec(id)["moods"] = learned
+	var reply := "sore_" + kind if mood == "sore" and DialogueManager.has_lines(id, "sore_" + kind) else "tactic_" + (spoken if visitor["type"] == "seller" else kind)
+	_trust(id, trust)
+	patience += patient
 	if visitor["type"] == "seller":
-		ask = maxi(int(item["floor"]), roundi(ask * (1.0 - float(how.get("cut", 0.0))) / 5.0) * 5)
+		ask = maxi(int(item["floor"]), roundi(ask * (1.0 - cut) / 5.0) * 5)
 		if patience <= 0:
 			visitor["tx"] = "walked"
 			_leave(_line(id, "leave"))
 			return
-		_say(info["name"], "\"%s\"\nAsking $%d." % [_line(id, "tactic_" + spoken), ask])
+		_say(info["name"], "\"%s\"\nAsking $%d.%s" % [_line(id, reply), ask, tail])
 		_haggle_card_after_reply()
 	else:
 		if patience <= 0:
 			visitor["tx"] = "walked"
 			_leave(_line(id, "push_walk"))
 			return
-		ask = roundi(ask * (1.0 + float(how.get("raise", 0.0))) / 5.0) * 5
-		_say(info["name"], "\"%s\"" % _line(id, "tactic_" + kind))
+		ask = roundi(ask * (1.0 + raise) / 5.0) * 5
+		_say(info["name"], "\"%s\"%s" % [_line(id, reply), tail])
 		ui.show_buyer_actions(ask)
 
 var _reply := false                        ## the caller is answering: the view is on their face and the sheet waits until it is read
@@ -5433,6 +5483,7 @@ func _buy(price: int) -> void:
 		return
 	var info: Dictionary = visitor["info"]
 	money -= price
+	_stamp_purchase(price)
 	Sound.play("till", -3.0)
 	_after_frames(1, _ring_sale)                         ## (the show of it is spread over a few frames: no hitch at the moment of the deal)
 	if visitor.get("tx", "") != "lowball":
@@ -5720,6 +5771,7 @@ func offer_accept() -> void:
 	sold["to"] = String(visitor["info"]["name"])
 	_rec(visitor["id"])["sold_to_them"] = int(_rec(visitor["id"])["sold_to_them"]) + 1
 	_trust(visitor["id"], 3)
+	_stamp_sale(price, int(deal["paid"]))
 	ui.cash(price)
 	_sale_note(price, int(deal["paid"]))
 	if deal["node"] != null and is_instance_valid(deal["node"]):
@@ -5837,6 +5889,7 @@ func sell_accept() -> void:
 	visitor["tx"] = "sold"
 	visitor["sold_name"] = String(it["name"])
 	week_profit += ask - int(deal["paid"])
+	_stamp_sale(ask, int(deal["paid"]))
 	ui.cash(ask)
 	_sale_note(ask, int(deal["paid"]))
 	if deal["node"] != null and is_instance_valid(deal["node"]):

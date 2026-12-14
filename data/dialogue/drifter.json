@@ -13,12 +13,14 @@
   "history": {
    "cut": 0.0,
    "trust": -1,
-   "patience": -1
+   "patience": -1,
+   "mood": "sore"
   },
   "margin": {
    "cut": 0.06,
    "trust": 1,
-   "patience": 0
+   "patience": 0,
+   "mood": "warm"
   },
   "mechanism": {
    "cut": 0.06,
@@ -1316,6 +1318,18 @@
    "id": "tactic_mechanism.1",
    "cat": "tactic_mechanism",
    "text": "All right. What's your offer?"
+  },
+  {
+   "id": "sore.history.1",
+   "cat": "sore_history",
+   "text": "You ask a lot of questions.",
+   "repeat": true
+  },
+  {
+   "id": "sore.history.2",
+   "cat": "sore_history",
+   "text": "Where it's been is my business. Price stands.",
+   "repeat": true
   }
  ]
 }

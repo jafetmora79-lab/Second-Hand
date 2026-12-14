@@ -7,7 +7,8 @@
   "maker": {
    "raise": 0.05,
    "trust": 1,
-   "patience": 0
+   "patience": 0,
+   "mood": "warm"
   },
   "story": {
    "raise": 0.1,
@@ -17,7 +18,8 @@
   "rival": {
    "raise": 0.05,
    "trust": -1,
-   "patience": -1
+   "patience": -1,
+   "mood": "sore"
   }
  },
  "lines": [
@@ -417,6 +419,18 @@
    "do": {
     "trust": 1
    }
+  },
+  {
+   "id": "sore.rival.1",
+   "cat": "sore_rival",
+   "text": "Then let them have it. My price is {price}.",
+   "repeat": true
+  },
+  {
+   "id": "sore.rival.2",
+   "cat": "sore_rival",
+   "text": "I don't race for things. {price}.",
+   "repeat": true
   }
  ]
 }

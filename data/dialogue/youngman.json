@@ -13,12 +13,14 @@
   "history": {
    "cut": 0.02,
    "trust": 1,
-   "patience": 1
+   "patience": 1,
+   "mood": "sore"
   },
   "margin": {
    "cut": 0.05,
    "trust": 0,
-   "patience": 0
+   "patience": 0,
+   "mood": "warm"
   }
  },
  "lines": [
@@ -323,6 +325,18 @@
    "text": "{price}, then.",
    "repeat": true,
    "cooldown": 2
+  },
+  {
+   "id": "sore.history.1",
+   "cat": "sore_history",
+   "text": "I don't have time for this.",
+   "repeat": true
+  },
+  {
+   "id": "sore.history.2",
+   "cat": "sore_history",
+   "text": "Does it matter? I need the money.",
+   "repeat": true
   }
  ]
 }

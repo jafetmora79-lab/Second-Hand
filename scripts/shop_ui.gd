@@ -2490,7 +2490,7 @@ func show_haggle(item: Dictionary, ask: int, patience: int) -> void:
 		var kind := String(t[0])
 		var b := Button.new()
 		b.name = "Tactic_" + kind
-		b.text = String(t[1])
+		b.text = String(t[1]) + game.mood_note(kind)
 		b.focus_mode = Control.FOCUS_NONE
 		UiStyle.style_button(b, "paper", 13)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2522,6 +2522,33 @@ static func _vital(text: String) -> bool:
 		if text.contains(w):
 			return true
 	return false
+
+## A rubber stamp slapped across the upper part of the screen: in big, a moment to read, gone. It never takes a click.
+var _stamp: Control
+func stamp(word: String, col: Color) -> void:
+	if _stamp != null and is_instance_valid(_stamp):
+		_stamp.queue_free()
+	var card := PanelContainer.new()
+	card.name = "Stamp"
+	card.add_theme_stylebox_override("panel", UiStyle.parchment_box(18.0, "parch_wide"))
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(_line(word, 56, col, HORIZONTAL_ALIGNMENT_CENTER))
+	card.get_child(0).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(card)
+	_stamp = card
+	card.reset_size()
+	var view := get_viewport().get_visible_rect().size
+	card.position = Vector2((view.x - card.size.x) * 0.5, view.y * 0.16)
+	card.pivot_offset = card.size * 0.5
+	card.rotation = -0.09
+	card.scale = Vector2.ONE * 2.2
+	card.modulate.a = 0.0
+	var tw := card.create_tween()
+	tw.tween_property(card, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(card, "modulate:a", 1.0, 0.1)
+	tw.tween_interval(1.3)
+	tw.tween_property(card, "modulate:a", 0.0, 0.35)
+	tw.tween_callback(card.queue_free)
 
 func cash(delta: int) -> void:
 	_cash_fx.append([delta, 1.6])

@@ -249,7 +249,7 @@ static func pick(npc: String, cat: String, rec: Dictionary, ctx: Dictionary, mar
 
 ## The moments the game always needs a line for (an aside, a request or a choice can simply not happen).
 const NEEDED := ["greet", "ask", "counter", "final", "insult", "accept", "leave", "decline", "fake", "porch", "door_reject", "door_answer",
-	"tactic_damage", "tactic_history", "tactic_margin", "tactic_maker", "tactic_story", "tactic_rival", "browse", "more", "empty", "offer",
+	"tactic_damage", "tactic_history", "tactic_margin", "tactic_maker", "tactic_story", "tactic_rival", "tactic_mechanism", "sore_damage", "sore_history", "sore_margin", "sore_maker", "sore_story", "sore_rival", "browse", "more", "empty", "offer",
 	"push_up", "push_last", "push_walk", "sold", "spot_fake", "farewell", "demand", "repeat_demand", "flee", "grab", "paid"]
 
 ## When every fitting line has been heard lately: the one heard longest ago that still fits (a repeatable line before a story beat,
@@ -353,7 +353,7 @@ static func validate() -> Array:
 	var problems: Array = []
 	var seen := {}
 	var known_cats := ["greet", "ask", "them", "item", "price", "counter", "final", "insult", "accept", "leave", "decline", "fake", "damage",
-		"tactic_damage", "tactic_history", "tactic_margin", "tactic_maker", "tactic_story", "tactic_rival", "aside", "porch", "door_reject",
+		"tactic_damage", "tactic_history", "tactic_margin", "tactic_maker", "tactic_story", "tactic_rival", "tactic_mechanism", "sore_damage", "sore_history", "sore_margin", "sore_maker", "sore_story", "sore_rival", "aside", "porch", "door_reject",
 		"farewell", "offer", "browse", "push_up", "push_last", "push_walk", "sold", "empty", "spot_fake", "request", "demand", "flee", "grab",
 		"paid", "repeat_demand", "door_answer", "more",
 		"frontier_intro", "frontier_request", "frontier_observe", "frontier_haggle", "frontier_restored", "frontier_mended"]

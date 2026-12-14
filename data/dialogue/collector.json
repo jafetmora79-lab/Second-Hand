@@ -8,12 +8,14 @@
   "damage": {
    "cut": 0.04,
    "trust": -2,
-   "patience": -1
+   "patience": -1,
+   "mood": "sore"
   },
   "history": {
    "cut": 0.0,
    "trust": 2,
-   "patience": 1
+   "patience": 1,
+   "mood": "warm"
   },
   "margin": {
    "cut": 0.07,
@@ -1250,6 +1252,18 @@
    "id": "tactic_mechanism.1",
    "cat": "tactic_mechanism",
    "text": "I see your point. What would you consider reasonable?"
+  },
+  {
+   "id": "sore.damage.1",
+   "cat": "sore_damage",
+   "text": "I would not bring you a damaged article. Kindly stop looking for one.",
+   "repeat": true
+  },
+  {
+   "id": "sore.damage.2",
+   "cat": "sore_damage",
+   "text": "Picking at it won't lower my price.",
+   "repeat": true
   }
  ]
 }

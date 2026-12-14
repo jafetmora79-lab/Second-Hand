@@ -13,12 +13,14 @@
   "history": {
    "cut": 0.0,
    "trust": 1,
-   "patience": 1
+   "patience": 1,
+   "mood": "sore"
   },
   "margin": {
    "cut": 0.08,
    "trust": 1,
-   "patience": 0
+   "patience": 0,
+   "mood": "warm"
   },
   "mechanism": {
    "cut": 0.06,
@@ -1275,6 +1277,18 @@
    "id": "tactic_mechanism.2",
    "cat": "tactic_mechanism",
    "text": "Didn't realize it had gotten that bad."
+  },
+  {
+   "id": "sore.history.1",
+   "cat": "sore_history",
+   "text": "I said it was Ned's. That's all you get.",
+   "repeat": true
+  },
+  {
+   "id": "sore.history.2",
+   "cat": "sore_history",
+   "text": "Don't dig at it. He's not long gone.",
+   "repeat": true
   }
  ]
 }
