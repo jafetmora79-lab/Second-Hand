@@ -9,7 +9,7 @@ from scipy import ndimage
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 # tile order, left to right, top to bottom: kind, how the lettering differs from its swatch
 SHEETS = {
-    "secrets_1": [("music_box", "dark"), ("pocket_watch", "dark"), ("compass", "dark"),
+    "secrets_1": [("music_box", "dark"), ("pocket_watch", "pale"), ("compass", "dark"),
                   ("carved_bear", "dark"), ("lantern", "pale"), ("camera", "gold"),
                   ("snow_globe", "label"), ("toy_car", "light"), ("candlestick_phone", "dark")],
     "secrets_2": [("dog_bank", "pale"), ("duck_decoy", "dark"), ("jug", "blue"),

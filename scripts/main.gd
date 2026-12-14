@@ -619,7 +619,7 @@ func _roll_piece() -> Dictionary:
 	if not it["fake"] and not visitor.has("story") and Secrets.TABLE.has(String(it["kind"])):
 		var roll := absi(hash("secret|%s|%d" % [it["kind"], int(it.get("wear_seed", 0))]))
 		if visitor.get("tutorial", false) or int(town.get("secrets", 0)) == 0 or roll % 100 < 33:
-			it["secret_mark"] = Secrets.mark(String(it["kind"]))
+			it["secret_mark"] = Secrets.mark(String(it["kind"]), bool(visitor.get("tutorial", false)))
 			town["secrets"] = int(town.get("secrets", 0)) + 1
 	visitor["piece"] = it
 	_kinds_today.append(String(it["kind"]))

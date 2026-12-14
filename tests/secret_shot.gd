@@ -15,7 +15,7 @@ func run() -> void:
 	g.tools_owned = g.craft.tools()
 	g.visitor = {"type": "seller", "id": "trapper", "info": People.FOLK["trapper"]}
 	g.item = Items.make("music_box", g.rng, 0.0, 0)
-	g.item["secret_mark"] = Secrets.mark("music_box")
+	g.item["secret_mark"] = Secrets.mark("music_box", true)
 	g._place_item()
 	g._buy(50)
 	g.queue = []
@@ -40,15 +40,24 @@ func run() -> void:
 	g.bench_q = (want * now.inverse()).get_rotation_quaternion() * g.bench_q
 	await create_timer(1.0).timeout
 	root.get_texture().get_image().save_png(out.replace(".png", "_1.png"))
-	var side := Models._frame(c["normal"]).x * float(c["w"])
-	for i in 14:                                             ## a few strokes over the left half of the writing
+	var at := Secrets.spot(n, c)
+	var side: Vector3 = (at[2] as Vector3) * float(c["w"])
+	for i in 24:                                             ## strokes over one half of the writing
 		for layer: Dirt in Dirt.all(n, it):
-			layer.rub((c["pos"] as Vector3) - side * (0.45 - 0.03 * i), c["normal"], 0.022, 0.5)
+			layer.rub((at[0] as Vector3) - side * (0.5 - 0.02 * i), at[1], maxf(0.022, layer.box.get_longest_axis_size() / 14.0), 0.5)
 	for layer: Dirt in Dirt.all(n, it):
 		layer.flush()
 		layer.store(it)
 	await create_timer(1.0).timeout
 	root.get_texture().get_image().save_png(out.replace(".png", "_2.png"))
+	for i in 60:                                             ## then the whole of the writing, and nothing else
+		for layer: Dirt in Dirt.all(n, it):
+			layer.rub((at[0] as Vector3) + side * (-0.5 + float(i % 20) / 19.0), at[1], maxf(0.022, layer.box.get_longest_axis_size() / 14.0), 1.0)
+	for layer: Dirt in Dirt.all(n, it):
+		layer.flush()
+		layer.store(it)
+	await create_timer(1.0).timeout
+	print("secret found by cleaning its spot alone: ", it.has("secret"), ", piece still dirty: ", float(it.get("grime", 0.0)))
 	for layer: Dirt in Dirt.all(n, it):
 		layer.set_all(0.0)
 		layer.store(it)
