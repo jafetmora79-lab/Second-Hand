@@ -803,13 +803,19 @@ func _fill_ledger() -> void:
 		_:
 			rows = game.ledger_accounts()
 			var total := 0
+			var had: int = game.START_MONEY                    ## what the till held as the day began
 			for r: Dictionary in rows:
 				var head := "Day %d%s" % [r["day"], " (so far)" if r.get("today", false) else ""]
 				_ledger_body.add_child(_ink(head, 18))
 				var robbed := ("   robbed of $%d" % r["robbed"]) if int(r["robbed"]) > 0 else ""
 				if int(r.get("equipment", 0)) > 0:
 					robbed += "   Restoration supplies $%d." % r["equipment"]
-				_ledger_body.add_child(_ink("Bought %d, sold %d.   Out $%d, in $%d.   Profit on sales $%d.%s   Till $%d." % [r["bought"], r["sold"], r["spent"], r["earned"], r["profit"], robbed, r["money"]], 13, UiStyle.INK_SOFT))
+				if int(r.get("parts", 0)) > 0:
+					robbed += "   Repair parts $%d." % r["parts"]
+				if int(r.get("rent", 0)) > 0:
+					robbed += "   Rent $%d." % r["rent"]
+				_ledger_body.add_child(_ink("Started with $%d.   Bought %d, sold %d.   Out $%d, in $%d.   Profit on sales $%d.%s   Till $%d." % [had, r["bought"], r["sold"], r["spent"], r["earned"], r["profit"], robbed, r["money"]], 13, UiStyle.INK_SOFT))
+				had = int(r["money"])
 				total += int(r["profit"])
 			_ledger_body.add_child(_rule())
 			if game.craft.spent > 0:

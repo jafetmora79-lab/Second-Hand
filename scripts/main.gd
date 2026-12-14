@@ -1484,6 +1484,8 @@ func _lock_works() -> void:
 	mech.locked = not nxt.is_empty() and String(nxt["kind"]) != "clean" and Restore.step(it, tools_owned, craft).is_empty()
 
 ## Brings a piece from its shelf to the bench.
+const TO_BENCH_SECS := 1.5                ## the carry from the shelf to the mat, slow enough to follow
+
 func start_restore(st: Dictionary) -> void:
 	if restoring or not st in stock:
 		return
@@ -1519,8 +1521,8 @@ func start_restore(st: Dictionary) -> void:
 	var target_scale := Vector3.ONE * FrontierBench.bench_size
 	var target_center := Vector3(BENCH_SPOT.x, held_y, BENCH_SPOT.z)
 	var origin := target_center - Basis(n.global_basis.get_rotation_quaternion()).scaled(target_scale) * Models.turn_center(n)
-	tw.tween_property(n, "global_position", origin, 0.6).set_trans(Tween.TRANS_SINE)
-	tw.parallel().tween_property(n, "scale", target_scale, 0.6)
+	tw.tween_property(n, "global_position", origin, TO_BENCH_SECS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.parallel().tween_property(n, "scale", target_scale, TO_BENCH_SECS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tw.tween_callback(func() -> void:
 		if restoring and restore_st == st:
 			_bench_ready = true)
@@ -2016,6 +2018,7 @@ func _pay_materials(cost: int, what: String) -> bool:
 	money -= cost
 	ui.cash(-cost)
 	day_log["spent"] += cost
+	day_log["parts"] = int(day_log.get("parts", 0)) + cost
 	return true
 
 ## The bench's note while you stand at it, with nothing in your hands.
@@ -2494,7 +2497,8 @@ func ledger_accounts() -> Array:
 	var out: Array = accounts.duplicate()
 	if state != "day_end" and state != "over":
 		out.append({"day": day, "spent": day_log["spent"], "earned": day_log["earned"], "profit": day_log["profit"], "robbed": day_log["robbed"],
-			"bought": day_log["bought"], "sold": day_log["sold"], "money": money, "today": true, "equipment": int(day_log.get("equipment", 0))})
+			"bought": day_log["bought"], "sold": day_log["sold"], "money": money, "today": true, "equipment": int(day_log.get("equipment", 0)),
+			"parts": int(day_log.get("parts", 0))})
 	return out
 
 ## How likely the stranger is to come with a gun instead of something to sell: by how far he trusts you, nothing once he has work.
@@ -3558,7 +3562,7 @@ func _end_day() -> void:
 		day_log["rent"] = due
 		rent_paid_total += due
 	accounts.append({"day": day, "spent": day_log["spent"], "earned": day_log["earned"], "profit": day_log["profit"], "robbed": day_log["robbed"],
-		"bought": day_log["bought"], "sold": day_log["sold"], "money": money, "rent": int(day_log.get("rent", 0)), "equipment": int(day_log.get("equipment", 0))})
+		"bought": day_log["bought"], "sold": day_log["sold"], "money": money, "rent": int(day_log.get("rent", 0)), "equipment": int(day_log.get("equipment", 0)), "parts": int(day_log.get("parts", 0))})
 	if cinematics:
 		await _close_shot()
 	var books := "Bought %d, sold %d.\nCash out $%d, cash in $%d%s.\nProfit on what you sold: $%d.\nIn the till at closing: $%d.   On the shelves: %d piece%s worth about $%d." % [
