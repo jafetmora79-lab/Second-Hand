@@ -1017,7 +1017,11 @@ func say(who: String, text: String) -> void:
 
 ## Several pages of speech, perhaps from different people ([who, text] each): the first now, the rest as the player turns the page.
 func say_pages(pages: Array) -> void:
-	_pages = pages.duplicate()
+	_pages = []
+	for pg: Array in pages:                                  ## no quote marks in the box: the name over it says who is talking
+		var said: Array = pg.duplicate()
+		said[1] = String(said[1]).replace("\"", "").replace("\u201c", "").replace("\u201d", "")
+		_pages.append(said)
 	_page_total = 0
 	for pg: Array in pages:
 		_page_total += 1

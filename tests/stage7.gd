@@ -77,7 +77,7 @@ func run() -> void:
 	check(not Mechanism.done(lantern["item"], "case") and Condition.amount(lantern["item"], "corrosion") > 0.1, "nothing unavailable is marked done")
 	await snap("2_no_more_work")
 	await wait(4.5)
-	check(not g.restoring and g.restore_state(lantern) == "Nothing more to restore with your current equipment.", "and back on its shelf, not to be chosen: %s" % g.restore_state(lantern))
+	check(not g.restoring and g.restore_state(lantern).contains("rust brush"), "and back on its shelf, not to be chosen: %s" % g.restore_state(lantern))
 	# a delivery brings it back
 	deliver("mechanical")
 	deliver("advanced")

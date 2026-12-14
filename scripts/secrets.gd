@@ -5,6 +5,7 @@ class_name Secrets
 ## be read it becomes a detail like any other: in your findings, worth more, and somebody is looking for it.
 
 const MULT := 1.35
+const READ := 0.65                          ## the share of a layer over the writing at which it can be read
 ## kind: [side, spot on that side, width in metres, buyer, what it means]
 const TABLE := {
 	"music_box": ["front", Vector2(0, -0.5), 0.075, "teacher", "A gift to Ned himself. The town will want to remember that."],
@@ -31,15 +32,11 @@ const ON := {"music_box": "Lid", "compass": "Lid", "pocket_watch": "Cover"}
 const DARK_CARD := ["camera", "toy_car", "dog_bank", "lantern", "flask", "revolver", "pocket_watch"]     ## pale lettering: it needs a dark ground on the card
 static var _shader: Shader
 
-static func mark(kind: String, first_lesson := false) -> Dictionary:
+static func mark(kind: String) -> Dictionary:
 	var t: Array = TABLE[kind]
 	var c := {"id": "secret", "from": t[0], "at": t[1], "w": t[2], "tex": "secret/" + kind}
 	if ON.has(kind):
 		c["on"] = ON[kind]
-	if first_lesson and kind == "music_box":                ## Amos's lesson cleans the shut box: on top of the lid, in plain sight
-		c["from"] = "back"
-		c["at"] = Vector2(0, 0)
-		c["turned"] = true                                   ## (the open lid's back is upside down once shut)
 	return c
 
 ## Aims a mark written on a part at that part alone; returns the part's triangles (else the whole piece's).
@@ -88,7 +85,7 @@ static func lay(root: Node3D, item: Dictionary, tris: PackedVector3Array) -> voi
 	var mat := ShaderMaterial.new()
 	mat.shader = _shader
 	mat.render_priority = 2
-	mat.set_shader_parameter("turned", bool(c.get("turned", false)))       ## (the picture, never the mesh: a lid leans)
+	mat.set_shader_parameter("start", started(item, "dirt"))
 	mat.set_shader_parameter("art", load(Marks.DIR % String(c["tex"])))
 	m.material_override = mat
 	m.name = "SecretMark"
@@ -134,6 +131,10 @@ static func spot(n: Node3D, c: Dictionary) -> Array:
 	var normal: Vector3 = c["normal"]
 	return [xf * (c["pos"] as Vector3), (xf.basis * normal).normalized(), (xf.basis * Models._frame(normal).x).normalized()]
 
+## How much of `layer` the piece came in with (never nothing, so it can be divided by).
+static func started(item: Dictionary, layer: String) -> float:
+	return maxf(float((item.get("cond0", {}) as Dictionary).get(layer, 1.0)), 0.05)
+
 ## Whether enough of the grime over the writing is gone to read it.
 static func uncovered(n: Node3D, item: Dictionary) -> bool:
 	var c: Dictionary = item["secret_mark"]
@@ -142,7 +143,9 @@ static func uncovered(n: Node3D, item: Dictionary) -> bool:
 	var s := spot(n, c)
 	var side: Vector3 = (s[2] as Vector3) * float(c["w"]) * 0.3
 	for d: Dirt in Dirt.all(n, item):
+		if d.layer != "dirt":                                ## (rust and tarnish wait for tools you may not have: the grime is enough)
+			continue
 		for p: Vector3 in [s[0], (s[0] as Vector3) + side, (s[0] as Vector3) - side]:
-			if d.at(p, s[1]) > 0.25:
+			if d.at(p, s[1]) > READ * started(item, d.layer):     ## (what the brush leaves is well under this)
 				return false
 	return true

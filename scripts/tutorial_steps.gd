@@ -346,15 +346,16 @@ static func bench_tour(g: Node3D) -> Array:
 		return b.get_global_rect() if b != null and b.is_visible_in_tree() else Rect2()
 	var dirt_left := func() -> float:
 		return Condition.amount(g.restore_st["item"], "dirt") if g.restoring else 0.0
+	var brushed_half := func() -> bool: return g.restoring and Restore.dirt_share(g.restore_st["item"]) <= Restore.HAZE
 	var needs_cloth := func() -> bool: return m.get("tool", "") == "soft_brush" and "cloth" in g.tools_owned and g.restoring and dirt_left.call() > 0.03
 	var clean := func() -> bool:
 		if m.get("tool", "x") == "":
 			return true
 		if m.get("tool", "") == "soft_brush" and "cloth" in g.tools_owned:      ## (the brush leaves a thin haze: it has done what it can, the cloth is next)
-			return g.restoring and dirt_left.call() <= Restore.HAZE + 0.02
+			return brushed_half.call()
 		return g.restoring and g.work_left(String(m["tool"])) <= 0.03
 	var held: Array = [
-		["brush", "The soft brush lifts loose dirt; the polishing cloth finishes the haze left behind. Click the brush where it lies to pick it up (click its spot again to put it back).", ["mouse_left"], func() -> Rect2: return g.tool_rect(String(m.get("tool", ""))), clean, 0.0, ["tool"]],
+		["brush", "The soft brush lifts the loose dirt. Click the brush where it lies to pick it up (click its spot again to put it back).", ["mouse_left"], func() -> Rect2: return g.tool_rect(String(m.get("tool", ""))), clean, 0.0, ["tool"]],
 		["insight", "Turn on Expert Insight to highlight dirt your tools can remove and see where the next available repair goes.", ["mouse_left"], insight, func() -> bool: return clean.call() or g.seeking, 0.0, ["tool", "insight"]],
 		["brushed", "Hold the left mouse button and work over the highlighted areas.", ["mouse_left"], func() -> Rect2: return Rect2(), clean, 0.0, ["tool", "insight"]],
 		["turned", "Hold the right mouse button and drag to turn the piece and reach the other sides.", ["mouse_right", "mouse_drag"], func() -> Rect2: return Rect2(), clean, 0.0, ["tool", "turn", "insight"]],
@@ -383,10 +384,10 @@ static func bench_tour(g: Node3D) -> Array:
 	steps.append({"id": "cloth", "hold": true, "dim": false, "icons": ["mouse_left"], "when": here,
 		"allow": BENCH_OK + ["tool", "turn", "part", "insight", "select", "fetch", "bench", "lamp"],
 		"text": func() -> String:
-			if g.restoring and dirt_left.call() > Restore.HAZE + 0.02:
+			if g.restoring and not brushed_half.call():
 				return "Keep brushing until the brush can lift no more."
-			return "The brush can't lift the last of the haze. Choose the polishing cloth and finish the job.",
-		"target": func() -> Rect2: return g.tool_rect("cloth") if g.restoring and dirt_left.call() <= Restore.HAZE + 0.02 and g.bench_tools.held != "cloth" else Rect2(),
+			return "That is all the brush can lift. Choose the polishing cloth and finish the other half.",
+		"target": func() -> Rect2: return g.tool_rect("cloth") if brushed_half.call() and g.bench_tools.held != "cloth" else Rect2(),
 		"done": func() -> bool: note.call(); return not needs_cloth.call() or over.call()})
 	var repair := func() -> Dictionary:                      ## the next repair the tools here can do on the piece ({}: none)
 		if not g.restoring or Mechanism.next_step(g.restore_st["item"]).is_empty():

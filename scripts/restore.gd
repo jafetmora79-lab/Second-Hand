@@ -6,14 +6,15 @@ class_name Restore
 
 const NONE := "Further restoration requires additional equipment."
 const CLEAN_ENOUGH := 0.03
-const HAZE := 0.4                          ## what is left of the dirt when the brush can do no more
+const BRUSH_LEAVES := 0.5                   ## the share of the as-found dirt the soft brush can't lift: the cloth's half
+const HAZE := BRUSH_LEAVES + 0.02           ## ... and the share left at which the brush's half counts as done
 const LAYER_TOOL := {"corrosion": "rust_brush", "tarnish": "cloth", "dirt": "soft_brush"}
 
 ## The layer to clean next with an owned tool, [layer, tool] ([] if none).
 static func cleaning(it: Dictionary, tools: Array) -> Array:
 	for layer: String in ["corrosion", "tarnish", "dirt"]:
 		if layer in Condition.layers(it) and Condition.amount(it, layer) > CLEAN_ENOUGH and LAYER_TOOL[layer] in tools:
-			if layer == "dirt" and "cloth" in tools and Condition.amount(it, "dirt") <= HAZE:
+			if layer == "dirt" and "cloth" in tools and dirt_share(it) <= HAZE:
 				return [layer, "cloth"]                      ## the brush takes the loose grime and leaves a haze: the cloth finishes it
 			return [layer, LAYER_TOOL[layer]]
 	return []
@@ -88,6 +89,12 @@ static func clean_share(it: Dictionary, tools: Array) -> float:
 		total += s
 		gone += s - (0.0 if left <= CLEAN_ENOUGH else left)
 	return 1.0 if total <= 0.0 else clampf(gone / total, 0.0, 1.0)
+
+## How much of the dirt it came in with is still on it, 0..1.
+static func dirt_share(it: Dictionary) -> float:
+	var left := Condition.amount(it, "dirt")
+	var start := maxf(float((it.get("cond0", {}) as Dictionary).get("dirt", left)), left)
+	return 0.0 if start <= 0.0 else left / start
 
 ## The repair bar, 0..1, or -1 while there is no repair these tools can carry on.
 static func repair_share(it: Dictionary, tools: Array, craft: Craft) -> float:

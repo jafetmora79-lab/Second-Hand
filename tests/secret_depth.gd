@@ -6,9 +6,9 @@ func run() -> void:
 	var rng := RandomNumberGenerator.new()
 	var bad := 0
 	for kind: String in Secrets.TABLE:
-		for first: bool in ([false, true] if kind == "music_box" else [false]):
+		for first: bool in [false]:
 			var it := Items.make(kind, rng, 0.0, 0)
-			it["secret_mark"] = Secrets.mark(kind, first)
+			it["secret_mark"] = Secrets.mark(kind)
 			var n := Models.build(it)
 			root.add_child(n)
 			var m := n.find_child("SecretMark*", true, false) as MeshInstance3D

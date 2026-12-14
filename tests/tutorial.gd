@@ -238,6 +238,7 @@ func run() -> void:
 	g.craft.delivered = ["cleaning"]
 	g._equip()
 	await wait(0.5)
+	check(not st["item"].has("secret_mark"), "Amos's own box keeps to its story plate")
 	g.start_restore(st)
 	g.craft.seen.erase("soft_brush")
 	g.craft.seen.erase("cloth")

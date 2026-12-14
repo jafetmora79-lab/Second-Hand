@@ -17,6 +17,7 @@ func run() -> void:
 	g.visitor = {"type": "seller", "id": "trapper", "info": People.FOLK["trapper"], "tutorial": true, "legit": true}
 	g.item = g._roll_piece()
 	g._place_item()
+	check(not g.item.has("secret_mark"), "Amos's box is left as it was")
 	g._buy(50)
 	check("mechanical" in g.craft.delivered and "screwdriver" in g.tools_owned, "the tool roll comes with the box")
 	var st: Dictionary = g.stock[-1]

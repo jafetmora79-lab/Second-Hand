@@ -596,7 +596,7 @@ func _roll_piece() -> Dictionary:
 	elif visitor.get("trap", false):
 		kind = "toy_car"                                 ## the first real decision: a true Brandt mark on a tin car whose mainspring is broken
 	var fake_chance := float(DialogueManager.style(visitor["id"]).get("fake_chance", 0.18))
-	if visitor.get("legit", false):
+	if visitor.get("legit", false) or (int(town.get("secrets", 0)) == 0 and day <= 2):      ## (the first written piece must be real)
 		fake_chance = 0.0
 	var it: Dictionary
 	if visitor.has("story"):                              ## one of the five Harlan pieces (its own dice: the week's don't change)
@@ -615,12 +615,12 @@ func _roll_piece() -> Dictionary:
 	if visitor.get("tutorial", false):
 		it["needs"] = ["spring_wear"]                    ## (one repair to learn, with the tool roll that comes with it: the click spring)
 	it["seller"] = visitor["id"]
-	## Writing under the grime: Amos's box always (and the first piece of a week without him), after that about one real piece in three.
-	if not it["fake"] and not visitor.has("story") and Secrets.TABLE.has(String(it["kind"])):
+	## Writing under the grime: every piece has it until you have bought one that does (so your second piece, after Amos's box, which
+	## has the story's own plate), after that about one real piece in three.
+	if not it["fake"] and not visitor.has("story") and not visitor.get("tutorial", false) and Secrets.TABLE.has(String(it["kind"])):
 		var roll := absi(hash("secret|%s|%d" % [it["kind"], int(it.get("wear_seed", 0))]))
-		if visitor.get("tutorial", false) or int(town.get("secrets", 0)) == 0 or roll % 100 < 33:
-			it["secret_mark"] = Secrets.mark(String(it["kind"]), bool(visitor.get("tutorial", false)))
-			town["secrets"] = int(town.get("secrets", 0)) + 1
+		if int(town.get("secrets", 0)) == 0 or roll % 100 < 33:
+			it["secret_mark"] = Secrets.mark(String(it["kind"]))
 	visitor["piece"] = it
 	_kinds_today.append(String(it["kind"]))
 	return it
@@ -1360,7 +1360,12 @@ func restore_state(st: Dictionary) -> String:
 	var seen_as := _conditioned(st["item"])
 	if Restore.actionable(seen_as, tools_owned, craft):
 		return ""
-	return "Nothing more to restore with your current equipment." if Restore.unfinished(seen_as) else "Fully restored."
+	if not Restore.unfinished(seen_as):
+		return "Fully restored."
+	## (say what is left and what it wants, so a half-done piece doesn't read as locked)
+	if not "rust_brush" in tools_owned and "corrosion" in Condition.layers(seen_as) and Condition.amount(seen_as, "corrosion") > Restore.CLEAN_ENOUGH:
+		return "The rest is rust: it needs a rust brush, which you don't have yet."
+	return "Nothing more to restore with your current equipment."
 
 ## The piece of yours under screen point `at` in the display being looked at, or {}.
 func piece_at(at: Vector2) -> Dictionary:
@@ -1700,13 +1705,13 @@ func _scrub(motion: Vector2, at: Vector2) -> float:
 			continue
 		for layer: String in layers:
 			var kl := float(removes.get(layer, 0.0))
-			if layer == "dirt" and bench_tools.held == "cloth" and Condition.amount(it, "dirt") > Restore.HAZE:
+			if layer == "dirt" and bench_tools.held == "cloth" and Restore.dirt_share(it) > Restore.HAZE:
 				if not _cloth_warned:                    ## the cloth only finishes what the brush leaves: caked dirt smears under it
 					_cloth_warned = true
 					ui.toast("Too much grime for the cloth: brush the loose dirt off first. The cloth finishes what is left.")
 				continue
 			if kl > 0.0:
-				took += Dirt.of(n, it, layer).rub(touch[0], touch[1], radius, BRUSH_STRENGTH * kl, 0.3 if (layer == "dirt" and bench_tools.held == "soft_brush") else 0.0)    ## (the soft brush leaves a thin haze: the cloth is what finishes it)
+				took += Dirt.of(n, it, layer).rub(touch[0], touch[1], radius, BRUSH_STRENGTH * kl, _brush_floor(it) if (layer == "dirt" and bench_tools.held == "soft_brush") else 0.0)    ## (the soft brush takes half: the cloth is what finishes it)
 	if took > 0.0:
 		_rubbed = true
 		_finish_specks(n, it, layers, removes)
@@ -4128,6 +4133,11 @@ func _process(delta: float) -> void:
 		figure.position.y = absf(sin(Time.get_ticks_msec() * 0.002)) * 0.01          ## a little breathing bob
 
 ## A customer's line in the speech panel; the figure gestures while saying it (when its model has a talking clip).
+## The least the soft brush leaves, as Dirt.rub counts it (a share of the dirt there now), so that in all it lifts half of what came in.
+func _brush_floor(it: Dictionary) -> float:
+	var share := Restore.dirt_share(it)
+	return 1.0 if share <= 0.0 else minf(1.0, Restore.BRUSH_LEAVES / share)
+
 func _say(who: String, text: String) -> void:
 	ui.say(who, text)
 	talk_focus = true                                     ## turn to them while they speak (the player can look away again)
@@ -5604,6 +5614,8 @@ func _buy(price: int) -> void:
 		item["grime"] = 1.0                                  ## straight out of an attic: it wants a clean
 	var it := item
 	stock.append({"item": it, "paid": price, "node": n, "slot": slot, "record": bought})
+	if it.has("secret_mark"):
+		town["secrets"] = int(town.get("secrets", 0)) + 1
 	_relayout_shelves(true, n)                            ## (the new one is on its way: the rest make room)
 	_after_frames(3, func() -> void:
 		Condition.ensure(it)                             ## ...and tarnish or rust, if it's that kind of piece (scripts/condition.gd)

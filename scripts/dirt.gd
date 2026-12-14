@@ -219,11 +219,11 @@ func _push(now: bool) -> void:
 		mat.set_shader_parameter("use_mask", use)
 		mat.set_shader_parameter("amount", amount)
 		mat.set_shader_parameter("mask", tex if use else null)
-	var suffix: String = {"dirt": "", "tarnish": "_t", "corrosion": "_c"}[layer]
-	for sm in marks:
-		sm.set_shader_parameter("use_mask" + suffix, use)
-		sm.set_shader_parameter("amount" + suffix, amount)
-		sm.set_shader_parameter("mask" + suffix, tex if use else null)
+	if layer == "dirt":                                      ## (writing hides under the grime alone)
+		for sm in marks:
+			sm.set_shader_parameter("use_mask", use)
+			sm.set_shader_parameter("amount", amount)
+			sm.set_shader_parameter("mask", tex if use else null)
 
 ## Uploads the texture if rubbing changed it (call once a frame while a piece is on the bench).
 func flush() -> void:

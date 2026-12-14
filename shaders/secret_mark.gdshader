@@ -1,23 +1,17 @@
 shader_type spatial;
 // Writing under the grime (scripts/secrets.gd): shows only as far as the dirt over it has been rubbed off. It reads the same dirt
-// cells as the film (shaders/dirt.gdshader), one set for each layer, so it comes into view exactly where the brush has been.
+// cells as the film (shaders/dirt.gdshader), so it comes into view exactly where the brush has been.
 render_mode blend_mix, depth_draw_never, cull_disabled, diffuse_lambert, specular_disabled;
 
 uniform sampler2D art : source_color, filter_nearest;
 uniform sampler2D mask : filter_linear, repeat_disable;
-uniform sampler2D mask_t : filter_linear, repeat_disable;
-uniform sampler2D mask_c : filter_linear, repeat_disable;
 uniform bool use_mask = false;
-uniform bool use_mask_t = false;
-uniform bool use_mask_c = false;
 uniform float amount = 0.0;
-uniform float amount_t = 0.0;
-uniform float amount_c = 0.0;
+uniform float start = 1.0;       // each layer as the piece came in: what is measured against
 uniform mat4 to_item = mat4(1.0);
 uniform vec3 box_pos = vec3(0.0);
 uniform vec3 box_size = vec3(1.0);
 uniform float grid = 32.0;
-uniform bool turned = false;      // the writing is read the other way up
 
 varying vec3 ip;
 varying vec3 inrm;
@@ -48,9 +42,9 @@ float dirt_at(sampler2D m, bool use, float all, vec3 g, vec3 n) {
 void fragment() {
 	vec3 n = normalize(inrm);
 	vec3 g = (ip - box_pos) / box_size * grid;
-	float d = max(dirt_at(mask, use_mask, amount, g, n), max(dirt_at(mask_t, use_mask_t, amount_t, g, n), dirt_at(mask_c, use_mask_c, amount_c, g, n)));
-	vec4 t = texture(art, turned ? vec2(1.0) - UV : UV);
+	float d = dirt_at(mask, use_mask, amount, g, n) / start;
+	vec4 t = texture(art, UV);
 	ALBEDO = t.rgb;
 	ROUGHNESS = 0.8;
-	ALPHA = t.a * COLOR.a * (1.0 - smoothstep(0.12, 0.55, d));
+	ALPHA = t.a * COLOR.a * (1.0 - smoothstep(0.55, 0.95, d));
 }
