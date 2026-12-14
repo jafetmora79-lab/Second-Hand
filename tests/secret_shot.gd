@@ -15,6 +15,7 @@ func run() -> void:
 	g.tools_owned = g.craft.tools()
 	g.visitor = {"type": "seller", "id": "trapper", "info": People.FOLK["trapper"]}
 	g.item = Items.make("music_box", g.rng, 0.0, 0)
+	g.item["secret_mark"] = Secrets.mark("music_box")
 	g._place_item()
 	g._buy(50)
 	g.queue = []
@@ -26,18 +27,32 @@ func run() -> void:
 	var st: Dictionary = g.stock[-1]
 	g.start_restore(st)
 	await create_timer(2.5).timeout
-	Dirt.show(st["node"], st["item"])
-	for l: String in Condition.LAYERS:
-		if st["item"].has(Condition.KEYS[l][0]):
-			Dirt.of(st["node"], st["item"], l).set_all(0.0)
-	g._restored(st, true)
-	await create_timer(2.0).timeout
-	for c: Dictionary in st["item"]["clues"]:
-		print("secret clue ", c["id"], " pos ", c.get("pos"), " on ", c.get("on_surface"), " at_screen ", g.cam.unproject_position(ClueMount.at(st["node"], c)) if c.has("pos") else null)
-	print("secret ring ", g.ui._secret.get_child_count() if g.ui._secret != null else -1, " ", g.ui._secret.get_child(1).position if g.ui._secret != null and g.ui._secret.get_child_count() > 1 else null)
-	for ch in st["node"].get_children():
-		print("secret child ", ch.name, " ", ch.get_class(), " ", ch.get_meta("clue_id", ""))
+	var out := ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shot="):
-			root.get_texture().get_image().save_png(a.substr(7))
+			out = a.substr(7)
+	var n: Node3D = st["node"]
+	var it: Dictionary = st["item"]
+	Dirt.show(n, it)
+	var c: Dictionary = it["secret_mark"]
+	var now := Basis.looking_at(-ClueMount.facing(n, c), (n.global_transform.basis * Vector3.UP).normalized())
+	var want := Basis.looking_at(-(g.cam.global_position - n.global_position).normalized(), g.cam.global_transform.basis.y)
+	g.bench_q = (want * now.inverse()).get_rotation_quaternion() * g.bench_q
+	await create_timer(1.0).timeout
+	root.get_texture().get_image().save_png(out.replace(".png", "_1.png"))
+	var side := Models._frame(c["normal"]).x * float(c["w"])
+	for i in 14:                                             ## a few strokes over the left half of the writing
+		for layer: Dirt in Dirt.all(n, it):
+			layer.rub((c["pos"] as Vector3) - side * (0.45 - 0.03 * i), c["normal"], 0.022, 0.5)
+	for layer: Dirt in Dirt.all(n, it):
+		layer.flush()
+		layer.store(it)
+	await create_timer(1.0).timeout
+	root.get_texture().get_image().save_png(out.replace(".png", "_2.png"))
+	for layer: Dirt in Dirt.all(n, it):
+		layer.set_all(0.0)
+		layer.store(it)
+	await create_timer(2.0).timeout
+	root.get_texture().get_image().save_png(out.replace(".png", "_3.png"))
+	print("secret found: ", it.has("secret"))
 	quit()

@@ -615,6 +615,12 @@ func _roll_piece() -> Dictionary:
 	if visitor.get("tutorial", false):
 		it["needs"] = ["spring_wear"]                    ## (one repair to learn, with the tool roll that comes with it: the click spring)
 	it["seller"] = visitor["id"]
+	## Writing under the grime: Amos's box always (and the first piece of a week without him), after that about one real piece in three.
+	if not it["fake"] and not visitor.has("story") and Secrets.TABLE.has(String(it["kind"])):
+		var roll := absi(hash("secret|%s|%d" % [it["kind"], int(it.get("wear_seed", 0))]))
+		if visitor.get("tutorial", false) or int(town.get("secrets", 0)) == 0 or roll % 100 < 33:
+			it["secret_mark"] = Secrets.mark(String(it["kind"]))
+			town["secrets"] = int(town.get("secrets", 0)) + 1
 	visitor["piece"] = it
 	_kinds_today.append(String(it["kind"]))
 	return it
@@ -1241,6 +1247,9 @@ const TOOL_ROLL := Shop.WORK_TOOL_ROLL
 
 ## Grime on a piece: a dark, blotchy film, only where the item's dirt says (scripts/dirt.gd).
 func _grime(node: Node3D, item: Dictionary) -> void:
+	if item.has("grime"):
+		for found in node.find_children("SecretMark*", "MeshInstance3D", true, false):
+			(found as Node3D).visible = true
 	Dirt.show(node, item)
 
 ## The bench's choices, while you look at it and nobody needs you.
@@ -2183,6 +2192,9 @@ func _bench_frame() -> void:
 				it[Condition.KEYS[d.layer][0]] = 0.0
 			_restored(restore_st, not Mechanism.next_step(it).is_empty())   ## (stays on the bench while there's repair work to do)
 			return
+	if it.has("secret_mark") and not it.has("secret") and Secrets.uncovered(n, it):
+		_find_secret(restore_st, it, restore_st.get("record", {}))
+		ui.show_appraisal(Condition.appraisal(it))
 	ui.bench_progress = Restore.clean_share(it, tools_owned) if it.has("as_found") else 1.0 - float(it.get("grime", 0.0))
 	ui.repair_progress = Restore.repair_share(it, tools_owned, craft)
 
@@ -2240,50 +2252,35 @@ func _restored(st: Dictionary, stay := false) -> void:
 	if not _session.is_empty():
 		_session["changed"] = true
 
-## Sometimes the grime was hiding an engraving. It is a detail like any maker's mark: laid on the piece, listed in your findings, and
-## it raises the price; one buyer starts looking for such a piece. The first piece you ever clean always has one; after that about one
-## in three (by the piece itself, so a reload finds the same).
-const SECRETS := [
-	["A dedication to Ned himself: this was a gift to him. The town will want to remember that.", "teacher"],
-	["Two sets of initials and a wedding day. Somebody's keepsake, and a lovely story for a mantel.", "decorator"],
-	["Issued by the old Pinecrest mine office. Real local history.", "ranger"],
-	["A numbered piece, one of only forty. Collectors chase these.", "collector_b"],
-]
-const SECRET_MULT := 1.35
-
+## The writing under the grime has been uncovered (scripts/secrets.gd): it goes into your findings, raises the price, and one buyer
+## starts looking for such a piece.
 func _find_secret(st: Dictionary, it: Dictionary, rec: Dictionary) -> void:
-	var roll := absi(hash("secret|%s|%d" % [it.get("kind", ""), int(it.get("wear_seed", 0))]))
-	var had := int(town.get("secrets", 0))
-	if had > 0 and roll % 100 >= 33:
+	if not it.has("secret_mark") or it.has("secret"):
 		return
-	var k := had % SECRETS.size()
-	town["secrets"] = had + 1
+	var kind := String(it["kind"])
+	var row: Array = Secrets.TABLE[kind]
+	var mark: Dictionary = it["secret_mark"]
 	var before := value_range(it)
-	var clue := {"id": "secret", "from": "front", "at": Vector2(0.42, -0.55), "mult": SECRET_MULT, "tex": "secret/s%d" % (k + 1), "w": 0.085,
-		"text": "A hidden engraving on the front, low down. %s" % SECRETS[k][0]}
-	var n: Node3D = st.get("node")
-	if n != null and is_instance_valid(n):                   ## (laid on the piece as it stands; built with it from then on)
-		var tris := Models._aim_clues(n, n.get_child(0) as Node3D, [clue])     ## (the model itself: added parts would stretch its box)
-		Models._draw_clue(n, clue, tris)
+	var clue := {"id": "secret", "mult": Secrets.MULT, "text": "Writing under the grime. %s" % row[4]}
+	for key: String in ["pos", "normal"]:
+		if mark.has(key):
+			clue[key] = mark[key]
 	(it["clues"] as Array).append(clue)
 	(it["found"] as Array).append("secret")
-	it["secret"] = {"mult": SECRET_MULT}
+	it["secret"] = {"mult": Secrets.MULT}
 	Condition.revalue(it)
 	if rec.has("findings"):
 		(rec["findings"] as Array).append(String(clue["text"]))
-	var who := String(SECRETS[k][1])
-	_add_request(who, {"kind": String(it["kind"]), "bonus": 0.3, "days": 10})
+	var who := String(row[3])
+	_add_request(who, {"kind": kind, "bonus": 0.3, "days": 10})
 	var after := value_range(it)
 	Sound.play("clue", -5.0)
+	var n: Node3D = st.get("node")
 	var spot := Callable()
-	if restoring and restore_st == st and n != null and clue.has("normal"):     ## still on the bench: turn that side to you
-		var toward := (cam.global_position - n.global_position).normalized()
-		var now := Basis.looking_at(-ClueMount.facing(n, clue), (n.global_transform.basis * Vector3.UP).normalized())
-		var want := Basis.looking_at(-toward, cam.global_transform.basis.y)     ## (square to you and the right way up)
-		bench_q = (want * now.inverse()).get_rotation_quaternion() * bench_q
+	if restoring and restore_st == st and n != null and clue.has("pos"):
 		spot = func() -> Vector2: return cam.unproject_position(ClueMount.at(n, clue)) if restoring and is_instance_valid(n) else Vector2(-200, -200)
-	ui.secret_card(load(Marks.DIR % clue["tex"]) as Texture2D, "On the front of the %s, low down." % String(it["name"]).to_lower(),
-		String(SECRETS[k][0]), "Worth $%d - $%d  (was $%d - $%d)" % [after.x, after.y, before.x, before.y],
+	ui.secret_card(load(Marks.DIR % mark["tex"]) as Texture2D, kind in Secrets.DARK_CARD, "Found on the %s." % String(it["name"]).to_lower(),
+		String(row[4]), "Worth $%d - $%d  (was $%d - $%d)" % [after.x, after.y, before.x, before.y],
 		"%s is now looking for one, and pays extra." % String(_info_of(who).get("name", "A collector")), spot)
 
 # ---- talking ------------------------------------------------------------------------------------------------------------------------

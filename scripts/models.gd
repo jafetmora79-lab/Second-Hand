@@ -102,7 +102,10 @@ static func build_begin(item: Dictionary) -> Dictionary:
 			if body != null and body.mesh != null:
 				root.set_meta("turn_center", _rel(root, body) * body.get_aabb().get_center())
 		t0 = Perf.now()
-		tris = _aim_clues(root, model, item["clues"])
+		var aimed: Array = (item["clues"] as Array).duplicate()
+		if item.has("secret_mark"):
+			aimed.append(item["secret_mark"])
+		tris = _aim_clues(root, model, aimed)
 		Perf.add("  build: _aim_clues", t0)
 		t0 = Perf.now()
 		if item.has("wear_seed"):
@@ -122,6 +125,8 @@ static func build_step(st: Dictionary) -> bool:
 		Perf.add("  build: _draw_clue", t_c)
 		st["at"] = at + 1
 		return false
+	if (st["item"] as Dictionary).has("secret_mark"):
+		Secrets.lay(root, st["item"], st["tris"])
 	var living: Living = st["living"]
 	var t_h := Perf.now()
 	var body := StaticBody3D.new()

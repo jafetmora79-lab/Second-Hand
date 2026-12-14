@@ -31,6 +31,7 @@ var box := AABB()                          ## the cells' box, in item space at r
 var cells := PackedByteArray()             ## W*H bytes, 255 = full grime; empty while the piece is uniformly `amount` dirty
 var amount := 1.0                          ## uniform grime (when `cells` is empty)
 var mats: Array[ShaderMaterial] = []
+var marks: Array[ShaderMaterial] = []      ## writing hidden under the grime (scripts/secrets.gd): told what this layer covers
 var image: Image
 var tex: ImageTexture
 var _samples := PackedInt32Array()         ## per surface sample: the byte index of its +x cell (bins add H/6*W) ...
@@ -155,6 +156,14 @@ func _setup(item_root: Node3D, item: Dictionary) -> void:
 				last = last.next_pass
 			last.next_pass = mat
 		mats.append(mat)
+	for found in root.find_children("SecretMark*", "MeshInstance3D", true, false):
+		var s := found as MeshInstance3D
+		var sm := s.material_override as ShaderMaterial
+		sm.set_shader_parameter("to_item", _rest(s))
+		sm.set_shader_parameter("box_pos", box.position)
+		sm.set_shader_parameter("box_size", box.size)
+		sm.set_shader_parameter("grid", float(GRID))
+		marks.append(sm)
 
 ## Takes the grime from `item`: its cells if it has any, else its overall amount.
 func load_from(item: Dictionary) -> void:
@@ -210,6 +219,11 @@ func _push(now: bool) -> void:
 		mat.set_shader_parameter("use_mask", use)
 		mat.set_shader_parameter("amount", amount)
 		mat.set_shader_parameter("mask", tex if use else null)
+	var suffix: String = {"dirt": "", "tarnish": "_t", "corrosion": "_c"}[layer]
+	for sm in marks:
+		sm.set_shader_parameter("use_mask" + suffix, use)
+		sm.set_shader_parameter("amount" + suffix, amount)
+		sm.set_shader_parameter("mask" + suffix, tex if use else null)
 
 ## Uploads the texture if rubbing changed it (call once a frame while a piece is on the bench).
 func flush() -> void:

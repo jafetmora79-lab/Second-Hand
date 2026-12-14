@@ -2526,7 +2526,7 @@ static func _vital(text: String) -> bool:
 ## The hidden engraving, shown: what is written, where it is (a ring on the spot while the piece is on the bench), and what it
 ## does to the price. Stays until "Got it".
 var _secret: Control
-func secret_card(tex: Texture2D, where: String, meaning: String, worth: String, buyer: String, spot: Callable) -> void:
+func secret_card(tex: Texture2D, dark: bool, where: String, meaning: String, worth: String, buyer: String, spot: Callable) -> void:
 	if _secret != null and is_instance_valid(_secret):
 		_secret.queue_free()
 	var root := Control.new()
@@ -2546,13 +2546,19 @@ func secret_card(tex: Texture2D, where: String, meaning: String, worth: String, 
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.custom_minimum_size = Vector2(320, 0)
 		v.add_child(l)
-	add.call("HIDDEN ENGRAVING", 30, UiStyle.INK)
+	add.call("HIDDEN WRITING", 30, UiStyle.INK)
 	var art := TextureRect.new()
 	art.texture = tex
 	art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	art.custom_minimum_size = Vector2(320, 140)
+	if dark:
+		var back := ColorRect.new()
+		back.color = Color(0.16, 0.11, 0.09)
+		back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		back.show_behind_parent = true
+		art.add_child(back)
 	v.add_child(art)
 	add.call(where, 18, UiStyle.INK)
 	add.call(meaning, 18, UiStyle.INK)

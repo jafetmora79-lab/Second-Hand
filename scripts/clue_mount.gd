@@ -29,7 +29,10 @@ static func mount(root: Node3D, it: Dictionary) -> void:
 				break
 			up = up.get_parent()
 		meshes.append([m, Models._rel(root, m), moves])
-	for c: Dictionary in it.get("clues", []):
+	var all: Array = (it.get("clues", []) as Array).duplicate()
+	if it.has("secret_mark") and not it.has("secret"):
+		all.append(it["secret_mark"])
+	for c: Dictionary in all:
 		if c.get("ear_only", false) or not c.has("pos"):
 			continue
 		var pos: Vector3 = c["pos"]
