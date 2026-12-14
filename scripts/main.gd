@@ -113,6 +113,10 @@ var day_total := 1                         ## callers today, for the time of day
 var day_time := 0.0                        ## 0 morning .. 1 night, shown through the window (worked out from game_hour: nothing tweens it)
 var game_hour := 8.0                       ## THE time of day, 8.0 (opening) to 20.0 (dark): the clock's hands and the sky both read it
 var _night := false                        ## the day's trading is over (or the shop is shut for the day): the evening runs on to dark
+const NIGHT_WORK := 120.0                  ## seconds at the bench after closing before trouble can come ...
+var night_risk := 0.3                      ## ... and the chance that it does, once a night
+var _night_work := 0.0
+var _night_rolled := false
 var _resume_hour := -1.0                   ## a saved afternoon's hour, for the day that starts from it
 var _lit_time := -1.0
 var tutorial := 0                          ## the guided first customer on day 1: the step shown (0 not started, -1 done or skipped)
@@ -350,6 +354,8 @@ func _intro_over() -> void:
 
 func _start_day() -> void:
 	_night = false
+	_night_work = 0.0
+	_night_rolled = false
 	if not _kinds_today.is_empty():
 		_kinds_yesterday = _kinds_today
 	_kinds_today = []
@@ -748,6 +754,36 @@ func _closing_time(lead: String) -> void:
 		func() -> void: finish_day())
 
 ## A caller has been seen to and is on their way: the wait for the next one starts now.
+## Staying up at the bench after closing is noticed: after a couple of minutes, once a night, the masked man may force the door.
+func _night_frame(delta: float) -> void:
+	if _night_rolled or not _night or not restoring or visits.hours != "closed" or state != "idle" or test_session or tutorial >= 0 or tutor.active():
+		return
+	_night_work += minf(delta, 0.1)
+	if _night_work < NIGHT_WORK:
+		return
+	_night_rolled = true
+	if fx_rng.randf() < night_risk:                      ## (its own dice: the week's don't change)
+		_break_in()
+
+## From here it is the daytime robbery, as if you had let him in: the job is set aside, he walks to the counter and makes his demand.
+func _break_in() -> void:
+	suspend_restore()
+	ui.close_supplies()
+	close_selection()
+	to_counter()
+	_bench_shown = false
+	ui.hide_actions()
+	visitor = {"type": "robber", "id": "robber", "info": People.ROBBERS["robber"].duplicate(), "night": true}
+	figure = People.figure(visitor["info"], "robber")
+	figure.position = PORCH
+	add_child(figure)
+	People.set_layers(figure, 2)
+	state = "at_door"
+	door_engaged = true
+	Sound.play("chain", -2.0)
+	ui.toast("Someone is forcing the door!")
+	buzz_in(true)
+
 func _encounter_over() -> void:
 	talk_focus = false                                    ## nobody to look at: free look again
 	monitor_view = false
@@ -762,6 +798,8 @@ func _encounter_over() -> void:
 		if state == "idle":
 			ui.hide_speech()                              ## (nobody is at the counter: no last word is left hanging, Amos's and the day's last caller's included)
 			ui.hide_choices())
+	if visitor.get("night", false):                      ## the day was already over: no "last caller" again
+		return
 	if queue.is_empty():
 		_trading_done()
 	else:
@@ -2717,7 +2755,7 @@ func _note(id: String, text: String) -> void:
 	if not text in notes:
 		notes.append(text)
 
-func buzz_in() -> void:
+func buzz_in(forced := false) -> void:
 	if not tutor.allows("admit"):
 		return
 	if state != "at_door":
@@ -2730,7 +2768,7 @@ func buzz_in() -> void:
 	_snap_to_counter()                                   ## (letting them in: the view is back at the middle of the desk, at once, every time)
 	_remember(visitor["id"], "visits")
 	state = "walking"
-	_door(true)
+	_door(true, not forced)                              ## (forced: no buzz of the lock, he has it open himself)
 	var f := figure
 	People.play(f, "walk")
 	f.look_at(INSIDE + Vector3(0, 0, 0.001), Vector3.UP, true)
@@ -3619,6 +3657,8 @@ func _open_day(straight := false) -> void:
 		Sound.music("title", 1.0)                         ## the first morning (or after the closing piece has ended): the title under the shot
 	Sound.room(false)
 	_night = false
+	_night_work = 0.0
+	_night_rolled = false
 	game_hour = 8.0
 	_push_light(true)
 	Shop.set_sign(shop.get("sign"), 0.0)
@@ -4062,6 +4102,7 @@ func _process(delta: float) -> void:
 	if _look_dragging and state == "idle" and looking_at_bench() and tutor.allows("bench"):
 		to_bench()                                         ## dragging the view round to the workbench walks over to it
 	_clock_frame(delta)
+	_night_frame(delta)
 	_track_settle(delta)
 	if amber != null:
 		var k: float = amber.get_shader_parameter("inspection")
