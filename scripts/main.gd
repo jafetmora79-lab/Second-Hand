@@ -2188,6 +2188,8 @@ func _restored(st: Dictionary, stay := false) -> void:
 			return
 		return
 	it["restored"] = true
+	if not it["fake"]:
+		_find_secret(it, rec)
 	if it["fake"]:
 		var tell := ""
 		for c: Dictionary in it["clues"]:
@@ -2213,7 +2215,7 @@ func _restored(st: Dictionary, stay := false) -> void:
 		if it.has("as_found"):
 			Condition.revalue(it)                        ## worked out from what's left on it (nothing): the same however often
 		else:
-			it["value"] = roundi(int(it["value"]) * RESTORE_GAIN)
+			it["value"] = roundi(int(it["value"]) * RESTORE_GAIN * Condition.secret_mult(it))
 		if rec.has("findings"):
 			(rec["findings"] as Array).append("Cleaned and polished on the bench.")
 		if FrontierItems.has_kind(String(it["kind"])):    ## (their own words for it)
@@ -2224,6 +2226,31 @@ func _restored(st: Dictionary, stay := false) -> void:
 	_show_repair()
 	if not _session.is_empty():
 		_session["changed"] = true
+
+## Sometimes the grime was hiding writing: it raises what the piece is worth, and one buyer wants it. The first piece you ever clean
+## always has some; after that about one in three (by the piece itself, so a reload finds the same).
+const SECRETS := [
+	["Scratched underneath: \"For Ned, who kept everything. 1931.\"", "teacher"],
+	["A date and two sets of initials inside a small heart.", "decorator"],
+	["A tiny stamp from the old Pinecrest mine office.", "ranger"],
+	["A collector's number in neat red ink: No. 7 of 40.", "collector_b"],
+]
+const SECRET_MULT := 1.35
+
+func _find_secret(it: Dictionary, rec: Dictionary) -> void:
+	var roll := absi(hash("secret|%s|%d" % [it.get("kind", ""), int(it.get("wear_seed", 0))]))
+	if int(town.get("secrets", 0)) > 0 and roll % 100 >= 33:
+		return
+	var s: Array = SECRETS[int(town.get("secrets", 0)) % SECRETS.size()]
+	town["secrets"] = int(town.get("secrets", 0)) + 1
+	it["secret"] = {"text": s[0], "mult": SECRET_MULT}
+	Condition.revalue(it)
+	if rec.has("findings"):
+		(rec["findings"] as Array).append(String(s[0]))
+	_add_request(String(s[1]), {"kind": String(it["kind"]), "bonus": 0.3, "days": 10})
+	ui.stamp("A HIDDEN SECRET!", ShopUi.GAINED)
+	ui.think("%s That's worth something to the right buyer." % s[0], 7.0)
+	Sound.play("clue", -5.0)
 
 # ---- talking ------------------------------------------------------------------------------------------------------------------------
 

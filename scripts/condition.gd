@@ -182,6 +182,10 @@ static func full_gain(item: Dictionary, known := false) -> float:
 	var tasks := FrontierBench.full(item, known) if FrontierItems.has_kind(String(item.get("kind", ""))) else 0.0
 	return 1.0 + surface * quality(item, known) * damage_factor(item, known) + fix_gain(item, known) + tasks
 
+## What writing found under the grime adds (1: nothing was there).
+static func secret_mult(item: Dictionary) -> float:
+	return float((item.get("secret", {}) as Dictionary).get("mult", 1.0))
+
 ## Sets the piece's value from its condition. A copy keeps its price.
 static func revalue(item: Dictionary) -> void:
 	if not item.has("as_found"):
@@ -189,7 +193,7 @@ static func revalue(item: Dictionary) -> void:
 	if item.get("fake", false):
 		item["value"] = int(item["as_found"])
 		return
-	item["value"] = roundi(float(item["as_found"]) * gain(item))
+	item["value"] = roundi(float(item["as_found"]) * gain(item) * secret_mult(item))
 
 ## True when every removable layer is (all but) gone.
 static func clean(item: Dictionary, enough: float) -> bool:

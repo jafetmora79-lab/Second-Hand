@@ -56,6 +56,10 @@ func run() -> void:
 	g.ui.stamp("GREAT SALE!  +$55", ShopUi.GAINED)
 	await wait(45)
 	check(g.ui.get_node_or_null("Stamp") != null or g.ui.find_child("Stamp*", true, false) != null, "the stamp is up")
+	var it := Items.make("music_box", g.rng, 0.0, 0)
+	var was: float = Items.estimate(it).x
+	g._restored({"item": it, "record": {}}, false)
+	check(it.has("secret") and Items.estimate(it).x > was * 1.2, "the first piece cleaned hides a secret, and it raises the price")
 	if shot != "":
 		root.get_texture().get_image().save_png(shot)
 	await wait(200)

@@ -197,10 +197,7 @@ static func tour(g: Node3D) -> Array:
 				return _button(g.ui._look_tools, "Insight") if not g.eye_on else Rect2(),
 			"world": func() -> Vector3: return _clue_spot(g, "insight") if in_hand.call() and g.eye_on else Vector3.INF,
 			"done": func() -> bool: return m.get("found_insight", false) or (g.item_node != null and _unfound(g, "insight").is_empty()) or gone.call()},
-		{"id": "eye_off", "allow": ["eye", "lens", "part", "examine"] + piece, "text": "Select Insight (V) again to return to normal view.",
-			"icons": ["key:V"], "target": func() -> Rect2: return _button(g.ui._look_tools, "Insight") if in_hand.call() else Rect2(),
-			"done": func() -> bool: return not g.eye_on or g.state != "inspect" or gone.call()},
-		{"id": "lens", "allow": ["lens", "part", "examine"] + piece, "text": inspecting.call("Select Glass (Z), then examine the highlighted detail through the lens."),
+		{"id": "lens", "enter": func() -> void: g.set_eye(false), "allow": ["lens", "part", "examine"] + piece, "text": inspecting.call("Select Glass (Z), then examine the highlighted detail through the lens."),
 			"icons": func() -> Array: return ["key:Z", "mouse_left"] if in_hand.call() else ["mouse_left"],
 			"target": func() -> Rect2:
 				if not in_hand.call():
@@ -208,10 +205,10 @@ static func tour(g: Node3D) -> Array:
 				return _button(g.ui._look_tools, "Glass") if not g.lens_up else Rect2(),
 			"world": func() -> Vector3: return _clue_spot(g, "magnifier") if in_hand.call() and g.lens_up else Vector3.INF,
 			"done": func() -> bool: return m.get("found_magnifier", false) or (g.item_node != null and _unfound(g, "magnifier").is_empty()) or gone.call()},
-		{"id": "lens_off", "allow": ["lens", "part", "examine"] + piece, "text": "Select Glass (Z) again to put the magnifying glass away.",
-			"icons": ["key:Z"], "target": func() -> Rect2: return _button(g.ui._look_tools, "Glass") if in_hand.call() else Rect2(),
-			"done": func() -> bool: return not g.lens_up or g.state != "inspect" or gone.call()},
-		{"id": "offer", "dim": false, "allow": ["offer", "lens", "eye"] + piece, "icons": ["mouse_left"],
+		{"id": "offer", "enter": func() -> void:          ## (the looking tools put themselves away: nothing to learn in doing it)
+				g.set_eye(false)
+				if g.lens_up:
+					g.toggle_lens(), "dim": false, "allow": ["offer", "lens", "eye"] + piece, "icons": ["mouse_left"],
 			"text": "Appraisal Notes record your findings and estimate a resale range. Asking is Amos’s price. Choose Make an offer to start negotiating.",
 			"when": func() -> bool: return g.state == "inspect" or g.state == "haggle",
 			"target": func() -> Rect2: return _button(g.ui._inspect, "Offer"),

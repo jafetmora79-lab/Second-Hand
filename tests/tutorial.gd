@@ -201,17 +201,14 @@ func run() -> void:
 	if await until(func() -> bool: return g.tutor.step_id() in ["eye", "lens"], 6.0) and g.tutor.step_id() == "eye":
 		g.set_eye(true)
 		find_one("insight")
-		await step("eye_off")
-		g.set_eye(false)
 	# 16 lens
 	await step("lens", 1.0)
 	g.toggle_lens()
 	await wait(0.5)
 	check(g.tutor.step_id() == "lens", "raising the glass isn't enough: a detail is read through it")
 	find_one("magnifier")
-	await step("lens_off")
-	g.toggle_lens()
 	await step("offer", 1.0)
+	check(not g.lens_up and not g.eye_on, "the glass and Insight put themselves away")
 	target_ok("offer")
 	check(not g.tutor._next.visible, "the offer prompt has no separate acknowledgement")
 	check(press(g.ui._inspect, "Offer"), "the highlighted offer button can be pressed")
