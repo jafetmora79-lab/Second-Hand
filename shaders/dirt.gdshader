@@ -17,6 +17,8 @@ uniform float noise_scale = 5.0;
 uniform float blotch = 0.0;      // 0: an even film (grime); 1: in patches (rust, verdigris)
 uniform float seed_off = 0.0;    // each layer's blotches fall in their own places
 uniform float reveal = 0.0;      // 1: the close look, where dirt is left it glows
+uniform float glow_lo = 0.0;     // ... no glow at this much dirt (what the tool in hand leaves behind) ...
+uniform float glow_hi = 1.0;     // ... and full glow at this much, so heavy and light read apart
 
 varying vec3 ip;
 varying vec3 inrm;
@@ -65,9 +67,9 @@ void fragment() {
 		// The close look: the dirt that is left shows as fluorescent lime (#65FF32), lit from itself (not by the piece's colour or the
 		// lamp), pulsing gently, with a paler rim where it thins out. Only this overlay draws it: depth-tested like the film, so it never
 		// shows through the piece, and it is the same mask, so a cleaned spot loses it at once.
-		float left = smoothstep(0.03, 0.2, d) * (blotch > 0.0 ? mix(1.0, spots, blotch * 0.6) : 1.0);
+		float left = smoothstep(0.02, 0.9, clamp((d - glow_lo) / max(glow_hi - glow_lo, 0.05), 0.0, 1.0)) * (blotch > 0.0 ? mix(1.0, spots, blotch * 0.6) : 1.0);
 		float pulse = 0.5 + 0.5 * sin(TIME * 3.0);
-		float thin = left * (1.0 - smoothstep(0.2, 0.55, d));            // the edge of a patch: where it is nearly clean
+		float thin = left * (1.0 - smoothstep(0.3, 0.8, left));            // the edge of a patch: where it is nearly clean
 		vec3 lime = vec3(0.396, 1.0, 0.196);
 		vec3 pale = vec3(0.86, 1.0, 0.8);
 		vec3 glow = mix(lime, pale, thin * 0.45);

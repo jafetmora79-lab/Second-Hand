@@ -444,6 +444,21 @@ static func reveal(item_root: Node3D, item: Dictionary, on: bool, tools: Array =
 		for mat in d.mats:
 			mat.set_shader_parameter("reveal", 1.0 if lit else 0.0)
 
+## What the glow measures against with `tool` in hand: the soft brush only ever lifts its own half, so what it leaves doesn't glow,
+## and the glow fades with what is still to come off.
+static func aim_glow(item_root: Node3D, item: Dictionary, tool: String) -> void:
+	for d: Dirt in all(item_root, item):
+		var start := maxf(float((item.get("cond0", {}) as Dictionary).get(d.layer, 1.0)), 0.05)
+		var lo := 0.0
+		var hi := start
+		if d.layer == "dirt" and tool == "soft_brush":
+			lo = start * Restore.BRUSH_LEAVES
+		elif d.layer == "dirt" and tool == "cloth" and Restore.dirt_share(item) <= Restore.HAZE:
+			hi = start * Restore.HAZE
+		for mat in d.mats:
+			mat.set_shader_parameter("glow_lo", lo)
+			mat.set_shader_parameter("glow_hi", hi)
+
 ## Where a ray hit the piece's "Hit" body (a dictionary from intersect_ray), in item space at rest: [point, normal], or [] if it hit
 ## something else. The normal faces back toward `ray_dir`'s origin.
 func hit_at(hit: Dictionary, ray_dir: Vector3) -> Array:

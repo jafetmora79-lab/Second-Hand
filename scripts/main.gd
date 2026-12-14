@@ -2200,6 +2200,8 @@ func _bench_frame() -> void:
 	if it.has("secret_mark") and not it.has("secret") and Secrets.uncovered(n, it):
 		_find_secret(restore_st, it, restore_st.get("record", {}))
 		ui.show_appraisal(Condition.appraisal(it))
+	if seeking:
+		Dirt.aim_glow(n, it, bench_tools.held)
 	ui.bench_progress = Restore.clean_share(it, tools_owned) if it.has("as_found") else 1.0 - float(it.get("grime", 0.0))
 	ui.repair_progress = Restore.repair_share(it, tools_owned, craft)
 
