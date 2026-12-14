@@ -2382,7 +2382,7 @@ func talk_choices() -> Array:
 
 ## True once you've found the evidence that the piece on the mat is a copy (and haven't said so yet).
 func can_confront() -> bool:
-	return state == "talk" and visitor["type"] == "seller" and not visitor.get("confronted", false) and Items.known_fake(item)
+	return state in ["talk", "haggle"] and visitor["type"] == "seller" and not visitor.get("confronted", false) and Items.known_fake(item)
 
 ## One of the three things you can say to a seller, once a visit.
 func talk(slot: String) -> void:

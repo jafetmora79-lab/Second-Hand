@@ -2503,7 +2503,16 @@ func show_haggle(item: Dictionary, ask: int, patience: int) -> void:
 		b.custom_minimum_size = Vector2(300.0, 0)
 		b.pressed.connect(func() -> void: game.use_tactic(kind))
 		_tactic_row.add_child(b)
-	_tactic_row.visible = _tactic_row.get_child_count() > 0
+	if game.can_confront():                                  ## the tell found: you can say so from here too
+		var call_out := Button.new()
+		call_out.name = "CallOut"
+		call_out.text = "\"This is a copy.\""
+		call_out.focus_mode = Control.FOCUS_NONE
+		UiStyle.style_button(call_out, "dark", 13)
+		call_out.custom_minimum_size = Vector2(300.0, 0)
+		call_out.pressed.connect(func() -> void: game.confront())
+		_tactic_row.add_child(call_out)
+	_tactic_row.visible = _tactic_row.get_children().any(func(n: Node) -> bool: return not n.is_queued_for_deletion())
 	hide_choices()                                           ## haggling: the arguments are here instead
 	## The arrows go in fives and tens; a typed offer can be any amount. Never above the ask (past it, you pay the ask anyway) nor the cash in the till.
 	_offer_max = maxi(1, int(minf(ceilf(float(ask) / 5.0) * 5.0, float(game.money))))
