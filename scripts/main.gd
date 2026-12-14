@@ -450,10 +450,18 @@ func _day_buyers(today: Array) -> Array:
 	var at: int = pool.find(_last_buyer)
 	if at == 0 and pool.size() > 1:                    ## yesterday's last buyer doesn't open today
 		pool.push_back(pool.pop_front())
+	for i in pool.size():                              ## whoever asked for a piece you now have comes today (not two days running)
+		if String(pool[i]) != _called_for and _request_in_stock(String(pool[i])):
+			_called_for = String(pool[i])
+			pool.push_front(pool.pop_at(i))
+			break
+		if i == pool.size() - 1:
+			_called_for = ""
 	_last_buyer = String(pool[mini(1, pool.size() - 1)])
 	return pool
 
 var _last_buyer := ""
+var _called_for := ""                      ## who came yesterday for a piece they had asked for
 
 ## Passers-by with something to sell, over and above the townsfolk: one on the first day, two after it (one fewer in a snowstorm).
 ## Their own dice, so the week's other callers and goods are what they would have been; never ahead of the day's first caller, nor
@@ -5925,16 +5933,14 @@ func offer_end() -> void:
 func _buyer_arrived(info: Dictionary) -> void:
 	state = "sell"
 	var id: String = visitor["id"]
-	var choices: Array = []
-	for st: Dictionary in stock:
-		if _looks_at(id, st["item"]):
-			choices.append(st)
+	var choices := _buyer_choices(id)
+	var named := _asked_line(id, choices)
 	var text := "\"%s\"" % _line(id, "greet")
 	if DialogueManager.dice(_ctx(id), id, "aside?").randf() < 0.5:
 		var aside := _try_line(id, "aside")
 		if aside != "":
 			text += "\n\"%s\"" % aside
-	var req := _try_line(id, "request")                  ## a standing order, a commission, or how it all turned out
+	var req := "" if named != "" else _try_line(id, "request")     ## a standing order, a commission, or how it all turned out
 	if req != "":
 		text += "\n\"%s\"" % req
 	if choices.is_empty():
@@ -5942,7 +5948,7 @@ func _buyer_arrived(info: Dictionary) -> void:
 		_say(info["name"], text + "\n\"%s\"" % _line(id, "empty"))
 		_later(2.5 + text.length() * 0.03, func() -> void: _leave("\"%s\"" % _line(id, "farewell")))
 		return
-	var asked := _buyer_request(id, choices) if req == "" else ""
+	var asked := named if named != "" else (_buyer_request(id, choices) if req == "" else "")
 	_say(info["name"], text + "\n\"%s\"" % (asked if asked != "" else _line(id, "browse")))
 	ui.show_present_choices(choices)
 
@@ -6056,11 +6062,7 @@ func _offer_more(line: String) -> void:
 func _rent_choices() -> Array:
 	var info: Dictionary = visitor["info"]
 	var seen: Array = visitor.get("seen", [])
-	var out: Array = []
-	for st: Dictionary in stock:
-		if _looks_at(String(visitor["id"]), st["item"]) and not st in seen:
-			out.append(st)
-	return out
+	return _buyer_choices(String(visitor["id"])).filter(func(st: Dictionary) -> bool: return not st in seen)
 
 func sell_push() -> void:
 	var info: Dictionary = visitor["info"]
@@ -6249,9 +6251,30 @@ func _request_in_stock(id: String) -> bool:
 			return true
 	return false
 
-## True if buyer `id` will look at this piece: it is what they collect, or one they have asked you to find.
+## True if buyer `id` will look at this piece: it is what they collect, or the kind they have asked you to find (a copy too: whether
+## they see through it is for them to say, and leaving it off the list would give it away).
 func _looks_at(id: String, it: Dictionary) -> bool:
-	return it["cat"] in wants(id) or not _request_for(id, it).is_empty()
+	return it["cat"] in wants(id) or _asked_for(id, it)
+
+func _asked_for(id: String, it: Dictionary) -> bool:
+	return _rec(id)["active_requests"].any(func(q: Dictionary) -> bool: return q["kind"] == it.get("kind", ""))
+
+## The pieces to put before buyer `id`: what they asked for first, so it is never crowded off the list, then the rest of what they collect.
+func _buyer_choices(id: String) -> Array:
+	var first: Array = []
+	var rest: Array = []
+	for st: Dictionary in stock:
+		if _asked_for(id, st["item"]):
+			first.append(st)
+		elif _looks_at(id, st["item"]):
+			rest.append(st)
+	return first + rest
+
+## A buyer who came for something you have says so.
+func _asked_line(id: String, choices: Array) -> String:
+	if choices.is_empty() or not _asked_for(id, choices[0]["item"]):
+		return ""
+	return "I asked you about a %s. Have you got one for me?" % String(choices[0]["item"]["name"]).to_lower()
 
 ## What buyer `id` collects today. Once the lodge is open Jo buys toys too, for the guests' children's games room.
 func wants(id: String) -> Array:

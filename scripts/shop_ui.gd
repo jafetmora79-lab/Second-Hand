@@ -2351,11 +2351,12 @@ func hide_choices() -> void:
 func show_present_choices(choices: Array) -> void:
 	hide_actions()
 	actions_owner = "present"
-	for st: Dictionary in choices.slice(0, 4):
+	for st: Dictionary in choices.slice(0, 6):
 		var it: Dictionary = st["item"]
 		var worth: Vector2i = game.value_range(it)              ## (as far as your findings go: the same range the appraisal notes give)
 		var range_text := "$%d" % worth.x if worth.x == worth.y else "$%d-$%d" % [worth.x, worth.y]
-		_action("%s: paid $%d, worth %s" % [String(it["name"]).capitalize(), st["paid"], range_text.replace("-$", "-")], func() -> void:
+		var mark := " (asked for)" if game._asked_for(String(game.visitor.get("id", "")), it) else ""
+		_action("%s%s: paid $%d, worth %s" % [String(it["name"]).capitalize(), mark, st["paid"], range_text.replace("-$", "-")], func() -> void:
 			hide_actions()
 			game.present(st))
 	_action("Nothing for you today", func() -> void:
