@@ -326,7 +326,7 @@ static func bench_tour(g: Node3D) -> Array:
 			return ""
 		var lv := g.restore_st["node"].get_node_or_null("Living") as Living
 		var mech := Mechanism.of(g.restore_st["node"])
-		if lv == null or (mech != null and mech.locked):
+		if lv == null or (mech != null and mech.locked) or not Mechanism.next_step(g.restore_st["item"]).is_empty():   ## (a repair has its own step, after the cleaning)
 			return ""
 		for p: Dictionary in lv.parts:
 			if p["type"] == "hinge":
@@ -388,6 +388,26 @@ static func bench_tour(g: Node3D) -> Array:
 			return "The brush can't lift the last of the haze. Choose the polishing cloth and finish the job.",
 		"target": func() -> Rect2: return g.tool_rect("cloth") if g.restoring and dirt_left.call() <= Restore.HAZE + 0.02 and g.bench_tools.held != "cloth" else Rect2(),
 		"done": func() -> bool: note.call(); return not needs_cloth.call() or over.call()})
+	var repair := func() -> Dictionary:                      ## the next repair the tools here can do on the piece ({}: none)
+		if not g.restoring or Mechanism.next_step(g.restore_st["item"]).is_empty():
+			return {}
+		return Restore.step(g.restore_st["item"], g.tools_owned, g.craft)
+	steps.append({"id": "repair", "hold": true, "dim": false, "icons": ["mouse_left"], "when": here,
+		"allow": BENCH_OK + ["tool", "turn", "part", "insight", "select", "fetch", "bench", "lamp"],
+		"text": func() -> String:
+			if not g.restoring:
+				return "Pick a display, then click the music box again."
+			match String(repair.call().get("id", "")):
+				"lid": return "Now the repair. Right-click the lid to open it."
+				"click": return "Its spring is worn. Take the screwdriver from Ned's roll and hold it on the glowing mark."
+				"play": return "Wind it and listen."
+				"case": return "Keep cleaning until the case is clean."
+			return "Follow the glowing mark to finish the repair.",
+		"target": func() -> Rect2:
+			if not g.restoring:
+				return select.call()
+			return g.tool_rect("screwdriver") if String(repair.call().get("id", "")) == "click" and g.bench_tools.held != "screwdriver" else Rect2(),
+		"done": func() -> bool: note.call(); return over.call() or (g.restoring and repair.call().is_empty())})
 	return steps
 
 ## The first detail that wants both tools: two sentences beside it until it is read (or a quarter of a minute), once in a week.

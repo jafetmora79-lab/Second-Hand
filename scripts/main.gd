@@ -612,6 +612,8 @@ func _roll_piece() -> Dictionary:
 		it = visitor["test_item"]
 	if visitor.get("epilogue", false):
 		story.state["epilogue"] = true
+	if visitor.get("tutorial", false):
+		it["needs"] = ["spring_wear"]                    ## (one repair to learn, with the tool roll that comes with it: the click spring)
 	it["seller"] = visitor["id"]
 	visitor["piece"] = it
 	_kinds_today.append(String(it["kind"]))
@@ -2018,6 +2020,16 @@ func rent_note(price: int) -> String:
 	var when := "tonight" if due == day else "on day %d" % due
 	return "This leaves $%d; rent of $%d is due %s." % [money - price, rent_for(due), when]
 
+## Amos hands over Ned's tool roll with the first piece, so the first morning at the bench ends in a real repair.
+func _neds_tool_roll() -> void:
+	if "mechanical" in craft.delivered:
+		return
+	craft.delivered.append("mechanical")
+	craft.orders = craft.orders.filter(func(o: Dictionary) -> bool: return o["id"] != "mechanical")
+	_equip()
+	ui.stamp("NED'S TOOL ROLL", UiStyle.INK)
+	ui.think("Amos: \"Take Ned's tool roll too. It's no use to me.\"", 6.0)
+
 ## Every kit delivered at once (tests and screenshot scripts).
 func equip_all() -> void:
 	for k: Dictionary in Craft.KITS:
@@ -3212,6 +3224,15 @@ func _place_item() -> void:
 func _leave(text: String, hurry: bool = false) -> void:
 	if visitor.get("leaving", false):                    ## already on their way out: never send the same person off twice
 		return
+	## The first morning needs its music box, however the talk went (declined, or haggled until he gave up): Amos leaves it at
+	## his lowest price rather than carry it home, and the purchase goes through as any other (tool roll included).
+	if visitor.get("tutorial", false) and visitor["type"] == "seller" and not visitor.get("kept", false) and item_node != null and int(day_log["bought"]) == 0:
+		visitor["kept"] = true
+		var price := mini(int(item.get("floor", ask)), money)
+		_buy(price)
+		if int(day_log["bought"]) > 0:
+			ui.think("Amos: \"I'm not carrying it home again. $%d, and it's yours.\"" % price, 6.0)
+			return
 	visitor["leaving"] = true
 	if visitor.has("story") and story.where(String(visitor["story"])) == "offered":
 		story.moved(String(visitor["story"]), "elsewhere", day)          ## not bought: it's sold down the road
@@ -5533,6 +5554,8 @@ func _buy(price: int) -> void:
 		story.moved(String(item["story"]), "owned", day, "", price)
 	day_log["bought"] += 1
 	day_log["spent"] += price
+	if visitor.get("tutorial", false):
+		_neds_tool_roll()
 	_after_frames(2, func() -> void: ui.cash(-price))
 	# the object goes onto a shelf
 	var slot := _free_slot(price)
