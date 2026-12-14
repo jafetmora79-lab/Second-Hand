@@ -59,5 +59,6 @@ func run() -> void:
 	g.decline()
 	await wait(1.0)
 	check(g.stock.size() == 1 and "mechanical" in g.craft.delivered, "declined: he leaves the box and the tool roll all the same")
+	check(g.visitor.get("parting", []).any(func(l: String) -> bool: return "tool roll" in l) and g.ui._speech.visible, "Amos says so in his own speech box")
 	print("[tool roll] done")
 	quit()

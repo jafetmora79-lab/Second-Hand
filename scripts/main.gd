@@ -2027,8 +2027,7 @@ func _neds_tool_roll() -> void:
 	craft.delivered.append("mechanical")
 	craft.orders = craft.orders.filter(func(o: Dictionary) -> bool: return o["id"] != "mechanical")
 	_equip()
-	ui.stamp("NED'S TOOL ROLL", UiStyle.INK)
-	ui.think("Amos: \"Take Ned's tool roll too. It's no use to me.\"", 6.0)
+	visitor["parting"] = ["\"Oh, and take Ned's tool roll while I'm at it. It's no use to me.\""]   ## (said after his goodbye: _leave)
 
 ## Every kit delivered at once (tests and screenshot scripts).
 func equip_all() -> void:
@@ -3231,7 +3230,7 @@ func _leave(text: String, hurry: bool = false) -> void:
 		var price := mini(int(item.get("floor", ask)), money)
 		_buy(price)
 		if int(day_log["bought"]) > 0:
-			ui.think("Amos: \"I'm not carrying it home again. $%d, and it's yours.\"" % price, 6.0)
+			(visitor.get("parting", []) as Array).push_front("\"I'm not carrying it home again. $%d, and it's yours.\"" % price)
 			return
 	visitor["leaving"] = true
 	if visitor.has("story") and story.where(String(visitor["story"])) == "offered":
@@ -3241,6 +3240,12 @@ func _leave(text: String, hurry: bool = false) -> void:
 		NpcMemory.end_visit(_rec(visitor["id"]), String(visitor.get("tx", "declined")), it_name, day)
 	var info: Dictionary = visitor["info"]
 	_say(info["name"], text)
+	var parting: Array = visitor.get("parting", [])
+	if not parting.is_empty():                           ## more to say on the way out: further pages of the same speech box
+		var pages: Array = [[info["name"], text]]
+		for line: String in parting:
+			pages.append([info["name"], line])
+		ui.say_pages(pages)
 	ui.hide_actions()
 	ui.hide_choices()
 	state = "walking"
@@ -3251,6 +3256,8 @@ func _leave(text: String, hurry: bool = false) -> void:
 	_shop_view()
 	var f := figure
 	if f == null or not is_instance_valid(f):              ## nobody to walk out (a test bought straight off the mat)
+		if not parting.is_empty():
+			ui.stamp("NED'S TOOL ROLL", UiStyle.INK)
 		item = {}
 		_encounter_over()
 		return
@@ -3259,6 +3266,8 @@ func _leave(text: String, hurry: bool = false) -> void:
 	if not hurry and cinematics:
 		tw.pause()                                            ## they don't turn for the door until what they said has been read
 		_resume_when_read(tw)
+	if not parting.is_empty():                           ## the stamp comes once he has said it
+		tw.tween_callback(func() -> void: ui.stamp("NED'S TOOL ROLL", UiStyle.INK))
 	tw.tween_interval(1.2 * k)
 	tw.tween_callback(func() -> void:
 		People.play(f, "run" if hurry else "walk")
