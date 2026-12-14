@@ -825,7 +825,7 @@ func _sellable_count() -> int:
 	var n := 0
 	for st: Dictionary in stock:
 		for b: String in People.BUYERS:
-			if st["item"]["cat"] in wants(b):
+			if _looks_at(b, st["item"]):
 				n += 1
 				break
 	return n
@@ -2473,9 +2473,8 @@ func _drifter_risk() -> float:
 
 ## True if the buyer `id` collects anything on the shelves right now.
 func _wants_any(id: String) -> bool:
-	var wanted: Array = wants(id)
 	for st: Dictionary in stock:
-		if st["item"]["cat"] in wanted:
+		if _looks_at(id, st["item"]):
 			return true
 	return false
 
@@ -5885,10 +5884,9 @@ func offer_end() -> void:
 func _buyer_arrived(info: Dictionary) -> void:
 	state = "sell"
 	var id: String = visitor["id"]
-	var wanted: Array = wants(visitor["id"])
 	var choices: Array = []
 	for st: Dictionary in stock:
-		if st["item"]["cat"] in wanted:
+		if _looks_at(id, st["item"]):
 			choices.append(st)
 	var text := "\"%s\"" % _line(id, "greet")
 	if DialogueManager.dice(_ctx(id), id, "aside?").randf() < 0.5:
@@ -6019,7 +6017,7 @@ func _rent_choices() -> Array:
 	var seen: Array = visitor.get("seen", [])
 	var out: Array = []
 	for st: Dictionary in stock:
-		if st["item"]["cat"] in wants(visitor["id"]) and not st in seen:
+		if _looks_at(String(visitor["id"]), st["item"]) and not st in seen:
 			out.append(st)
 	return out
 
@@ -6209,6 +6207,10 @@ func _request_in_stock(id: String) -> bool:
 		if not _request_for(id, st["item"]).is_empty():
 			return true
 	return false
+
+## True if buyer `id` will look at this piece: it is what they collect, or one they have asked you to find.
+func _looks_at(id: String, it: Dictionary) -> bool:
+	return it["cat"] in wants(id) or not _request_for(id, it).is_empty()
 
 ## What buyer `id` collects today. Once the lodge is open Jo buys toys too, for the guests' children's games room.
 func wants(id: String) -> Array:

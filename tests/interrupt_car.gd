@@ -50,6 +50,9 @@ func run() -> void:
 	check(it.has("secret"), "the grime off, the writing is found, rust or no rust (%.2f)" % Condition.amount(it, "corrosion"))
 	g.stop_restore()
 	await wait(1.5)
+	check(not "toys" in g.wants("decorator") and g._looks_at("decorator", it), "Jo asked for the car, so she looks at it, toys or not")
+	g.visitor = {"type": "buyer", "id": "decorator", "info": People.BUYERS["decorator"]}
+	check(g._rent_choices().any(func(c: Dictionary) -> bool: return c["item"] == it), "and it is among the pieces you can offer her")
 	print("dirt gone: says '", g.restore_state(st), "' with tools ", g.tools_owned)
 	check("rust brush" in g.restore_state(st), "and it says what is left and what it needs")
 	quit()
