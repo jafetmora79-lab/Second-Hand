@@ -2781,7 +2781,8 @@ func _at_door() -> void:
 	state = "at_door"
 	door_engaged = false
 	visits.ring()
-	feed.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	feed.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_feed_wait = 0.0
 	screen_mat.set_shader_parameter("on", 1.0)
 	create_tween().tween_method(func(v: float) -> void: screen_mat.set_shader_parameter("noise", v), 1.0, 0.0, 0.6)   ## the set warming up
 	if restoring or at_bench:
@@ -2957,9 +2958,8 @@ func _prepare_entry(new_week: bool) -> void:
 	var curtain := ShopLoading.show_on(self)
 	var fill: ColorRect = curtain["fill"]
 	var word: Label = curtain["word"]
-	# Draw the real title camera once. The warm-up has its own cameras under
-	# the same lights, so the opaque 2D curtain can skip the duplicate world pass.
-	await RenderingServer.frame_post_draw
+	# Title art is already visible. Keep the full-resolution 3D world masked
+	# behind the opaque curtain until the smaller shader passes finish.
 	var previous_mask := cine_cam.cull_mask
 	cine_cam.cull_mask = 0
 	var progress := func(f: float) -> void:
@@ -2977,8 +2977,9 @@ func _prepare_entry(new_week: bool) -> void:
 		prep.paused = true                                   ## (the opening cinematic plays smoothly: it starts once the shop is open, see _intro_over)
 	else:
 		await _start_up(scaled.call(0.0, 0.85))
-	cine_cam.cull_mask = previous_mask
 	await _warm_view_sweep(scaled.call(0.85, 1.0))
+	cine_cam.cull_mask = previous_mask
+	Perf.mark("shop views ready")
 	word.text = "Opening the shop…" if new_week else "Restoring your saved week…"
 	await RenderingServer.frame_post_draw
 	curtain["curtain"].queue_free()
@@ -2999,22 +3000,32 @@ func _warm_view_sweep(report: Callable) -> void:
 	for area: String in ["left", "front", "case"]:
 		var v := _browse_view(area)
 		poses.append([v[0], Basis.looking_at((v[1] as Vector3) - (v[0] as Vector3)), 46.0])
-	var was := cine_cam.transform
-	var was_fov := cine_cam.fov
+	# Preserve every camera angle and material variant, at a fraction of
+	# the screen area. This viewport exists only while the curtain is up.
+	var view := SubViewport.new()
+	var size := get_viewport().get_visible_rect().size
+	view.size = Vector2i(maxi(1, roundi(72.0 * size.x / maxf(1.0, size.y))), 72)
+	view.world_3d = get_viewport().find_world_3d()
+	view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(view)
+	var probe := Camera3D.new()
+	probe.near = cine_cam.near
+	probe.far = cine_cam.far
+	view.add_child(probe)
+	probe.current = true
 	Outside.light_front(false)                                ## (drawn under the lights the player will have inside: the title's lights, from the
 	Shop.light_front(shop["node"], false)                     ##  lane, make other shaders than the shop's own, which would then be built mid-turn)
-	await get_tree().process_frame
 	for i in poses.size():
+		var pose: Array = poses[i]
+		probe.transform = Transform3D(pose[1], pose[0])
+		probe.fov = float(pose[2])
+		view.render_target_update_mode = SubViewport.UPDATE_ONCE
+		await RenderingServer.frame_post_draw
 		if not is_inside_tree():
 			return
-		var pose: Array = poses[i]
-		cine_cam.transform = Transform3D(pose[1], pose[0])
-		cine_cam.fov = float(pose[2])
-		await get_tree().process_frame
 		if report.is_valid():
 			report.call(float(i + 1) / float(poses.size()))
-	cine_cam.transform = was
-	cine_cam.fov = was_fov
+	view.queue_free()
 	Outside.light_front(true)                                 ## and the title's own again
 	Shop.light_front(shop["node"], true)
 
@@ -3049,13 +3060,13 @@ func _warm_up(report: Callable = Callable(), mode: int = 0) -> void:
 	var view := SubViewport.new()
 	view.size = Vector2i(64, 64)
 	view.world_3d = get_viewport().find_world_3d()
-	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(view)
 	var eye := Camera3D.new()
 	view.add_child(eye)
 	eye.current = true
 	eye.transform = Transform3D(Basis.looking_at(Vector3(0, 1.1, -1.5) - Vector3(0, 1.62, 0.45)), Vector3(0, 1.62, 0.45))
-	var porch := Camera3D.new()
+	eye.cull_mask = Prep.WARM_LAYER
 	var people: Array = []
 	for book: Dictionary in [People.FOLK, People.PASSERS, People.BUYERS, People.STORY, People.ROBBERS]:
 		for id: String in book:
@@ -3095,20 +3106,17 @@ func _warm_up(report: Callable = Callable(), mode: int = 0) -> void:
 		add_child(f)
 		if outside:
 			People.set_layers(f, 2)
-			if feed != null:
-				feed.render_target_update_mode = SubViewport.UPDATE_ONCE
 		var t_pf := Time.get_ticks_usec()
+		Prep.draw_once(view, eye, f, f.position + Vector3.UP * 0.95)
 		await get_tree().process_frame
-		if outside:
-			await get_tree().process_frame                       ## (the porch picture takes a frame more)
 		if Perf.on:
 			print("[perf]     draw person %s: %.0f ms" % [p[1], float(Time.get_ticks_usec() - t_pf) / 1000.0])
 		Perf.add("person total (figure+frames)", t_p)
 		f.queue_free()
+		Prep.warmed["person:" + String(p[1])] = true
 		done += 1.0
 		if report.is_valid():
 			report.call(done / total)
-	porch.free()
 	Perf.mark("warm-up: people done, items start")
 	var dice := RandomNumberGenerator.new()
 	for kind: String in Items.KINDS:
@@ -3136,12 +3144,14 @@ func _warm_up(report: Callable = Callable(), mode: int = 0) -> void:
 			Dirt.show(n, it)
 			Perf.add("Dirt.show", t_s)
 			var t_f := Perf.now()
+			Prep.draw_once(view, eye, n, n.position)
 			await get_tree().process_frame
 			Perf.add("item first-draw frame", t_f)
 			if Perf.on:
 				print("[perf]     draw %s v%d: %.0f ms" % [kind, v, float(Time.get_ticks_usec() - t_f) / 1000.0])
 			Perf.add("item total", t_i)
 			n.queue_free()
+			Prep.warmed["item:%s:%d" % [kind, v]] = true
 			done += 1.0
 			if report.is_valid():
 				report.call(minf(done / total, 1.0))
@@ -3247,6 +3257,7 @@ func _build_feed() -> void:
 	add_child(feed)
 	var c := Camera3D.new()
 	c.fov = 56.0
+	feed.mesh_lod_threshold = 3.0
 	var eye := Vector3(PORCH.x + 0.5, 1.85, -4.35)          ## just under the porch roof's beam, beside the door
 	c.transform = Transform3D(Basis.looking_at(PORCH + Vector3(0.0, 1.05, 0) - eye), eye)
 	feed.add_child(c)
@@ -4181,7 +4192,16 @@ func _track_settle(delta: float) -> void:
 	_last_pos = cam.global_position
 	_last_fov = cam.fov
 
+# The small CRT keeps its last image between refreshes. Refresh the
+# visitor independently of the main camera, including while at the bench.
+var _feed_wait := 0.0
+
 func _process(delta: float) -> void:
+	if state == "at_door":
+		_feed_wait -= delta
+		if _feed_wait <= 0.0:
+			feed.render_target_update_mode = SubViewport.UPDATE_ONCE
+			_feed_wait = 1.0 / 24.0
 	_free_look_frame(delta)
 	if _look_dragging and state == "idle" and looking_at_bench() and tutor.allows("bench"):
 		to_bench()                                         ## dragging the view round to the workbench walks over to it

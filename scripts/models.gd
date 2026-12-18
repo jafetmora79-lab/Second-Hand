@@ -197,23 +197,49 @@ static func _rel(root: Node3D, n: Node3D) -> Transform3D:
 
 const SIDES := {"bottom": Vector3(0, -1, 0), "top": Vector3(0, 1, 0), "front": Vector3(0, 0, 1), "back": Vector3(0, 0, -1), "right": Vector3(1, 0, 0), "left": Vector3(-1, 0, 0)}
 
+## Cache only immutable imported shapes. Moving parts in a different pose
+## get a distinct key. No scene nodes, clue dictionaries or save data retained.
+static var _surfaces := {}
+const MAX_SURFACES := 32
+
 ## Puts each clue that says where it is ("from" a side, "at" a spot on that side as fractions of the half-size) onto the model's real surface:
 ## a ray from that side onto the mesh. Works for any model, so new Meshy models need no hand-placed coordinates.
 static func _aim_clues(root: Node3D, model: Node3D, clues: Array) -> PackedVector3Array:
-	var tris := PackedVector3Array()
-	var box := AABB()
-	var first := true
+	var key := []
+	var reusable := true
+	var meshes := []
 	for mi in model.find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
 		if m.mesh == null:
 			continue
 		var xf := _rel(root, m)
-		var faces := m.mesh.get_faces()
-		for v in faces:
-			var w: Vector3 = xf * v
-			tris.append(w)
-			box = AABB(w, Vector3.ZERO) if first else box.expand(w)
-			first = false
+		meshes.append(m.mesh)
+		key.append([m.mesh.resource_path, xf])
+		if m.mesh.resource_path.is_empty():
+			reusable = false
+	var surface: Dictionary = _surfaces.get(key, {}) if reusable else {}
+	if surface.is_empty():
+		var points := PackedVector3Array()
+		var bounds := AABB()
+		for i in meshes.size():
+			var mesh: Mesh = meshes[i]
+			var transform: Transform3D = key[i][1]
+			var faces: PackedVector3Array = transform * mesh.get_faces()
+			if faces.is_empty():
+				continue
+			if points.is_empty():
+				bounds = AABB(faces[0], Vector3.ZERO)
+			points.append_array(faces)
+			for v: Vector3 in faces:
+				bounds = bounds.expand(v)
+		surface = {"tris": points, "bounds": bounds, "hits": {}}
+		if reusable:
+			if _surfaces.size() >= MAX_SURFACES:
+				_surfaces.erase(_surfaces.keys()[0])
+			_surfaces[key] = surface
+	var tris: PackedVector3Array = surface["tris"]
+	var box: AABB = surface["bounds"]
+	var hits: Dictionary = surface["hits"]
 	var c0 := box.get_center()
 	var half := box.size * 0.5
 	for c: Dictionary in clues:
@@ -221,6 +247,10 @@ static func _aim_clues(root: Node3D, model: Node3D, clues: Array) -> PackedVecto
 			continue
 		var n: Vector3 = SIDES[c["from"]]
 		var at: Vector2 = c.get("at", Vector2.ZERO)
+		var point := [n, at]
+		if hits.has(point):
+			c.merge(hits[point], true)
+			continue
 		var ua := Vector3(1, 0, 0) if absf(n.x) < 0.5 else Vector3(0, 0, 1)
 		var va := Vector3(0, 0, 1) if absf(n.y) > 0.5 else Vector3(0, 1, 0)
 		# straight in from that side; if the ray slips past the model (a hole, a thin part), look a little further round the spot
@@ -238,6 +268,7 @@ static func _aim_clues(root: Node3D, model: Node3D, clues: Array) -> PackedVecto
 		c["pos"] = hit if hit != Vector3.INF else c0 + n * n.abs().dot(half)
 		c["normal"] = n
 		c["on_surface"] = hit != Vector3.INF                     ## false: the ray missed the model, the clue would float (tests check this)
+		hits[point] = {"pos": c["pos"], "normal": n, "on_surface": c["on_surface"]}
 	return tris
 
 ## The nearest point where a ray meets the triangles, or INF.

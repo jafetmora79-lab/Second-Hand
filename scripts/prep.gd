@@ -53,6 +53,7 @@ func _ready() -> void:
 	_eye = Camera3D.new()
 	_view.add_child(_eye)
 	_eye.current = true
+	_eye.cull_mask = WARM_LAYER
 	_eye.transform = Transform3D(Basis.looking_at(Vector3(0, 1.1, -1.5) - Vector3(0, 1.62, 0.45)), Vector3(0, 1.62, 0.45))
 
 ## The tutorial's first caller and piece come first, then the rest of the cast and the pieces, copies last.
@@ -151,6 +152,10 @@ func _input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	if paused or game == null or not is_instance_valid(game):
 		return
+	# Web loads are synchronous even at stage zero. Never start the NEXT
+	# visitor while the current one crosses the window or during a shot.
+	if game.state in ["intro", "walking"] or (game.ui != null and game.ui.cinema):
+		return
 	if look_ahead_only:
 		if not OS.has_feature("web") and game.state == "idle" and not game.restoring and not game.at_bench and delta <= SLACK_FRAME:
 			_prefetch_one()
@@ -181,7 +186,7 @@ func _process(delta: float) -> void:
 	if _rest > 0.0:
 		_rest -= delta
 		return
-	if delta > SLACK_FRAME and int(_cur.get("at", 0)) > 0:
+	if delta > SLACK_FRAME:
 		return                                              ## the game is struggling right now: not on top of that
 	var pr := int(_cur.get("priority", LATER))
 	if pr > LATER and Time.get_ticks_msec() - _last_input < 2500:
@@ -213,8 +218,8 @@ func _stage() -> Dictionary:
 
 ## A screen the player is reading (the morning's post, the ledger lesson) hides a burst of work: stages run back to back, a slice of
 ## each frame, with none of the usual waiting for a quiet moment.
-const BURST_US := 24000
-const LESSON_BURST_US := 45000          ## (the ledger lesson: a still page, nothing to hitch)
+const BURST_US := 4500
+const LESSON_BURST_US := 8000          ## (the ledger lesson: a still page, nothing to hitch)
 func _burst() -> bool:
 	return game.ui.reading() or game.tutor.step_id() in ["ledger", "ledger_close"]
 
@@ -317,7 +322,24 @@ func _p_files(task: Dictionary, data: Array) -> bool:
 		_request(portrait)
 		task["asked"] = true
 		return true
-	return not (_fetched(model) and _fetched(portrait))
+	if not task.has("model_ready"):
+		if not _fetched(model):
+			return true
+		task["model_ready"] = true
+		if OS.has_feature("web"):
+			return true
+	return not _fetched(portrait)
+
+# Keep the original bits for lighting. Only the temporary models also
+# have this bit, so warming one mesh never redraws the town behind it.
+const WARM_LAYER := 1 << 18
+
+static func draw_once(view: SubViewport, eye: Camera3D, model: Node3D, center: Vector3) -> void:
+	for child in model.find_children("*", "GeometryInstance3D", true, false):
+		var geometry := child as GeometryInstance3D
+		geometry.layers |= WARM_LAYER
+	eye.position = center + Vector3(0, 0, 1.65)
+	view.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 func _p_draw(task: Dictionary, data: Array) -> bool:
 	var info: Dictionary = data[0]
@@ -329,10 +351,7 @@ func _p_draw(task: Dictionary, data: Array) -> bool:
 	game.add_child(f)
 	if outside:
 		People.set_layers(f, 2)
-		if game.feed != null:
-			game.feed.render_target_update_mode = SubViewport.UPDATE_ONCE
-	if not outside:
-		_view.render_target_update_mode = SubViewport.UPDATE_ONCE
+	draw_once(_view, _eye, f, f.position + Vector3.UP * 0.02)
 	task["node"] = f
 	return false
 
@@ -366,6 +385,8 @@ func _i_wait(task: Dictionary, data: Array) -> bool:
 			if not task.has("got"):
 				task["got"] = {}
 			task["got"][p] = true
+			if OS.has_feature("web"):
+				return true
 	return false
 
 func _i_begin(task: Dictionary, _data: Array) -> bool:
@@ -387,9 +408,9 @@ func _i_draw(task: Dictionary, data: Array) -> bool:
 	n.position = Shop.MAT + Vector3(0, -0.02, 0)             ## inside the counter's top: drawn, never seen
 	n.scale = Vector3.ONE * 0.02
 	game.add_child(n)
-	_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 	if int(data[1]) == 0:
 		Dirt.show(n, task["it"])
+	draw_once(_view, _eye, n, n.position)
 	return false
 
 func _drop(task: Dictionary) -> bool:

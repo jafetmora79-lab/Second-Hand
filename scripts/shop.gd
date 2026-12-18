@@ -95,6 +95,38 @@ static func _box(root: Node3D, pos: Vector3, size: Vector3, m: Material) -> Mesh
 	root.add_child(mi)
 	return mi
 
+## Combine only fixed, opaque construction pieces. Keep separate rooms and
+## materials so the renderer can still cull walls independently. No doors,
+## glass, moving parts or tools are included.
+static func _batch_fixtures(holder: Node3D) -> void:
+	var groups := {}
+	for child in holder.get_children():
+		var part := child as MeshInstance3D
+		if part == null or part.get_child_count() != 0 or not part.visible:
+			continue
+		if not (part.mesh is BoxMesh or (part.mesh is ArrayMesh and holder.name.begins_with("Wall"))):
+			continue
+		var mat := part.material_override as BaseMaterial3D
+		if mat == null or mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+			continue
+		var key := [mat, part.mesh.get_class()]
+		if not groups.has(key):
+			groups[key] = []
+		groups[key].append(part)
+	for key: Array in groups:
+		var parts: Array = groups[key]
+		if parts.size() < 3:
+			continue
+		var batch := SurfaceTool.new()
+		for part: MeshInstance3D in parts:
+			batch.append_from(part.mesh, 0, part.transform)
+		var joined := MeshInstance3D.new()
+		joined.mesh = batch.commit()
+		joined.material_override = key[0]
+		holder.add_child(joined)
+		for part: MeshInstance3D in parts:
+			part.free()
+
 static func build(root: Node3D) -> Dictionary:
 	var shop := Node3D.new()
 	shop.name = "Shop"
@@ -301,6 +333,8 @@ static func build(root: Node3D) -> Dictionary:
 	_dress(shop)
 	_barrier(shop)
 	_workstation(shop)
+	for section: String in ["WallFront", "WallRear", "WallLeft", "WallRight", "Barrier", "Workstation"]:
+		_batch_fixtures(shop.get_node(section))
 	var props := _furnish(shop)
 	return {"node": shop, "window_light": cold, "shelves": shelves, "shelf_meta": shelf_meta, "decor": case_spots, "lamp": lamp, "door": hinge, "lock_led": lock_led, "sign": sign,
 		"desk_lamp": props["desk_lamp"], "clock_hands": props["clock_hands"]}
