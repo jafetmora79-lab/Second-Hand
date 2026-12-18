@@ -792,6 +792,11 @@ func _break_in() -> void:
 	ui.toast("Someone is forcing the door!")
 	buzz_in(true)
 
+func _leaving_lane(caller: Node3D) -> void:
+	# The next countdown starts now, but the outgoing figure is still visible through the window.
+	prep.departing = caller
+	_encounter_over()
+
 func _encounter_over() -> void:
 	talk_focus = false                                    ## nobody to look at: free look again
 	monitor_view = false
@@ -1093,7 +1098,7 @@ func _walk_off() -> void:
 	tw.tween_interval(0.8)
 	tw.tween_property(f, "position", lane_out, lane_out.distance_to(PORCH) / WALK_SPEED)
 	tw.tween_callback(func() -> void: f.look_at(STREET + Vector3(0, 0, -0.799), Vector3.UP, true))
-	tw.tween_callback(_encounter_over)                      ## off the step: the next caller may be on the way
+	tw.tween_callback(_leaving_lane.bind(f))                      ## off the step: the next caller may be on the way
 	tw.tween_property(f, "position", STREET + Vector3(0, 0, -0.8), STREET.distance_to(LANE) / WALK_SPEED)
 	tw.tween_callback(func() -> void:
 		if is_instance_valid(f):
@@ -2969,8 +2974,9 @@ func _prepare_entry(new_week: bool) -> void:
 	var scaled := func(a: float, b: float) -> Callable:               ## the bar's share of one stage: from `a` to `b`
 		return func(f: float) -> void: progress.call(a + (b - a) * f)
 	if new_week and not tiered:
-		await _warm_up(scaled.call(0.0, 0.85), 1)
-		Perf.mark("first caller and antique ready")
+		# Web model loads block the main thread. Warm the cast here, but still defer non-core antiques.
+		await _warm_up(scaled.call(0.0, 0.85), 1, OS.has_feature("web"))
+		Perf.mark("opening assets ready")
 		prep.look_ahead_only = false                         ## the rest of the cast and the antiques are prepared a stage at a time
 		prep_on = true                                       ## (during the opening, and then for whoever is next at the door), never at once
 		prep.boot_rest()
@@ -3063,7 +3069,7 @@ func _warm_behind_curtain() -> void:
 ## (Its figures stand T-posed on the porch and at the counter for a moment each, and its pieces on the mat: the curtain above hides
 ## them, as it hides the stalls.)
 ## `mode`: 0 everything, 1 only what the menu and the tutorial's first caller need, 2 everything else (after the late pack is mounted).
-func _warm_up(report: Callable = Callable(), mode: int = 0) -> void:
+func _warm_up(report: Callable = Callable(), mode: int = 0, all_callers: bool = false) -> void:
 	var view := SubViewport.new()
 	view.size = Vector2i(64, 64)
 	view.world_3d = get_viewport().find_world_3d()
@@ -3077,7 +3083,7 @@ func _warm_up(report: Callable = Callable(), mode: int = 0) -> void:
 	var people: Array = []
 	for book: Dictionary in [People.FOLK, People.PASSERS, People.BUYERS, People.STORY, People.ROBBERS]:
 		for id: String in book:
-			if mode == 0 or (mode == 1) == CORE_PEOPLE.has(id):
+			if all_callers or mode == 0 or (mode == 1) == CORE_PEOPLE.has(id):
 				people.append([book[id], id])
 	var total := float(people.size())
 	for kind: String in Items.KINDS:
@@ -3451,7 +3457,7 @@ func _leave(text: String, hurry: bool = false) -> void:
 	## pass on the lane, the near side theirs) while this one walks on out of sight
 	var lane_out := LANE + Vector3(0, 0, -0.8)
 	_walk(tw, f, PORCH, [lane_out], WALK_SPEED / k)
-	tw.tween_callback(_encounter_over)
+	tw.tween_callback(_leaving_lane.bind(f))
 	_walk(tw, f, lane_out, [STREET + Vector3(0, 0, -0.8)], WALK_SPEED / k)
 	tw.tween_callback(func() -> void:
 		if is_instance_valid(f):

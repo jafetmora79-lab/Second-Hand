@@ -18,6 +18,7 @@ const REST_MIN := 0.05                     ## seconds to rest after a stage at t
 const SLACK_FRAME := 0.05                  ## a frame this slow is already a stutter: let it pass before more work
 
 var game: Node3D
+var departing: Node3D
 var look_ahead_only := false
 # Only the next three scheduled callers. Release references as their visits pass.
 var _upcoming_paths: Array[String] = []
@@ -154,7 +155,7 @@ func _process(delta: float) -> void:
 		return
 	# Web loads are synchronous even at stage zero. Never start the NEXT
 	# visitor while the current one crosses the window or during a shot.
-	if game.state in ["intro", "walking"] or (game.ui != null and game.ui.cinema):
+	if is_instance_valid(departing) or game.state in ["intro", "walking"] or (game.ui != null and game.ui.cinema):
 		return
 	# Keep synchronous model loads out of the guided arrival and first conversation.
 	if game.tutor != null and game.tutor.active() and game.tutor.tag == "tour" and game.tutor.step_id() not in ["ledger", "ledger_close"]:
