@@ -158,16 +158,16 @@ static func tour(g: Node3D) -> Array:
 			"icons": func() -> Array: return ["mouse_drag"] if g._drag_look() else [],
 			"when": func() -> bool: return g.state in ["idle", "walking"] and g.cue_over(), "done": func() -> bool: return m.get("looked", false) or g.state == "at_door"},
 		{"id": "door", "allow": ["monitor"], "icons": [], "world": monitor, "enter": func() -> void: g.call_first_customer(),
-			"text": "Someone's at the door. Check the monitor: the best part of the shop deal was this very expensive new security camera. Almost nobody has one.",
+			"text": "The bell! Check the porch monitor to see who's outside.",
 			"when": func() -> bool: return g.state == "at_door",   ## (not while they are still on the path)
 			"done": func() -> bool: return g.door_engaged or m.get("admitted", false) or gone.call()},
 		{"id": "admit", "dim": false, "allow": ["admit", "monitor"], "icons": ["mouse_left"],
-			"text": "Choose Let them in to invite your first customer to the counter.",
+			"text": "Choose Let them in to meet Amos.",
 			"target": func() -> Rect2: return _button(g.ui._actions, act("Let them in")),
 			"done": func() -> bool: return m.get("admitted", false) or gone.call()},
 		{"id": "arrive", "allow": [], "text": "", "done": func() -> bool: return g.state in ["talk", "inspect", "haggle"] or gone.call()},
 		{"id": "talk", "dim": false, "allow": ["ask"],
-			"text": "Ask Amos a question. Conversation can reveal where a piece came from and build trust.",
+			"text": "Ask Amos about the box. Its history matters, and listening builds trust.",
 			"when": func() -> bool: return g.ui._choices.visible,
 			"target": func() -> Rect2:
 				var choices: Array = g.talk_choices()
@@ -184,7 +184,7 @@ static func tour(g: Node3D) -> Array:
 		{"id": "turn", "allow": piece, "text": inspecting.call("Drag the music box to see it from another angle."), "icons": func() -> Array: return ["mouse_drag"] if in_hand.call() else ["mouse_left"],
 			"target": func() -> Rect2: return Rect2() if in_hand.call() else pick_up.call(),
 			"done": func() -> bool: return m.get("turned", false) or gone.call()},
-		{"id": "works", "allow": ["part"] + piece, "text": inspecting.call("Right-click the winding key to test the music box. The result goes into your appraisal."),
+		{"id": "works", "allow": ["part"] + piece, "text": inspecting.call("Right-click the winding key. Listen for a fault you can bargain over."),
 			"icons": func() -> Array: return ["mouse_right"] if in_hand.call() else ["mouse_left"],
 			"target": func() -> Rect2: return Rect2() if in_hand.call() else pick_up.call(),
 			"world": func() -> Vector3: return _key_spot(g) if in_hand.call() else Vector3.INF,
@@ -209,7 +209,7 @@ static func tour(g: Node3D) -> Array:
 				g.set_eye(false)
 				if g.lens_up:
 					g.toggle_lens(), "dim": false, "allow": ["offer", "lens", "eye"] + piece, "icons": ["mouse_left"],
-			"text": "Appraisal Notes record your findings and estimate a resale range. Asking is Amos’s price. Choose Make an offer to start negotiating.",
+			"text": "Value is your resale estimate. Asking is Amos’s price. Select Make an offer.",
 			"when": func() -> bool: return g.state == "inspect" or g.state == "haggle",
 			"target": func() -> Rect2: return _button(g.ui._inspect, "Offer"),
 			"done": func() -> bool: return g.state == "haggle" or gone.call()},
@@ -238,7 +238,7 @@ static func tour(g: Node3D) -> Array:
 				return Rect2(),
 			"when": func() -> bool: return g.state == "haggle" or gone.call(), "done": gone},
 		{"id": "ledger", "hold": true, "allow": ["ledger"], "icons": ["key:L"],
-			"text": "Your ledger (L) lies on the counter. Open it: every piece you buy and sell is written in it.",
+			"text": "Open the ledger (L) to check your purchases and rent.",
 			"world": func() -> Vector3: return Vector3(-0.6, Shop.COUNTER_TOP + 0.05, -0.57),
 			"when": func() -> bool: return g.state == "idle",
 			"done": func() -> bool: return g.purchases.is_empty() or g.ui._ledger != null},
@@ -246,10 +246,10 @@ static func tour(g: Node3D) -> Array:
 			"text": func() -> String:
 				if not g.stock_ready():
 					return "Filing the stock… one moment."
-				return "Have a look through the pages, then close it.",
+				return "Close the ledger to start cleaning.",
 			"done": func() -> bool: return g.ui._ledger == null and g.stock_ready()},
 		{"id": "ready", "hold": true, "dim": false, "allow": ["*"], "icons": ["key:E"],
-			"text": "That's the shop's day-to-day. Now take your music box to the workbench (E) and we'll clean it.",
+			"text": "Go to the workbench (E). A clean box can fetch a better price.",
 			"when": func() -> bool: return g.state == "idle",
 			"done": func() -> bool: return g.at_bench},
 	]

@@ -28,6 +28,8 @@ void vertex() {
 	vec3 seed = vec3(chance(INSTANCE_ID, 0), chance(INSTANCE_ID, 1), chance(INSTANCE_ID, 2));
 	float speed = mix(0.55, 1.2, chance(INSTANCE_ID, 3));
 	vec3 p = seed * fall_box + vec3(0.22, -speed, 0.06) * TIME;
+	// A slow gust moves groups of flakes together without another particle system.
+	p.x += sin(TIME * 0.43 + seed.z * 2.0) * (0.34 + 0.38 * seed.y);
 	p.x += sin(TIME * 0.9 + seed.y * 40.0) * 0.18;		// each flake wavers on its own
 	p.z += cos(TIME * 0.7 + seed.x * 40.0) * 0.15;
 	vec3 eye = INV_VIEW_MATRIX[3].xyz;

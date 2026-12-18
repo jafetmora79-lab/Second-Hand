@@ -167,6 +167,14 @@ func _crossfade(what: String, fade: float) -> void:
 	if fade > 0.0:
 		create_tween().tween_property(p, "volume_db", MUSIC_DB, fade).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
+## Let the winter wind rise and fall without retriggering the room loop.
+var _gust_phase := 0.0
+
+func _process(delta: float) -> void:
+	if _room.playing:
+		_gust_phase += delta
+		_room.volume_db = -6.0 + 1.8 * sin(_gust_phase * 0.43) + 0.7 * sin(_gust_phase * 0.91)
+
 func _room_on(on: bool) -> void:
 	if on and not _room.playing:
 		_room.stream = _stream(SFX_DIR + "room.wav")

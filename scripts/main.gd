@@ -860,6 +860,14 @@ func _schedule_next() -> void:
 	_balance_queue()
 	visits.tier = _pace_tier()
 	visits.schedule(true)
+	_hurry_first_buyer()
+
+## Keep the normal buyer pool and prices. Protect the lesson, then shorten just the first wait.
+func _hurry_first_buyer() -> void:
+	if day != 1 or day_log["sold"] != 0 or visits.hours != "open" or visits.next_in <= 0.0:
+		return
+	if not queue.is_empty() and queue[0]["type"] == "buyer" and not stock.is_empty():
+		visits.next_in = minf(visits.next_in, 5.0 * visits.scale)
 
 ## Who is called next follows what the shop holds and has: with things on the shelves a buyer comes (all the sooner if the till is
 ## low); with bare shelves and money in hand, a seller. The day's queue is moved or topped up (a few extra callers at most, and none
@@ -1526,6 +1534,7 @@ func start_restore(st: Dictionary) -> void:
 	tw.tween_callback(func() -> void:
 		if restoring and restore_st == st:
 			_bench_ready = true)
+	bench_tools.metal_finish = "tarnish" in Condition.layers(st["item"]) or "corrosion" in Condition.layers(st["item"])
 	bench_tools.item_body = n.get_node_or_null("Hit") as CollisionObject3D
 	_bench_tool_reach = reach_of(n) * FrontierBench.bench_size
 	Models.set_floor(n, Shop.COUNTER_TOP + 0.03)
@@ -1668,16 +1677,18 @@ func _finish_session() -> void:
 	if gain <= 0 and not pristine:
 		said = "Looks better, at least."
 	ui.think(said, 3.4)
-	ui.show_result(pristine, before, after, gain)
+	ui.show_result(pristine, before, after, gain, int(_session.get("parts", 0)))
 	Sound.play("clink", -6.0)
 	Sound.play("clue", -9.0)
 	get_tree().create_timer(3.4, false).timeout.connect(func() -> void:
 		if restoring and restore_st == st and _finishing:
 			stop_restore()
 			if first_piece:
+				_hurry_first_buyer()
 				to_counter()
 				get_tree().create_timer(1.6, false).timeout.connect(func() -> void:
-					ui.think("That's the lesson done. The shop is yours now: good luck!", 4.0)))
+					if state == "idle" and day == 1 and not stock.is_empty():
+						ui.think("When a buyer calls, compare their offer with your costs.", 3.0)))
 
 ## How a finished piece is shown to the camera looking down at it: the face that matters tipped up toward it. That is its front, or, if it
 ## is longer front to back than across (a gun, a car), its side (turned a quarter so its length runs across the view); a flat piece is left
@@ -2019,6 +2030,11 @@ func _pay_materials(cost: int, what: String) -> bool:
 	ui.cash(-cost)
 	day_log["spent"] += cost
 	day_log["parts"] = int(day_log.get("parts", 0)) + cost
+	var receipt: Dictionary = restore_st.get("record", {})
+	if not receipt.is_empty():
+		receipt["parts"] = int(receipt.get("parts", 0)) + cost
+	if not _session.is_empty():
+		_session["parts"] = int(_session.get("parts", 0)) + cost
 	return true
 
 ## The bench's note while you stand at it, with nothing in your hands.
@@ -2054,12 +2070,41 @@ func order_kit(id: String) -> bool:
 	_bench_shown = false
 	return true
 
+## Keep purchase price and cash flow intact. Parts follow the piece through the existing save record.
+func piece_cost(st: Dictionary) -> int:
+	return int(st["paid"]) + int(st.get("record", {}).get("parts", 0))
+
+func trade_notes() -> Array:
+	var lines := []
+	var best := 0
+	var winner := ""
+	for rec: Dictionary in purchases:
+		if rec.get("sold_day", 0) != day or int(rec.get("sold_for", 0)) <= 0:
+			continue
+		var net := int(rec["sold_for"]) - int(rec["paid"]) - int(rec.get("parts", 0))
+		lines.append("%s   $%d sale - $%d paid - $%d parts = $%d" % [rec["name"], rec["sold_for"], rec["paid"], rec.get("parts", 0), net])
+		if net > best:
+			best = net
+			winner = rec["name"]
+	if best > 0:
+		lines.push_front("Best sale today: %s (+$%d)" % [winner, best])
+	var highest := -1
+	var top := ""
+	for st: Dictionary in stock:
+		var estimate := value_range(st["item"])
+		if estimate.x + estimate.y > highest:
+			highest = estimate.x + estimate.y
+			top = "%s ($%d-$%d)" % [st["item"]["name"], estimate.x, estimate.y]
+	if top != "":
+		lines.push_front("Highest estimate on display: " + top)
+	return lines
+
 ## After a sale: what it cost, what it fetched, and what the rent still asks.
 func _sale_note(price: int, paid: int) -> void:
 	var gain := price - paid
 	var due := next_rent_day(day)
 	var when := "tonight" if due == day else "on day %d" % due
-	ui.toast("Paid $%d, sold for $%d: %s$%d.  In the till: $%d. Rent of $%d is due %s." % [paid, price, "profit +" if gain >= 0 else "loss -", absi(gain), money, rent_for(due), when])
+	ui.toast("Cost $%d, sold for $%d: %s$%d.  In the till: $%d. Rent of $%d is due %s." % [paid, price, "profit +" if gain >= 0 else "loss -", absi(gain), money, rent_for(due), when])
 
 ## The word across the screen when a deal is struck. A purchase is judged by your own appraisal, never by what the piece really
 ## is, so it gives no copy away.
@@ -2548,6 +2593,11 @@ func _push_light(force: bool = false) -> void:
 	if force or absf(day_time - _lit_time) > 0.0012:
 		_lit_time = day_time
 		Outside.set_time(day_time)
+		if shop.has("window_light"):
+			var window: OmniLight3D = shop["window_light"]
+			var dusk := smoothstep(0.55, 0.95, day_time)
+			window.light_energy = lerpf(0.85, 0.32, dusk)
+			window.light_color = Color(0.63, 0.79, 1.0).lerp(Color(0.42, 0.57, 1.0), dusk)
 
 const HOUR_RATE := 1.4 / 60.0              ## game hours a real second: the day's 12 hours in about 8.5 minutes, held to the callers' pace below
 const NIGHT_RATE := 8.0                    ## the evening after the last caller (or closing early) runs this many times faster, to dark
@@ -2555,10 +2605,25 @@ const NIGHT_RATE := 8.0                    ## the evening after the last caller 
 ## Each frame: the one clock. It flows by itself, but never past where the day has got to by its callers (dusk comes with the last, as
 ## it always did) and catches up smoothly if it is behind them; it holds while the tutorial runs, and in the title, the shots and the
 ## menus (the tree is paused in a menu, and a long frame, a hidden tab, is not a jump). The hands and the sky are both set from it.
+var _tick_wait := 1.0
+
+func _shelf_tick(delta: float) -> void:
+	_tick_wait -= delta
+	if _tick_wait > 0.0:
+		return
+	_tick_wait = 1.0
+	for st: Dictionary in stock:
+		var watch: Dictionary = st["item"]
+		if watch.get("kind") == "pocket_watch" and Condition.working(watch)[0] == "good":
+			Sound.play("mech_tick", -29.0, 0.88)
+			return
+
 func _clock_frame(delta: float) -> void:
 	var dt := minf(delta, 0.1)
 	var running: bool = state in ["idle", "walking", "at_door", "talk", "inspect", "haggle", "sell", "robbery", "refused", "story"] 		and not ui.cinema and menus.open == "" and not (tutor != null and tutor.active() and tutor.tag == "tour")
 	if running:
+		if state == "idle" and not restoring and not at_bench and not stock.is_empty():
+			_shelf_tick(dt)
 		if _night:
 			game_hour = minf(game_hour + HOUR_RATE * NIGHT_RATE * dt, 20.0)
 		else:
@@ -3253,7 +3318,14 @@ func _arrived() -> void:
 		if hello == "" and not visitor.get("tutorial", false) and _ordinary(id, "greet"):
 			hello = _frontier_line(id, "frontier_intro", item)
 		if hello == "":
-			hello = _line(id, "greet")
+			if id == "trapper" and day > 1 and _ordinary(id, "greet") and not r.get("box_recalled", false):
+				for receipt: Dictionary in purchases:
+					if receipt.get("amos_box", false):
+						hello = "Did that music box find a good home? My brother used to wind it every Christmas." if receipt["status"] == "sold" else "Still got my brother's music box? He'd wind it every Christmas."
+						r["box_recalled"] = true
+						break
+			if hello == "":
+				hello = _line(id, "greet")
 		var text := "\"%s\"" % hello
 		if not visitor.has("story") and not visitor.get("epilogue", false):
 			if DialogueManager.dice(_ctx(id), id, "aside?").randf() < 0.5:     ## now and then, what's going on in town
@@ -4389,6 +4461,7 @@ func examine(at: Vector2) -> bool:
 	if c.get("fake", false):
 		_caught_fake(item)
 	ui.refresh_inspect(item)
+	ui.highlight_estimate()
 	return true
 
 ## Something new has been found (it is already in the piece's notes): a sound, a thought, and for a detail that matters a look at it
@@ -4405,6 +4478,8 @@ func discovered(c: Dictionary) -> void:
 	var said := Expert.observed(String(it.get("kind", "")), c)
 	if said == "":
 		said = String(c.get("text", ""))
+	if c.get("story", "") == "box":
+		said = '“To Edward, Christmas 1931.” E.H... Could this be the box from the Harlan estate?'
 	var secs := clampf(1.4 + said.length() * 0.045, 2.2, 6.0)
 	ui.think(said, secs)
 	if state == "inspect" and not restoring and c.has("pos") and not c.get("ear_only", false) and not c.get("heard", false):
@@ -5641,6 +5716,8 @@ func _buy(price: int) -> void:
 		if c["id"] in item["found"]:
 			found.append(String(c["text"]))
 	var bought := {"name": String(item["name"]), "kind": String(item["kind"]), "from": String(info["name"]), "day": day, "paid": price, "status": "shelf", "findings": found}
+	if item.get("story", "") == "box" and visitor["id"] == "trapper":
+		bought["amos_box"] = true
 	bought["ledger_variant"] = ledger_variant(item)
 	_record_ledger_variant(item)
 	purchases.append(bought)
@@ -5873,7 +5950,7 @@ func offer_piece(st: Dictionary) -> void:
 	visitor.erase("asked_more")
 	## [placeholder line, for the owner's own words] they look it over and name their price
 	_say(info["name"], "(They'd pay $%d for the %s.)" % [price, String(it["name"]).to_lower()])
-	ui.show_offer_price(price, int(st["paid"]), true)
+	ui.show_offer_price(price, piece_cost(st), true)
 
 ## Asking a townsperson for more, once: they pay about 15% more if they trust you enough and it is still within their purse; if not,
 ## they put it down and go. (Trust 60, the usual, is about an even chance; a friend more, a wary one less.)
@@ -5896,7 +5973,7 @@ func offer_more() -> void:
 	visitor["deal_price"] = more
 	## [placeholder line, for the owner's own words] they agree to the higher price
 	_say(info["name"], "(They think it over, then nod: $%d.)" % more)
-	ui.show_offer_price(more, int(st["paid"]), false)
+	ui.show_offer_price(more, piece_cost(st), false)
 
 func offer_accept() -> void:
 	if not visitor.has("deal"):
@@ -5913,13 +5990,14 @@ func offer_accept() -> void:
 	week_profit += price - int(deal["paid"])
 	var sold: Dictionary = deal.get("record", {})
 	sold["status"] = "sold"
+	sold["sold_day"] = day
 	sold["sold_for"] = price
 	sold["to"] = String(visitor["info"]["name"])
 	_rec(visitor["id"])["sold_to_them"] = int(_rec(visitor["id"])["sold_to_them"]) + 1
 	_trust(visitor["id"], 3)
-	_stamp_sale(price, int(deal["paid"]))
+	_stamp_sale(price, piece_cost(deal))
 	ui.cash(price)
-	_sale_note(price, int(deal["paid"]))
+	_sale_note(price, piece_cost(deal))
 	if deal["node"] != null and is_instance_valid(deal["node"]):
 		(deal["node"] as Node3D).queue_free()
 	stock.erase(deal)
@@ -5947,6 +6025,11 @@ func _buyer_arrived(info: Dictionary) -> void:
 	var req := "" if named != "" else _try_line(id, "request")     ## a standing order, a commission, or how it all turned out
 	if req != "":
 		text += "\n\"%s\"" % req
+	if day == 1 and day_log["sold"] == 0 and named == "" and req == "" and choices.size() == 1 and choices[0]["item"].get("kind") == "music_box":
+		var request := "A music box would suit the lodge. May I see yours?" if id == "decorator" else "Is that a music box on the shelf? May I see it?"
+		_say(info["name"], text + '\n\"%s\"' % request)
+		ui.show_present_choices(choices)
+		return
 	if choices.is_empty():
 		visitor["tx"] = "declined"
 		_say(info["name"], text + "\n\"%s\"" % _line(id, "empty"))
@@ -5993,11 +6076,15 @@ func present(st: Dictionary) -> void:
 	ask = maxi(5, roundi(worth * float(info["pays"]) * good_name * rng.randf_range(0.85, 1.05) / 5.0) * 5)
 	patience = int(info["patience"])
 	var remarks := ""
+	if it.get("story", "") == "box" and "dedication" in it.get("found", []):
+		remarks = '\"Christmas 1931... I wonder who Edward was.\"\n'
+	elif it.get("restored", false) and not FrontierItems.has_kind(it["kind"]):
+		remarks = '\"Someone took good care of this.\"\n'
 	for moment: String in ["frontier_restored", "frontier_mended"]:
 		var said := _frontier_line(id, moment, it)
 		if said != "":
 			remarks += "\"%s\"\n" % said
-	_say(info["name"], remarks + "\"%s\"\n(You paid $%d.)" % [_line(id, "offer"), st["paid"]])
+	_say(info["name"], remarks + "\"%s\"\n(Your cost: $%d.)" % [_line(id, "offer"), piece_cost(st)])
 	ui.show_buyer_actions(ask)
 
 func sell_accept() -> void:
@@ -6014,6 +6101,7 @@ func sell_accept() -> void:
 	day_log["profit"] += ask - int(deal["paid"])
 	var sold: Dictionary = deal.get("record", {})
 	sold["status"] = "sold"
+	sold["sold_day"] = day
 	sold["sold_for"] = ask
 	sold["to"] = String(visitor["info"]["name"])
 	if it.has("story"):
@@ -6032,9 +6120,9 @@ func sell_accept() -> void:
 	visitor["tx"] = "sold"
 	visitor["sold_name"] = String(it["name"])
 	week_profit += ask - int(deal["paid"])
-	_stamp_sale(ask, int(deal["paid"]))
+	_stamp_sale(ask, piece_cost(deal))
 	ui.cash(ask)
-	_sale_note(ask, int(deal["paid"]))
+	_sale_note(ask, piece_cost(deal))
 	if deal["node"] != null and is_instance_valid(deal["node"]):
 		(deal["node"] as Node3D).queue_free()
 	stock.erase(deal)
@@ -6434,6 +6522,7 @@ func _hand_over(st: Dictionary, price: int, to: String) -> void:
 		week_profit += price - int(st["paid"])
 	var rec: Dictionary = st.get("record", {})
 	rec["status"] = "sold"
+	rec["sold_day"] = day
 	rec["sold_for"] = price
 	rec["to"] = to
 	story.moved(String(st["item"]["story"]), "mercer", day, to, price)
@@ -6448,13 +6537,18 @@ func _hand_over(st: Dictionary, price: int, to: String) -> void:
 func _case_frame() -> void:
 	if not story.on() or story.over():
 		return
-	var seen: Array = stock.map(func(st: Dictionary) -> Dictionary: return st["item"])
-	if not item.is_empty():
-		seen.append(item)
-	for it: Dictionary in seen:
-		var source := story.looked(it)
-		if source != "":
-			ui.toast("Written in your private notes: %s." % String(Story.CATEGORY_NAMES[Story.SOURCES[source][0]]).to_lower())
+	for st: Dictionary in stock:
+		if st["item"].has("story"):
+			_note_evidence(st["item"])
+	if item.has("story"):
+		_note_evidence(item)
+
+func _note_evidence(it: Dictionary) -> void:
+	var source := story.looked(it)
+	if source == "box_inscription":
+		ui.toast("E.H. The Harlan inventory lists this very box. See your private notes.")
+	elif source != "":
+		ui.toast("Written in your private notes: %s." % String(Story.CATEGORY_NAMES[Story.SOURCES[source][0]]).to_lower())
 
 ## From the ledger: ask Sheriff Reed to call. Today if the shop is still open to callers, otherwise tomorrow.
 func send_word() -> void:

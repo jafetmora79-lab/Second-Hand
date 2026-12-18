@@ -40,7 +40,8 @@ func run() -> void:
 		var stock := {"item": item, "node": node, "slot": slot, "paid": 40, "record": {}}
 		game.stock.append(stock)
 		game.start_restore(stock)
-		await create_timer(0.7).timeout
+		await create_timer(game.TO_BENCH_SECS + 0.15).timeout
+		check(game._bench_ready, kind + " finished the trip to the mat")
 		if not game.restoring:
 			check(false, kind + " reaches the workbench")
 			continue

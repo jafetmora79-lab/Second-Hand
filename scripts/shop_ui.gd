@@ -801,6 +801,11 @@ func _fill_ledger() -> void:
 		"antiques":
 			_fill_item_almanac()
 		_:
+			var reserve: int = game.money - game.rent_for(game.next_rent_day(game.day))
+			_ledger_body.add_child(_ink("After setting aside rent: $%d" % reserve if reserve >= 0 else "Still needed for rent: $%d" % -reserve, 18))
+			for line: String in game.trade_notes():
+				_ledger_body.add_child(_ink(line, 14, UiStyle.INK_SOFT))
+			_ledger_body.add_child(_rule())
 			rows = game.ledger_accounts()
 			var total := 0
 			var had: int = game.START_MONEY                    ## what the till held as the day began
@@ -814,7 +819,7 @@ func _fill_ledger() -> void:
 					robbed += "   Repair parts $%d." % r["parts"]
 				if int(r.get("rent", 0)) > 0:
 					robbed += "   Rent $%d." % r["rent"]
-				_ledger_body.add_child(_ink("Started with $%d.   Bought %d, sold %d.   Out $%d, in $%d.   Profit on sales $%d.%s   Till $%d." % [had, r["bought"], r["sold"], r["spent"], r["earned"], r["profit"], robbed, r["money"]], 13, UiStyle.INK_SOFT))
+				_ledger_body.add_child(_ink("Started with $%d.   Bought %d, sold %d.   Out $%d, in $%d.   Gross profit $%d.%s   Till $%d." % [had, r["bought"], r["sold"], r["spent"], r["earned"], r["profit"], robbed, r["money"]], 13, UiStyle.INK_SOFT))
 				had = int(r["money"])
 				total += int(r["profit"])
 			_ledger_body.add_child(_rule())
@@ -823,7 +828,7 @@ func _fill_ledger() -> void:
 			for o: Dictionary in game.craft.orders:
 				_ledger_body.add_child(_ink("On its way: %s, ordered Day %d, due Day %d." % [Craft.kit(o["id"])["name"], o["ordered"], o["arrives"]], 13, UiStyle.INK_SOFT))
 			var nd: int = game.next_rent_day(game.day)
-			_ledger_body.add_child(_ink("Profit on sales so far: $%d.   Rent paid: $%d.   Rent of $%d due on day %d." % [total, game.rent_paid_total, game.rent_for(nd), nd], 18))
+			_ledger_body.add_child(_ink("Gross sales profit: $%d.   Rent paid: $%d.   Rent of $%d due on day %d." % [total, game.rent_paid_total, game.rent_for(nd), nd], 18))
 
 ## A silhouette for an undiscovered person or an item without a thumbnail.
 class AlmanacSilhouette extends Control:
@@ -1444,7 +1449,7 @@ func _draw_shine(n: Node3D, now: float, fade: float = 1.0, stars: int = 18, comp
 
 ## The finished piece's worth, in a small card at the left, clear of the piece.
 var _result: PanelContainer
-func show_result(pristine: bool, before: Vector2i, after: Vector2i, gain: int) -> void:
+func show_result(pristine: bool, before: Vector2i, after: Vector2i, gain: int, parts := 0) -> void:
 	hide_result()
 	hide_actions()
 	hide_guide()
@@ -1463,6 +1468,8 @@ func show_result(pristine: bool, before: Vector2i, after: Vector2i, gain: int) -
 		v.add_child(UiStyle.text_label(pair[1], 26, UiStyle.INK))
 	if gain > 0:
 		v.add_child(UiStyle.text_label("+$%d in value" % gain, 26, Color(0.17, 0.34, 0.12)))
+	if parts > 0:
+		v.add_child(UiStyle.text_label("Parts this visit: $%d" % parts, 15, UiStyle.INK))
 	v.add_child(UiStyle.text_label("Returning to the display shelf...", 13, UiStyle.INK_SOFT))
 	add_child(_result)
 
@@ -2362,7 +2369,7 @@ func show_present_choices(choices: Array) -> void:
 		var worth: Vector2i = game.value_range(it)              ## (as far as your findings go: the same range the appraisal notes give)
 		var range_text := "$%d" % worth.x if worth.x == worth.y else "$%d-$%d" % [worth.x, worth.y]
 		var mark := " (asked for)" if game._asked_for(String(game.visitor.get("id", "")), it) else ""
-		_action("%s%s: paid $%d, worth %s" % [String(it["name"]).capitalize(), mark, st["paid"], range_text.replace("-$", "-")], func() -> void:
+		_action("%s%s: cost $%d, worth %s" % [String(it["name"]).capitalize(), mark, game.piece_cost(st), range_text.replace("-$", "-")], func() -> void:
 			hide_actions()
 			game.present(st))
 	_action("Nothing for you today", func() -> void:
@@ -2401,7 +2408,8 @@ func show_buyer_actions(price: int) -> void:
 	for t: Array in game.tactics():                          ## the arguments for a better price, each once
 		var kind := String(t[0])
 		_action(String(t[1]), func() -> void: game.use_tactic(kind), "paper")
-	_action("Sell for $%d" % price, func() -> void: game.sell_accept(), "go")
+	var net: int = price - game.piece_cost(game.visitor["deal"])
+	_action("Sell for $%d (%s$%d)" % [price, "+" if net >= 0 else "-", absi(net)], func() -> void: game.sell_accept(), "go")
 	_action("Ask for more", func() -> void: game.sell_push())
 	_action("Not for sale", func() -> void: game.sell_decline(), "stop")
 	show_choices()
@@ -2427,6 +2435,17 @@ static func _finding_title(c: Dictionary) -> String:
 	if c.get("damage", false):
 		return "Damaged mechanism" if kind == "Mechanism" else "Damage"
 	return kind
+
+var _price_pulse: Tween
+
+func highlight_estimate() -> void:
+	if _price_pulse != null:
+		_price_pulse.kill()
+	_estimate.modulate = Color.WHITE
+	_estimate.add_theme_color_override("font_color", Color(0.14, 0.40, 0.17))
+	_price_pulse = create_tween()
+	_price_pulse.tween_interval(0.85)
+	_price_pulse.tween_callback(func() -> void: _estimate.add_theme_color_override("font_color", UiStyle.INK))
 
 func refresh_inspect(item: Dictionary) -> void:
 	_notes_title.text = String(item["name"])
@@ -2832,7 +2851,7 @@ func show_closing(d: Dictionary, cb: Callable) -> void:
 		["tag", "Items sold:", str(int(d["sold"])), UiStyle.INK],
 		["coins", "Cash out:", money.call(int(d["spent"])), LOST if int(d["spent"]) > 0 else UiStyle.INK],
 		["coins", "Cash in:", money.call(int(d["earned"])), GAINED if int(d["earned"]) > 0 else UiStyle.INK],
-		["scales", "Profit on sales:", money.call(int(d["profit"])), GAINED if int(d["profit"]) > 0 else (LOST if int(d["profit"]) < 0 else UiStyle.INK)],
+		["scales", "Gross profit:", money.call(int(d["profit"])), GAINED if int(d["profit"]) > 0 else (LOST if int(d["profit"]) < 0 else UiStyle.INK)],
 		["books", "Till at closing:", money.call(int(d["money"])), UiStyle.INK],
 		["sparkle", "On the shelves:", "%d piece%s (\u2248 $%d)" % [pieces, "" if pieces == 1 else "s", int(d["stock_value"])], UiStyle.INK],
 		["tools", "Restoration supplies:", "%s%s" % [money.call(supplies), "  (in cash out)" if supplies > 0 else ""], LOST if supplies > 0 else UiStyle.INK],

@@ -165,7 +165,7 @@ static func build(root: Node3D) -> Dictionary:
 	lamp.spot_attenuation = 0.35                       ## a gentle falloff: the mat's far edge nearly as bright as its near one, no hot spot by the lamp
 	lamp.spot_range = 1.6
 	lamp.light_energy = LAMP_ON
-	lamp.light_color = Color(1.0, 0.94, 0.83)
+	lamp.light_color = Color(1.0, 0.91, 0.77)
 	lamp.shadow_enabled = false                       ## (no shadow: in the browser it alone added some twelve seconds to the first frame)
 	lamp.set_meta("own", true)
 	shop.add_child(lamp)
@@ -302,7 +302,7 @@ static func build(root: Node3D) -> Dictionary:
 	_barrier(shop)
 	_workstation(shop)
 	var props := _furnish(shop)
-	return {"node": shop, "shelves": shelves, "shelf_meta": shelf_meta, "decor": case_spots, "lamp": lamp, "door": hinge, "lock_led": lock_led, "sign": sign,
+	return {"node": shop, "window_light": cold, "shelves": shelves, "shelf_meta": shelf_meta, "decor": case_spots, "lamp": lamp, "door": hinge, "lock_led": lock_led, "sign": sign,
 		"desk_lamp": props["desk_lamp"], "clock_hands": props["clock_hands"]}
 
 static func _wood(tone: Color) -> StandardMaterial3D:

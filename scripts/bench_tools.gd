@@ -465,6 +465,8 @@ func _onto(p: Vector3, n: Vector3) -> Vector3:
 	return hit["position"] if not hit.is_empty() and hit.get("collider") == item_body else p
 
 ## Sounds and specks, while working.
+var metal_finish := false
+
 func _feedback(aim: Dictionary, delta: float) -> void:
 	var info: Dictionary = INFO[held]
 	var moving: bool = aim.get("moving", false)
@@ -480,7 +482,10 @@ func _feedback(aim: Dictionary, delta: float) -> void:
 			sound = true
 	if sound:
 		contacts += 1
-		Sound.play(String(info["sound"]), -9.0, randf_range(0.9, 1.1))
+		var pitch := randf_range(0.94, 1.06)
+		if held in ["cloth", "soft_brush"]:
+			pitch *= 1.16 if metal_finish else 0.92
+		Sound.play(String(info["sound"]), -9.0, pitch)
 	if info["fx"] == null or not touching:
 		fx.emitting = false
 		return

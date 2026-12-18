@@ -46,7 +46,7 @@ static func brass() -> StandardMaterial3D:
 		var img := _noise_image(48, 48, Color(0.48, 0.36, 0.19), 0.07, 0.015, 11)
 		for p: Array in [[Vector2(9, 12), 11.0], [Vector2(34, 30), 13.0], [Vector2(20, 41), 8.0]]:
 			_blot(img, p[0], p[1], Color(0.3, 0.22, 0.12), 0.45)
-		_made["brass"] = _mat_from(img, 0.52, 0.5, 5.0)
+		_made["brass"] = _mat_from(img, 0.44, 0.55, 5.0)
 	return _made["brass"]
 
 ## The dark of old joints and fittings.
