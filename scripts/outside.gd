@@ -21,9 +21,6 @@ static func _place(root: Node3D, file: String, pos: Vector3, h: float, yaw: floa
 	for mi in m.find_children("*", "MeshInstance3D", true, false):
 		var inst := mi as MeshInstance3D
 		inst.layers = LAYER
-		# Sub-pixel pine needles and distant mountains need fewer triangles.
-		if file == "TREE_meshy_pine" or file.begins_with("MTN_"):
-			inst.lod_bias = 0.38 if pos.length() > 25.0 else 0.75
 		inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var b := inst.get_aabb()
 		box = b if first else box.merge(b)
@@ -293,8 +290,6 @@ static func cabin(parent: Node3D, pos: Vector3, yaw: float, w: float, d: float) 
 	k.call("HK_window", Vector3(-hx - 0.15, 0.85, 0), -PI * 0.5, Vector3(1.9, 1.35, 0.3))
 	k.call("HK_chimney_brick", Vector3(-(hx + 0.55), -0.1, 0), 0.0, Vector3(1.1, h + rise + 0.8, 1.1))
 	k.call("HK_porch", Vector3(0, 0.0, hz + 1.5), 0.0, Vector3(minf(w - 1.0, 4.2), 2.6, 3.0))
-	for mesh in c.find_children("*", "MeshInstance3D", true, false):
-		(mesh as MeshInstance3D).lod_bias = 0.5
 	return c
 
 ## The winter sky behind it all, with haze that swallows the far peaks a little. Applied to the shop's environment

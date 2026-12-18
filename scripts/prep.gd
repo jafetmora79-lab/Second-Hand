@@ -156,6 +156,9 @@ func _process(delta: float) -> void:
 	# visitor while the current one crosses the window or during a shot.
 	if game.state in ["intro", "walking"] or (game.ui != null and game.ui.cinema):
 		return
+	# Keep synchronous model loads out of the guided arrival and first conversation.
+	if game.tutor != null and game.tutor.active() and game.tutor.tag == "tour" and game.tutor.step_id() not in ["ledger", "ledger_close"]:
+		return
 	if look_ahead_only:
 		if not OS.has_feature("web") and game.state == "idle" and not game.restoring and not game.at_bench and delta <= SLACK_FRAME:
 			_prefetch_one()
