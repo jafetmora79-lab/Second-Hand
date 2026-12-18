@@ -1119,7 +1119,12 @@ func _say_now(who: String, text: String) -> void:
 	_hop.restart()
 	Sound.hush_voice()
 	_babble_said = -20                                    ## the first syllable with the first letter
-	_babble_npc = _voice_for(who)
+	# The last visitor is still recorded when the shop asks about staying late.
+	_night_notice = who == NIGHT_HEADING
+	if _night_notice:
+		_portrait_frame.hide()
+		_tag_text = ""
+	_babble_npc = "" if _night_notice else _voice_for(who)
 	_babble_text = text
 	_babble_mood = mood if mood != "" else ("surprise" if text.ends_with("!") else ("story" if "..." in text else ""))
 	mood = ""
@@ -1173,8 +1178,9 @@ static func _plain(t: String) -> String:
 	return out
 
 ## Closing time with work waiting: stay at the bench through the night, or close up and end the day.
+const NIGHT_HEADING := "Closing time"
 func show_night_prompt(stay: Callable, close: Callable) -> void:
-	say("Closing time", "Would you like to stay tonight and work at the bench?")
+	say(NIGHT_HEADING, "Would you like to stay tonight and work at the bench?")
 	hide_actions()
 	actions_owner = "night"
 	_action("Stay and work at the bench", stay, "go")
@@ -3328,9 +3334,10 @@ func _reticle(font: Font) -> void:
 		draw_rect(Rect2((at + Vector2(cos(a), sin(a)) * 21.0).round() - Vector2(2, 2), Vector2(4, 4)), UiStyle.AMBER)
 
 ## The portrait: the set picture of whoever is at the door or the counter; none when there's nobody (or no picture of them).
+var _night_notice := false
 var _portrait_of := ""
 func _update_portrait() -> void:
-	if not _speech.visible:
+	if _night_notice or not _speech.visible:
 		return
 	var id := String(game.visitor.get("id", ""))
 	if id != _portrait_of:

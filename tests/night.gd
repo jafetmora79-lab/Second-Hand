@@ -53,12 +53,18 @@ func run() -> void:
 	g._equip()
 	check(g._work_waiting(), "a bought, dirty piece with a kit is work waiting")
 	g.visits.hours = "open"                                  ## (buying ended the last caller's visit: the day was already shut)
+	g.visitor = {"id": "drifter", "type": "seller", "info": People.FOLK["drifter"]}
+	g.ui.say("Cal", "Goodnight.")
+	g.ui._update_portrait()
+	check(g.ui._portrait_frame.visible and g.ui._babble_npc == "drifter", "the departing seller has a portrait and voice")
 	g.set_hours("closed")
+	check(not g.ui._portrait_frame.visible and g.ui._babble_npc == "", "closing time has no caller on the first frame")
 	check(g.ui.actions_owner == "night", "closing for the day asks whether to stay at the bench")
 	if g.ui.actions_owner != "night":
 		quit(1)
 		return
 	await wait(0.5)
+	check(not g.ui._portrait_frame.visible and g.ui._babble_npc == "", "the prompt stays anonymous after refresh")
 	g.ui._actions.get_node("Act_Stayandworkatthebench").emit_signal("pressed")
 	await wait(0.3)
 	check(g.ui.actions_owner == "" and g.state == "idle" and g.visits.hours == "closed", "staying leaves the bench yours, the day not over")
